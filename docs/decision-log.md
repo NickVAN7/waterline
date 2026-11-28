@@ -5393,3 +5393,24 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Applies to:** build plan (S3-C17; "The project members API", `approver-candidates`);
   `docs/reviews/s3/S3-plan.md` (rows and actions)
 - **Source:** owner, Nov 27, 2026 (S3-C17's re-cut, all four as recommended)
+
+### DL-423: A people picker says how many more match
+- **Date:** 2026-11-28
+- **Decision:** When a `PersonPicker`'s list holds a full page and the server's `total` says more
+  match, a muted last row says so: "<n> more matches, click to expand". Choosing it (a click, or
+  Enter on it) adds the next page to the list. Typing still narrows.
+- **Supersedes:** none (DL-422's picker showed the first page with no sign of the rest)
+- **Superseded by:** none
+- **Applies to:** ui-design-guide UI-FRM-12; build plan (S3-C18a)
+- **Source:** owner, Nov 28, 2026 (S3-C17's report, question 1, option (b) with the owner's
+  wording)
+
+### DL-424: The project selector announces its results
+- **Date:** 2026-11-28
+- **Decision:** `LinkPopover`'s server search announces each result in a polite live region
+  outside the list's `aria-busy` ("12 projects", "No projects match"), as the filter bar's search
+  announces its count (UI-TBL-3).
+- **Supersedes:** none
+- **Superseded by:** none
+- **Applies to:** ui-design-guide UI-SHL-6; build plan (S3-C18a)
+- **Source:** owner, Nov 28, 2026 (S3-C17's report, question 2, option (a))
