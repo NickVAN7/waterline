@@ -44,6 +44,7 @@ import ErrorState from '@/components/ErrorState.vue'
 import MarkdownView from '@/components/MarkdownView.vue'
 import MoreActionsMenu, { type MoreAction } from '@/components/MoreActionsMenu.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import StatusMenu from '@/components/StatusMenu.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import { allows } from '@/composables/allowedActions'
 import { messageFor, useActionFailure } from '@/composables/useActionFailure'
@@ -58,7 +59,6 @@ import RequirementFacts from './RequirementFacts.vue'
 import RequirementHistory from './RequirementHistory.vue'
 import RequirementRevisions from './RequirementRevisions.vue'
 import RestrictionDialog from './RestrictionDialog.vue'
-import StatusMenu from './StatusMenu.vue'
 import { hasAcceptanceCriteria } from './templates'
 
 type Status = components['schemas']['RequirementStatus']
@@ -196,6 +196,14 @@ onUnmounted(() => clearTimeout(announcing))
 const RETRY = "Couldn't change the status. Try again in a moment."
 const CONFLICT =
   'Someone changed this requirement since you opened it. The page now shows the latest; change the status again if you still need to.'
+
+// Every status but Approved, which comes only by hand or through an approval (S2-C20), the
+// current one listed too (DL-395).
+const statusOptions = computed(() =>
+  (Object.keys(REQUIREMENT_STATUS) as Status[])
+    .filter((status) => status === requirement.value?.status || status !== 'approved')
+    .map((status) => ({ value: status, label: REQUIREMENT_STATUS[status].label })),
+)
 
 async function changeStatus(status: Status) {
   if (!requirement.value) return
@@ -375,8 +383,10 @@ function restrictionSaved(saved: Requirement) {
             ref="statusMenu"
             :name="id"
             :status="requirement.status"
+            :options="statusOptions"
+            note="Approved is set by an approval."
             :pending="changing"
-            @change="changeStatus"
+            @change="(status) => changeStatus(status as Status)"
           />
           <MoreActionsMenu v-if="!editing" ref="moreMenu" :name="id" :actions="moreActions" />
         </component>

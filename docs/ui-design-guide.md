@@ -857,6 +857,24 @@ render inside the full shell when signed in.
   | decision `rejected` | danger | Rejected |
   | decision `replaced` | neutral, with a pause icon | Replaced |
 
+  The task status, and a task card's priority and severity (owner, S3-C18). Medium and Low
+  priority have no badge, so most cards stay quiet; a severity reads "Severity S1" (a visually
+  hidden "Severity ").
+
+  | Value | Tone | Label |
+  |---|---|---|
+  | `todo` | neutral | To do |
+  | `in_progress` | info | In progress |
+  | `blocked` | danger, with an alert icon | Blocked |
+  | `in_review` | info, with an eye icon | In review |
+  | `done` | success, with a check icon | Done |
+  | `cancelled` | neutral, with an x icon | Cancelled |
+  | priority `critical` | danger, with an alert icon | Critical |
+  | priority `high` | warning | High |
+  | severity `s1` | danger, with an alert icon | S1 |
+  | severity `s2` | warning | S2 |
+  | severity `s3`, `s4` | neutral | S3, S4 |
+
 - **UI-FBK-6** **Persistent banners** sit at the top of `main` and are text plus icon plus
   tone: the archived project (info tone, "This project is archived. It is read-only."). **They
   are not dismissible**: they state what the page is, not that something happened. A project's
@@ -1041,7 +1059,8 @@ alternative.**
   (`@svar-ui/vue-grid`) are V1; Gantt (`@svar-ui/vue-gantt`) is V2. Only the MIT `@svar-ui/*`
   packages are used. The PRO packages (`@svar/*`, a separate license) are never added without a
   design change and an explicit licensing decision (UI-STY-5). Versions are pinned **exactly**
-  (no `^`): kanban 2.6.0, grid 2.7.5, gantt 2.7.4, core 2.6.1. Any upgrade re-runs the checks in
+  (no `^`): kanban 2.6.0, grid 2.7.5, gantt 2.7.4; core comes with each widget at the version it
+  pins (2.6.0 under kanban, 2.6.1 under grid), never added beside it. Any upgrade re-runs the checks in
   §9 first, because 2.8.0 of the Gantt is broken.
 - **UI-SVR-2** **Which component for which list.** A list that is read, filtered, sorted,
   paged, and bulk-actioned uses a native `<table>` or PrimeVue's DataTable (UI-TBL-1 to 8). The
@@ -1068,7 +1087,14 @@ alternative.**
   hex. A color SVAR hard-codes instead of exposing as a variable (the Gantt baseline bar) is
   overridden by selector in the same file. It also carries the focus ring (our 2 px
   `--color-focus` on every focusable SVAR element; SVAR draws 1 px or nothing) and the 24 px
-  minimum for the card menu button (UI-TOK-6). The reference file is `svar-theme.css`.
+  minimum for the card menu button (UI-TOK-6), while a screen uses that menu (the board doesn't,
+  UI-SVR-6). A wrapper imports its widget's own stylesheet
+  (`@svar-ui/vue-kanban/all.css`, with Willow's base, which `style.css` leaves out) before this
+  file, or the widget draws unstyled.
+  `:fonts="false"` also leaves out Willow's icon font (from SVAR's CDN, which UI-STY-4 rules out),
+  so every Willow icon draws blank: a wrapper draws its own or hides the control. The board hides
+  the Kanban column's collapse toggle, an empty button without its icon, and gives the card a
+  border for its edge, which SVAR draws only as a shadow, gone under forced colors (S3-C18). The reference file is `svar-theme.css`.
 - **UI-SVR-4** **One wrapper per widget; nothing else imports `@svar-ui/*`.** The wrappers
   (`TaskBoard`, a DataGrid wrapper for any editable grid a screen specifies, later
   `ScheduleChart`) are the only place SVAR is used, and
@@ -1216,7 +1242,8 @@ Shared components live in `src/components/`; each has a spec that calls the axe 
 | `Skeleton` | §6.3 |
 | `EmptyState`, `ErrorState`, `ForbiddenView`, `NotFoundView`, `NoAccessView` | §6.1, UI-FBK-8, UI-FBK-14, UI-FBK-15 |
 | `DataTable`, `SelectionToolbar`, `Pagination` | §7 |
-| `TaskBoard`, `MoveToMenu` | The SVAR Kanban wrapper and the non-drag "Move to…" menu it shares with `RequirementsTree` (UI-SVR-4, UI-SVR-6); `TaskBoard` and any DataGrid wrapper are the only files that import `@svar-ui/*` |
+| `TaskBoard`, `TaskCard`, `MoveToMenu` | The SVAR Kanban wrapper, its card's content, and the non-drag "Move to…" menu it shares with `RequirementsTree` (UI-SVR-4, UI-SVR-6); `TaskBoard` and any DataGrid wrapper are the only files that import `@svar-ui/*`, from S3-C18 |
+| `StatusMenu` | An item's "Change status" menu, the current status listed and marked (DL-395): the requirement's and the board's card's (shared from S3-C18) |
 | `RequirementsTree` | The PrimeVue TreeTable wrapper for the requirement tree, with `MoveToMenu` (DL-174; UI-SVR-5, UI-SVR-6); one Tab stop for the rows, and only the focused row's ID link after it (DL-266) |
 | `ScheduleChart`, `ScheduleTable` (V2) | SVAR Gantt wrapper and the table that always stands beside it (§7.2, UI-SVR-9) |
 
@@ -1277,9 +1304,9 @@ Shared components live in `src/components/`; each has a spec that calls the axe 
    workspace's, and the section nav in the sidebar; DL-137.)
 7. **Theme override** (UI-TOK-2): done in S1-C14a, in the user menu (DL-85); moved to account
    settings in S2-C0g (DL-137, DL-164).
-8. **Enum mappings:** the requirement status is decided (UI-FBK-5, DL-148); tone and icon for
-   task, test, and approval statuses and for priority and severity are decided as each first
-   appears.
+8. **Enum mappings:** the requirement, approval, and task statuses, priority, and severity are
+   decided (UI-FBK-5, DL-148; the task's three at S3-C18); tone and icon for test statuses are
+   decided as each first appears.
 9. **Custom error page:** a more distinctive 404/403 design is planned (UI-FBK-14); content
    only.
 10. **Reconcile with S0-C7:** done in S1-C14 and S1-C14a (DL-84).

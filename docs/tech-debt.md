@@ -344,18 +344,6 @@ Entry format:
   shows)
 - **Status:** open
 
-### TD-113: UI-SVR-3 doesn't say SVAR's stylesheet must be imported, or that Willow's icons go blank
-- **Added:** S3-C0i
-- **What:** the S3-C0i spike found that a SVAR widget draws unstyled unless its own stylesheet
-  (`@svar-ui/vue-grid/all.css`, and each widget's) is imported before our mapping, and that
-  `<Willow :fonts="false">`, which UI-SVR-3 requires, also leaves out Willow's icons (an icon
-  font from SVAR's CDN, which UI-STY-4 rules out), so a wrapper draws its own (in the spike, the
-  grid's drag handle; for the board, any Willow icon its card shows). UI-SVR-3 says neither, and the first SVAR wrapper would find both again.
-- **Why:** a rule change, outside a spike's scope (checkpoint-reviewer, S3-C0i, minor).
-- **Fix by:** S3-C18 (the first SVAR wrapper, the board): UI-SVR-3 gains both, and the board's
-  Willow icons are checked
-- **Status:** open
-
 ### TD-114: No e2e opens a popover past eight links from the keyboard
 - **Added:** S3-C0j
 - **What:** the project selector and org menu show a **Filter** button past eight links
@@ -1008,6 +996,11 @@ Entry format:
 - **Added:** S3-C0g
 - **Status:** resolved in S3-C0j: the bar only on the current link, the others padded by its
   width; `shell.spec.ts` checks under forced colors that only the current link has it
+
+### TD-113: UI-SVR-3 doesn't say SVAR's stylesheet must be imported, or that Willow's icons go blank
+- **Added:** S3-C0i
+- **Status:** resolved in S3-C18 (UI-SVR-3 says both; the board's one Willow icon, the column
+  toggle, hidden, and its card menu unused)
 
 ### TD-120: Three code comments still put GitHub in Slice 7
 - **Added:** DC-2026-11-19 (DL-393 moved GitHub to Slice 8)

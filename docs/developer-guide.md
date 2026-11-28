@@ -878,7 +878,8 @@ frontend/src/
                      (display labels),
                      routeFocus.ts,
                      session.ts; guards/auth.ts; styles/ (main.css, tokens.css, base.css);
-                     theme/preset.ts (PrimeVue's colors)
+                     theme/preset.ts (PrimeVue's colors), theme/svar-theme.css
+                     (SVAR's, UI-SVR-3)
   components/        shared UI components: Button, Alert, FormAlert, FormField, TextField,
                      SelectField, PasswordField, PasswordRequirements, TemporaryPasswordField,
                      TemporaryPasswordNotice, Badge, EmptyState, ErrorState, Skeleton,
@@ -887,7 +888,9 @@ frontend/src/
                      NameSlugSettings, FilterBar (a list's search, filters, and toggle,
                      UI-TBL-10),
                      CursorFeed (a cursor-paged feed with "Show more", UI-TBL-9),
-                     PersonPicker (the searchable people combobox, DL-422)
+                     PersonPicker (the searchable people combobox, DL-422),
+                     TaskBoard and TaskCard (the board, the only SVAR import, UI-SVR-4),
+                     StatusMenu (an item's Change status menu, DL-395)
   composables/       shared logic: useFormErrors, useActionFailure, useLoad, useListQuery,
                      usePasswordPolicy, useAvailability, useRouteOrg, useSettingsSave,
                      useSignOut, useTheme,

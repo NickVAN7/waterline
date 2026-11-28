@@ -5,6 +5,8 @@ import type { IconName } from '@/components/Icon.vue'
 type ProjectStatus = components['schemas']['ProjectStatus']
 type ProjectType = components['schemas']['ProjectType']
 type Priority = components['schemas']['Priority']
+type Severity = components['schemas']['Severity']
+type TaskStatus = components['schemas']['TaskStatus']
 type RequirementStatus = components['schemas']['RequirementStatus']
 type RestrictionLevel = components['schemas']['RestrictionLevel']
 type RestrictionCategory = components['schemas']['RestrictionCategory']
@@ -38,6 +40,33 @@ export const PRIORITY: Record<Priority, string> = {
   high: 'High',
   medium: 'Medium',
   low: 'Low',
+}
+
+/** Task statuses (design-doc §7) as badges, never color alone (UI-FBK-5; the owner's tones, S3-C18). */
+export const TASK_STATUS: Record<TaskStatus, BadgeLabel> = {
+  todo: { label: 'To do', tone: 'neutral', icon: 'circle' },
+  in_progress: { label: 'In progress', tone: 'info', icon: 'info' },
+  blocked: { label: 'Blocked', tone: 'danger', icon: 'alert' },
+  in_review: { label: 'In review', tone: 'info', icon: 'eye' },
+  done: { label: 'Done', tone: 'success', icon: 'check' },
+  cancelled: { label: 'Cancelled', tone: 'neutral', icon: 'x' },
+}
+
+/** The board's columns before sprints, in order: Cancelled left off (DL-346). */
+export const BOARD_STATUSES: TaskStatus[] = ['todo', 'in_progress', 'blocked', 'in_review', 'done']
+
+/** The priorities a task card marks with a badge; Medium and Low stay plain text (S3-C18). */
+export const PRIORITY_BADGE: Partial<Record<Priority, BadgeLabel>> = {
+  critical: { label: 'Critical', tone: 'danger', icon: 'alert' },
+  high: { label: 'High', tone: 'warning', icon: 'warning' },
+}
+
+/** A bug's severity (design-doc §7), S1 the most severe, read as "Severity S1" (S3-C18). */
+export const SEVERITY: Record<Severity, BadgeLabel> = {
+  s1: { label: 'S1', tone: 'danger', icon: 'alert' },
+  s2: { label: 'S2', tone: 'warning', icon: 'warning' },
+  s3: { label: 'S3', tone: 'neutral', icon: 'circle' },
+  s4: { label: 'S4', tone: 'neutral', icon: 'circle' },
 }
 
 /** Requirement statuses (design-doc §7) as badges, never color alone (UI-FBK-5; DL-148's tones). */

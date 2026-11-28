@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// A requirement's status menu (DL-148, DL-388, DL-395): every status but Approved, which comes
-// only by hand (S2-C20) or through a completed approval request, as the line below the list says;
-// the current status is listed too, marked with a check and "(current)", `aria-disabled` and
-// focusable, its command doing nothing (as `MoveToMenu`'s blocked items), in the text color, not
-// the disabled tokens: it's where the requirement is, not a blocked choice (UI-TOK-10). The server
-// decides each change. One menu button named with the requirement ("Change status of ERP-RQ-7"),
+// An item's status menu (DL-148, DL-388, DL-395): the statuses its caller offers (a requirement's
+// all but Approved, a task card's the board's columns, S3-C18), with an optional line below the
+// list saying why one is missing; the current status is listed too, marked with a check and
+// "(current)", `aria-disabled` and focusable, its command doing nothing (as `MoveToMenu`'s blocked
+// items), in the text color, not the disabled tokens: it's where the item is, not a blocked choice
+// (UI-TOK-10). The server decides each change. One menu button named with the item ("Change status of ERP-RQ-7"),
 // opening PrimeVue's Menu (UI-STY-3), its change pending on the button (UI-FRM-8). The menu isn't
 // at the end of `<body>`,
 // which is inert behind the side panel (a modal dialog): it's in a fixed layer whose corner is
@@ -14,15 +14,21 @@ import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import { computed, ref, useId } from 'vue'
 
-import type { components } from '@/api/schema'
-import { REQUIREMENT_STATUS } from '@/app/labels'
-import Button from '@/components/Button.vue'
-import Icon from '@/components/Icon.vue'
+import Button from './Button.vue'
+import Icon from './Icon.vue'
 
-type Status = components['schemas']['RequirementStatus']
-
-const props = defineProps<{ name: string; status: Status; pending?: boolean }>()
-const emit = defineEmits<{ change: [status: Status] }>()
+// `options`: the statuses offered, in order, the current one among them. `blockedBy`: the id of
+// the text saying why there's nothing to change (the board with no card selected), which blocks
+// the button, as `MoveToMenu`'s (UI-TOK-10).
+const props = defineProps<{
+  name: string
+  blockedBy?: string
+  status: string
+  options: { value: string; label: string }[]
+  note?: string
+  pending?: boolean
+}>()
+const emit = defineEmits<{ change: [status: string] }>()
 
 const id = useId()
 const noteId = useId()
@@ -34,22 +40,21 @@ const expanded = ref(false)
 defineExpose({ focus: () => root.value?.querySelector('button')?.focus() })
 
 const items = computed<MenuItem[]>(() =>
-  (Object.keys(REQUIREMENT_STATUS) as Status[])
-    .filter((status) => status === props.status || status !== 'approved')
-    .map((status) => {
-      const current = status === props.status
-      return {
-        label: `${REQUIREMENT_STATUS[status].label}${current ? ' (current)' : ''}`,
-        current,
-        // Focus goes back to the button first: the menu item that has it is about to go.
-        command: () => {
-          root.value?.querySelector('button')?.focus()
-          if (!current) emit('change', status)
-        },
-      }
-    }),
+  props.options.map(({ value: status, label }) => {
+    const current = status === props.status
+    return {
+      label: `${label}${current ? ' (current)' : ''}`,
+      current,
+      // Focus goes back to the button first: the menu item that has it is about to go.
+      command: () => {
+        root.value?.querySelector('button')?.focus()
+        if (!current) emit('change', status)
+      },
+    }
+  }),
 )
 function toggle(event: Event) {
+  if (props.blockedBy) return
   layer.value!.style.top = `${-window.scrollY}px`
   layer.value!.style.left = `${-window.scrollX}px`
   menu.value?.toggle(event)
@@ -57,7 +62,7 @@ function toggle(event: Event) {
 // PrimeVue sets `aria-level`, which a menu item may not have (axe `aria-allowed-attr`). The note
 // sits outside the list (a menu holds only items), so the list is described by it.
 const pt = {
-  list: { 'aria-describedby': noteId },
+  list: { 'aria-describedby': props.note ? noteId : undefined },
   item: ({ context }: { context: { item: MenuItem } }) => ({
     'aria-level': undefined,
     'aria-disabled': context.item.current ? 'true' : undefined,
@@ -70,7 +75,9 @@ const pt = {
     <Button
       variant="secondary"
       aria-haspopup="menu"
-      :aria-label="`Change status of ${name}`"
+      :aria-label="blockedBy ? undefined : `Change status of ${name}`"
+      :aria-describedby="blockedBy"
+      :blocked="Boolean(blockedBy)"
       :aria-controls="expanded ? id : undefined"
       :aria-expanded="expanded ? 'true' : 'false'"
       :pending="pending"
@@ -96,10 +103,8 @@ const pt = {
       <template #itemicon="{ item }">
         <Icon name="check" :class="item.current ? undefined : 'invisible'" />
       </template>
-      <template #end>
-        <p :id="noteId" class="m-0 max-w-60 px-3 py-2 text-sm text-text-muted">
-          Approved is set by an approval.
-        </p>
+      <template v-if="note" #end>
+        <p :id="noteId" class="m-0 max-w-60 px-3 py-2 text-sm text-text-muted">{{ note }}</p>
       </template>
     </Menu>
   </div>

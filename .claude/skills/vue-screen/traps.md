@@ -127,8 +127,14 @@ overflow-y-auto`): axe's `scrollable-region-focusable` excuses only that, not Pr
   cancel comes after, so the container would close too. The e2e presses Esc in a dialog opened
   from the panel and expects the panel to stay (S3-C0d review).
 - A boundary or a control's only visible line (a pane's edge, a separator) is a `border` or an
-  `outline`, never a background: forced colors turn backgrounds into Canvas, and the line
-  vanishes. The e2e compares it with a `CanvasText` probe (S3-C0d review, after DL-356).
+  `outline`, never a background or a `box-shadow`: forced colors turn backgrounds into Canvas and
+  drop shadows, and the line vanishes (SVAR's card edge is a shadow, so `svar-theme.css` gives it
+  a border). The e2e compares it with a `CanvasText` probe (S3-C0d review, after DL-356; S3-C18
+  review).
+- A wrapper never computes from a widget's own store without a signal Vue tracks: SVAR's
+  `getCards()` is a plain array, and `update-card` replaces the card, so whatever reads it (the
+  selection, the move menu's places) also reads a version the wrapper bumps after each `exec`
+  (`TaskBoard`; S3-C18 review).
 - A PrimeVue component whose own CSS sets `overflow` or `nowrap` (Breadcrumb: `overflow-x: auto`
   with its scrollbar hidden, `flex-wrap: nowrap`) is checked for clipped content at the
   narrowest room it can get, beside the split pane included, not only at a 320px viewport; the

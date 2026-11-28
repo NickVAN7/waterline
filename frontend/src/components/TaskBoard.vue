@@ -1,0 +1,397 @@
+<script setup lang="ts">
+// The task board (DL-64, UI-SVR-1 to 7): SVAR Kanban, the only place it's used, over the project's
+// tasks in rank order (`tasks`), one column per board status (DL-346). The server decides every
+// move: a drag is held (`api.intercept`) until the server agrees, then applied through `api.exec`,
+// so a refused one leaves the board as the data is (UI-SVR-5). The non-drag way is ours, outside
+// the widget (UI-SVR-6): Enter or Space selects a card, then the status menu moves it to another
+// column and the Move menu within its own. SVAR shows no selection, so the card gets our selected
+// look, the choice is announced, and the card's name says it (UI-SVR-4). A refusal tells the page,
+// as the requirement tree's does (TD-85): `stale` (reload the board) or `refused` (a 403: reload
+// what the user may do); a reload that takes the menus away leaves focus on the failure.
+// `all.css`: SVAR's Willow base too, which `style.css` leaves out (UI-SVR-3).
+import '@svar-ui/vue-kanban/all.css'
+import '@/app/theme/svar-theme.css'
+
+import { Kanban, Willow, type KanbanInstanceApi } from '@svar-ui/vue-kanban'
+import {
+  computed,
+  markRaw,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  useId,
+  watch,
+} from 'vue'
+
+import { ApiError, NETWORK_ERROR, api, client } from '@/api/client'
+import type { components } from '@/api/schema'
+import { BOARD_STATUSES, PRIORITY_BADGE, SEVERITY, TASK_STATUS } from '@/app/labels'
+import { focusHeading } from '@/app/routeFocus'
+import { useActionFailure } from '@/composables/useActionFailure'
+import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+
+import Alert from './Alert.vue'
+import MovePickerDialog from './MovePickerDialog.vue'
+import MoveToMenu, { type MoveAction } from './MoveToMenu.vue'
+import StatusMenu from './StatusMenu.vue'
+import TaskCard from './TaskCard.vue'
+
+type TaskItem = components['schemas']['TaskItem']
+type TaskStatus = components['schemas']['TaskStatus']
+type Placement = components['schemas']['TaskMove']
+type Card = { id: string; status: TaskStatus; label: string; displayId: string; task: TaskItem }
+// SVAR's own move: `before` the card it lands before in the column, none for the column's end.
+type MoveCard = { id: string; column?: TaskStatus; before?: string | null; ours?: boolean }
+
+const props = defineProps<{ projectKey: string; tasks: TaskItem[]; movable: boolean }>()
+const emit = defineEmits<{ stale: []; refused: [] }>()
+
+const NAME = 'Task board'
+const displayId = (task: TaskItem) => `${props.projectKey}-TA-${task.number}`
+// The card's accessible name: SVAR names its `role="button"` with it, over the content, so it
+// carries the column and the selection too (Tab from card to card reads no column heading).
+function cardLabel(task: TaskItem, selected = false) {
+  const priority = PRIORITY_BADGE[task.priority]
+  return [
+    `${displayId(task)} ${task.title}`,
+    TASK_STATUS[task.status].label,
+    ...(priority ? [`${priority.label} priority`] : []),
+    ...(task.severity ? [`Severity ${SEVERITY[task.severity].label}`] : []),
+    task.assignee_name ? `Assigned to ${task.assignee_name}` : 'Unassigned',
+    ...(selected ? ['Selected'] : []),
+  ].join('. ')
+}
+
+const cards = computed<Card[]>(() =>
+  props.tasks.map((task) => ({
+    id: task.id,
+    status: task.status,
+    label: cardLabel(task),
+    displayId: displayId(task),
+    task,
+  })),
+)
+const columns = BOARD_STATUSES.map((status) => ({
+  id: status,
+  label: TASK_STATUS[status].label,
+  addCard: false,
+}))
+// No SVAR card menu: it can't be opened from the keyboard (guide §7.1).
+const cardShape = { menu: false }
+const cardContent = markRaw(TaskCard)
+
+const board = shallowRef<KanbanInstanceApi>()
+const root = ref<HTMLElement>()
+const selectedId = ref<string | null>(null)
+const pending = ref(false)
+const failure = useActionFailure()
+const failureAlert = failure.alert
+const announcement = ref('')
+const moveMenu = ref<InstanceType<typeof MoveToMenu>>()
+const statusMenu = ref<InstanceType<typeof StatusMenu>>()
+const picker = ref<InstanceType<typeof MovePickerDialog>>()
+const reasonId = useId()
+const descriptionId = useId()
+let announcing: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(announcing))
+
+function announce(text: string) {
+  clearTimeout(announcing)
+  announcement.value = ''
+  announcing = setTimeout(() => (announcement.value = text), ANNOUNCE_DELAY_MS)
+}
+
+// SVAR's store isn't reactive: `version` changes with every change the wrapper makes to it (a
+// move reorders the list, an update replaces the card), so what reads it recomputes.
+const version = ref(0)
+// The cards as the board holds them now, in order.
+const current = () => {
+  void version.value
+  return (board.value?.getCards() ?? cards.value) as Card[]
+}
+const columnOf = (status: TaskStatus, except?: string) =>
+  current().filter((card) => card.status === status && card.id !== except)
+const selected = computed(() => current().find((card) => card.id === selectedId.value) ?? null)
+// A reload draws the cards afresh, unselected, as the requirement tree's (SVAR resets to them).
+// A reload after a refused drag (`stale`) can take the dragged card, which had focus: focus goes
+// to the failure (the menus outlive a reload, so only a drag's card can go).
+watch(cards, async () => {
+  selectedId.value = null
+  version.value += 1
+  await nextTick()
+  if (failure.message.value && document.activeElement === document.body) {
+    failureAlert.value?.focus()
+  }
+})
+
+// The selected card's look, as a selected row's (UI-TOK-9), in `svar-theme.css`.
+const cardCss = computed(() => {
+  const id = selectedId.value
+  return (card: { id?: string | number }) => (card.id === id ? 'wl-selected' : '')
+})
+
+const STALE = "This task's place had changed, so the board has been reloaded."
+function messageFor(error: ApiError, card: Card, status: TaskStatus) {
+  if (error.status === 403) {
+    return status === card.status
+      ? "You don't have permission to move this task."
+      : `You can't move ${card.displayId} to ${TASK_STATUS[status].label}.`
+  }
+  if (error.status === 404 || error.status === 422) return STALE
+  if (error.code === NETWORK_ERROR) {
+    return "Couldn't move the task. Check your connection and try again."
+  }
+  return "Couldn't move the task. Try again in a moment."
+}
+
+// SVAR's card update, marked for `current()`.
+function updateCard(id: string, card: Partial<Card>) {
+  board.value!.exec('update-card', { id, card })
+  version.value += 1
+}
+
+// The control a move came from, for focus when its failure is dismissed (UI-FBK-13); a drag's is
+// the card.
+type Origin = 'status' | 'move' | 'card'
+let origin: Origin = 'card'
+let originCard = ''
+
+/** Asks the server; once it agrees, the board moves the card (`before` in SVAR's terms). */
+async function place(
+  card: Card,
+  status: TaskStatus,
+  body: Placement,
+  before: string | null,
+  from: Origin,
+) {
+  origin = from
+  originCard = card.id
+  pending.value = true
+  let moved: components['schemas']['TaskRead']
+  try {
+    moved = await api(
+      client.POST('/api/projects/{key}/tasks/{number}/move', {
+        params: { path: { key: props.projectKey, number: card.task.number } },
+        body: status === card.status ? body : { ...body, status },
+      }),
+    )
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error
+    if (error.status === 403) emit('refused')
+    else if (error.status === 404 || error.status === 422) emit('stale')
+    void failure.show(messageFor(error, card, status))
+    return
+  } finally {
+    pending.value = false
+  }
+  failure.message.value = ''
+  const ours: MoveCard = { id: card.id, column: moved.status, before, ours: true }
+  board.value!.exec('move-card', ours)
+  const task = { ...card.task, status: moved.status }
+  updateCard(card.id, {
+    status: moved.status,
+    task,
+    label: cardLabel(task, card.id === selectedId.value),
+  })
+  announce(`${card.displayId} moved to ${TASK_STATUS[moved.status].label}.`)
+  await nextTick()
+  focusCard(card.id)
+}
+
+// SVAR writes a string ID with a `:` before it.
+const cardElement = (id: string) =>
+  root.value?.querySelector<HTMLElement>(`article[data-id=":${id}"]`)
+const focusCard = (id: string) => cardElement(id)?.focus()
+
+// A drag: the column it lands in, and the server's neighbor from SVAR's `before` (or, at the
+// column's end, after its last card; an empty column needs none: the server puts it last).
+function dropped(move: MoveCard) {
+  const card = current().find((c) => c.id === move.id)
+  if (!card) return
+  const status = move.column ?? card.status
+  const before = move.before ?? null
+  const last = columnOf(status, card.id).at(-1)
+  const body = before ? { before_id: before } : last ? { after_id: last.id } : {}
+  void place(card, status, body, before, 'card')
+}
+
+// The selection is in the card's name: the one left and the one chosen are relabelled.
+function relabel(id: string | null, selected: boolean) {
+  const card = id ? current().find((c) => c.id === id) : undefined
+  if (card) updateCard(card.id, { label: cardLabel(card.task, selected) })
+}
+
+function init(api: KanbanInstanceApi) {
+  board.value = api
+  // Our own calls, made once the server agreed, go through; every other move waits for it.
+  api.intercept('move-card', (move: MoveCard) => {
+    if (move.ours) return true
+    dropped(move)
+    return false
+  })
+  api.on('select-card', ({ id }: { id: string | null }) => {
+    if (id === selectedId.value) return
+    relabel(selectedId.value, false)
+    selectedId.value = id
+    relabel(id, true)
+    const card = id ? current().find((c) => c.id === id) : undefined
+    if (card) announce(`${card.displayId} selected.`)
+  })
+}
+
+// SVAR names its region in English ("Kanban board"), from its locale, a value it never changes;
+// the description is how to move a card without a drag (UI-SVR-4).
+const region = () => root.value?.querySelector('.wx-kanban')
+// Linked only while the sentence is there: it goes with the right to move.
+function describeRegion() {
+  if (props.movable) region()?.setAttribute('aria-describedby', descriptionId)
+  else region()?.removeAttribute('aria-describedby')
+}
+onMounted(() => {
+  region()?.setAttribute('aria-label', NAME)
+  describeRegion()
+})
+
+/** Within the selected card's column: `to` the card it goes before or after there. */
+function within(to: Card, where: 'before' | 'after') {
+  const card = selected.value!
+  const column = columnOf(card.status, card.id)
+  const at = column.indexOf(to)
+  const before = where === 'before' ? to.id : (column[at + 1]?.id ?? null)
+  const body = where === 'before' ? { before_id: to.id } : { after_id: to.id }
+  void place(card, card.status, body, before, 'move')
+}
+
+function moveAfter() {
+  const card = selected.value!
+  picked = (id) =>
+    within(
+      columnOf(card.status).find((c) => c.id === id)!,
+      'after',
+    )
+  void picker.value?.open({
+    title: `Move ${card.displayId} after…`,
+    label: 'Place it after',
+    options: columnOf(card.status, card.id).map((c) => ({
+      value: c.id,
+      label: `${c.displayId} ${c.task.title}`,
+    })),
+  })
+}
+let picked: (value: string) => void = () => {}
+
+const moveActions = computed<MoveAction[]>(() => {
+  const card = selected.value
+  const column = card ? columnOf(card.status) : []
+  const at = card ? column.indexOf(card) : -1
+  const first = at <= 0 ? 'already first' : undefined
+  const last = at === column.length - 1 ? 'already last' : undefined
+  return [
+    { label: 'Move to top', run: () => within(column[0]!, 'before'), blockedReason: first },
+    { label: 'Move up', run: () => within(column[at - 1]!, 'before'), blockedReason: first },
+    { label: 'Move down', run: () => within(column[at + 1]!, 'after'), blockedReason: last },
+    { label: 'Move to bottom', run: () => within(column.at(-1)!, 'after'), blockedReason: last },
+    {
+      label: 'Move after…',
+      run: moveAfter,
+      blockedReason: column.length > 1 ? undefined : 'no other task in this column',
+    },
+  ]
+})
+
+// The board's columns, the current one listed too (DL-395). Another column: the server puts the
+// card at the bottom of the order, so the column's end.
+const statusOptions = BOARD_STATUSES.map((status) => ({
+  value: status,
+  label: TASK_STATUS[status].label,
+}))
+function changeStatus(status: TaskStatus) {
+  void place(selected.value!, status, {}, null, 'status')
+}
+
+// The menus go when a reload after a 403 takes the right to move away: focus, if it was on them,
+// goes to the failure (traps: the S2-C18 review), as the requirement tree's. The description
+// follows the right too.
+watch(
+  () => props.movable,
+  async (movable) => {
+    await nextTick()
+    describeRegion()
+    if (!movable && document.activeElement === document.body) failureAlert.value?.focus()
+  },
+)
+
+// Focus goes back to the control the failed move came from, or to the heading once it's gone.
+function dismiss() {
+  failure.message.value = ''
+  if (!props.movable) return void focusHeading()
+  if (origin === 'status') statusMenu.value?.focus()
+  else if (origin === 'move') moveMenu.value?.focus()
+  else {
+    const card = cardElement(originCard)
+    if (card) card.focus()
+    else statusMenu.value?.focus()
+  }
+}
+</script>
+
+<template>
+  <div ref="root" class="flex flex-col gap-3">
+    <div v-if="movable" class="flex flex-wrap items-center justify-end gap-3">
+      <span v-if="!selected" :id="reasonId" class="text-sm text-text-muted"
+        >Select a task to move it.</span
+      >
+      <div class="flex flex-wrap items-center justify-end gap-3">
+        <StatusMenu
+          ref="statusMenu"
+          :name="selected?.displayId ?? ''"
+          :status="selected?.status ?? ''"
+          :options="statusOptions"
+          :blocked-by="selected ? undefined : reasonId"
+          :pending="pending"
+          @change="(status) => changeStatus(status as TaskStatus)"
+        />
+        <MoveToMenu
+          ref="moveMenu"
+          :name="selected?.displayId ?? null"
+          :actions="moveActions"
+          :reason-shown-at="reasonId"
+          :pending="pending"
+        />
+      </div>
+    </div>
+    <p v-if="movable" :id="descriptionId" class="m-0 text-sm text-text-muted">
+      Select a task with Enter or Space, then change its status or move it with the menus above the
+      board.
+    </p>
+    <p class="sr-only" aria-live="polite">{{ announcement }}</p>
+    <Alert
+      v-if="failure.message.value"
+      ref="failureAlert"
+      :key="failure.count.value"
+      live
+      dismissible
+      @dismiss="dismiss"
+      >{{ failure.message.value }}</Alert
+    >
+    <MovePickerDialog
+      ref="picker"
+      :fallback-focus="() => moveMenu?.focus()"
+      @chosen="(value: string) => picked(value)"
+    />
+    <Willow :fonts="false">
+      <Kanban
+        :cards="cards"
+        :columns="columns"
+        column-accessor="status"
+        :card="cardShape"
+        :card-content="cardContent"
+        :card-css="cardCss"
+        :readonly="!movable"
+        :init="init"
+      />
+    </Willow>
+  </div>
+</template>
