@@ -476,7 +476,7 @@ describe('StaffView', () => {
     await flushPromises()
 
     expect(get).toHaveBeenCalledWith('/api/workspaces/{workspace_id}/staff', {
-      params: { path: { workspace_id: WORKSPACE_ID }, query: { limit: 20, q: 'mo' } },
+      params: { path: { workspace_id: WORKSPACE_ID }, query: { limit: 20, offset: 0, q: 'mo' } },
     })
     expect(patch).toHaveBeenLastCalledWith('/api/workspaces/{workspace_id}/staff/{user_id}', {
       params: { path: { workspace_id: WORKSPACE_ID, user_id: OLGA.user_id } },

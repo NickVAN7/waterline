@@ -271,7 +271,7 @@ describe('OrgMembersView', () => {
     await flushPromises()
 
     expect(get).toHaveBeenCalledWith('/api/orgs/{org_id}/members', {
-      params: { path: { org_id: ACME.id }, query: { limit: 20, q: 'ann' } },
+      params: { path: { org_id: ACME.id }, query: { limit: 20, offset: 0, q: 'ann' } },
     })
     expect(patch).toHaveBeenLastCalledWith('/api/orgs/{org_id}/members/{user_id}', {
       params: { path: { org_id: ACME.id, user_id: OLIVIA.user_id } },

@@ -8,7 +8,7 @@ import { choosePerson, typeInPicker } from '@/test/picker'
 import { PEOPLE } from './fakeRoster'
 import ReplacementOwnerField from './ReplacementOwnerField.vue'
 
-function mountField(search = vi.fn().mockResolvedValue(PEOPLE)) {
+function mountField(search = vi.fn().mockResolvedValue({ items: PEOPLE, more: 0 })) {
   const wrapper = mount(ReplacementOwnerField, {
     props: {
       id: 'owner',
@@ -39,7 +39,7 @@ describe('ReplacementOwnerField (DL-59, DL-422)', () => {
     await typeInPicker('owner', 'a')
 
     expect(wrapper.text()).toContain('Olga Owner is the last owner.')
-    expect(search).toHaveBeenLastCalledWith('a')
+    expect(search).toHaveBeenLastCalledWith('a', 0)
     // Not Olga, whom it replaces; not Dee, deactivated.
     expect(wrapper.findAll('[role="option"]').map((o) => o.text())).toEqual([
       'Ada Admin (ada@acme.example)',

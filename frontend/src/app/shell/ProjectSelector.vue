@@ -101,6 +101,7 @@ const links = computed(() =>
     v-if="nav.org"
     ref="popover"
     name="Projects"
+    singular="project"
     wide
     :links="links"
     :current-id="nav.project?.id"

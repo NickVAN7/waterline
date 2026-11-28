@@ -90,7 +90,7 @@ describe('AddMemberDialog: the picker', () => {
     expect(document.activeElement?.id).toBe('add-member-person')
     // No `q`: the API refuses an empty one.
     expect(get).toHaveBeenCalledWith('/api/projects/{key}/member-candidates', {
-      params: { path: { key: 'ERP' }, query: { limit: 20 } },
+      params: { path: { key: 'ERP' }, query: { limit: 20, offset: 0 } },
     })
     expect(wrapper.findAll('[role="option"]').map((o) => o.text())).toEqual([
       'Ann Lee (ann@acme.example)',
@@ -102,7 +102,7 @@ describe('AddMemberDialog: the picker', () => {
 
     await choosePerson('add-member-person', 'ann')
     expect(get).toHaveBeenCalledWith('/api/projects/{key}/member-candidates', {
-      params: { path: { key: 'ERP' }, query: { q: 'ann', limit: 20 } },
+      params: { path: { key: 'ERP' }, query: { q: 'ann', limit: 20, offset: 0 } },
     })
     await wrapper.get('#add-member-role').setValue('member')
     await submit(wrapper)
@@ -112,6 +112,26 @@ describe('AddMemberDialog: the picker', () => {
       body: { role: 'member', user_id: 'u-ann' },
     })
     expect(wrapper.emitted('done')).toEqual([['Ann Lee added to the project.']])
+  })
+
+  it('asks for the next page from 20 when the more-matches row is chosen (DL-423)', async () => {
+    const { wrapper, get } = await openDialog()
+    get.mockResolvedValue(ok({ items: [ANN], total: 21, limit: 20, offset: 0 }))
+    const input = await typeInPicker('add-member-person', 'a')
+    expect(wrapper.findAll('[role="option"]').at(-1)!.text()).toBe(
+      '20 more matches, click to expand',
+    )
+
+    wrapper
+      .findAll('[role="option"]')
+      .at(-1)!
+      .element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+
+    expect(get).toHaveBeenLastCalledWith('/api/projects/{key}/member-candidates', {
+      params: { path: { key: 'ERP' }, query: { q: 'a', limit: 20, offset: 20 } },
+    })
+    expect(input.value).toBe('a')
   })
 
   it('asks for a person when none is chosen, sending nothing', async () => {

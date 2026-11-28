@@ -1,3 +1,12 @@
+<script lang="ts">
+// What a caller's search shares with the picker (DL-423).
+/** The people asked for at a time; a caller's search sends it as `limit`. */
+export const PERSON_PAGE = 20
+/** How many more the server has past a page fetched from `offset`, for `PersonPage.more`. */
+export const remaining = (page: { items: unknown[]; total: number }, offset: number) =>
+  page.total - offset - page.items.length
+</script>
+
 <script setup lang="ts">
 // The searchable person picker (DL-422; from the add-member dialog's, UI-FRM-12): a combobox whose
 // list is the caller's server search (`search(q)`, the first page while nothing is typed: the API
@@ -5,12 +14,19 @@
 // chosen, or null while the user types. A failed search says so under the picker, where typing
 // again retries it; it isn't the form's alert, whose Retry is the submit (UI-FRM-7). The caller
 // hears of it (`failed`) to act on a 403. Inside a modal dialog the list is in the picker's own
-// subtree (the page behind is inert), and the listbox scrolls itself, the element the combobox
-// controls, which axe's `scrollable-region-focusable` recognises. The list opens only while its
+// subtree (the page behind is inert), in a fixed layer (below), and the listbox scrolls itself, named by the combobox's
+// `aria-controls` (PrimeVue names its panel), which is how axe's `scrollable-region-focusable`
+// knows the arrow keys reach it. Its options keep their height (`shrink-0`): the list is a flex
+// column and its options hide their overflow, so past its height they would squeeze together
+// instead of scrolling (S3-C18a). The list opens only while its
 // field has focus: PrimeVue opens it when a search answers (or two frames after it starts) wherever
 // focus is, and a dialog's first focus can pass through the field on its way to `data-autofocus`.
+// A full page ends with a muted row, "<n> more matches, click to expand" (DL-423): choosing it,
+// as an option is chosen, adds the next page, the first person added active and scrolled to, and
+// PrimeVue's status message, counting people only, says how many are listed. The count is the server's, so it includes anyone the caller then
+// leaves out (the approvers already listed, the signed-in user).
 import AutoComplete from 'primevue/autocomplete'
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import { ApiError } from '@/api/client'
 import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
@@ -19,6 +35,14 @@ import FormField from './FormField.vue'
 import Icon from './Icon.vue'
 
 export type Person = { user_id: string; name: string; email: string }
+/** A page of the search: its people (the caller may leave some out), and how many more the
+ * server has past it, which the last row offers. */
+export type PersonPage = { items: Person[]; more: number }
+// The last row of a full page: not a person, it adds the next page.
+type More = { more: number }
+type Option = Person | More
+const isMore = (option: unknown): option is More =>
+  typeof option === 'object' && option !== null && 'more' in option
 
 const props = defineProps<{
   id: string
@@ -28,8 +52,8 @@ const props = defineProps<{
   error?: string
   /** Ids of text outside the field that explains it (a dialog step's reason, DL-118). */
   describedBy?: string
-  /** The server search: up to a page of people matching `q` (all of them for ''). */
-  search: (q: string) => Promise<Person[]>
+  /** The server search: the page of people matching `q` (all of them for '') from `offset`. */
+  search: (q: string, offset: number) => Promise<PersonPage>
 }>()
 const emit = defineEmits<{ failed: [error: ApiError] }>()
 const model = defineModel<Person | null>({ required: true })
@@ -41,22 +65,45 @@ function follow(person: Person | null) {
   if (person !== value.value && (person || typeof value.value === 'object')) value.value = person
 }
 watch(model, follow)
-const suggestions = ref<Person[]>([])
+const suggestions = ref<Option[]>([])
+// The search the list shows, for the next page.
+let query = ''
+let offset = 0
 const searchFailed = ref(false)
 const SEARCH_FAILED = "Couldn't search. Type again to try again."
 // Its own live message, cleared and set again, so a second failure in a row is announced too.
 const announcement = ref('')
 let announcing: ReturnType<typeof setTimeout> | undefined
 
-const optionLabel = (p: Person) => `${p.name} (${p.email})`
-const combobox = ref<InstanceType<typeof AutoComplete> & { hide: () => void }>()
+const optionLabel = (option: Option) =>
+  isMore(option)
+    ? `${option.more} more ${option.more === 1 ? 'match' : 'matches'}, click to expand`
+    : `${option.name} (${option.email})`
+const combobox = ref<
+  InstanceType<typeof AutoComplete> & {
+    hide: () => void
+    show: () => void
+    focusedOptionIndex: number
+    scrollInView: (index: number) => void
+  }
+>()
 
-function closeUnlessFocused() {
-  if (document.activeElement !== document.getElementById(props.id)) combobox.value?.hide()
+// The list's layer: fixed, its corner kept at the document's, since PrimeVue places a list it
+// doesn't hold itself in document coordinates (`StatusMenu`'s). So the list is never clipped by a
+// dialog it sticks out of, nor makes it scroll, which closes it (PrimeVue hides on any scroll).
+const layerId = `${props.id}-layer`
+const layer = ref<HTMLElement>()
+function beforeShow() {
+  if (document.activeElement !== document.getElementById(props.id)) return combobox.value?.hide()
+  layer.value!.style.top = `${-window.scrollY}px`
+  layer.value!.style.left = `${-window.scrollX}px`
 }
 const failedId = `${props.id}-search-failed`
+// The listbox, named by the combobox's `aria-controls` (PrimeVue names its panel instead).
+const listId = `${props.id}-list`
 
-function changed(next: Person | string | null) {
+function changed(next: Option | string | null) {
+  if (isMore(next)) return void expand()
   value.value = next
   const person = typeof next === 'object' ? next : null
   if (person === model.value) return
@@ -66,26 +113,82 @@ function changed(next: Person | string | null) {
   void nextTick(() => follow(model.value))
 }
 
-async function complete(q: string): Promise<void> {
+function say(text: string) {
+  announcement.value = ''
+  clearTimeout(announcing)
+  announcing = setTimeout(() => (announcement.value = text), ANNOUNCE_DELAY_MS)
+}
+
+// The latest search: an answer to an earlier one (a page asked for before the text changed)
+// arrives too late to show.
+let latest = 0
+
+// A page, after `kept` (the people already listed), with the last row while more match; null
+// when it failed or a newer search has replaced it.
+async function load(kept: Person[]): Promise<Person[] | null> {
+  const ticket = ++latest
   try {
-    suggestions.value = await props.search(q)
+    const page = await props.search(query, offset)
+    if (ticket !== latest) return null
     searchFailed.value = false
+    suggestions.value = [...kept, ...page.items, ...(page.more > 0 ? [{ more: page.more }] : [])]
+    return page.items
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
+    if (ticket !== latest) return null
     suggestions.value = []
     searchFailed.value = true
-    announcement.value = ''
-    clearTimeout(announcing)
-    announcing = setTimeout(() => (announcement.value = SEARCH_FAILED), ANNOUNCE_DELAY_MS)
+    say(SEARCH_FAILED)
     emit('failed', error)
+    return null
   }
 }
+
+async function complete(q: string): Promise<void> {
+  query = q
+  offset = 0
+  await load([])
+}
+
+// The last row, chosen: the field keeps what was typed, and the list, longer, stays open.
+async function expand() {
+  const listed = suggestions.value.filter((option): option is Person => !isMore(option))
+  offset += PERSON_PAGE
+  // The combobox shows the row's words once it's chosen: put back what was typed.
+  // Nothing typed is '' here: null again would be no change, leaving the row's words.
+  const typed = value.value ?? ''
+  value.value = null
+  await nextTick()
+  value.value = typed
+  const added = await load(listed)
+  if (!added) return
+  // PrimeVue hides the list a `setTimeout` after a choice: open it again after that, on the first
+  // person added, where the row was (PrimeVue keeps the active option in `focusedOptionIndex`),
+  // scrolled to it. The new count is PrimeVue's status message (`searchMessage`).
+  setTimeout(() => {
+    if (!combobox.value) return
+    combobox.value.show()
+    combobox.value.focusedOptionIndex = listed.length
+    // Once the list is drawn again.
+    setTimeout(() => combobox.value?.scrollInView(listed.length))
+  })
+}
+
+// PrimeVue's status region reads its empty message whenever the list is closed, as while the next
+// page loads: blank unless no one is listed, so it never says "No one found." over a list.
+const emptyMessage = computed(() => (suggestions.value.length ? '' : 'No one found.'))
+// PrimeVue's status message after each answer, counting people, not the last row.
+const searchMessage = computed(() => {
+  const people = suggestions.value.filter((option) => !isMore(option)).length
+  return `${people} ${people === 1 ? 'person' : 'people'} listed.`
+})
 
 defineExpose({ focus: () => document.getElementById(props.id)?.focus() })
 </script>
 
 <template>
   <div class="flex flex-col gap-2">
+    <div :id="layerId" ref="layer" class="fixed z-(--z-popover)" />
     <FormField
       :id="id"
       :label="label"
@@ -105,15 +208,20 @@ defineExpose({ focus: () => document.getElementById(props.id)?.focus() })
           :option-label="optionLabel"
           force-selection
           :complete-on-focus="!model"
-          append-to="self"
+          :append-to="`#${layerId}`"
           scroll-height="none"
-          :pt="{ list: { class: 'max-h-56 overflow-y-auto' } }"
-          empty-search-message="No one found."
+          :pt="{
+            list: { id: listId, class: 'max-h-56 overflow-y-auto' },
+            option: { class: 'shrink-0' },
+          }"
+          :empty-search-message="emptyMessage"
+          :search-message="searchMessage"
           :input-props="{
             'aria-required': required ? 'true' : undefined,
             'aria-invalid': invalid ? 'true' : undefined,
             'aria-describedby': fieldDescribedBy,
             autocomplete: 'off',
+            'aria-controls': listId,
           }"
           :invalid="invalid"
           :input-class="[
@@ -122,9 +230,15 @@ defineExpose({ focus: () => document.getElementById(props.id)?.focus() })
           ]"
           class="w-full max-w-80"
           @complete="complete($event.query)"
-          @before-show="closeUnlessFocused"
+          @before-show="beforeShow"
           @update:model-value="changed"
-        />
+        >
+          <template #option="{ option }">
+            <span :class="isMore(option) ? 'text-text-muted' : undefined">{{
+              optionLabel(option)
+            }}</span>
+          </template>
+        </AutoComplete>
       </template>
     </FormField>
     <p

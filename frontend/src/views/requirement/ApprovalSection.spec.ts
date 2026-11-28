@@ -303,7 +303,7 @@ describe('ApprovalSection', () => {
     await choosePerson(ADD, 'max', 'Max Member')
 
     expect(get).toHaveBeenCalledWith(CANDIDATES, {
-      params: { path: { key: 'ERP' }, query: { limit: 20, q: 'max' } },
+      params: { path: { key: 'ERP' }, query: { limit: 20, offset: 0, q: 'max' } },
     })
     expect(listed()).toEqual(['Max Member (max@harbor.example)'])
     // The picker is empty again, for the next one.

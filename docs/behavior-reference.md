@@ -208,7 +208,9 @@ approval has been requested." A project admin can:
 - **Request approval:** add the approvers one at a time with **Add an approver**, which searches
   everyone the request may name: the project's members, viewers included, and the admins who
   reach it through the organization or workspace, unless it's export-controlled (deactivated
-  people aren't offered; every approver must approve). Each is listed with **Remove**. Add an
+  people aren't offered; every approver must approve). Each is listed with **Remove**. A search
+  lists a page of people at a time; its last row's "more matches" counts everyone else it
+  matches, those already added too, so expanding can add fewer than it said. Add an
   optional **Note**, and press **Request approval**. The request is for the current revision. Only one request can be pending at a
   time: while one is, Request approval is unavailable, after the actions you can take, and says
   why. After a rejection, the dialog

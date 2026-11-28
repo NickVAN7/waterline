@@ -4,6 +4,7 @@
 import { computed } from 'vue'
 
 import { api, client } from '@/api/client'
+import { PERSON_PAGE, remaining } from '@/components/PersonPicker.vue'
 import type { components } from '@/api/schema'
 import { WORKSPACE_CRUMB } from '@/app/crumbs'
 import { WORKSPACE_ROLE } from '@/app/labels'
@@ -60,14 +61,14 @@ const roster = computed<Roster>(() => ({
         },
       }),
     ),
-  searchPeople: async (q) =>
-    (
-      await api(
-        client.GET('/api/workspaces/{workspace_id}/staff', {
-          params: { path: path(), query: { limit: 20, ...(q ? { q } : {}) } },
-        }),
-      )
-    ).items,
+  searchPeople: async (q, offset) => {
+    const page = await api(
+      client.GET('/api/workspaces/{workspace_id}/staff', {
+        params: { path: path(), query: { limit: PERSON_PAGE, offset, ...(q ? { q } : {}) } },
+      }),
+    )
+    return { items: page.items, more: remaining(page, offset) }
+  },
 }))
 
 async function list(query: RosterListQuery<components['schemas']['WorkspaceRole']>) {

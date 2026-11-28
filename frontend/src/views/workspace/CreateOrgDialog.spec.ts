@@ -71,7 +71,10 @@ describe('CreateOrgDialog', () => {
     await choosePerson('org-owner-id', 'ann')
 
     expect(get).toHaveBeenCalledWith('/api/workspaces/{workspace_id}/users', {
-      params: { path: { workspace_id: 'ws' }, query: { limit: 20, sort: 'name', q: 'ann' } },
+      params: {
+        path: { workspace_id: 'ws' },
+        query: { limit: 20, offset: 0, sort: 'name', q: 'ann' },
+      },
     })
     expect(wrapper.get<HTMLInputElement>('#org-owner-id').element.value).toBe(
       'Ann Lee (ann@acme.example)',

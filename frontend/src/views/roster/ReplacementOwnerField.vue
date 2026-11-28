@@ -5,7 +5,7 @@
 // `same_user`); its 422 shows here. The model is the chosen person's id, '' while there's none.
 import { ref, watch } from 'vue'
 
-import PersonPicker, { type Person } from '@/components/PersonPicker.vue'
+import PersonPicker, { type Person, type PersonPage } from '@/components/PersonPicker.vue'
 
 import type { RosterPerson } from './roster'
 
@@ -14,7 +14,7 @@ const props = defineProps<{
   /** Why it's needed: the server's own message for the refusal. */
   reason: string
   exclude: string
-  search: (q: string) => Promise<RosterPerson[]>
+  search: (q: string, offset: number) => Promise<{ items: RosterPerson[]; more: number }>
   error?: string
 }>()
 
@@ -28,8 +28,10 @@ const picker = ref<InstanceType<typeof PersonPicker>>()
 defineExpose({ focus: () => picker.value?.focus() })
 
 // The roster lists active people only (DL-293); `is_active` is kept as a second check.
-const others = async (q: string) =>
-  (await props.search(q)).filter((p) => p.is_active && p.user_id !== props.exclude)
+async function others(q: string, offset: number): Promise<PersonPage> {
+  const page = await props.search(q, offset)
+  return { ...page, items: page.items.filter((p) => p.is_active && p.user_id !== props.exclude) }
+}
 </script>
 
 <template>

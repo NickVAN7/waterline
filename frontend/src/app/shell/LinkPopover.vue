@@ -5,12 +5,15 @@
 // at the end of `<body>`, so Tab from the button would never reach it. Esc returns to the button.
 // With `search`, the filter is the caller's server search (the project selector, DL-422): the
 // typed text goes out (`filter`) after the filter bar's delay, the field stays while it's in use,
-// and the popover says when it shows fewer links than match (`total`).
+// and the popover says when it shows fewer links than match (`total`). Each answer is announced
+// ("12 projects.", "No projects match.") in a polite region outside the list's `aria-busy`, which a
+// screen reader holds back while it's set (DL-424).
 import Popover from 'primevue/popover'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 
 import { SEARCH_DELAY_MS } from '@/components/FilterBar.vue'
+import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 import Icon from '@/components/Icon.vue'
 
 export type PopoverLink = { id: string; label: string; detail?: string; to: RouteLocationRaw }
@@ -26,6 +29,8 @@ const props = defineProps<{
   wide?: boolean
   /** The filter searches on the server: `filter` sends the text, `links` are what it found. */
   search?: boolean
+  /** One of `name`, for the search's announcement ("1 project"). */
+  singular?: string
   /** How many match, when that's more than `links` holds. */
   total?: number
 }>()
@@ -63,12 +68,40 @@ const more = computed(() =>
 )
 
 let searching: ReturnType<typeof setTimeout> | undefined
+// A search sent and not yet answered: its answer is announced.
+let asked = false
 watch(filter, (term) => {
   // Closing empties the filter; the next open loads afresh.
   if (!props.search || !expanded.value) return
   clearTimeout(searching)
-  searching = setTimeout(() => emit('filter', term.trim()), SEARCH_DELAY_MS)
+  searching = setTimeout(() => {
+    asked = true
+    emit('filter', term.trim())
+  }, SEARCH_DELAY_MS)
 })
+
+const announcement = ref('')
+let announcing: ReturnType<typeof setTimeout> | undefined
+// Cleared and set again, so the same count after another search is announced too.
+watch(
+  () => props.busy,
+  (busy) => {
+    if (busy || !asked) return
+    asked = false
+    // No total: the search failed, which its caller's alert says.
+    if (props.total === undefined) return
+    const count = props.total
+    announcement.value = ''
+    clearTimeout(announcing)
+    announcing = setTimeout(() => {
+      const plural = props.name.toLowerCase()
+      announcement.value = count
+        ? `${count} ${count === 1 ? (props.singular ?? plural) : plural}.`
+        : `No ${plural} match.`
+    }, ANNOUNCE_DELAY_MS)
+  },
+)
+onBeforeUnmount(() => clearTimeout(announcing))
 
 function toggle(event: Event) {
   if (!expanded.value) emit('open')
@@ -177,6 +210,7 @@ function onHide() {
           <Icon name="search" />Filter {{ name.toLowerCase() }}
         </button>
       </template>
+      <p v-if="search" class="sr-only" aria-live="polite">{{ announcement }}</p>
       <ul
         :aria-busy="busy ? 'true' : 'false'"
         class="m-0 flex max-h-80 list-none flex-col overflow-y-auto p-0"

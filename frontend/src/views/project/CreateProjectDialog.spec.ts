@@ -262,7 +262,7 @@ describe('CreateProjectDialog', () => {
     await typeInPicker('create-project-first-admin-id', 'a')
 
     expect(get).toHaveBeenCalledWith('/api/orgs/{org_id}/first-admin-candidates', {
-      params: { path: { org_id: ACME.id }, query: { limit: 20, q: 'a' } },
+      params: { path: { org_id: ACME.id }, query: { limit: 20, offset: 0, q: 'a' } },
     })
     expect(wrapper.findAll('[role="option"]').map((o) => o.text())).toEqual([
       'Ann Lee (ann@acme.example)',

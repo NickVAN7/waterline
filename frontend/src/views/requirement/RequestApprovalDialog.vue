@@ -21,7 +21,12 @@ import Icon from '@/components/Icon.vue'
 import FormAlert from '@/components/FormAlert.vue'
 import GroupError from '@/components/GroupError.vue'
 import ModalDialog from '@/components/ModalDialog.vue'
-import PersonPicker, { type Person } from '@/components/PersonPicker.vue'
+import PersonPicker, {
+  PERSON_PAGE,
+  remaining,
+  type Person,
+  type PersonPage,
+} from '@/components/PersonPicker.vue'
 import TextField from '@/components/TextField.vue'
 import { dismissToSubmit, retryFromSubmit, useFormErrors } from '@/composables/useFormErrors'
 
@@ -59,7 +64,7 @@ const title = computed(
     `${reopening.value ? 'Re-open approval of' : 'Request approval of'} ${props.projectKey}-RQ-${number.value}`,
 )
 
-const candidates = (query: { q?: string; user_id?: string[]; limit: number }) =>
+const candidates = (query: { q?: string; user_id?: string[]; limit: number; offset?: number }) =>
   api(
     client.GET('/api/projects/{key}/approver-candidates', {
       params: { path: { key: props.projectKey }, query },
@@ -67,10 +72,10 @@ const candidates = (query: { q?: string; user_id?: string[]; limit: number }) =>
   )
 
 // Everyone matching, less those already listed.
-async function search(q: string): Promise<Person[]> {
+async function search(q: string, offset: number): Promise<PersonPage> {
   const listed = new Set(approvers.value.map((a) => a.user_id))
-  const page = await candidates({ limit: 20, ...(q ? { q } : {}) })
-  return page.items.filter((c) => !listed.has(c.user_id))
+  const page = await candidates({ limit: PERSON_PAGE, offset, ...(q ? { q } : {}) })
+  return { items: page.items.filter((c) => !listed.has(c.user_id)), more: remaining(page, offset) }
 }
 
 function searchFailed(error: ApiError) {

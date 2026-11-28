@@ -15,7 +15,12 @@ import Button from '@/components/Button.vue'
 import FormAlert from '@/components/FormAlert.vue'
 import FormField from '@/components/FormField.vue'
 import ModalDialog from '@/components/ModalDialog.vue'
-import PersonPicker, { type Person } from '@/components/PersonPicker.vue'
+import PersonPicker, {
+  PERSON_PAGE,
+  remaining,
+  type Person,
+  type PersonPage,
+} from '@/components/PersonPicker.vue'
 import SelectField from '@/components/SelectField.vue'
 import TextField from '@/components/TextField.vue'
 import { allows } from '@/composables/allowedActions'
@@ -132,13 +137,19 @@ async function loadGuidance() {
 }
 
 // The org's active members and the workspace's active staff (DL-152), less the creator, who is Me.
-async function searchPeople(q: string): Promise<Person[]> {
+async function searchPeople(q: string, offset: number): Promise<PersonPage> {
   const candidates = await api(
     client.GET('/api/orgs/{org_id}/first-admin-candidates', {
-      params: { path: { org_id: props.org.id }, query: { limit: 20, ...(q ? { q } : {}) } },
+      params: {
+        path: { org_id: props.org.id },
+        query: { limit: PERSON_PAGE, offset, ...(q ? { q } : {}) },
+      },
     }),
   )
-  return candidates.items.filter((m) => m.user_id !== store.me?.user.id)
+  return {
+    items: candidates.items.filter((m) => m.user_id !== store.me?.user.id),
+    more: remaining(candidates, offset),
+  }
 }
 
 // What the user may do changed: `/me`'s org actions follow (UI-FRM-7).

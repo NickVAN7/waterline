@@ -75,7 +75,7 @@ export type Roster = {
    * The roster's search, a page of the people matching `q` (all for ''), for the replacement-owner
    * picker (DL-59, DL-422); none for a project's roster, which has no last-owner guard (DL-71).
    */
-  searchPeople?: (q: string) => Promise<RosterPerson[]>
+  searchPeople?: (q: string, offset: number) => Promise<{ items: RosterPerson[]; more: number }>
   /**
    * The org's projects for the add's last step, and the project roles to offer there (DL-379);
    * none for the workspace's and a project's rosters.

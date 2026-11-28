@@ -146,3 +146,54 @@ test('a workspace admin has project admin on a project they are not on', async (
   ).toBeVisible()
   await expectNoA11yViolations(page)
 })
+
+// DL-423: a long search, mocked (the demo org has a handful of people), so the list holds a full
+// page and its last row. jsdom has no layout: here the rows keep their height and the list scrolls
+// (S3-C18a's squeeze), the row's choice keeps the active person in sight, and axe sees it all.
+test('a long people search pages on, the next page added from its last row', async ({ page }) => {
+  const people = Array.from({ length: 45 }, (_, i) => ({
+    user_id: `0190f0a0-0000-7000-8000-${String(i).padStart(12, '0')}`,
+    name: `Person ${String(i).padStart(2, '0')}`,
+    email: `person${i}@acme.example`,
+    username: `person${i}`,
+  }))
+  await page.route('**/api/projects/PORTAL/member-candidates?*', (route) => {
+    const offset = Number(new URL(route.request().url()).searchParams.get('offset'))
+    const items = people.slice(offset, offset + 20)
+    return route.fulfill({ json: { items, total: people.length, limit: 20, offset } })
+  })
+  await signIn(page, 'olivia')
+  await page.goto('/acme/projects/PORTAL/members')
+  await page.getByRole('button', { name: 'Add member' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add a member' })
+  await page.keyboard.press('Tab')
+  // The people's list: the Role select has options too.
+  const options = dialog.getByRole('listbox').getByRole('option')
+  await expect(options).toHaveCount(21)
+  await expect(options.last()).toHaveText('25 more matches, click to expand')
+  // Each row keeps its height (24px at least, UI-TOK-6): the list scrolls instead of squeezing.
+  expect((await options.first().boundingBox())!.height).toBeGreaterThanOrEqual(24)
+  await expectNoA11yViolations(page)
+
+  // Up from the field goes to the last option, the row (End moves the text cursor).
+  await page.keyboard.press('ArrowUp')
+  await expect(options.last()).toHaveAttribute('data-p-focused', 'true')
+  await page.keyboard.press('Enter')
+
+  await expect(options).toHaveCount(41)
+  const person = dialog.getByRole('combobox', { name: 'Person' })
+  await expect(person).toBeFocused()
+  // Nothing was typed: the field stays empty, not the row's words.
+  await expect(person).toHaveValue('')
+  const active = page.locator(`[id="${await person.getAttribute('aria-activedescendant')}"]`)
+  await expect(active).toHaveText('Person 20 (person20@acme.example)')
+  // In sight inside the list, once it has scrolled to it (a moment after it's drawn).
+  await expect
+    .poll(async () => {
+      const list = (await dialog.getByRole('listbox').boundingBox())!
+      const row = (await active.boundingBox())!
+      return row.y >= list.y && row.y + row.height <= list.y + list.height + 1
+    })
+    .toBe(true)
+  await expectNoA11yViolations(page)
+})

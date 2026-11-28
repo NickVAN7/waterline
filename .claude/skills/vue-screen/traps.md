@@ -131,6 +131,14 @@ overflow-y-auto`): axe's `scrollable-region-focusable` excuses only that, not Pr
   drop shadows, and the line vanishes (SVAR's card edge is a shadow, so `svar-theme.css` gives it
   a border). The e2e compares it with a `CanvasText` probe (S3-C0d review, after DL-356; S3-C18
   review).
+- A combobox's popup scrolls on the listbox itself, named by the input's `aria-controls` (axe's
+  `scrollable-region-focusable` accepts only that; PrimeVue's AutoComplete names its panel), and a
+  flex list whose items hide their overflow gives them `shrink-0`, or past its height they squeeze
+  instead of scrolling. A combobox's list inside a dialog goes in a fixed layer (`StatusMenu`'s
+  pattern): held by the dialog, it sticks out of it, and the arrow keys scroll the dialog to reach
+  a low option, which closes the list (PrimeVue hides on any ancestor's scroll). jsdom has no
+  layout: a list of more than a few items is checked end to end (`PersonPicker`,
+  `project-members.spec.ts`; S3-C18a).
 - A wrapper never computes from a widget's own store without a signal Vue tracks: SVAR's
   `getCards()` is a plain array, and `update-card` replaces the card, so whatever reads it (the
   selection, the move menu's places) also reads a version the wrapper bumps after each `exec`

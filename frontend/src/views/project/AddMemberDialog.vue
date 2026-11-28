@@ -15,7 +15,11 @@ import type { components } from '@/api/schema'
 import Button from '@/components/Button.vue'
 import FormAlert from '@/components/FormAlert.vue'
 import ModalDialog from '@/components/ModalDialog.vue'
-import PersonPicker from '@/components/PersonPicker.vue'
+import PersonPicker, {
+  PERSON_PAGE,
+  remaining,
+  type PersonPage,
+} from '@/components/PersonPicker.vue'
 import SelectField from '@/components/SelectField.vue'
 import {
   dismissToSubmit,
@@ -59,13 +63,16 @@ async function open(): Promise<void> {
   await dialog.value?.open()
 }
 
-async function search(q: string): Promise<Candidate[]> {
+async function search(q: string, offset: number): Promise<PersonPage> {
   const page = await api(
     client.GET('/api/projects/{key}/member-candidates', {
-      params: { path: { key: props.projectKey }, query: { limit: 20, ...(q ? { q } : {}) } },
+      params: {
+        path: { key: props.projectKey },
+        query: { limit: PERSON_PAGE, offset, ...(q ? { q } : {}) },
+      },
     }),
   )
-  return page.items
+  return { items: page.items, more: remaining(page, offset) }
 }
 
 function searchFailed(error: ApiError) {

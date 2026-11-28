@@ -13,6 +13,7 @@ import { stubDialog, stubResizeObserver } from '@/test/overlay'
 import { projectItem } from '@/test/projects'
 import { testRouter } from '@/test/router'
 import { SEARCH_DELAY_MS } from '@/components/FilterBar.vue'
+import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 
 import ProjectSelector from './ProjectSelector.vue'
 
@@ -272,6 +273,74 @@ describe('ProjectSelector', () => {
     await flushPromises()
 
     expect(dialog().textContent).toContain('No projects match.')
+  })
+
+  // Types `term` into the filter and lets the search answer `answer`.
+  async function searchFor(get: ReturnType<typeof vi.spyOn>, term: string, answer: unknown) {
+    ;[...dialog().querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Filter projects')!
+      .click()
+    await flushPromises()
+    get.mockResolvedValue(answer as never)
+    vi.useFakeTimers()
+    const filter = dialog().querySelector<HTMLInputElement>('input[type=search]')!
+    filter.value = term
+    filter.dispatchEvent(new Event('input'))
+    await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS + ANNOUNCE_DELAY_MS + 50)
+    vi.useRealTimers()
+    await flushPromises()
+  }
+  const announced = () => dialog().querySelector('.sr-only[aria-live=polite]')!.textContent
+
+  it.each([
+    ['one', page([item('PORTAL', 'Portal')]), '1 project.'],
+    ['a page of many', page(many(50), 312), '312 projects.'],
+    ['none', page([]), 'No projects match.'],
+  ])('announces what a search finds: %s (DL-424)', async (_, answer, words) => {
+    const { get } = await openSelector(page(many(12)))
+
+    await searchFor(get, 'erp', answer)
+
+    expect(announced()).toBe(words)
+    // Outside the list, which is `aria-busy` while a search runs.
+    expect(
+      dialog().querySelector('ul')!.contains(dialog().querySelector('[aria-live=polite]')),
+    ).toBe(false)
+  })
+
+  it('announces nothing when opened, only the answer to a search typed', async () => {
+    await openSelector(page(many(12)))
+    // Real time: the open's load answered before any fake clock could be set.
+    await new Promise((resolve) => setTimeout(resolve, ANNOUNCE_DELAY_MS + 50))
+
+    expect(announced()).toBe('')
+  })
+
+  it('announces the same count again for another search (UI-FBK-2)', async () => {
+    const { get } = await openSelector(page(many(12)))
+    await searchFor(get, 'erp', page([item('PORTAL', 'Portal')]))
+    expect(announced()).toBe('1 project.')
+
+    get.mockResolvedValue(page([item('ERP', 'ERP rollout')]))
+    vi.useFakeTimers()
+    const filter = dialog().querySelector<HTMLInputElement>('input[type=search]')!
+    filter.value = 'rol'
+    filter.dispatchEvent(new Event('input'))
+    await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS + 10)
+    // Cleared while the next answer waits, so the same words are a change a screen reader reads.
+    expect(announced()).toBe('')
+    await vi.advanceTimersByTimeAsync(ANNOUNCE_DELAY_MS + 50)
+    vi.useRealTimers()
+
+    expect(announced()).toBe('1 project.')
+  })
+
+  it('announces nothing of its own for a failed search: the alert says it', async () => {
+    const { get } = await openSelector(page(many(12)))
+
+    await searchFor(get, 'erp', failed(503, { code: 'network_error', message: '', details: {} }))
+
+    expect(announced()).toBe('')
   })
 
   it('opens afresh after a search, unfiltered', async () => {

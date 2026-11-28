@@ -484,7 +484,7 @@ render inside the full shell when signed in.
   eight projects, a **Filter projects** button shows a filter field and moves focus to it (the org
   menu's the same, shared `LinkPopover`); the selector's filter searches the server, and says
   "Showing 50 of 312" when more match (DL-422), and announces each result in a polite live
-  region outside the list's `aria-busy` ("12 projects", "No projects match"; DL-424); then "All projects" (a menu row with an arrow, below a rule, not
+  region outside the list's `aria-busy` ("12 projects.", "1 project.", "No projects match."; DL-424); then "All projects" (a menu row with an arrow, below a rule, not
   underlined) and "New project" (only when allowed; not indented) (DL-137). In the sidebar the
   selector fills its width, its arrow at the end (owner, S2 feedback; S3-C0j). Below it, the selected project's pages
   are links, flat, in this order (DL-202): Home, Requirements, Tasks (Board and Backlog as tabs),
@@ -718,7 +718,7 @@ render inside the full shell when signed in.
   where the user must search people or orgs; a people picker is the shared `PersonPicker`, which
   opens its list on focus and searches the server as the user types (DL-137, DL-422);
   past a full page, a muted last row says "<n> more matches, click to expand", and choosing it
-  adds the next page (DL-423). Choosing
+  adds the next page, its first person the active option (DL-423). Choosing
   several people adds each from the picker to a list below it, each with a Remove button named
   for the person (the approvers); a default that names no one is a radio beside it (**Me** /
   **Someone else**, the first admin).
