@@ -43,8 +43,8 @@ Every page after sign-in has the same frame:
   type, and when more match than it shows, it says how many ("Showing 50 of 312").
   Closing it clears the filter.
   Once you're in a project, its pages are listed below the selector: **Home**, **Requirements**
-  (if you may read its content), **Members**, and **Settings** (if you may change any of its
-  settings). Trash isn't listed: it's a link on the Requirements page.
+  and **Tasks** (if you may read its content), **Members**, and **Settings** (if you may change
+  any of its settings). Trash isn't listed: it's a link on the Requirements and Tasks pages.
 - **The trail**, above a page's title on every page below the top ones: where the page is, each
   step a link back (for example **Acme Manufacturing › Customer Portal › Requirements ›
   PORTAL-RQ-3**, a nested requirement's parents included). On a narrow screen the middle steps
@@ -301,20 +301,38 @@ deletes it and opens the requirements tree, which says "ERP-RQ-7 moved to Trash.
 Trash**. A link to a deleted requirement shows the page-not-found page.
 
 **Trash**, a link at the top of the Requirements page beside **New requirement**
-(`/<organization>/projects/<KEY>/trash?type=requirement`), lists the deleted items you may
-restore, newest first, filtered to requirements: **Type** above the list shows the filter, and
-**Any type** removes it. Deleted tasks are listed too, under **Any type** or **Task**, but
-until the Tasks page arrives (TD-133) a task row shows a requirement's ID and has no
-**Restore**. When nothing matches, the page says "No deleted items match Type: Requirement", with **Clear filter**. The trail leads
-back to Requirements. Each row shows the item's ID and title, who deleted it
+(`/<organization>/projects/<KEY>/trash?type=requirement`) and of the Tasks page
+(`?type=task`), lists the deleted items you may restore, newest first, filtered to that page's
+type: **Type** above the list shows the filter, and **Any type** removes it. When nothing
+matches, the page says "No deleted items match Type: Requirement", with **Clear filter**. The
+trail leads back to Requirements, or to Tasks when it's filtered to tasks. Each row shows the item's ID and title, who deleted it
 ("Deactivated" after someone since deactivated; **System** for an app command), and when.
 Project admins see everything; a member sees the never-approved requirements they reported. One
 that would bring back a child you couldn't restore yourself is listed without **Restore**.
 **Restore ERP-RQ-7** brings it back with the children deleted with it, which leave the list too;
 children deleted on their own stay in the Trash. A requirement whose parent is still in the
 Trash comes back at the bottom of the top level. The page then says "Restored ERP-RQ-7." with
-**Open ERP-RQ-7**. An archived project's Trash lists the same items, with no Restore. Nothing
+**Open ERP-RQ-7**; a restored task's **Open ERP-TA-4** opens it in the backlog's side panel
+(tasks have no page of their own yet). An archived project's Trash lists the same items, with no Restore. Nothing
 is removed from the Trash automatically.
+
+**Tasks**, in the sidebar under the project, opens the **Backlog**
+(`/<organization>/projects/<KEY>/tasks/backlog`; the board joins it as a second view in a later
+checkpoint): the project's tasks in its one order, each with its ID (`ERP-TA-7`), title, status,
+priority, and assignee, up to 2,000 (above that, a note says it shows the first 2,000). Done and
+Cancelled tasks are left out until **Show done and cancelled** is on; a **Status** filter decides
+the statuses by itself, so "Status: Done" shows the done tasks with the switch off. The filter bar
+searches titles and filters by **Status**, **Type** (a bug is "Defect" on an ERP project), and
+**Priority**; **Order** is **Manual** (the project's order) or a sort by priority, due date, ID,
+or last update, for viewing only. In Manual order, members who may change tasks select a row and
+move it with **Move** (top, up, down, bottom, or after another task), or drag it by its handle;
+the server decides each move, so a refused one leaves the list as it was, with the reason. Sorted
+any other way, nothing moves, and a note says to choose Manual order. A filtered list still moves:
+a task goes before or after the task it's dropped next to, in the project's one order. A task's ID
+opens it in a side panel, read-only for now (its type, priority, severity for a bug, assignee,
+reviewer, and description), with **Copy link**, which copies the backlog's address with the task
+open. **Export CSV** downloads the list as it's searched, filtered, and sorted. The search, the
+filters, the switch, the order, and the open task are in the address.
 
 **Members**, in the sidebar under the project (`/<organization>/projects/<KEY>/members`), lists
 its active members and their roles (Admin, Member, Viewer); anyone on the project can see it. The
@@ -364,8 +382,8 @@ admins) can also:
   primary button, as **Save settings** is). Export
   control isn't offered here; a project is made export-controlled only through the API, and
   saving keeps it. On an export-controlled project, system, workspace, and organization admins without a membership
-  can manage it but not see its content (Requirements leaves their sidebar, and it and Trash
-  say they can't open them), and may only raise its restriction: lowering the level
+  can manage it but not see its content (Requirements and Tasks leave their sidebar, and they and
+  Trash say they can't open them), and may only raise its restriction: lowering the level
   or removing a category needs one of its explicit project admins.
 - **Danger zone** (organization owners and admins), set apart at the bottom: **Archive
   project**, once confirmed with the red **Archive project** button, makes it read-only for

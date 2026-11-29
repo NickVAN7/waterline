@@ -1,0 +1,512 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import PrimeVue from 'primevue/config'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+import { client } from '@/api/client'
+import type { components } from '@/api/schema'
+import { installRouteFocus } from '@/app/routeFocus'
+import { useCurrentUserStore } from '@/stores/currentUser'
+import { expectNoA11yViolations } from '@/test/a11y'
+import { failed, me, ok } from '@/test/api'
+import { project } from '@/test/projects'
+import { stubDialog, stubResizeObserver, stubWidth } from '@/test/overlay'
+import { withTrailRoutes } from '@/test/router'
+import { trail } from '@/test/trail'
+
+import BacklogView from './BacklogView.vue'
+
+type Project = components['schemas']['ProjectRead']
+type TaskItem = components['schemas']['TaskItem']
+type TaskRead = components['schemas']['TaskRead']
+
+const Page = { template: '<h1>page</h1>' }
+const id = (n: number) => `0190f0a0-0000-7000-8000-${String(n).padStart(12, '0')}`
+function item(number: number, title: string, extra: Partial<TaskItem> = {}): TaskItem {
+  return {
+    id: id(number),
+    number,
+    title,
+    type: 'feature',
+    status: 'todo',
+    priority: 'medium',
+    severity: null,
+    assignee_id: null,
+    assignee_name: null,
+    assignee_is_active: null,
+    reviewer_id: null,
+    reviewer_name: null,
+    reviewer_is_active: null,
+    requirement_id: null,
+    phase_id: null,
+    workstream_id: null,
+    due_date: null,
+    restriction_level: null,
+    restriction_categories: [],
+    ...extra,
+  }
+}
+function read(number: number, title: string, extra: Partial<TaskRead> = {}): TaskRead {
+  return {
+    ...item(number, title),
+    description_md: '',
+    reporter_id: id(99),
+    reporter_name: 'Rita Reporter',
+    reporter_is_active: true,
+    start_date: null,
+    time_estimate: null,
+    time_taken: null,
+    effective_restriction_level: null,
+    effective_restriction_categories: [],
+    subtasks_done: 0,
+    subtasks_total: 0,
+    branch_name: 'erp-ta-2',
+    version: 1,
+    created_at: '2026-11-29T10:00:00Z',
+    updated_at: '2026-11-29T10:00:00Z',
+    allowed_actions: [],
+    allowed_transitions: [],
+    ...extra,
+  }
+}
+const LIST = { items: [item(1, 'Invoice run'), item(2, 'Tax codes')], truncated: false }
+const READER = project({ allowed_actions: ['project.view', 'task.view'] })
+const MOVER = project({ allowed_actions: ['project.view', 'task.view', 'task.update'] })
+const NO_TASKS = project({ allowed_actions: ['project.view'] })
+
+async function mountAt(
+  at: string,
+  projects: Project[] = [MOVER],
+  { lists = [ok(LIST)] as unknown[], tasks = [] as unknown[] } = {},
+) {
+  useCurrentUserStore().me = me()
+  const next = (list: unknown[]) => (list.length > 1 ? list.shift() : list[0])
+  const answers = { project: projects.map((p) => ok(p)), lists: [...lists], tasks: [...tasks] }
+  const get = vi
+    .spyOn(client, 'GET')
+    .mockImplementation(((path: string) =>
+      Promise.resolve(
+        path === '/api/projects/{key}/tasks'
+          ? next(answers.lists)
+          : path === '/api/projects/{key}/tasks/{number}'
+            ? next(answers.tasks)
+            : next(answers.project),
+      )) as never)
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: withTrailRoutes([
+      { path: '/', name: 'my-work', component: Page },
+      { path: '/status', name: 'status', component: Page },
+      {
+        path: '/:orgSlug/projects/:key/tasks/backlog',
+        name: 'project-backlog',
+        component: BacklogView,
+        meta: { settlesItself: true },
+      },
+      { path: '/:orgSlug/projects/:key/trash', name: 'project-trash', component: Page },
+    ]),
+  })
+  installRouteFocus(router)
+  await router.push('/')
+  const wrapper = mount(
+    { template: '<main><RouterView /></main>' },
+    { global: { plugins: [router, PrimeVue] }, attachTo: document.body },
+  )
+  await router.push(at)
+  await flushPromises()
+  return { wrapper, get, router }
+}
+
+type Spy = { mock: { calls: unknown[][] } }
+// The list requests' queries, in order.
+const listQueries = (get: Spy) =>
+  get.mock.calls
+    .filter((call) => call[0] === '/api/projects/{key}/tasks')
+    .map((call) => (call[1] as { params: { query: unknown } }).params.query)
+const ids = () =>
+  [...document.querySelectorAll('tbody tr[data-task-row]')].map(
+    (row) => row.querySelector('a')!.textContent,
+  )
+const moveButton = () =>
+  [...document.querySelectorAll<HTMLButtonElement>('button[aria-haspopup=menu]')].find((b) =>
+    b.textContent!.trim().startsWith('Move'),
+  )
+const live = () => document.querySelector('main > div > p[aria-live=polite]')?.textContent?.trim()
+const BACKLOG = '/acme/projects/ERP/tasks/backlog'
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  stubResizeObserver()
+  stubDialog()
+  stubWidth(false)
+  // jsdom lays nothing out: the backlog's virtual scroller would draw no rows (traps.md).
+  vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(document.body)
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(480)
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(960)
+})
+afterEach(() => {
+  document.body.innerHTML = ''
+  vi.restoreAllMocks()
+})
+
+describe('BacklogView', () => {
+  it("lists the project's open tasks in its order, Done and Cancelled left out (DL-346)", async () => {
+    const { wrapper, get } = await mountAt(BACKLOG)
+
+    expect(wrapper.get('h1').text()).toBe('ERP rollout tasks')
+    expect(document.title).toBe('ERP tasks · Waterline')
+    expect(trail()).toEqual({
+      links: [
+        ['Acme Manufacturing', '/acme/projects'],
+        ['ERP rollout', '/acme/projects/ERP'],
+      ],
+      current: 'Tasks',
+    })
+    expect(listQueries(get)).toEqual([{ status__not: ['done', 'cancelled'] }])
+    expect(ids()).toEqual(['ERP-TA-1', 'ERP-TA-2'])
+    expect(live()).toBe('2 tasks')
+    await expectNoA11yViolations(wrapper)
+  })
+
+  it('has the Backlog view current in the task views', async () => {
+    await mountAt(BACKLOG)
+
+    const views = document.querySelector('nav[aria-label="Task views"]')!
+    const current = views.querySelector('a[aria-current=page]')!
+    expect(current.textContent).toBe('Backlog')
+    expect(current.getAttribute('href')).toBe(BACKLOG)
+  })
+
+  it('has the move menu for those who may update tasks, and not for readers', async () => {
+    await mountAt(BACKLOG, [MOVER])
+    expect(moveButton()).toBeDefined()
+    document.body.innerHTML = ''
+
+    await mountAt(BACKLOG, [READER])
+
+    expect(ids()).toEqual(['ERP-TA-1', 'ERP-TA-2'])
+    expect(moveButton()).toBeUndefined()
+  })
+
+  it("is the 403 page, without asking for the tasks, for someone who can't read them", async () => {
+    const { wrapper, get } = await mountAt(BACKLOG, [NO_TASKS])
+
+    expect(wrapper.get('h1').text()).toBe("You can't open this page")
+    expect(listQueries(get)).toEqual([])
+  })
+
+  it('links Trash in its header, filtered to tasks (DL-350)', async () => {
+    await mountAt(BACKLOG, [READER])
+
+    const trash = [...document.querySelectorAll('a')].find((a) => a.textContent === 'Trash')!
+    expect(trash.getAttribute('href')).toBe('/acme/projects/ERP/trash?type=task')
+  })
+
+  it('links Export CSV to the file of what the list shows (S3-C14)', async () => {
+    await mountAt(`${BACKLOG}?q=ledger&priority=high&sort=priority`)
+
+    const file = [...document.querySelectorAll('a')].find((a) => a.textContent === 'Export CSV')!
+    expect(file.hasAttribute('download')).toBe(true)
+    expect(file.getAttribute('href')).toBe(
+      '/api/projects/ERP/tasks/export.csv?priority=high&status__not=done&status__not=cancelled&q=ledger&sort=priority',
+    )
+  })
+
+  describe('the filter bar (DL-419, DL-425)', () => {
+    it('searches the title', async () => {
+      const { get } = await mountAt(`${BACKLOG}?q=ledger`)
+
+      expect(listQueries(get)).toEqual([{ status__not: ['done', 'cancelled'], q: 'ledger' }])
+      expect(document.querySelector<HTMLInputElement>('input[type=search]')!.value).toBe('ledger')
+    })
+
+    it('Show done and cancelled sends no status, and is checked', async () => {
+      const { get } = await mountAt(`${BACKLOG}?closed=true`)
+
+      expect(listQueries(get)).toEqual([{}])
+      const toggle = [...document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')].find(
+        (box) => box.closest('label')?.textContent?.includes('Show done and cancelled'),
+      )!
+      expect(toggle.checked).toBe(true)
+    })
+
+    it('a Status filter decides the statuses itself, Done included', async () => {
+      const { get } = await mountAt(`${BACKLOG}?status=done`)
+
+      expect(listQueries(get)).toEqual([{ status: ['done'] }])
+    })
+
+    it('keeps "none of" a status beside the left-out ones, without repeating them', async () => {
+      const { get } = await mountAt(`${BACKLOG}?status__not=blocked&status__not=done`)
+
+      expect(listQueries(get)).toEqual([{ status__not: ['blocked', 'done', 'cancelled'] }])
+    })
+
+    it("drops an old link's unknown values, and a type the project doesn't offer", async () => {
+      const { get } = await mountAt(`${BACKLOG}?priority=urgent&type=config&type=bug`, [
+        project({
+          type: 'software',
+          task_types: ['feature', 'bug', 'chore', 'spike'],
+          allowed_actions: ['project.view', 'task.view'],
+        }),
+      ])
+
+      expect(listQueries(get)).toEqual([{ type: ['bug'], status__not: ['done', 'cancelled'] }])
+    })
+
+    it('says when nothing matches, with Clear filters', async () => {
+      await mountAt(`${BACKLOG}?q=nothing`, [MOVER], {
+        lists: [ok({ items: [], truncated: false })],
+      })
+
+      expect(document.querySelector('h3')!.textContent).toBe('No tasks match “nothing”')
+      expect(
+        [...document.querySelectorAll('button')].some((b) => b.textContent === 'Clear filters'),
+      ).toBe(true)
+      expect(live()).toBe('0 tasks')
+    })
+  })
+
+  it('says so when the project has no open tasks, pointing to the toggle', async () => {
+    await mountAt(BACKLOG, [MOVER], { lists: [ok({ items: [], truncated: false })] })
+
+    expect(document.querySelector('h3')!.textContent).toBe('No open tasks')
+    expect(document.body.textContent).toContain(
+      'Done and cancelled tasks are hidden: turn on Show done and cancelled to see them.',
+    )
+  })
+
+  it('notes above the list that it shows only the first 2,000 (DL-159)', async () => {
+    await mountAt(BACKLOG, [MOVER], { lists: [ok({ ...LIST, truncated: true })] })
+
+    expect(document.body.textContent).toContain(
+      'More than 2,000 tasks match. The backlog shows the first 2,000: narrow it with a search or a filter.',
+    )
+  })
+
+  describe('Order (design-doc §6)', () => {
+    it('is Manual at first, sending no sort', async () => {
+      const { get } = await mountAt(BACKLOG)
+
+      expect(document.querySelector<HTMLSelectElement>('#backlog-order')!.value).toBe('')
+      expect(listQueries(get)[0]).not.toHaveProperty('sort')
+    })
+
+    it('a display sort sends it, and turns moving off with a note saying how to move', async () => {
+      const { get } = await mountAt(`${BACKLOG}?sort=-updated_at`)
+
+      expect(listQueries(get)).toEqual([
+        { status__not: ['done', 'cancelled'], sort: '-updated_at' },
+      ])
+      expect(moveButton()).toBeUndefined()
+      expect(document.body.textContent).toContain(
+        'Sorted by Last updated: choose Manual order to move tasks.',
+      )
+    })
+
+    it('choosing one puts it in the URL', async () => {
+      const { router } = await mountAt(BACKLOG)
+
+      const select = document.querySelector<HTMLSelectElement>('#backlog-order')!
+      select.value = 'priority'
+      select.dispatchEvent(new Event('change'))
+      await flushPromises()
+
+      expect(router.currentRoute.value.query.sort).toBe('priority')
+    })
+
+    it("an old link's unknown order is Manual, not sent", async () => {
+      const { get } = await mountAt(`${BACKLOG}?sort=rank;drop`)
+
+      expect(listQueries(get)[0]).not.toHaveProperty('sort')
+      expect(moveButton()).toBeDefined()
+    })
+  })
+
+  it('shows an error with Try again when the list fails to load, and loads it again', async () => {
+    const { get } = await mountAt(BACKLOG, [MOVER], {
+      lists: [failed(500, { code: 'x', message: '', details: {} }), ok(LIST)],
+    })
+    expect(ids()).toEqual([])
+
+    ;[...document.querySelectorAll('button')]
+      .find((b) => b.textContent!.trim() === 'Try again')!
+      .click()
+    await flushPromises()
+
+    expect(listQueries(get)).toHaveLength(2)
+    expect(ids()).toEqual(['ERP-TA-1', 'ERP-TA-2'])
+  })
+
+  it('reloads the list when a move finds it out of date (TD-85)', async () => {
+    const { get } = await mountAt(BACKLOG)
+    vi.spyOn(client, 'POST').mockResolvedValue(
+      failed(404, { code: 'not_found', message: '', details: {} }),
+    )
+    ;(document.querySelector('tbody tr[data-task-row]') as HTMLElement).click()
+    await flushPromises()
+    moveButton()!.click()
+    await flushPromises()
+    ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
+      .find((li) => li.textContent!.trim() === 'Move down')!
+      .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
+      .click()
+    await flushPromises()
+
+    expect(listQueries(get)).toHaveLength(2)
+  })
+
+  it('names a filter-only miss "these filters"', async () => {
+    await mountAt(`${BACKLOG}?priority=low`, [MOVER], {
+      lists: [ok({ items: [], truncated: false })],
+    })
+
+    expect(document.querySelector('h3')!.textContent).toBe('No tasks match these filters')
+  })
+
+  it('is the not-found page when the list answers 404 (UI-FBK-14)', async () => {
+    const { wrapper } = await mountAt(BACKLOG, [MOVER], {
+      lists: [failed(404, { code: 'not_found', message: '', details: {} })],
+    })
+
+    expect(wrapper.get('h1').text()).toBe('Page not found')
+  })
+
+  it("reloads what the user may do after a refused move's 403, and Move goes (TD-85)", async () => {
+    const { get } = await mountAt(BACKLOG, [MOVER, READER])
+    vi.spyOn(client, 'POST').mockResolvedValue(
+      failed(403, { code: 'forbidden', message: '', details: {} }),
+    )
+    ;(document.querySelector('tbody tr[data-task-row]') as HTMLElement).click()
+    await flushPromises()
+    moveButton()!.click()
+    await flushPromises()
+    ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
+      .find((li) => li.textContent!.trim() === 'Move down')!
+      .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
+      .click()
+    await flushPromises()
+
+    expect(get.mock.calls.filter((call) => call[0] === '/api/projects/{key}')).toHaveLength(2)
+    expect(moveButton()).toBeUndefined()
+    expect(document.body.textContent).toContain("You don't have permission to move this task.")
+  })
+
+  describe('the side panel (UI-SHL-11, DL-425)', () => {
+    it('opens a task read-only, named by its title, its ID and status above, no full page', async () => {
+      const { wrapper } = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], {
+        tasks: [
+          ok(
+            read(2, 'Tax codes', {
+              type: 'bug',
+              status: 'in_review',
+              priority: 'high',
+              severity: 's2',
+              assignee_name: 'Ana Ruiz',
+              assignee_is_active: false,
+              description_md: '# Rates\n\nThe **VAT** codes.',
+            }),
+          ),
+        ],
+      })
+
+      const dialog = document.querySelector('dialog[open]')!
+      expect(dialog.querySelector('h2')!.textContent!.trim()).toBe('Tax codes')
+      expect(dialog.textContent).toContain('ERP-TA-2')
+      expect(dialog.textContent).toContain('Status: In review')
+      const facts = [...dialog.querySelectorAll('dl > div')].map((d) =>
+        [...d.children].map((c) => c.textContent!.replace(/\s+/g, ' ').trim()),
+      )
+      // A bug is a Defect on an ERP project (design-doc §1.1).
+      expect(facts).toEqual([
+        ['Type', 'Defect'],
+        ['Priority', 'High'],
+        ['Severity', 'S2'],
+        // The badge, as anywhere outside a people list (UI-FBK-6).
+        ['Assignee', 'Ana Ruiz Deactivated'],
+        ['Reviewer', 'None'],
+      ])
+      expect(dialog.querySelector('h3')!.textContent).toBe('Rates')
+      expect(dialog.querySelector('a[aria-label="Open full page"]')).toBeNull()
+      expect(dialog.querySelector('button[aria-label="Copy link"]')).not.toBeNull()
+      await expectNoA11yViolations(wrapper)
+    })
+
+    it("marks the open task's row", async () => {
+      await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], { tasks: [ok(read(2, 'Tax codes'))] })
+
+      const link = [...document.querySelectorAll('tbody a')].find(
+        (a) => a.textContent === 'ERP-TA-2',
+      )!
+      expect(link.getAttribute('aria-current')).toBe('true')
+    })
+
+    it('an ID opens it, keeping the filters in the URL', async () => {
+      const { router } = await mountAt(`${BACKLOG}?q=tax`, [MOVER], {
+        tasks: [ok(read(2, 'Tax codes'))],
+      })
+
+      // As a real click does, the link takes focus first: it's where Close returns.
+      const link = [...document.querySelectorAll<HTMLAnchorElement>('tbody a')].find(
+        (a) => a.textContent === 'ERP-TA-2',
+      )!
+      link.focus()
+      link.click()
+      await flushPromises()
+
+      expect(router.currentRoute.value.query).toEqual({ q: 'tax', open: 'TA-2' })
+      const title = document.querySelector('dialog[open] h2')!
+      expect(title.textContent!.trim()).toBe('Tax codes')
+      expect(document.activeElement).toBe(title)
+
+      // Close: focus back on the ID that opened it.
+      document.querySelector<HTMLButtonElement>('dialog[open] button[aria-label="Close"]')!.click()
+      await flushPromises()
+      expect(document.activeElement).toBe(link)
+    })
+
+    it('Close takes it away, keeping the filters', async () => {
+      const { router } = await mountAt(`${BACKLOG}?q=tax&open=TA-2`, [MOVER], {
+        tasks: [ok(read(2, 'Tax codes'))],
+      })
+
+      document.querySelector<HTMLButtonElement>('dialog[open] button[aria-label="Close"]')!.click()
+      await flushPromises()
+
+      expect(router.currentRoute.value.query).toEqual({ q: 'tax' })
+    })
+
+    it("says so when the task isn't there, and reloads the list", async () => {
+      const { get } = await mountAt(`${BACKLOG}?open=TA-9`, [MOVER], {
+        tasks: [failed(404, { code: 'not_found', message: '', details: {} })],
+      })
+
+      expect(document.querySelector('dialog[open]')!.textContent).toContain(
+        "This task isn't there any more",
+      )
+      expect(listQueries(get)).toHaveLength(2)
+    })
+
+    it("a Try again that loads it sends focus to the panel's title (UI-FBK-15)", async () => {
+      await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], {
+        tasks: [failed(500, { code: 'x', message: '', details: {} }), ok(read(2, 'Tax codes'))],
+      })
+      const dialog = document.querySelector('dialog[open]')!
+
+      ;[...dialog.querySelectorAll('button')]
+        .find((b) => b.textContent!.trim() === 'Try again')!
+        .click()
+      await flushPromises()
+
+      expect(dialog.querySelector('dl')).not.toBeNull()
+      expect(document.activeElement).toBe(dialog.querySelector('h2'))
+    })
+
+    it('says "No description." for a task without one', async () => {
+      await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], { tasks: [ok(read(2, 'Tax codes'))] })
+
+      expect(document.querySelector('dialog[open]')!.textContent).toContain('No description.')
+    })
+  })
+})

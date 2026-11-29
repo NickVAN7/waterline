@@ -86,6 +86,8 @@ TASKS = ListSpec(
         "updated_at": Task.updated_at,  # pyright: ignore[reportArgumentType]
     },
     default_sort=("rank",),
+    # The backlog's search (DL-425).
+    search=(Task.title,),  # pyright: ignore[reportArgumentType]
     filters=(
         Filter("status", Task.status, FilterType.ENUM, enum=TaskStatus),
         Filter("type", Task.type, FilterType.ENUM, enum=TaskType),

@@ -1,7 +1,7 @@
 ---
 title: Approvals
 group: Using Waterline
-order: 4
+order: 5
 description: Ask for a requirement's sign-off, and approve or reject one you've been asked to review.
 ---
 

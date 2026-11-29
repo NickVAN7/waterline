@@ -502,7 +502,7 @@ const headerPt = { headerCell: { scope: 'col' } }
               :data-requirement-row="node.key"
               :aria-current="node.data.number === openNumber ? 'true' : undefined"
               :tabindex="focusedKey === node.key ? undefined : -1"
-              class="font-mono whitespace-nowrap"
+              class="inline-flex min-h-(--target-min) items-center font-mono whitespace-nowrap"
               >{{ displayId(node.data) }}</RouterLink
             >
             <span

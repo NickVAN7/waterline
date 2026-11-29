@@ -72,7 +72,7 @@ describe('DocsArticleView', () => {
     expect(order.slice(1)).toEqual([
       'Using Waterline',
       'Trash',
-      'Delete a requirement, and bring a deleted one back.',
+      'Delete a requirement, and bring a deleted requirement or task back.',
     ])
     expect(wrapper.findAll('h1').map((h) => h.text())).toEqual(['Trash'])
     expect(document.title).toBe('Trash · Waterline')
@@ -84,6 +84,7 @@ describe('DocsArticleView', () => {
     expect(wrapper.findAll('article h2').map((h) => h.attributes('id'))).toEqual([
       'delete-a-requirement',
       'restore-a-requirement',
+      'restore-a-task',
     ])
     expect(wrapper.get('.callout strong').text()).toBe('Note')
     expect(wrapper.find('article table').exists()).toBe(true)
@@ -133,6 +134,7 @@ describe('DocsArticleView', () => {
     expect(nav.findAll('a').map((a) => [a.text(), a.attributes('href')])).toEqual([
       ['Delete a requirement', '/docs/trash#delete-a-requirement'],
       ['Restore a requirement', '/docs/trash#restore-a-requirement'],
+      ['Restore a task', '/docs/trash#restore-a-task'],
     ])
   })
 

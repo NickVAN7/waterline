@@ -11,9 +11,12 @@
 // restore reloads the list, what the user may do with it (UI-FRM-7); a failed one leaves focus on
 // its Restore while that's still there, and the alert's dismiss goes back to it (UI-FBK-13). Loading, the not-found page, and the redirect are `useProjectPage`'s.
 // Reached from each list page's Trash link, filtered to that page's type (`?type=requirement`),
-// the filter removable; the breadcrumb leads back to the list (DL-350).
+// the filter removable; the breadcrumb leads back to that list, the requirements' unless it's
+// filtered to tasks (DL-350). Each row is its type's: its ID (`RQ`, `TA`), its Restore and the
+// action that offers it, and the success's link (a task's opens in the backlog's panel until it
+// has a page, DL-425; TD-133).
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { type RouteLocationRaw, useRouter } from 'vue-router'
 
 import { api, ApiError, client } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -42,7 +45,7 @@ import { useProjectPage } from './useProjectPage'
 
 type Item = components['schemas']['TrashItem']
 
-const WHO_TO_ASK = "Ask one of the project's admins if you need its requirements."
+const WHO_TO_ASK = "Ask one of the project's admins if you need its requirements and tasks."
 
 const { key, project, notFound, retry, reload, whoToAsk } = useProjectPage('project-trash')
 const loaded = computed(() => project.data.value)
@@ -90,10 +93,23 @@ watch([allowed, list.params], () => allowed.value && void page.run(), { immediat
 list.returnWhenEmpty(page.data)
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-const idOf = (row: Item) => `${loaded.value!.key}-RQ-${row.number}`
+// Each type's ID prefix, restore action, and where its restored item opens (DL-290).
+const KIND = {
+  requirement: { prefix: 'RQ', restore: 'requirement.restore' },
+  task: { prefix: 'TA', restore: 'task.restore' },
+} as const
+const idOf = (row: Item) => `${loaded.value!.key}-${KIND[row.type].prefix}-${row.number}`
+const openRestored = (item: { type: TrashType; number: number }): RouteLocationRaw =>
+  item.type === 'task'
+    ? {
+        name: 'project-backlog',
+        params: { key: loaded.value!.key },
+        query: { open: `TA-${item.number}` },
+      }
+    : { name: 'project-requirement', params: { key: loaded.value!.key, number: item.number } }
 
 // The restored item, linked from the success (DL-290).
-const restored = ref<{ id: string; number: number } | null>(null)
+const restored = ref<{ id: string; type: TrashType; number: number } | null>(null)
 const done = ref('')
 const {
   message: failure,
@@ -123,12 +139,11 @@ async function restore(row: Item, index: number) {
   done.value = ''
   restored.value = null
   try {
-    await api(
-      client.POST('/api/projects/{key}/requirements/{number}/restore', {
-        params: { path: { key: loaded.value!.key, number: row.number } },
-      }),
-    )
-    restored.value = { id, number: row.number }
+    const params = { path: { key: loaded.value!.key, number: row.number } }
+    if (row.type === 'task')
+      await api(client.POST('/api/projects/{key}/tasks/{number}/restore', { params }))
+    else await api(client.POST('/api/projects/{key}/requirements/{number}/restore', { params }))
+    restored.value = { id, type: row.type, number: row.number }
     say(`Restored ${id}.`)
     await page.run()
     await nextTick()
@@ -193,10 +208,12 @@ const announcement = computed(() => {
         :project="loaded"
         page="trash"
         :trail="[
-          {
-            label: 'Requirements',
-            to: { name: 'project-requirements', params: { key: loaded.key } },
-          },
+          type === 'task'
+            ? { label: 'Tasks', to: { name: 'project-backlog', params: { key: loaded.key } } }
+            : {
+                label: 'Requirements',
+                to: { name: 'project-requirements', params: { key: loaded.key } },
+              },
           { label: 'Trash' },
         ]"
       />
@@ -211,13 +228,7 @@ const announcement = computed(() => {
         />
       </div>
       <SuccessStatus :message="done">
-        <RouterLink
-          v-if="restored"
-          :to="{
-            name: 'project-requirement',
-            params: { key: loaded.key, number: restored.number },
-          }"
-          class="ml-1 underline"
+        <RouterLink v-if="restored" :to="openRestored(restored)" class="ml-1 underline"
           >Open {{ restored.id }}</RouterLink
         >
       </SuccessStatus>
@@ -260,7 +271,7 @@ const announcement = computed(() => {
           heading="The trash is empty"
           :level="3"
         >
-          Requirements deleted from this project show here, until they're restored.
+          Requirements and tasks deleted from this project show here, until they're restored.
         </EmptyState>
         <template v-else>
           <div
@@ -307,7 +318,7 @@ const announcement = computed(() => {
                   <td class="p-2">{{ dateFormat.format(new Date(row.deleted_at)) }}</td>
                   <td class="p-2 text-right">
                     <Button
-                      v-if="allows(row, 'requirement.restore')"
+                      v-if="allows(row, KIND[row.type].restore)"
                       :data-restore="row.id"
                       variant="secondary"
                       :pending="restoring === row.id"

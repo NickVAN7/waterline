@@ -73,6 +73,7 @@ async function mountAt(projects: Project[], trashes: unknown[], at = '/acme/proj
         name: 'project-requirements',
         component: Page,
       },
+      { path: '/:orgSlug/projects/:key/tasks/backlog', name: 'project-backlog', component: Page },
     ]),
   })
   installRouteFocus(router)
@@ -286,6 +287,61 @@ describe('TrashView', () => {
     await flushPromises()
 
     expect(rows()).toHaveLength(1)
+  })
+
+  describe('a task row (TD-133)', () => {
+    const task = (number: number, title: string, extra: Partial<Item> = {}) =>
+      row(number, title, { type: 'task', allowed_actions: ['task.restore'], ...extra })
+
+    it("shows each row by its type's ID, and Restore by its type's action", async () => {
+      await mountAt(
+        [READER],
+        [
+          page([
+            task(4, 'Tax codes'),
+            row(3, 'Refunds'),
+            // Restorable as a requirement would be, but it's a task: no Restore.
+            task(5, 'Bank feed', { allowed_actions: ['requirement.restore'] }),
+          ]),
+        ],
+      )
+
+      expect(rows().map((r) => r.split(' ')[0])).toEqual(['ERP-TA-4', 'ERP-RQ-3', 'ERP-TA-5'])
+      expect(restoreButton('ERP-TA-4')).toBeDefined()
+      expect(restoreButton('ERP-RQ-3')).toBeDefined()
+      expect(restoreButton('ERP-TA-5')).toBeUndefined()
+    })
+
+    it("restores through the task's endpoint, and links the task in the backlog's panel", async () => {
+      const post = vi.spyOn(client, 'POST').mockResolvedValue(ok({}))
+      const { wrapper } = await mountAt([READER], [page([task(4, 'Tax codes')]), page([])])
+
+      restoreButton('ERP-TA-4')!.click()
+      await flushPromises()
+
+      expect(post).toHaveBeenCalledWith('/api/projects/{key}/tasks/{number}/restore', {
+        params: { path: { key: 'ERP', number: 4 } },
+      })
+      await vi.waitFor(() => expect(wrapper.text()).toContain('Restored ERP-TA-4.'))
+      const link = [...document.querySelectorAll('main a')].find(
+        (a) => a.textContent === 'Open ERP-TA-4',
+      )!
+      expect(link.getAttribute('href')).toBe('/acme/projects/ERP/tasks/backlog?open=TA-4')
+    })
+
+    it('leads back to Tasks when filtered to tasks (DL-350)', async () => {
+      await mountAt([READER], [page([])], '/acme/projects/ERP/trash?type=task')
+
+      expect(trail()!.links.at(-1)).toEqual(['Tasks', '/acme/projects/ERP/tasks/backlog'])
+    })
+
+    it('says both types come here when it is empty', async () => {
+      await mountAt([READER], [page([])])
+
+      expect(document.body.textContent).toContain(
+        "Requirements and tasks deleted from this project show here, until they're restored.",
+      )
+    })
   })
 
   describe('restoring (DL-290)', () => {

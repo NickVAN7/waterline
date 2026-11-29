@@ -7,6 +7,7 @@ type ProjectType = components['schemas']['ProjectType']
 type Priority = components['schemas']['Priority']
 type Severity = components['schemas']['Severity']
 type TaskStatus = components['schemas']['TaskStatus']
+type TaskType = components['schemas']['TaskType']
 type RequirementStatus = components['schemas']['RequirementStatus']
 type RestrictionLevel = components['schemas']['RestrictionLevel']
 type RestrictionCategory = components['schemas']['RestrictionCategory']
@@ -40,6 +41,23 @@ export const PRIORITY: Record<Priority, string> = {
   high: 'High',
   medium: 'Medium',
   low: 'Low',
+}
+
+/** Task types (design-doc §6, DL-352). */
+export const TASK_TYPE: Record<TaskType, string> = {
+  feature: 'Feature',
+  bug: 'Bug',
+  chore: 'Chore',
+  spike: 'Spike',
+  config: 'Configuration',
+  data: 'Data',
+  training: 'Training',
+}
+
+/** A task type's label in a project of this type: a bug is a Defect on an ERP project (design-doc
+ * §1.1). */
+export function taskTypeLabel(type: TaskType, projectType: ProjectType): string {
+  return type === 'bug' && projectType === 'erp' ? 'Defect' : TASK_TYPE[type]
 }
 
 /** Task statuses (design-doc §7) as badges, never color alone (UI-FBK-5; the owner's tones, S3-C18). */

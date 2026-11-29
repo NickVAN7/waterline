@@ -906,7 +906,8 @@ frontend/src/
                      settings, access review, the account-action dialogs), workspace/ (staff,
                      orgs, users, settings), org/ (overview, members, settings), roster/ (what staff and
                      org and project members share: `RosterPage`, the list with its row menus, and the add
-                     person, change role, and remove dialogs); plus status/ and errors/ (404,
+                     person, change role, and remove dialogs), task/ (the backlog page and its
+                     read-only task panel, DL-425); plus status/ and errors/ (404,
                      403, no access)
   test/              helpers for the specs: a11y.ts, api.ts (typed responses), projects.ts,
                      overlay.ts (`stubResizeObserver`, `stubDialog`, `stubWidth`), router.ts,

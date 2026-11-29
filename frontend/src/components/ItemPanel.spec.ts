@@ -11,7 +11,11 @@ import ItemPanel from './ItemPanel.vue'
 const FULL_PAGE = { name: 'project-requirement', params: { key: 'ERP', number: 7 } }
 const STORED = 'waterline.itemPanelWidth'
 
-async function mountPanel({ wide = false, extra = '' } = {}) {
+async function mountPanel({
+  wide = false,
+  extra = '',
+  fullPage = FULL_PAGE as typeof FULL_PAGE | null,
+} = {}) {
   const width = stubWidth(wide)
   const router = await testRouter('/acme/projects/ERP/requirements?open=RQ-7')
   // The ID that opens it, as the tree's link does.
@@ -24,7 +28,7 @@ async function mountPanel({ wide = false, extra = '' } = {}) {
     props: {
       title: 'Refunds',
       label: 'Requirement ERP-RQ-7',
-      fullPage: FULL_PAGE,
+      ...(fullPage ? { fullPage } : {}),
       fallbackFocus: vi.fn(),
     },
     slots: {
@@ -551,5 +555,39 @@ describe("ItemPanel's Copy link", () => {
     await vi.advanceTimersByTimeAsync(ANNOUNCE_DELAY_MS)
 
     expect(said()).toBe("Couldn't copy the link. Open the full page and copy its address.")
+  })
+
+  it("copies the page's own address for an item with no page yet (a task, DL-425)", async () => {
+    vi.useFakeTimers()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    await mountPanel({ fullPage: null })
+
+    button('Copy link').click()
+    await vi.advanceTimersByTimeAsync(ANNOUNCE_DELAY_MS)
+
+    expect(writeText).toHaveBeenCalledWith(window.location.href)
+    expect(said()).toBe('Link copied.')
+  })
+})
+
+describe('ItemPanel for an item with no page yet (DL-425)', () => {
+  it('has no Open full page, only Copy link and Close', async () => {
+    await mountPanel({ fullPage: null })
+
+    expect(document.querySelector('[aria-label="Open full page"]')).toBeNull()
+    expect(button('Copy link')).not.toBeNull()
+    expect(button('Close')).not.toBeNull()
+  })
+
+  it("says to copy the page's address when the clipboard is blocked", async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockRejectedValue(new Error()) } })
+    await mountPanel({ fullPage: null })
+
+    button('Copy link').click()
+    await vi.advanceTimersByTimeAsync(ANNOUNCE_DELAY_MS)
+
+    expect(said()).toBe("Couldn't copy the link. Copy the page's address instead.")
   })
 })

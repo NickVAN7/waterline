@@ -3,6 +3,7 @@ import PrimeVue from 'primevue/config'
 import DataTable from 'primevue/datatable'
 import VirtualScroller from 'primevue/virtualscroller'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Router } from 'vue-router'
 
 import { client } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -11,6 +12,7 @@ import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, ok } from '@/test/api'
 import { stubDialog, stubResizeObserver } from '@/test/overlay'
+import { testRouter } from '@/test/router'
 
 import TaskBacklog from './TaskBacklog.vue'
 
@@ -48,10 +50,11 @@ const error = (status: number) => failed(status, { code: 'x', message: '', detai
 const STALE = "This task's place had changed, so the backlog has been reloaded."
 
 let wrapper: VueWrapper
-function mountBacklog(tasks = TASKS, movable = true) {
+let router: Router
+function mountBacklog(tasks = TASKS, movable = true, openNumber: number | null = null) {
   wrapper = mount(TaskBacklog, {
-    props: { projectKey: 'PMT', tasks, movable },
-    global: { plugins: [PrimeVue], stubs: { transition: false } },
+    props: { projectKey: 'PMT', tasks, movable, openNumber },
+    global: { plugins: [PrimeVue, router], stubs: { transition: false } },
     attachTo: document.body,
   })
   return wrapper
@@ -103,7 +106,8 @@ async function dismissAlert() {
   await flushPromises()
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  router = await testRouter('/acme/projects/PMT/tasks/backlog?q=tax')
   stubResizeObserver()
   stubDialog()
   // jsdom lays nothing out: the virtual scroller, finding itself hidden (no `offsetParent`) and
@@ -121,7 +125,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 describe('TaskBacklog', () => {
-  it('lists the tasks in the order given, with ID, title, status, priority, and assignee', async () => {
+  it('lists the tasks in the order given, with ID, status, title, priority, and assignee', async () => {
     mountBacklog([
       task(4, 'Invoice run', {
         status: 'blocked',
@@ -135,8 +139,8 @@ describe('TaskBacklog', () => {
     expect(
       rows().map((r) => [...r.querySelectorAll('td')].slice(1).map((c) => c.textContent!.trim())),
     ).toEqual([
-      ['PMT-TA-4', 'Invoice run', 'Blocked', 'Critical', 'Ana Ruiz'],
-      ['PMT-TA-2', 'Tax codes', 'To do', 'Low', 'Unassigned'],
+      ['PMT-TA-4', 'Blocked', 'Invoice run', 'Critical', 'Ana Ruiz'],
+      ['PMT-TA-2', 'To do', 'Tax codes', 'Low', 'Unassigned'],
     ])
   })
 
@@ -173,20 +177,41 @@ describe('TaskBacklog', () => {
 
     expect([...document.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual([
       'ID',
-      'Title',
       'Status',
+      'Title',
       'Priority',
       'Assignee',
     ])
     expect(menuButton()).toBeNull()
   })
 
+  it("links each ID to the task in the side panel, keeping the list's query (UI-SHL-11)", async () => {
+    mountBacklog()
+    await flushPromises()
+
+    expect(row('PMT-TA-2').querySelector('a')!.getAttribute('href')).toBe(
+      '/acme/projects/PMT/tasks/backlog?q=tax&open=TA-2',
+    )
+  })
+
+  it('marks the open task\'s row: its ID current, "Open" by it, its title bold (DL-324)', async () => {
+    mountBacklog(TASKS, true, 2)
+    await flushPromises()
+
+    const link = row('PMT-TA-2').querySelector('a')!
+    expect(link.getAttribute('aria-current')).toBe('true')
+    expect(link.parentElement!.textContent).toContain('Open')
+    expect(row('PMT-TA-2').querySelector('.font-semibold')!.textContent).toBe('Tax codes')
+    expect(row('PMT-TA-1').querySelector('a')!.getAttribute('aria-current')).toBeNull()
+  })
+
   describe('one Tab stop in the rows (DL-372)', () => {
-    it('is the first row at first', async () => {
+    it('is the first row at first, its ID link the only one after it (DL-266)', async () => {
       mountBacklog()
       await flushPromises()
 
       expect(tabStops()).toEqual(['PMT-TA-1'])
+      expect(rows().map((r) => r.querySelector('a')!.tabIndex)).toEqual([0, -1, -1])
     })
 
     it('follows focus to the row focused', async () => {

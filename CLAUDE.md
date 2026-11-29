@@ -7,7 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S3-C19 (Backlog widget) done; next: S3-C20 (Backlog page), after the owner's approval.
+S3-C20 (Backlog page) done; next: S3-C20a (Backlog filters: people and references), after the owner's approval.
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)

@@ -1,7 +1,7 @@
 ---
 title: Members and roles
 group: Using Waterline
-order: 5
+order: 6
 description: Who's on a project, what each role can do, and how to add people.
 ---
 

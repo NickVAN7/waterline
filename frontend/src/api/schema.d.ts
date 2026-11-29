@@ -10192,6 +10192,7 @@ export interface operations {
             query?: {
                 /** @description Comma-separated, `-` for descending: due_date, number, priority, rank, updated_at. Default: rank */
                 sort?: string | null;
+                q?: string | null;
                 status?: components["schemas"]["TaskStatus"][] | null;
                 status__not?: components["schemas"]["TaskStatus"][] | null;
                 status__is_null?: boolean | null;
@@ -10339,6 +10340,7 @@ export interface operations {
             query?: {
                 /** @description Comma-separated, `-` for descending: due_date, number, priority, rank, updated_at. Default: rank */
                 sort?: string | null;
+                q?: string | null;
                 status?: components["schemas"]["TaskStatus"][] | null;
                 status__not?: components["schemas"]["TaskStatus"][] | null;
                 status__is_null?: boolean | null;

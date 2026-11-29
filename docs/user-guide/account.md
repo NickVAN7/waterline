@@ -1,7 +1,7 @@
 ---
 title: Your account
 group: Using Waterline
-order: 7
+order: 8
 description: Your profile, appearance, password, and the browsers you're signed in on.
 ---
 

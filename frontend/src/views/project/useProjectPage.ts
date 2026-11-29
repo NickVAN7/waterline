@@ -21,6 +21,7 @@ export function useProjectPage(
     | 'project-requirements'
     | 'project-requirement'
     | 'project-requirement-new'
+    | 'project-backlog'
     | 'project-members'
     | 'project-trash'
     | 'project-access'

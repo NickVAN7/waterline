@@ -9796,6 +9796,24 @@
             "description": "Comma-separated, `-` for descending: due_date, number, priority, rank, updated_at. Default: rank"
           },
           {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
             "name": "status",
             "in": "query",
             "required": false,
@@ -10375,6 +10393,24 @@
               "title": "Sort"
             },
             "description": "Comma-separated, `-` for descending: due_date, number, priority, rank, updated_at. Default: rank"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
           },
           {
             "name": "status",

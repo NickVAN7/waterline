@@ -62,7 +62,9 @@ describe('DocsLandingView', () => {
       'Reference',
     ])
     const trash = groups[1]!.get('a[href="/docs/trash"]')
-    expect(trash.text()).toBe('TrashDelete a requirement, and bring a deleted one back.')
+    expect(trash.text()).toBe(
+      'TrashDelete a requirement, and bring a deleted requirement or task back.',
+    )
   })
 
   it('says who Administration is for, and shows it to everyone (DL-337)', async () => {

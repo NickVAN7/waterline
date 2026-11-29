@@ -1,8 +1,8 @@
 ---
 title: Trash
 group: Using Waterline
-order: 6
-description: Delete a requirement, and bring a deleted one back.
+order: 7
+description: Delete a requirement, and bring a deleted requirement or task back.
 ---
 
 Deleting a requirement moves it to its project's Trash, where it can be restored. Nothing is
@@ -30,3 +30,8 @@ requirements; **Type** above the list filters by type. Find the requirement and 
 > [!NOTE]
 > Restoring a requirement doesn't bring back an approval request that was cancelled when it was
 > deleted. Request approval again if you need one.
+
+## Restore a task
+
+On the project's **Tasks** page, select **Trash** at the top: it lists deleted tasks. Find the
+task and select **Restore**.

@@ -20,13 +20,20 @@ import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 
 import Alert from './Alert.vue'
 import Badge from './Badge.vue'
+import Icon from './Icon.vue'
 import MovePickerDialog from './MovePickerDialog.vue'
 import MoveToMenu, { type MoveAction } from './MoveToMenu.vue'
 
 type TaskItem = components['schemas']['TaskItem']
 type Placement = components['schemas']['TaskMove']
 
-const props = defineProps<{ projectKey: string; tasks: TaskItem[]; movable: boolean }>()
+// `openNumber`: the task open in the side panel, whose row is marked, as the tree's (DL-324).
+const props = defineProps<{
+  projectKey: string
+  tasks: TaskItem[]
+  movable: boolean
+  openNumber?: number | null
+}>()
 const emit = defineEmits<{ stale: []; refused: [] }>()
 
 const NAME = 'Backlog'
@@ -269,7 +276,11 @@ const pt = {
       'data-task-row': task?.id,
       'aria-rowindex': context.index + 2,
       tabindex: task?.id === tabStop.value ? 0 : -1,
-      class: ['h-12', ...(context.selected ? ['*:first:border-l-3', '*:first:border-accent'] : [])],
+      class: [
+        'h-12',
+        ...(context.selected ? ['*:first:border-l-3', '*:first:border-accent'] : []),
+        ...(task && task.number === props.openNumber ? ['bg-selected'] : []),
+      ],
     }
   },
 }
@@ -340,17 +351,42 @@ const cellPt = { bodyCell: { class: 'whitespace-nowrap' } }
         <template #header><span class="sr-only">Reorder</span></template>
       </Column>
       <Column header="ID" :pt="{ ...headerPt, ...cellPt }">
-        <template #body="{ data }"
-          ><span class="font-mono">{{ displayId(data) }}</span></template
-        >
+        <!-- The ID opens the task in the page's side panel (`?open=TA-7`, UI-SHL-11); a click
+             elsewhere on the row selects it, and only the Tab stop's link is in the Tab order
+             after it (DL-264, DL-266), as the tree's. -->
+        <template #body="{ data }">
+          <span class="inline-flex items-center gap-2">
+            <RouterLink
+              :to="{ query: { ...$route.query, open: `TA-${data.number}` } }"
+              :aria-current="data.number === openNumber ? 'true' : undefined"
+              :tabindex="data.id === tabStop ? undefined : -1"
+              class="inline-flex min-h-(--target-min) items-center font-mono"
+              >{{ displayId(data) }}</RouterLink
+            >
+            <span
+              v-if="data.number === openNumber"
+              class="inline-flex items-center gap-1 text-sm text-text-muted"
+              ><Icon name="panel" />Open</span
+            >
+          </span>
+        </template>
       </Column>
-      <Column field="title" header="Title" :pt="{ ...headerPt, ...cellPt }" />
+      <!-- Status by the ID: with the side panel open the columns after Title scroll out of view
+           (S3-C20's critique). -->
       <Column header="Status" :pt="{ ...headerPt, ...cellPt }">
         <template #body="{ data }">
           <Badge :tone="statusOf(data).tone" :icon="statusOf(data).icon">{{
             statusOf(data).label
           }}</Badge>
         </template>
+      </Column>
+      <!-- The open task's title bold, as the tree's (DL-324): not the tint alone. -->
+      <Column header="Title" :pt="{ ...headerPt, ...cellPt }">
+        <template #body="{ data }"
+          ><span :class="{ 'font-semibold': data.number === openNumber }">{{
+            data.title
+          }}</span></template
+        >
       </Column>
       <Column header="Priority" :pt="{ ...headerPt, ...cellPt }">
         <template #body="{ data }">

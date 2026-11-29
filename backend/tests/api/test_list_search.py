@@ -1,6 +1,6 @@
 """`?q=` on the lists the pickers load (build plan, S3-C13; TD-41, TD-38): an org's members, the
 workspace's staff and users, and a project's members (S3-C16, DL-419) by name, email, or username;
-an org's projects by name or key."""
+an org's projects by name or key; a project's tasks, and their export, by title (DL-425)."""
 
 import pytest
 from httpx import AsyncClient
@@ -8,6 +8,7 @@ from httpx import AsyncClient
 from app.enums import OrgRole, ProjectRole, WorkspaceRole
 from tests.factories.org import MembershipFactory
 from tests.factories.project import ProjectFactory, ProjectMembershipFactory
+from tests.factories.task import TaskFactory
 from tests.factories.user import UserFactory
 from tests.factories.workspace import WorkspaceMembershipFactory
 from tests.support.authz import Tenancy, persona_user, sign_in_as, tenancy
@@ -75,3 +76,31 @@ async def test_an_orgs_projects_search_name_and_key(
 
     assert response.status_code == 200, response.text
     assert [p["name"] for p in response.json()["items"]] == found
+
+
+@pytest.mark.parametrize(("q", "found"), [("LEDGER", ["Ledger import"]), ("run", ["Invoice run"])])
+async def test_a_projects_tasks_search_the_title(
+    client: AsyncClient, t: Tenancy, q: str, found: list[str]
+) -> None:
+    """DL-425: the backlog's search. Bug: the task list ignores `?q=` (a 422 before S3-C20), or
+    matches case-sensitively."""
+    await TaskFactory.create_async(project=t.project, number=1, rank="a1", title="Invoice run")
+    await TaskFactory.create_async(project=t.project, number=2, rank="a2", title="Ledger import")
+
+    response = await client.get("/api/projects/PMT/tasks", params={"q": q})
+
+    assert response.status_code == 200, response.text
+    assert [row["title"] for row in response.json()["items"]] == found
+
+
+async def test_the_task_export_searches_as_its_list_does(client: AsyncClient, t: Tenancy) -> None:
+    """DL-425: the export holds what the searched list shows. Bug: the export ignoring `?q=`."""
+    await TaskFactory.create_async(project=t.project, number=1, rank="a1", title="Invoice run")
+    await TaskFactory.create_async(project=t.project, number=2, rank="a2", title="Ledger import")
+
+    response = await client.get(
+        "/api/projects/PMT/tasks/export.csv", params={"q": "ledger", "columns": "title"}
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.text.removeprefix("\ufeff").splitlines() == ["Title", "Ledger import"]

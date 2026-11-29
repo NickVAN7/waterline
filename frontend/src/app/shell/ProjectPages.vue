@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The selected project's pages in the sidebar (UI-SHL-6), in the inventory's order: Home, then
-// Requirements for those who may read its content (`requirement.view`; an export-controlled
-// project's inherited admins may not, design-doc §3.1), then Members (`project.view`: anyone who
+// Requirements and Tasks for those who may read its content (`requirement.view`, `task.view`; an
+// export-controlled project's inherited admins may not, design-doc §3.1), then Members (`project.view`: anyone who
 // sees the project reads its members), then Settings for those it offers anything
 // (`hasSettings`) (DL-202). Trash isn't here: each list page links it (DL-350). A module's link
 // arrives with its slice: no module can be enabled before it ships (DL-136).
@@ -24,6 +24,13 @@ defineProps<{ project: Project; orgSlug: string | undefined }>()
       :to="{ name: 'project-requirements', params: { orgSlug, key: project.key } }"
     >
       Requirements
+    </SidebarLink>
+    <!-- The backlog: Tasks' first view; the board joins it in S3-C21 (DL-425). -->
+    <SidebarLink
+      v-if="allows(project, 'task.view')"
+      :to="{ name: 'project-backlog', params: { orgSlug, key: project.key } }"
+    >
+      Tasks
     </SidebarLink>
     <SidebarLink
       v-if="allows(project, 'project.view')"

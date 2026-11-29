@@ -559,8 +559,10 @@ render inside the full shell when signed in.
     sideways in its own named region in the Tab order (UI-TBL-1).
   - **Address:** the list's route with the item open (e.g. `?open=TA-45`), so Back closes it and
     the address can be shared; another item's ID swaps it and updates `?open`. A direct link to
-    an item, and **Copy link**, use the full-page route. For requirements, the tree's ID opens it
-    at `…/requirements?open=RQ-<n>` (DL-262).
+    an item, and **Copy link**, use the full-page route; an item with no page yet (a task until
+    S3-C23, DL-425) has no **Open full page**, and **Copy link** copies the list's address with it
+    open. For requirements, the tree's ID opens it at `…/requirements?open=RQ-<n>` (DL-262); for
+    tasks, the backlog's at `…/tasks/backlog?open=TA-<n>`.
   - **Header:** the item's ID (mono) and status badge, with **Awaiting approval** beside it
     while a request is pending (DL-386); then the title, the panel's heading, a type size above
     its sections (`text-xl` in the panel, `text-2xl` on the page; F15, DL-396), described by the
@@ -1261,7 +1263,7 @@ Shared components live in `src/components/`; each has a spec that calls the axe 
 | Toast timing and flip | One end-to-end test with a fake clock | The toast disappears after 8 s, pauses while hovered or focused, and flips to the left when it would cover the focused element |
 | Reduced motion | One end-to-end test | Emulate `reducedMotion: "reduce"`; the skeleton's computed animation duration is effectively zero |
 | SVAR theme audit | Each wrapped widget's end-to-end spec, in light and dark, at rest and with a focus, selection, open menu or editor, and popup showing; and after any SVAR upgrade (UI-SVR-1) | A helper walks every element's computed text, background, border, and outline color (the spike's check) and **fails on any color that is not one of our tokens**. Prove it can fail by disabling `svar-theme.css` in a throwaway run: the spike found 6 to 18 off-token colors per widget unmapped and 0 mapped |
-| SVAR keyboard and move/cancel | Each wrapper's end-to-end spec; for `RequirementsTree` and `TaskBacklog`, their component specs (DL-243), and the backlog's scroll to a row not drawn in S3-C20's end-to-end spec (TD-138) | Tab through the widget, use the arrow keys, F2, and Enter, check focus after an editor closes, and drive a move through the non-drag alternative with the server mocked to **allow** and to **deny**: after a denial the screen must equal the data (UI-SVR-5, UI-SVR-6) |
+| SVAR keyboard and move/cancel | Each wrapper's end-to-end spec; for `RequirementsTree` and `TaskBacklog`, their component specs (DL-243), and the backlog's scroll to a row not drawn in `e2e/backlog.spec.ts` (S3-C20) | Tab through the widget, use the arrow keys, F2, and Enter, check focus after an editor closes, and drive a move through the non-drag alternative with the server mocked to **allow** and to **deny**: after a denial the screen must equal the data (UI-SVR-5, UI-SVR-6) |
 | Manual keyboard and screen-reader pass | Slice verification (S1-C17) | Appendix A |
 | `ui-reviewer` agent | Every checkpoint whose diff touches `frontend/src/` or `frontend/e2e/` | Reads the diff against this guide and reports by rule ID |
 

@@ -244,6 +244,9 @@ base`: PrimeVue's layer comes later and wins over `base`, and `!important` isn't
   is always null there) and without room. Its spec stubs `HTMLElement.prototype`'s
   `offsetParent`, `offsetHeight`, and `offsetWidth` getters. jsdom fires no scroll event either,
   so scrolling to an undrawn row is checked in a real browser (`TaskBacklog.spec.ts`; S3-C19).
+- An e2e step on a virtual-scrolled list finds a row by its content, after scrolling to it:
+  `first()` is the first row **drawn**, not the list's first, and a row out of the drawn window
+  isn't in the page at all, so a click on it waits out the test (`backlog.spec.ts`; S3-C20).
 - A mocked 422 has the server's real shape: the top-level `message` is "The request is invalid.",
   and the reason is in `details.fields` (S2-C15 review).
 - An e2e reflow check on content in a modal dialog measures the dialog and its panels

@@ -128,6 +128,13 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/requirement/RequirementView.vue'),
     meta: { settlesItself: true },
   },
+  // Tasks: the backlog for now; S3-C21 adds the board beside it (DL-425).
+  {
+    path: '/:orgSlug/projects/:key/tasks/backlog',
+    name: 'project-backlog',
+    component: () => import('@/views/task/BacklogView.vue'),
+    meta: { settlesItself: true },
+  },
   {
     path: '/:orgSlug/projects/:key/trash',
     name: 'project-trash',

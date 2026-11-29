@@ -9,7 +9,8 @@
 // keeps what it holds (an open edit included). Its header: the item's ID and status (`meta`), then
 // the title, the panel's heading, which takes focus when it opens or swaps to another item, with
 // Open full page, Copy link, and Close as icon buttons after it on its row (DL-387); the item
-// itself follows (`default`).
+// itself follows (`default`). An item with no page yet (a task until S3-C23, DL-425) has no Open
+// full page, and Copy link copies the list's address, which opens the panel.
 // The list's URL holds the open item (`?open=RQ-7`): Close and Esc ask the page to take it away
 // (`dismiss`), so the page can first ask about unsaved edits (DL-323), and Back works the same;
 // the page then calls `close()`, which returns focus to the ID that opened the panel, or to
@@ -25,7 +26,7 @@ import Icon from './Icon.vue'
 const props = defineProps<{
   title: string
   label: string
-  fullPage: RouteLocationRaw
+  fullPage?: RouteLocationRaw
   fallbackFocus?: () => void
 }>()
 const emit = defineEmits<{ dismiss: []; closed: [] }>()
@@ -227,10 +228,14 @@ onBeforeUnmount(() => clearTimeout(announcing))
 async function copy(): Promise<void> {
   said.value = ''
   clearTimeout(announcing)
-  let text = "Couldn't copy the link. Open the full page and copy its address."
+  let text = props.fullPage
+    ? "Couldn't copy the link. Open the full page and copy its address."
+    : "Couldn't copy the link. Copy the page's address instead."
   try {
     await navigator.clipboard.writeText(
-      new URL(router.resolve(props.fullPage).href, window.location.origin).href,
+      props.fullPage
+        ? new URL(router.resolve(props.fullPage).href, window.location.origin).href
+        : window.location.href,
     )
     text = 'Link copied.'
   } catch {
@@ -309,6 +314,7 @@ defineExpose({ open, close, swapped, focusTitle: () => heading.value?.focus() })
         </h2>
         <div class="flex shrink-0 items-center gap-1">
           <RouterLink
+            v-if="fullPage"
             :to="fullPage"
             aria-label="Open full page"
             title="Open full page"

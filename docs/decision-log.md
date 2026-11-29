@@ -4214,7 +4214,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   Organizations, System status; visible to everyone, "For workspace and organization owners and
   admins."); **Reference** (Keyboard and accessibility, where shortcuts and focus details move).
 - **Supersedes:** none
-- **Superseded by:** none
+- **Superseded by:** DL-426 (in part: the Tasks page)
 - **Applies to:** build plan (S3-C0g)
 - **Source:** owner, Nov 9, 2026 (chat session, UI polish; handoff decision 17)
 
@@ -5432,3 +5432,13 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   `docs/reviews/s3/S3-plan.md` (rows and actions)
 - **Source:** owner, Nov 29, 2026 (S3-C20's re-cut: the row split, the toggle, and search as
   recommended; the panel now, not moved to S3-C23)
+
+### DL-426: The guide gains a Tasks page
+- **Date:** 2026-11-29
+- **Decision:** The user guide's **Using Waterline** group gains **Tasks**, after Requirements:
+  the backlog (browse, filter, order, export) from S3-C20, the later task checkpoints adding to
+  it. The pages after it move down one.
+- **Supersedes:** DL-337 in part (its page list)
+- **Superseded by:** none
+- **Applies to:** `docs/user-guide/`; build plan (S3-C20)
+- **Source:** owner, Nov 29, 2026 (S3-C20, a new page rather than a section of Projects)

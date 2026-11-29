@@ -508,20 +508,6 @@ Entry format:
 
 ---
 
-### TD-133: The Trash page shows a task row as a requirement
-- **Added:** S3-C9 (owner, Nov 25, 2026: backend only)
-- **What:** the trash API lists deleted tasks, but `TrashView.vue` shows every row as
-  `{KEY}-RQ-n`, and its text still says requirements only (the empty state, the who-to-ask
-  sentence). A task row has no Restore (it carries `task.restore`, never `requirement.restore`,
-  and the page's Restore is the requirement's). Its type filter offers "Task" (the label map is
-  typed by the API's enum).
-- **Why:** no task page exists for the success status to link to until S3-C23; the owner kept
-  S3-C9 to the backend.
-- **Fix by:** S3-C20 (the Tasks page's Trash link): the row's ID, Restore, and the page's text by
-  type, with a spec case for each `TrashItemType`; the success linking to the task once S3-C23's
-  page exists
-- **Status:** open
-
 ### TD-135: The requirement delete dialog doesn't offer the linked-tasks choice
 - **Added:** S3-C9a (ui-reviewer note)
 - **What:** the API takes `?tasks=detach|delete` and the read carries `can_delete_tasks`
@@ -555,19 +541,6 @@ Entry format:
 - **Why:** the specs cover each behavior; the e2e flows for these screens are the slice's
   verification, and the same Esc handling is PrimeVue's in every dialog
 - **Fix by:** S3-C33 (the slice verification's e2e pass)
-- **Status:** open
-
-### TD-138: The backlog's scroll to an undrawn row has no automated check
-- **Added:** S3-C19 (checkpoint-reviewer finding 4, ui-reviewer gaps)
-- **What:** after a move to a row the virtual scroller hasn't drawn (Move to bottom or Move
-  after… on a long backlog), `TaskBacklog` scrolls the region to the row and focuses it; the
-  first drawn row's Tab stop after scrolling away, `aria-rowindex` past the drawn window, and a
-  focused row clear of the sticky header (UI-SHL-3, `expectFocusNotObscured()`) are likewise
-  untested in a browser. jsdom fires no scroll event, so the component specs can't drive them;
-  S3-C19's throwaway Chromium run checked the scroll and focus by hand
-- **Why:** no page mounts the backlog until S3-C20, which brings its end-to-end spec
-- **Fix by:** S3-C20: an e2e step on a backlog longer than its region (Move to bottom focuses the
-  moved row, not obscured; axe in both themes)
 - **Status:** open
 
 ### TD-139: The backlog's Home and End stop at the drawn rows; its drop line is a shadow
@@ -1051,8 +1024,20 @@ Entry format:
 - **Status:** resolved in S3-C12: the activity service names `workstream_id` (and `phase_id`,
   `requirement_id`) values; History says "changed the workstream from … to …"
 
+### TD-133: The Trash page shows a task row as a requirement
+- **Added:** S3-C9 (owner, Nov 25, 2026: backend only)
+- **Status:** resolved in S3-C20: each row's ID, Restore (`task.restore`, the task's endpoint),
+  and success link by its type (a task's opens in the backlog's panel until S3-C23's page); the
+  page's text and trail name tasks too
+
 ### TD-134: History shows a requirement's or task's unlink as "made a change"
 - **Added:** S3-C9a (checkpoint-reviewer finding 4)
 - **Status:** resolved in S3-C12: a `linked`/`unlinked` entry's other item is named by its
   display ID; the requirement's History says "unlinked task ERP-TA-5" (the task's History
   page is S3-C24)
+
+### TD-138: The backlog's scroll to an undrawn row has no automated check
+- **Added:** S3-C19 (checkpoint-reviewer finding 4, ui-reviewer gaps)
+- **Status:** resolved in S3-C20: `e2e/backlog.spec.ts` moves a task to the bottom of a
+  40-task backlog and finds it focused, its `aria-rowindex` the whole list's, clear of the
+  sticky header after ArrowUp (`expectFocusNotObscured`), axe in both themes
