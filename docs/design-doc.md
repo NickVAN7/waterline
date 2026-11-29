@@ -1201,9 +1201,10 @@ requirement approval.
   its status's tasks in the same relative order. Dragging within a column updates rank;
   dragging to another column changes status and places the card among that column's cards.
 - **The backlog and board before sprints** (DL-346): the backlog lists every task not `done` or
-  `cancelled` (the filter bar shows the rest); the board has five columns, To do, In progress,
-  Blocked, In review, and Done, with Cancelled left off (filterable in the backlog). Slice 4
-  narrows the backlog to tasks without a sprint (Sprint planning, below).
+  `cancelled` (a **Show done and cancelled** toggle in the filter bar shows the rest, DL-425);
+  the board has five columns, To do, In progress, Blocked, In review, and Done, with Cancelled
+  left off (filterable in the backlog). Slice 4 narrows the backlog to tasks without a sprint
+  (Sprint planning, below).
 - Rank is the default **manual** sort. Users can switch a view to sort by priority, due date,
   etc. (display-only); drag-to-reorder is available only in manual sort.
 - New items go to the bottom by default. Requirement and subtask ranks are meaningful among

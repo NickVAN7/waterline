@@ -4324,7 +4324,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   without a sprint.
 - **Supersedes:** the screen inventory's "Backlog: ranked tasks not in a sprint" (Step 4), until
   Slice 4
-- **Superseded by:** none
+- **Superseded by:** DL-425 (in part: the toggle that shows Done and Cancelled)
 - **Applies to:** design-doc §6 "Manual ordering"; screen inventory (Step 4); build plan (S3-C20,
   S3-C21, "Later slices")
 - **Source:** owner, Nov 10, 2026 (chat session, Slice 3 planning; `docs/reviews/s3/S3-plan.md`, Q4)
@@ -5346,7 +5346,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   people lists get search: the project members list gains `q` on name, email, and username.
 - **Supersedes:** none (the S3-C16 row's "operators per type, `me`" is narrowed; DL-393's first
   consumer rule)
-- **Superseded by:** DL-420 (in part: Clear leaves the toggle)
+- **Superseded by:** DL-420 (in part: Clear leaves the toggle); DL-425 (in part: user and reference types in S3-C20a)
 - **Applies to:** build plan (S3-C16, S3-C20, S3-C26, S3-C28); `docs/reviews/s3/S3-plan.md`
   (rows and actions)
 - **Source:** owner, Nov 26, 2026 (S3-C16's re-cut, all four as recommended)
@@ -5414,3 +5414,21 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Superseded by:** none
 - **Applies to:** ui-design-guide UI-SHL-6; build plan (S3-C18a)
 - **Source:** owner, Nov 28, 2026 (S3-C17's report, question 2, option (a))
+
+### DL-425: The backlog page's shape (S3-C20's re-cut)
+- **Date:** 2026-11-29
+- **Decision:** S3-C20 builds the backlog page with a **minimal, read-only task panel** in the
+  split pane (the task's ID and title, status, type, priority and severity, assignee and
+  reviewer, and description; no actions and no full page), which S3-C23's Task detail replaces.
+  Done and Cancelled tasks are shown by a widening toggle, **Show done and cancelled**, last in
+  the filter bar, off at first, as the people lists' "Show deactivated" (Clear leaves it,
+  DL-420). The task list and its CSV export gain `q`, a search over the title. The filter bar's
+  person type (with `me`: assignee, reviewer) and reference type (workstream, phase,
+  requirement) move to a new row, S3-C20a, on the backlog.
+- **Supersedes:** DL-346 in part ("the filter bar shows the rest": the toggle); DL-419 in part
+  (user and reference types in S3-C20: S3-C20a)
+- **Superseded by:** none
+- **Applies to:** design-doc §6 "Manual ordering"; build plan (S3-C20, S3-C20a, S3-C23);
+  `docs/reviews/s3/S3-plan.md` (rows and actions)
+- **Source:** owner, Nov 29, 2026 (S3-C20's re-cut: the row split, the toggle, and search as
+  recommended; the panel now, not moved to S3-C23)
