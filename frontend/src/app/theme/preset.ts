@@ -153,6 +153,16 @@ export const overrides = {
       footer: { background: 'transparent' },
       footerCell: { background: 'transparent' },
     },
+    // The backlog (S3-C19): Aura's `{surface.800}` border off our tokens in dark (S3-C0i's theme
+    // audit), its `{primary.100}` line around the selected row in light (S3-C19's), and the
+    // page's surface, where it sits. Unlike the tree, its header is sticky over the rows it
+    // scrolls, so the header is filled, not transparent.
+    datatable: {
+      root: { borderColor: token('border-subtle') },
+      bodyCell: { selectedBorderColor: token('border-subtle') },
+      headerCell: { background: token('bg') },
+      row: { background: 'transparent' },
+    },
     // MarkdownEditor's Write and Preview (S2-C16): Aura marks the selected tab with accent text
     // and a 1 px bar; 3 px makes the bar a cue of its own (base.css keeps it in forced colors).
     // The tab's focus ring stays inset, as the menu item's does: the tab list clips overflow.

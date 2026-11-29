@@ -890,7 +890,8 @@ frontend/src/
                      CursorFeed (a cursor-paged feed with "Show more", UI-TBL-9),
                      PersonPicker (the searchable people combobox, DL-422),
                      TaskBoard and TaskCard (the board, the only SVAR import, UI-SVR-4),
-                     StatusMenu (an item's Change status menu, DL-395)
+                     StatusMenu (an item's Change status menu, DL-395),
+                     TaskBacklog (the backlog: DataTable with row reorder, DL-372)
   composables/       shared logic: useFormErrors, useActionFailure, useLoad, useListQuery,
                      usePasswordPolicy, useAvailability, useRouteOrg, useSettingsSave,
                      useSignOut, useTheme,

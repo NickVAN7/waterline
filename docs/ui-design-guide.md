@@ -1242,9 +1242,10 @@ Shared components live in `src/components/`; each has a spec that calls the axe 
 | `Skeleton` | §6.3 |
 | `EmptyState`, `ErrorState`, `ForbiddenView`, `NotFoundView`, `NoAccessView` | §6.1, UI-FBK-8, UI-FBK-14, UI-FBK-15 |
 | `DataTable`, `SelectionToolbar`, `Pagination` | §7 |
-| `TaskBoard`, `TaskCard`, `MoveToMenu` | The SVAR Kanban wrapper, its card's content, and the non-drag "Move to…" menu it shares with `RequirementsTree` (UI-SVR-4, UI-SVR-6); `TaskBoard` and any DataGrid wrapper are the only files that import `@svar-ui/*`, from S3-C18 |
+| `TaskBoard`, `TaskCard`, `MoveToMenu` | The SVAR Kanban wrapper, its card's content, and the non-drag "Move to…" menu it shares with `RequirementsTree` and `TaskBacklog` (UI-SVR-4, UI-SVR-6); `TaskBoard` and any DataGrid wrapper are the only files that import `@svar-ui/*`, from S3-C18 |
 | `StatusMenu` | An item's "Change status" menu, the current status listed and marked (DL-395): the requirement's and the board's card's (shared from S3-C18) |
 | `RequirementsTree` | The PrimeVue TreeTable wrapper for the requirement tree, with `MoveToMenu` (DL-174; UI-SVR-5, UI-SVR-6); one Tab stop for the rows, and only the focused row's ID link after it (DL-266) |
+| `TaskBacklog` | The PrimeVue DataTable wrapper for the backlog, with row reorder, its virtual scroller, and `MoveToMenu` (DL-372; UI-SVR-2, UI-SVR-5, UI-SVR-6): the scroller a named scroll region, one Tab stop for the rows (the first drawn row once the focused one scrolls away), each row's place in the whole list (`aria-rowcount`, `aria-rowindex`), and the selection announced (from S3-C19) |
 | `ScheduleChart`, `ScheduleTable` (V2) | SVAR Gantt wrapper and the table that always stands beside it (§7.2, UI-SVR-9) |
 
 ---
@@ -1260,7 +1261,7 @@ Shared components live in `src/components/`; each has a spec that calls the axe 
 | Toast timing and flip | One end-to-end test with a fake clock | The toast disappears after 8 s, pauses while hovered or focused, and flips to the left when it would cover the focused element |
 | Reduced motion | One end-to-end test | Emulate `reducedMotion: "reduce"`; the skeleton's computed animation duration is effectively zero |
 | SVAR theme audit | Each wrapped widget's end-to-end spec, in light and dark, at rest and with a focus, selection, open menu or editor, and popup showing; and after any SVAR upgrade (UI-SVR-1) | A helper walks every element's computed text, background, border, and outline color (the spike's check) and **fails on any color that is not one of our tokens**. Prove it can fail by disabling `svar-theme.css` in a throwaway run: the spike found 6 to 18 off-token colors per widget unmapped and 0 mapped |
-| SVAR keyboard and move/cancel | Each wrapper's end-to-end spec; for `RequirementsTree`, its component specs (DL-243) | Tab through the widget, use the arrow keys, F2, and Enter, check focus after an editor closes, and drive a move through the non-drag alternative with the server mocked to **allow** and to **deny**: after a denial the screen must equal the data (UI-SVR-5, UI-SVR-6) |
+| SVAR keyboard and move/cancel | Each wrapper's end-to-end spec; for `RequirementsTree` and `TaskBacklog`, their component specs (DL-243), and the backlog's scroll to a row not drawn in S3-C20's end-to-end spec (TD-138) | Tab through the widget, use the arrow keys, F2, and Enter, check focus after an editor closes, and drive a move through the non-drag alternative with the server mocked to **allow** and to **deny**: after a denial the screen must equal the data (UI-SVR-5, UI-SVR-6) |
 | Manual keyboard and screen-reader pass | Slice verification (S1-C17) | Appendix A |
 | `ui-reviewer` agent | Every checkpoint whose diff touches `frontend/src/` or `frontend/e2e/` | Reads the diff against this guide and reports by rule ID |
 

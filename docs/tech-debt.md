@@ -557,6 +557,30 @@ Entry format:
 - **Fix by:** S3-C33 (the slice verification's e2e pass)
 - **Status:** open
 
+### TD-138: The backlog's scroll to an undrawn row has no automated check
+- **Added:** S3-C19 (checkpoint-reviewer finding 4, ui-reviewer gaps)
+- **What:** after a move to a row the virtual scroller hasn't drawn (Move to bottom or Move
+  after… on a long backlog), `TaskBacklog` scrolls the region to the row and focuses it; the
+  first drawn row's Tab stop after scrolling away, `aria-rowindex` past the drawn window, and a
+  focused row clear of the sticky header (UI-SHL-3, `expectFocusNotObscured()`) are likewise
+  untested in a browser. jsdom fires no scroll event, so the component specs can't drive them;
+  S3-C19's throwaway Chromium run checked the scroll and focus by hand
+- **Why:** no page mounts the backlog until S3-C20, which brings its end-to-end spec
+- **Fix by:** S3-C20: an e2e step on a backlog longer than its region (Move to bottom focuses the
+  moved row, not obscured; axe in both themes)
+- **Status:** open
+
+### TD-139: The backlog's Home and End stop at the drawn rows; its drop line is a shadow
+- **Added:** S3-C19 (ui-reviewer notes)
+- **What:** PrimeVue DataTable's Home and End move focus to the first and last **drawn** row, so
+  in a long virtual backlog End stops at the drawn window's edge, not the last task; and Aura's
+  drop indicator during a drag is an inset `box-shadow`, which forced colors removes
+- **Why:** neither is a guide rule: Home and End aren't required of a table (the Move menu is
+  the way to move), and the drag is a pointer convenience with the menu beside it (UI-SVR-6);
+  both need a real browser to judge
+- **Fix by:** S3-C33 (the slice verification's manual keyboard pass decides: fix or accept)
+- **Status:** open
+
 ## Resolved
 
 ### TD-1: pre-commit has no frontend or generated-file hooks

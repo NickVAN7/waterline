@@ -182,6 +182,22 @@ overflow-y-auto`): axe's `scrollable-region-focusable` excuses only that, not Pr
   row: its tables use `border-collapse: separate`, where a `tr`'s border isn't drawn, and forced
   colors draw a transparent border. A class check in jsdom can't show the bar is drawn
   (UI-TOK-9; S2-C15 review).
+- A virtual-scrolled PrimeVue table needs every row at the scroller's `itemSize`: the row's
+  height set in rem (`h-12`), and `itemSize` the same rem in px from the root font size, which
+  the user may change (UI-TOK-4), never a fixed px number. A row drawn at its own height (44.6
+  px) drifts from the scroller's sum down a long list. Its cells stay on one line, the table
+  scrolling sideways in its region instead (`TaskBacklog`; S3-C19 review).
+- A virtual-scrolled table's rows keep a Tab stop once the focused row scrolls out of the drawn
+  window: the first drawn row (`scroll-index-change`), else Tab skips every row. It sets
+  `aria-rowcount` and each row's `aria-rowindex` (the header row 1), or a screen reader counts the drawn rows only;
+  and its sticky header is filled, not transparent, with `scroll-padding-top` on the region, or
+  rows show through it and a focused row hides under it (`TaskBacklog`; S3-C19 review).
+- A PrimeVue DataTable is `role="table"`, whose rows' `aria-selected` isn't read out (only a
+  grid's is): a single-select table announces the selection in a live region (`TaskBacklog`,
+  as `TaskBoard`; S3-C19 review).
+- PrimeVue DataTable's row keydown on Tab makes the **selected** row the Tab stop, so Shift+Tab
+  from another row lands on it, not before the table: a bubbling keydown on the table puts the
+  stop back on the focused row before focus moves (`TaskBacklog`; S3-C19).
 - A rule that overrides a PrimeVue style (a forced-colors fix) is unlayered, outside `@layer
 base`: PrimeVue's layer comes later and wins over `base`, and `!important` isn't allowed
   (`base.css`'s active-bar rule; S2-C17a review).
@@ -224,6 +240,10 @@ base`: PrimeVue's layer comes later and wins over `base`, and `!important` isn't
   since TreeTable draws only open rows; one that must draw hundreds says why and sets its own
   timeout with 4 times the CI time as headroom (`RequirementsTree`'s Expand requirement specs;
   S2-C18c's CI).
+- A PrimeVue virtual scroller draws **no rows** in jsdom: it finds itself hidden (`offsetParent`
+  is always null there) and without room. Its spec stubs `HTMLElement.prototype`'s
+  `offsetParent`, `offsetHeight`, and `offsetWidth` getters. jsdom fires no scroll event either,
+  so scrolling to an undrawn row is checked in a real browser (`TaskBacklog.spec.ts`; S3-C19).
 - A mocked 422 has the server's real shape: the top-level `message` is "The request is invalid.",
   and the reason is in `details.fields` (S2-C15 review).
 - An e2e reflow check on content in a modal dialog measures the dialog and its panels
