@@ -5505,6 +5505,22 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   readers too, who get Open alone. So readers can select, the wrapper never sets SVAR's
   `readonly`; it refuses their moves and drags itself.
 - **Supersedes:** DL-430 in part ("a card's ID opens the backlog's read-only task panel")
-- **Superseded by:** none
+- **Superseded by:** DL-432 (in part: from 80rem selecting opens, and Open goes)
 - **Applies to:** build plan (S3-C21); ui-design-guide UI-SVR-6
 - **Source:** owner, Nov 30, 2026 (S3-C21, mid-checkpoint, option (a) as recommended)
+
+### DL-432: Selecting a task opens it, on the backlog and the board
+- **Date:** 2026-11-30
+- **Decision:** On the backlog and the board, the selected task is the one open in the side
+  panel: from 80rem (the split pane) selecting a row or a card opens it, and selecting another
+  swaps it; the board's **Open** button goes at those widths. Closing the panel keeps the task
+  selected, for Move and Change status, with focus back on it. Below 80rem, where the panel is a
+  modal overlay over the list, selecting only selects, and the backlog's ID and the board's Open
+  open the task. The requirement tree keeps DL-264. Built as S3-C21a.
+- **Supersedes:** DL-431 in part (Open at split widths); S3-C20's Impeccable proposal (d),
+  deferred to the retro (`docs/reviews/s3/S3-C20.md`), for the backlog
+- **Superseded by:** none
+- **Applies to:** build plan (S3-C21a, S3-C33's retro list); ui-design-guide UI-SVR-6, UI-SHL-11
+  (when built)
+- **Source:** owner, Nov 30, 2026 (S3-C21's report: "whichever card is selected should be the one
+  open in the side panel"; narrow widths and Open as recommended)
