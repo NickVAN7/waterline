@@ -322,8 +322,14 @@ checkpoint): the project's tasks in its one order, each with its ID (`ERP-TA-7`)
 priority, and assignee, up to 2,000 (above that, a note says it shows the first 2,000). Done and
 Cancelled tasks are left out until **Show done and cancelled** is on; a **Status** filter decides
 the statuses by itself, so "Status: Done" shows the done tasks with the switch off. The filter bar
-searches titles and filters by **Status**, **Type** (a bug is "Defect" on an ERP project), and
-**Priority**; **Order** is **Manual** (the project's order) or a sort by priority, due date, ID,
+searches titles and filters by **Status**, **Type** (a bug is "Defect" on an ERP project),
+**Priority**, **Assignee** and **Reviewer** (Me, or the project's members: an inherited admin who
+isn't a member can't be picked except as Me, and a removed or deactivated person in an old link is
+named from the tasks they hold, else "Unknown person", and stays applied; a chip reads "…" until
+its names load), and **Workstream** (archived ones too), **Phase**, and
+**Requirement** (found by ID or title); those five also take **Is empty**, which leaves out the
+people or values chosen, since the two can't be combined (DL-428). While a task is open in the
+panel, titles end in an ellipsis so Priority and Assignee stay in view; **Order** is **Manual** (the project's order) or a sort by priority, due date, ID,
 or last update, for viewing only. In Manual order, members who may change tasks select a row and
 move it with **Move** (top, up, down, bottom, or after another task), or drag it by its handle;
 the server decides each move, so a refused one leaves the list as it was, with the reason. Sorted

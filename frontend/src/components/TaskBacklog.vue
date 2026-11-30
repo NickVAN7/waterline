@@ -380,12 +380,18 @@ const cellPt = { bodyCell: { class: 'whitespace-nowrap' } }
           }}</Badge>
         </template>
       </Column>
-      <!-- The open task's title bold, as the tree's (DL-324): not the tint alone. -->
+      <!-- The open task's title bold, as the tree's (DL-324): not the tint alone. While the panel
+           is open, titles end in an ellipsis so Priority and Assignee stay in view (S3-C20's
+           critique); the whole title is still the text a screen reader reads. -->
       <Column header="Title" :pt="{ ...headerPt, ...cellPt }">
         <template #body="{ data }"
-          ><span :class="{ 'font-semibold': data.number === openNumber }">{{
-            data.title
-          }}</span></template
+          ><span
+            :class="{
+              'font-semibold': data.number === openNumber,
+              'block max-w-64 truncate': !!openNumber,
+            }"
+            >{{ data.title }}</span
+          ></template
         >
       </Column>
       <Column header="Priority" :pt="{ ...headerPt, ...cellPt }">

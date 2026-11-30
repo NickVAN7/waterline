@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { expectNoA11yViolations } from '@/test/a11y'
 import { stubResizeObserver } from '@/test/overlay'
+import { choosePerson } from '@/test/picker'
 
-import FilterBar, { type EnumFilter, SEARCH_DELAY_MS } from './FilterBar.vue'
+import FilterBar, { type EnumFilter, FIND_AT, FIND_SHOWN, SEARCH_DELAY_MS } from './FilterBar.vue'
 
 const ROLE: EnumFilter = {
   name: 'role',
@@ -15,6 +16,25 @@ const ROLE: EnumFilter = {
     { value: 'admin', label: 'Admin' },
     { value: 'member', label: 'Member' },
   ],
+}
+// A person filter (DL-428): Me and the people chosen, a picker for more, and "is empty".
+const BOB = { user_id: 'u-bob', name: 'Bob Baker', email: 'bob@acme.example' }
+const ASSIGNEE: EnumFilter = {
+  name: 'assignee',
+  label: 'Assignee',
+  options: [{ value: 'me', label: 'Me' }],
+  empty: true,
+  search: () => Promise.resolve({ items: [BOB], more: 0 }),
+}
+// A reference filter with more options than fit: RQ-1 to RQ-<FIND_AT + FIND_SHOWN>.
+const REQUIREMENT: EnumFilter = {
+  name: 'requirement',
+  label: 'Requirement',
+  options: Array.from({ length: FIND_AT + FIND_SHOWN }, (_, i) => ({
+    value: `r${i + 1}`,
+    label: `RQ-${i + 1} ${i === 24 ? 'Vendor master' : 'Ledger'}`,
+  })),
+  empty: true,
 }
 const TOGGLE = { name: 'include_deactivated', label: 'Show deactivated', checked: false }
 
@@ -276,5 +296,213 @@ describe('FilterBar', () => {
 
     expect(button(wrapper, 'Add filter')).toBeUndefined()
     expect(wrapper.findAll('input')).toHaveLength(1)
+  })
+
+  describe('is empty, a person, a long list (DL-428)', () => {
+    it('offers "Is empty" only where declared, applying it alone and hiding the values', async () => {
+      const wrapper = mountBar({ filters: [ROLE, ASSIGNEE] })
+      await addFilter(wrapper, 'Role')
+      expect(popover()!.textContent).not.toContain('Is empty')
+      await button(wrapper, 'Remove Role filter')!.trigger('click')
+      await addFilter(wrapper, 'Assignee')
+
+      inPopover('Is empty').click()
+      await flushPromises()
+
+      expect(changes(wrapper).at(-1)).toEqual({
+        assignee: [],
+        assignee__not: [],
+        assignee__is_null: 'true',
+      })
+      expect(popover()!.querySelector('input[type=checkbox]')).toBeNull()
+    })
+
+    it('names an "is empty" chip, and leaves it for the values chosen next', async () => {
+      const wrapper = mountBar({ filters: [ASSIGNEE], values: { assignee__is_null: ['true'] } })
+      await flushPromises()
+      await button(wrapper, 'Assignee: is empty')!.trigger('click')
+      await flushPromises()
+      expect(inPopover('Is empty').checked).toBe(true)
+
+      inPopover('Is any of').click()
+      await flushPromises()
+      inPopover('Me').click()
+
+      expect(changes(wrapper)).toEqual([
+        { assignee: [], assignee__not: [], assignee__is_null: '' },
+        { assignee: ['me'], assignee__not: [], assignee__is_null: '' },
+      ])
+    })
+
+    it('removes and clears "is empty" with the rest', async () => {
+      const values = { assignee__is_null: ['true'] }
+      const removed = mountBar({ filters: [ASSIGNEE], values })
+      const cleared = mountBar({ filters: [ASSIGNEE], values })
+
+      await button(removed, 'Remove Assignee filter')!.trigger('click')
+      await button(cleared, 'Clear')!.trigger('click')
+
+      const none = { assignee: [], assignee__not: [], assignee__is_null: '' }
+      expect(changes(removed)).toEqual([none])
+      expect(changes(cleared)).toEqual([{ q: '', ...none }])
+    })
+
+    it('adds a person from the picker, naming them before the host has', async () => {
+      const wrapper = mountBar({ filters: [ASSIGNEE], values: { assignee: ['me'] } })
+      await flushPromises()
+      await button(wrapper, 'Assignee: Me')!.trigger('click')
+      await flushPromises()
+      const picker = popover()!.querySelector<HTMLInputElement>('input[role=combobox]')!
+      expect(document.querySelector(`label[for="${picker.id}"]`)!.textContent).toContain(
+        'Add a person',
+      )
+
+      await choosePerson(picker.id, 'bob')
+      await wrapper.setProps({ values: { assignee: ['me', 'u-bob'] } })
+
+      expect(changes(wrapper)).toEqual([
+        { assignee: ['me', 'u-bob'], assignee__not: [], assignee__is_null: '' },
+      ])
+      expect(button(wrapper, 'Assignee: Me, Bob Baker')).toBeDefined()
+      expect(inPopover('Bob Baker').checked).toBe(true)
+      await expectNoA11yViolations(document.body)
+    })
+
+    it('keeps a person unticked in the popover listed, focus on their box (UI-TBL-10)', async () => {
+      const wrapper = mountBar({ filters: [ASSIGNEE], values: { assignee: ['me'] } })
+      await flushPromises()
+      await button(wrapper, 'Assignee: Me')!.trigger('click')
+      await flushPromises()
+      const picker = popover()!.querySelector<HTMLInputElement>('input[role=combobox]')!
+      await choosePerson(picker.id, 'bob')
+      await wrapper.setProps({ values: { assignee: ['me', 'u-bob'] } })
+      const bob = inPopover('Bob Baker')
+      bob.focus()
+
+      bob.click()
+      await wrapper.setProps({ values: { assignee: ['me'] } })
+      await flushPromises()
+
+      expect(inPopover('Bob Baker')).toBe(bob)
+      expect(bob.checked).toBe(false)
+      expect(document.activeElement).toBe(bob)
+    })
+
+    it('keeps a long list in its order while values are ticked and unticked', async () => {
+      const wrapper = mountBar({ filters: [REQUIREMENT], values: { requirement: ['r30'] } })
+      await flushPromises()
+      await button(wrapper, 'Requirement: RQ-30 Ledger')!.trigger('click')
+      await flushPromises()
+      const order = () =>
+        [...popover()!.querySelectorAll('label:has(input[type=checkbox])')].map((l) =>
+          l.textContent!.trim(),
+        )
+      const before = order()
+
+      inPopover('RQ-5 Ledger').click()
+      await wrapper.setProps({ values: { requirement: ['r30', 'r5'] } })
+      inPopover('RQ-30 Ledger').click()
+      await wrapper.setProps({ values: { requirement: ['r5'] } })
+      await flushPromises()
+
+      expect(order()).toEqual(before)
+    })
+
+    it("says the find field's result once typing settles", async () => {
+      const wrapper = mountBar({ filters: [REQUIREMENT], values: { requirement: ['r30'] } })
+      await flushPromises()
+      await button(wrapper, 'Requirement: RQ-30 Ledger')!.trigger('click')
+      await flushPromises()
+      const find = popover()!.querySelector<HTMLInputElement>('input[type=search]')!
+      const said = () => wrapper.get('p[aria-live=polite]').text()
+      vi.useFakeTimers()
+
+      find.value = 'vendor'
+      find.dispatchEvent(new Event('input'))
+      await vi.runAllTimersAsync()
+      expect(said()).toBe('1 match.')
+      find.value = 'payroll'
+      find.dispatchEvent(new Event('input'))
+      await vi.runAllTimersAsync()
+
+      expect(said()).toBe('No requirement matches.')
+    })
+
+    it('says nothing until typing settles, nor for a filter reopened or closed mid-typing', async () => {
+      const wrapper = mountBar({
+        filters: [REQUIREMENT, ROLE],
+        values: { requirement: ['r30'], role: ['admin'] },
+      })
+      await flushPromises()
+      await button(wrapper, 'Requirement: RQ-30 Ledger')!.trigger('click')
+      await flushPromises()
+      const find = popover()!.querySelector<HTMLInputElement>('input[type=search]')!
+      const said = () => wrapper.get('p[aria-live=polite]').text()
+      vi.useFakeTimers()
+      find.value = 'vendor'
+      find.dispatchEvent(new Event('input'))
+      await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS - 1)
+      expect(said()).toBe('')
+
+      // Closed before it settles: nothing said after.
+      find.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
+      )
+      await vi.runAllTimersAsync()
+      expect(said()).toBe('')
+      // Reopened, and a short filter opened: no result to say.
+      await button(wrapper, 'Requirement: RQ-30 Ledger')!.trigger('click')
+      await vi.runAllTimersAsync()
+      await button(wrapper, 'Role: Admin')!.trigger('click')
+      await vi.runAllTimersAsync()
+
+      expect(said()).toBe('')
+    })
+
+    it("keeps the chip expanded and controlling the popover after a tick (the host's new filters)", async () => {
+      const wrapper = mountBar({ filters: [ASSIGNEE], values: { assignee: ['me'] } })
+      await flushPromises()
+      await button(wrapper, 'Assignee: Me')!.trigger('click')
+      await flushPromises()
+
+      inPopover('Me').click()
+      await wrapper.setProps({ filters: [{ ...ASSIGNEE }], values: {} })
+      await flushPromises()
+
+      const chipButton = button(wrapper, 'Assignee')!
+      expect(chipButton.attributes('aria-expanded')).toBe('true')
+      expect(chipButton.attributes('aria-controls')).toBe(popover()!.id)
+    })
+
+    it(`finds among more than ${FIND_AT} options, listing the chosen and the first ${FIND_SHOWN} matches`, async () => {
+      const wrapper = mountBar({ filters: [REQUIREMENT], values: { requirement: ['r30'] } })
+      await flushPromises()
+      await button(wrapper, 'Requirement: RQ-30 Ledger')!.trigger('click')
+      await flushPromises()
+      const boxes = () =>
+        [...popover()!.querySelectorAll('label:has(input[type=checkbox])')].map((l) =>
+          l.textContent!.trim(),
+        )
+      expect(boxes()).toHaveLength(1 + FIND_SHOWN)
+      expect(boxes()[0]).toBe('RQ-30 Ledger')
+      expect(popover()!.textContent).toContain(`${FIND_AT - 1} more: type to find them.`)
+
+      const find = popover()!.querySelector<HTMLInputElement>('input[type=search]')!
+      expect(document.querySelector(`label[for="${find.id}"]`)!.textContent).toBe(
+        'Find requirement',
+      )
+      find.value = 'VENDOR'
+      find.dispatchEvent(new Event('input'))
+      await flushPromises()
+
+      expect(boxes()).toEqual(['RQ-30 Ledger', 'RQ-25 Vendor master'])
+      expect(popover()!.textContent).not.toContain('more: type')
+      find.value = 'payroll'
+      find.dispatchEvent(new Event('input'))
+      await flushPromises()
+      expect(boxes()).toEqual(['RQ-30 Ledger'])
+      expect(popover()!.textContent).toContain('No requirement matches.')
+      await expectNoA11yViolations(document.body)
+    })
   })
 })

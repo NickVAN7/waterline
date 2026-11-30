@@ -14,8 +14,10 @@ what comes next.
 Open **Tasks** in the project's sidebar. The **Backlog** lists the tasks that aren't done or
 cancelled, in the project's order. To see those too, turn on **Show done and cancelled**.
 
-Search by title, or choose **Add filter** to narrow the list by **Status**, **Type**, or
-**Priority**. **Order** sorts the list by priority, due date, ID, or last update; choose
+Search by title, or choose **Add filter** to narrow the list by **Status**, **Type**,
+**Priority**, **Assignee**, **Reviewer**, **Workstream**, **Phase**, or **Requirement**. For a
+person, choose **Me** or add anyone on the project with **Add a person**; **Is empty** finds the
+tasks with no one (or nothing) set, such as the unassigned ones, and **Is none of** keeps them. **Order** sorts the list by priority, due date, ID, or last update; choose
 **Manual** to go back to the project's order.
 
 Select a task's ID to read it in a side panel beside the list.

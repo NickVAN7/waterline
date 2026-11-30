@@ -7225,6 +7225,9 @@ export interface operations {
                 role?: components["schemas"]["ProjectRole"][] | null;
                 role__not?: components["schemas"]["ProjectRole"][] | null;
                 role__is_null?: boolean | null;
+                user_id?: string[] | null;
+                user_id__not?: string[] | null;
+                user_id__is_null?: boolean | null;
             };
             header?: never;
             path: {

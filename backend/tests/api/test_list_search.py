@@ -1,6 +1,7 @@
 """`?q=` on the lists the pickers load (build plan, S3-C13; TD-41, TD-38): an org's members, the
 workspace's staff and users, and a project's members (S3-C16, DL-419) by name, email, or username;
-an org's projects by name or key; a project's tasks, and their export, by title (DL-425)."""
+an org's projects by name or key; a project's tasks, and their export, by title (DL-425). And a
+project's members by `user_id`, the backlog's person filter chips (DL-428)."""
 
 import pytest
 from httpx import AsyncClient
@@ -104,3 +105,20 @@ async def test_the_task_export_searches_as_its_list_does(client: AsyncClient, t:
 
     assert response.status_code == 200, response.text
     assert response.text.removeprefix("\ufeff").splitlines() == ["Title", "Ledger import"]
+
+
+async def test_the_project_members_filter_by_user_id(client: AsyncClient, t: Tenancy) -> None:
+    """DL-428: a filter chip names the people in its URL. Bug: the filter ignored (everyone
+    listed), or someone who isn't a member let through."""
+    await people(t)
+    outsider = await UserFactory.create_async(name="Olive Out")
+    everyone = (await client.get("/api/projects/PMT/members")).json()["items"]
+    bob = next(row["user_id"] for row in everyone if row["name"] == "Bob Baker")
+
+    response = await client.get(
+        "/api/projects/PMT/members", params={"user_id": [bob, str(outsider.id)]}
+    )
+
+    assert response.status_code == 200, response.text
+    assert [row["name"] for row in response.json()["items"]] == ["Bob Baker"]
+    assert response.json()["total"] == 1

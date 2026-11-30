@@ -51,7 +51,11 @@ PROJECT_MEMBERS = ListSpec(
     id_column=ProjectMembership.id,  # pyright: ignore[reportArgumentType]
     sorts={"name": User.name, "email": User.email},  # pyright: ignore[reportArgumentType]
     default_sort=("name",),
-    filters=(Filter("role", ProjectMembership.role, FilterType.ENUM, enum=ProjectRole),),  # pyright: ignore[reportArgumentType]
+    # `user_id`: a filter chip names the people in a reloaded or shared URL (DL-428).
+    filters=(
+        Filter("role", ProjectMembership.role, FilterType.ENUM, enum=ProjectRole),  # pyright: ignore[reportArgumentType]
+        Filter("user_id", User.id, FilterType.REFERENCE),  # pyright: ignore[reportArgumentType]
+    ),
     search=(User.name, User.email, User.username),  # pyright: ignore[reportArgumentType]
     active_column=User.is_active,  # pyright: ignore[reportArgumentType]
 )

@@ -205,6 +205,20 @@ describe('TaskBacklog', () => {
     expect(row('PMT-TA-1').querySelector('a')!.getAttribute('aria-current')).toBeNull()
   })
 
+  it("ends every title in an ellipsis only while a task is open, the whole title still its text (S3-C20's critique)", async () => {
+    const titleOf = (id: string) =>
+      [...row(id).querySelectorAll('span')].find((s) => s.textContent === 'Invoice run')!
+    const open = mountBacklog(TASKS, true, 2)
+    await flushPromises()
+    expect(titleOf('PMT-TA-1').classList).toContain('truncate')
+    open.unmount()
+
+    mountBacklog(TASKS, true, null)
+    await flushPromises()
+
+    expect(titleOf('PMT-TA-1').classList).not.toContain('truncate')
+  })
+
   describe('one Tab stop in the rows (DL-372)', () => {
     it('is the first row at first, its ID link the only one after it (DL-266)', async () => {
       mountBacklog()

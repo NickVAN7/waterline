@@ -4,8 +4,11 @@
 // project's tasks (`task.view`); anyone else who sees the project gets the 403 page. The ranked
 // list on `TaskBacklog`, complete up to 2,000 tasks with a note above it (DL-159), every task not
 // Done or Cancelled unless **Show done and cancelled** is on. The filter bar searches the title
-// and filters status, type, and priority (DL-419); an explicit Status filter decides the statuses
-// by itself, the toggle then doing nothing to them. **Order** is Manual (the rank) or a display
+// and filters status, type, and priority (DL-419), assignee and reviewer (the project members,
+// and Me), and workstream, phase, and requirement, each of those five also "is empty" (DL-428);
+// an explicit Status filter decides the statuses by itself, the toggle then doing nothing to them.
+// The people chosen are named from the members list (`user_id`); the references from their
+// project lists, loaded with the page. **Order** is Manual (the rank) or a display
 // sort; drag and the move menu only in Manual (design-doc §6), for those who may update tasks
 // (`task.update`). The list's state is the URL (`useListQuery`). A task's ID opens it read-only
 // in the side panel (`?open=TA-7`, UI-SHL-11, DL-425), as the requirement tree's. Export CSV
@@ -15,7 +18,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { api, client } from '@/api/client'
+import { api, ApiError, client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { PRIORITY, TASK_STATUS, taskTypeLabel } from '@/app/labels'
 import { focusHeading } from '@/app/routeFocus'
@@ -25,11 +28,12 @@ import Button from '@/components/Button.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import FilterBar, { type EnumFilter, type FilterChanges } from '@/components/FilterBar.vue'
+import { PERSON_PAGE, remaining } from '@/components/PersonPicker.vue'
 import ItemPanel from '@/components/ItemPanel.vue'
 import SelectField from '@/components/SelectField.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import TaskBacklog from '@/components/TaskBacklog.vue'
-import { allows } from '@/composables/allowedActions'
+import { type Action, allows } from '@/composables/allowedActions'
 import { useListQuery } from '@/composables/useListQuery'
 import { useLoad } from '@/composables/useLoad'
 import ForbiddenView from '@/views/errors/ForbiddenView.vue'
@@ -50,6 +54,13 @@ const WHO_TO_ASK = "Ask one of the project's admins if you need its tasks."
 const CLOSED: TaskStatus[] = ['done', 'cancelled']
 const SHOW_CLOSED = 'closed'
 
+// The filters on a person or a reference: values are ids ('me' too for a person), and each may be
+// "is empty" (DL-428).
+const PEOPLE = ['assignee', 'reviewer'] as const
+const REFERENCES = ['workstream', 'phase', 'requirement'] as const
+const PICKED = [...PEOPLE, ...REFERENCES] as const
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 const { key, project, notFound, retry, reload, whoToAsk } = useProjectPage('project-backlog')
 const loaded = computed(() => project.data.value)
 const allowed = computed(() => allows(loaded.value, 'task.view'))
@@ -59,7 +70,15 @@ const router = useRouter()
 const list = useListQuery({
   limit: 0,
   filters: ['q', 'sort', SHOW_CLOSED] as const,
-  multi: ['status', 'status__not', 'type', 'type__not', 'priority', 'priority__not'] as const,
+  multi: [
+    'status',
+    'status__not',
+    'type',
+    'type__not',
+    'priority',
+    'priority__not',
+    ...PICKED.flatMap((name) => [name, `${name}__not`, `${name}__is_null`] as const),
+  ] as const,
 })
 const bar = ref<InstanceType<typeof FilterBar>>()
 const onFilter = (changes: FilterChanges) => void router.replace(list.filtered(changes))
@@ -106,23 +125,171 @@ const filters = computed<EnumFilter[]>(() => [
       label: PRIORITY[value],
     })),
   },
+  ...PEOPLE.map((name) => ({
+    name,
+    label: name === 'assignee' ? 'Assignee' : 'Reviewer',
+    options: [
+      { value: 'me', label: 'Me' },
+      ...(list.values.value[name] ?? [])
+        .concat(list.values.value[`${name}__not`] ?? [])
+        .filter((id) => UUID.test(id))
+        .flatMap((value) => {
+          const label = names.value[value] ?? taskNames.value[value]
+          return label ? [{ value, label }] : []
+        }),
+    ],
+    empty: true,
+    // Until the lookup answers; after it, someone it didn't find and no task names.
+    unknown: looking.value ? '…' : 'Unknown person',
+    search: searchMembers,
+  })),
+  // Declared by what the user may read, not by the load: a chip from the URL stays while its
+  // options load (or fail, which says so below the bar).
+  ...REFERENCES.filter((name) => allows(loaded.value, `${name}.view`)).map((name) => ({
+    name,
+    label: { workstream: 'Workstream', phase: 'Phase', requirement: 'Requirement' }[name],
+    options: options.data.value?.[name] ?? [],
+    empty: true,
+    unknown: options.loading.value && !options.data.value ? '…' : undefined,
+  })),
 ])
+
+// The workstreams, phases, and requirements to filter by, as options; a list the user may not
+// read is left out, with its filter.
+const options = useLoad(async () => {
+  const path = { key: loaded.value!.key }
+  const may = (action: Action) => allows(loaded.value, action)
+  const [workstreams, phases, requirements] = await Promise.all([
+    may('workstream.view')
+      ? api(
+          client.GET('/api/projects/{key}/workstreams', {
+            params: { path, query: { include_archived: true } },
+          }),
+        )
+      : null,
+    may('phase.view') ? api(client.GET('/api/projects/{key}/phases', { params: { path } })) : null,
+    may('requirement.view')
+      ? api(client.GET('/api/projects/{key}/requirements', { params: { path } }))
+      : null,
+  ])
+  return {
+    workstream: workstreams?.items.map((w) => ({
+      value: w.id,
+      label: w.archived ? `${w.name} (archived)` : w.name,
+    })),
+    phase: phases?.items.map((p) => ({ value: p.id, label: p.name })),
+    requirement: requirements?.items.map((r) => ({
+      value: r.id,
+      label: `${loaded.value!.key}-RQ-${r.number} ${r.title}`,
+    })),
+  }
+})
+watch(allowed, (may) => may && void options.run(), { immediate: true })
+
+// The people a person filter's picker offers: the project members (`project.view`, DL-428).
+async function searchMembers(q: string, offset: number) {
+  const page = await api(
+    client.GET('/api/projects/{key}/members', {
+      params: {
+        path: { key: loaded.value!.key },
+        query: { limit: PERSON_PAGE, offset, ...(q ? { q } : {}) },
+      },
+    }),
+  )
+  return { items: page.items, more: remaining(page, offset) }
+}
+
+// The people the URL names, by id: looked up whenever it names someone new (a reload, a shared
+// link, a person picked). Someone the members list doesn't return (removed, deactivated) stays
+// "Unknown person".
+const names = ref<Record<string, string>>({})
+const looking = ref(false)
+// Ids already looked up, found or not, so a miss isn't asked for again.
+const asked = new Set<string>()
+// The people the loaded tasks name: someone the members list leaves out (deactivated, removed)
+// still has a name on the tasks they hold.
+const taskNames = computed(
+  () =>
+    Object.fromEntries(
+      (tasks.data.value?.items ?? []).flatMap((task) => [
+        ...(task.assignee_id ? [[task.assignee_id, task.assignee_name]] : []),
+        ...(task.reviewer_id ? [[task.reviewer_id, task.reviewer_name]] : []),
+      ]),
+    ) as Record<string, string>,
+)
+const named = computed(() =>
+  [
+    ...new Set(
+      PEOPLE.flatMap((name) => [
+        ...(list.values.value[name] ?? []),
+        ...(list.values.value[`${name}__not`] ?? []),
+      ]),
+    ),
+  ].filter((id) => UUID.test(id) && !asked.has(id)),
+)
+watch(
+  () => (allowed.value ? named.value.join() : ''),
+  async (ids) => {
+    if (!ids) return
+    const wanted = ids.split(',')
+    looking.value = true
+    try {
+      const page = await api(
+        client.GET('/api/projects/{key}/members', {
+          params: {
+            path: { key: loaded.value!.key },
+            query: { user_id: wanted, limit: wanted.length },
+          },
+        }),
+      )
+      names.value = {
+        ...names.value,
+        ...Object.fromEntries(page.items.map((m) => [m.user_id, m.name])),
+      }
+    } catch (error) {
+      // The chip says "Unknown person" unless a task names them: the filter still applies.
+      if (!(error instanceof ApiError)) throw error
+    } finally {
+      wanted.forEach((id) => asked.add(id))
+      looking.value = false
+    }
+  },
+  { immediate: true },
+)
 // The filters in use: an old link's unknown value is dropped, not sent (it would be the list's
 // 422).
 const chosen = computed(() => {
-  const allowed: Record<string, string[]> = {
-    status: Object.keys(TASK_STATUS),
-    type: loaded.value?.task_types ?? [],
-    priority: Object.keys(PRIORITY),
+  const allowed: Record<string, (v: string) => boolean> = {
+    status: (v) => v in TASK_STATUS,
+    type: (v) => (loaded.value?.task_types ?? []).includes(v as TaskType),
+    priority: (v) => v in PRIORITY,
+    ...Object.fromEntries(PEOPLE.map((name) => [name, (v: string) => UUID.test(v) || v === 'me'])),
+    // A reference filter the user can't see isn't applied either: it would have no chip to remove.
+    ...Object.fromEntries(
+      REFERENCES.filter((name) => allows(loaded.value, `${name}.view`)).map((name) => [
+        name,
+        (v: string) => UUID.test(v),
+      ]),
+    ),
   }
   const picked: { status?: TaskStatus[]; type?: TaskType[]; priority?: Priority[] } & Record<
     string,
     string[]
   > = {}
   for (const [name, values] of Object.entries<string[]>(list.values.value)) {
-    const kept = values.filter((v) => allowed[name.replace('__not', '')]!.includes(v))
+    const check = allowed[name.replace(/__(not|is_null)$/, '')]
+    if (!check) continue
+    // "Is empty" is `['true']`; anything else there is dropped.
+    const kept = values.filter(name.endsWith('__is_null') ? (v) => v === 'true' : check)
     if (kept.length) picked[name] = kept
   }
+  // "Is empty" and values never go together (DL-428): a link that has both is "is empty", as its
+  // chip says, not the API's nothing.
+  for (const name of PICKED)
+    if (picked[`${name}__is_null`]) {
+      delete picked[name]
+      delete picked[`${name}__not`]
+    }
   return picked
 })
 // A search or a filter, for the empty state: the order and the toggle aren't filters.
@@ -135,8 +302,15 @@ const query = computed(() => {
     showClosed.value || chosen.value.status
       ? chosen.value.status__not
       : [...new Set([...(chosen.value.status__not ?? []), ...CLOSED])]
+  // The bar's `['true']` for "is empty" is the API's `true`.
+  const empty = PICKED.filter((name) => chosen.value[`${name}__is_null`]).map(
+    (name) => [`${name}__is_null`, true] as const,
+  )
   return {
-    ...chosen.value,
+    ...Object.fromEntries(
+      Object.entries(chosen.value).filter(([name]) => !name.endsWith('__is_null')),
+    ),
+    ...Object.fromEntries(empty),
     ...(status__not ? { status__not: status__not as TaskStatus[] } : {}),
     ...(list.filter.value.q ? { q: list.filter.value.q } : {}),
     ...(order.value ? { sort: order.value } : {}),
@@ -273,6 +447,14 @@ const announcement = computed(() => {
           @update:model-value="setOrder"
         />
       </div>
+      <ErrorState
+        v-if="options.error.value"
+        :key="options.failures.value"
+        :live="options.failures.value > 1"
+        thing="the workstreams, phases, and requirements to filter by"
+        :pending="options.loading.value"
+        @retry="options.retry"
+      />
       <div class="flex items-start">
         <section
           aria-labelledby="backlog-heading"

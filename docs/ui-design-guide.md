@@ -1020,7 +1020,11 @@ Decided in screen-inventory step 5; restated so the reviewer has one list.
   search field with its visible label ("Search people"), applied once typing settles; **Add
   filter**, a menu of the list's declared filters not yet in use (absent when there are none); a
   chip per filter in use, whose button names its values ("Role: Admin, Member", "Role: not
-  Owner") and opens a popover (focus moves in, on the operator) where each change applies at once,
+  Owner", "Assignee: is empty") and opens a popover (focus moves in, on the operator: **Is any
+  of**, **Is none of**, and, where the value may be unset (a person, a reference), **Is empty**,
+  which hides the values; DL-428) where each change applies at once; past 10 values a **Find**
+  field narrows the list to the chosen ones and the first 20 matches; a person filter lists Me and
+  the people chosen, with **Add a person** (`PersonPicker`) for more,
   and a 32×32 **Remove <filter> filter** button; **Clear**, only while a search or a filter is
   set, which leaves the toggle alone (DL-420); and the list's widening toggle last ("Show
   deactivated"), which is not a chip. Everything is in the URL

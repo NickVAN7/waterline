@@ -11,6 +11,7 @@ import { useCurrentUserStore } from '@/stores/currentUser'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, ok } from '@/test/api'
 import { project } from '@/test/projects'
+import { requirementId, requirementItem } from '@/test/requirements'
 import { stubDialog, stubResizeObserver, stubWidth } from '@/test/overlay'
 import { withTrailRoutes } from '@/test/router'
 import { trail } from '@/test/trail'
@@ -20,6 +21,8 @@ import BacklogView from './BacklogView.vue'
 type Project = components['schemas']['ProjectRead']
 type TaskItem = components['schemas']['TaskItem']
 type TaskRead = components['schemas']['TaskRead']
+type WorkstreamRead = components['schemas']['WorkstreamRead']
+type PhaseRead = components['schemas']['PhaseRead']
 
 const Page = { template: '<h1>page</h1>' }
 const id = (n: number) => `0190f0a0-0000-7000-8000-${String(n).padStart(12, '0')}`
@@ -78,7 +81,11 @@ const NO_TASKS = project({ allowed_actions: ['project.view'] })
 async function mountAt(
   at: string,
   projects: Project[] = [MOVER],
-  { lists = [ok(LIST)] as unknown[], tasks = [] as unknown[] } = {},
+  {
+    lists = [ok(LIST)] as unknown[],
+    tasks = [] as unknown[],
+    others = {} as Record<string, unknown>,
+  } = {},
 ) {
   useCurrentUserStore().me = me()
   const next = (list: unknown[]) => (list.length > 1 ? list.shift() : list[0])
@@ -87,11 +94,13 @@ async function mountAt(
     .spyOn(client, 'GET')
     .mockImplementation(((path: string) =>
       Promise.resolve(
-        path === '/api/projects/{key}/tasks'
-          ? next(answers.lists)
-          : path === '/api/projects/{key}/tasks/{number}'
-            ? next(answers.tasks)
-            : next(answers.project),
+        path in others
+          ? others[path]
+          : path === '/api/projects/{key}/tasks'
+            ? next(answers.lists)
+            : path === '/api/projects/{key}/tasks/{number}'
+              ? next(answers.tasks)
+              : next(answers.project),
       )) as never)
   const router = createRouter({
     history: createMemoryHistory(),
@@ -134,6 +143,64 @@ const moveButton = () =>
   )
 const live = () => document.querySelector('main > div > p[aria-live=polite]')?.textContent?.trim()
 const BACKLOG = '/acme/projects/ERP/tasks/backlog'
+const chip = (text: string) =>
+  [...document.querySelectorAll('button[aria-haspopup=dialog]')].find(
+    (b) => b.textContent!.trim() === text,
+  )
+function workstream(n: number, name: string, archived = false): WorkstreamRead {
+  return {
+    id: id(n),
+    name,
+    description: '',
+    lead_id: null,
+    lead_name: null,
+    lead_is_active: null,
+    archived,
+    created_at: '2026-11-29T10:00:00Z',
+    updated_at: '2026-11-29T10:00:00Z',
+    allowed_actions: [],
+  }
+}
+function phase(n: number, name: string): PhaseRead {
+  return {
+    id: id(n),
+    name,
+    description: '',
+    start_date: null,
+    end_date: null,
+    baseline_start: null,
+    baseline_end: null,
+    status: 'planned',
+    created_at: '2026-11-29T10:00:00Z',
+    updated_at: '2026-11-29T10:00:00Z',
+    allowed_actions: [],
+  }
+}
+// Everything a member reads, the references included (DL-428).
+const CONTENT = project({
+  allowed_actions: [
+    'project.view',
+    'task.view',
+    'task.update',
+    'workstream.view',
+    'phase.view',
+    'requirement.view',
+  ],
+})
+const REFERENCE_LISTS = {
+  '/api/projects/{key}/workstreams': ok({
+    items: [workstream(21, 'Finance'), workstream(22, 'Legacy', true)],
+    truncated: false,
+  }),
+  '/api/projects/{key}/phases': ok({
+    items: [phase(31, 'Build')],
+    truncated: false,
+  }),
+  '/api/projects/{key}/requirements': ok({
+    items: [requirementItem(3, 'Vendor master')],
+    truncated: false,
+  }),
+}
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -283,6 +350,159 @@ describe('BacklogView', () => {
     expect(document.body.textContent).toContain(
       'More than 2,000 tasks match. The backlog shows the first 2,000: narrow it with a search or a filter.',
     )
+  })
+
+  describe('the person and reference filters (DL-428)', () => {
+    const PERSON = id(51)
+    const members = (...people: [string, string][]) =>
+      ok({
+        items: people.map(([user_id, name]) => ({ user_id, name, email: `${name}@acme.example` })),
+        total: people.length,
+      })
+    const memberQueries = (get: Spy) =>
+      get.mock.calls
+        .filter((call) => call[0] === '/api/projects/{key}/members')
+        .map((call) => (call[1] as { params: { query: unknown } }).params.query)
+
+    it('sends Me, a person, "is empty", and references as the API takes them', async () => {
+      const { get } = await mountAt(
+        `${BACKLOG}?assignee=me&assignee=${PERSON}&reviewer__is_null=true` +
+          `&workstream__not=${id(21)}&phase__is_null=true&requirement=${requirementId(3)}`,
+        [CONTENT],
+        { others: { ...REFERENCE_LISTS, '/api/projects/{key}/members': members() } },
+      )
+
+      expect(listQueries(get)).toEqual([
+        {
+          assignee: ['me', PERSON],
+          workstream__not: [id(21)],
+          requirement: [requirementId(3)],
+          reviewer__is_null: true,
+          phase__is_null: true,
+          status__not: ['done', 'cancelled'],
+        },
+      ])
+    })
+
+    it('takes a link with both values and "is empty" as "is empty", as its chip says', async () => {
+      const { get } = await mountAt(`${BACKLOG}?assignee=me&assignee__is_null=true`, [CONTENT], {
+        others: REFERENCE_LISTS,
+      })
+
+      expect(listQueries(get)).toEqual([
+        { assignee__is_null: true, status__not: ['done', 'cancelled'] },
+      ])
+      expect(chip('Assignee: is empty')).toBeDefined()
+    })
+
+    it("drops an old link's values that aren't ids, and Me on a reference", async () => {
+      const { get } = await mountAt(
+        `${BACKLOG}?assignee=bob&reviewer__is_null=yes&phase=me&workstream=${id(21)}`,
+        [CONTENT],
+        { others: REFERENCE_LISTS },
+      )
+
+      expect(listQueries(get)).toEqual([
+        { workstream: [id(21)], status__not: ['done', 'cancelled'] },
+      ])
+    })
+
+    it('names the people in the URL from the members list, an unknown one "Unknown person"', async () => {
+      const gone = id(52)
+      const { get } = await mountAt(
+        `${BACKLOG}?assignee=me&assignee=${PERSON}&reviewer__not=${gone}`,
+        [CONTENT],
+        {
+          others: {
+            ...REFERENCE_LISTS,
+            '/api/projects/{key}/members': members([PERSON, 'Bob Baker']),
+          },
+        },
+      )
+
+      expect(memberQueries(get)).toEqual([{ user_id: [PERSON, gone], limit: 2 }])
+      expect(chip('Assignee: Me, Bob Baker')).toBeDefined()
+      expect(chip('Reviewer: not Unknown person')).toBeDefined()
+    })
+
+    it('names someone the members list leaves out from the tasks they hold', async () => {
+      await mountAt(`${BACKLOG}?assignee=${PERSON}`, [CONTENT], {
+        lists: [
+          ok({
+            items: [item(1, 'Invoice run', { assignee_id: PERSON, assignee_name: 'Gus Gone' })],
+            truncated: false,
+          }),
+        ],
+        others: { ...REFERENCE_LISTS, '/api/projects/{key}/members': members() },
+      })
+
+      expect(chip('Assignee: Gus Gone')).toBeDefined()
+    })
+
+    it('says "…" for the names and references until they load, not "Unknown"', async () => {
+      const never = new Promise(() => {})
+      await mountAt(`${BACKLOG}?assignee=${PERSON}&phase=${id(31)}`, [CONTENT], {
+        others: {
+          ...REFERENCE_LISTS,
+          '/api/projects/{key}/members': never,
+          '/api/projects/{key}/phases': never,
+        },
+      })
+
+      expect(chip('Assignee: …')).toBeDefined()
+      expect(chip('Phase: …')).toBeDefined()
+    })
+
+    it('names the references from their project lists, archived workstreams too', async () => {
+      const { get } = await mountAt(
+        `${BACKLOG}?workstream=${id(22)}&phase=${id(31)}&requirement=${requirementId(3)}`,
+        [CONTENT],
+        { others: REFERENCE_LISTS },
+      )
+
+      const workstreams = get.mock.calls.find((c) => c[0] === '/api/projects/{key}/workstreams')!
+      expect((workstreams[1] as { params: { query: unknown } }).params.query).toEqual({
+        include_archived: true,
+      })
+      expect(chip('Workstream: Legacy (archived)')).toBeDefined()
+      expect(chip('Phase: Build')).toBeDefined()
+      expect(chip('Requirement: ERP-RQ-3 Vendor master')).toBeDefined()
+    })
+
+    it("leaves out a reference filter, and its URL value, for someone who can't read that list", async () => {
+      const { get } = await mountAt(`${BACKLOG}?phase=${id(31)}&assignee=me`, [MOVER], {
+        others: REFERENCE_LISTS,
+      })
+
+      expect(listQueries(get)).toEqual([{ assignee: ['me'], status__not: ['done', 'cancelled'] }])
+      expect(get.mock.calls.some((c) => String(c[0]).endsWith('/phases'))).toBe(false)
+      expect(chip('Assignee: Me')).toBeDefined()
+      expect(document.body.textContent).not.toContain('Phase')
+    })
+
+    it('says when the references fail to load, and loads them again with Try again', async () => {
+      const { get } = await mountAt(`${BACKLOG}?phase=${id(31)}`, [CONTENT], {
+        others: {
+          ...REFERENCE_LISTS,
+          '/api/projects/{key}/phases': failed(500, { code: 'x', message: '', details: {} }),
+        },
+      })
+
+      expect(document.body.textContent).toContain(
+        "Couldn't load the workstreams, phases, and requirements to filter by",
+      )
+      // The chip stays: the filter still applies.
+      expect(chip('Phase: Unknown')).toBeDefined()
+      const before = get.mock.calls.filter((c) => String(c[0]).endsWith('/phases')).length
+      ;[...document.querySelectorAll('button')]
+        .find((b) => b.textContent!.trim() === 'Try again')!
+        .click()
+      await flushPromises()
+
+      expect(get.mock.calls.filter((c) => String(c[0]).endsWith('/phases'))).toHaveLength(
+        before + 1,
+      )
+    })
   })
 
   describe('Order (design-doc §6)', () => {

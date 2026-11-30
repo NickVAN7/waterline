@@ -93,3 +93,128 @@ test('the backlog: a long list moved by the menu, a task in the panel, in our co
   expect(file.status()).toBe(200)
   expect((await file.text()).match(new RegExp(stamp, 'g'))).toHaveLength(COUNT)
 })
+
+test('the backlog filtered by a person picked in the filter, then by "is empty" (DL-428)', async ({
+  page,
+}, testInfo) => {
+  await signIn(page, 'liam')
+  const stamp = `people-${testInfo.project.name}-${Date.now()}`
+  const headers = { Origin: new URL(page.url()).origin }
+  const members = await page.request.get(`/api/projects/${KEY}/members?q=liam`)
+  const liam = (await members.json()).items[0].user_id as string
+  // Created, then assigned: a new task takes its assignee through an update.
+  for (const title of [`Mine ${stamp}`, `Nobody's ${stamp}`]) {
+    const response = await page.request.post(`/api/projects/${KEY}/tasks`, {
+      headers,
+      data: { title },
+    })
+    expect(response.status()).toBe(201)
+    if (!title.startsWith('Mine')) continue
+    const { number, version } = await response.json()
+    const assigned = await page.request.patch(`/api/projects/${KEY}/tasks/${number}`, {
+      headers,
+      data: { version, assignee_id: liam },
+    })
+    expect(assigned.status()).toBe(200)
+  }
+  await page.goto(`/acme/projects/${KEY}/tasks/backlog`)
+  await page.getByRole('searchbox', { name: 'Search tasks' }).fill(stamp)
+  await expect(page.getByText('2 tasks', { exact: true })).toBeAttached()
+
+  // Add filter → Assignee, by mouse (traps.md): its popover opens on the operator.
+  await page.getByRole('button', { name: 'Add filter' }).click()
+  await page.getByRole('menuitem', { name: 'Assignee' }).click()
+  const popover = page.getByRole('dialog', { name: 'Assignee filter' })
+  await expect(popover.getByRole('radio', { name: 'Is any of' })).toBeFocused()
+
+  // A person chosen by mouse from the picker's list, inside the popover: the popover stays.
+  const picker = popover.getByRole('combobox', { name: 'Add a person' })
+  await picker.click()
+  await picker.pressSequentially('liam')
+  await page.getByRole('option', { name: /^Liam Lewis/ }).click()
+  await expect(page.getByRole('button', { name: 'Assignee: Liam Lewis' })).toBeVisible()
+  await expect(popover.getByRole('checkbox', { name: 'Liam Lewis' })).toBeChecked()
+  await expect(page.getByText('1 task', { exact: true })).toBeAttached()
+  await expect(rows(page)).toHaveText([new RegExp(`Mine ${stamp}`)])
+  await expectNoA11yViolations(page)
+
+  // Esc in the picker's open list closes the list, not the popover: one layer at a time.
+  await picker.click()
+  await picker.pressSequentially('li')
+  await expect(page.getByRole('option', { name: /^Liam Lewis/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('option', { name: /^Liam Lewis/ })).toHaveCount(0)
+  await expect(popover).toBeVisible()
+
+  // Unticked, the person stays listed, focus on their box (UI-TBL-10).
+  const box = popover.getByRole('checkbox', { name: 'Liam Lewis' })
+  await box.focus()
+  await page.keyboard.press('Space')
+  await expect(page.getByText('2 tasks', { exact: true })).toBeAttached()
+  await expect(box).not.toBeChecked()
+  await expect(box).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(page.getByText('1 task', { exact: true })).toBeAttached()
+
+  // "Is empty": the values go, the unassigned task is the one left; the URL keeps it.
+  await popover.getByRole('radio', { name: 'Is empty' }).click()
+  await expect(rows(page)).toHaveText([new RegExp(`Nobody's ${stamp}`)])
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Assignee: is empty' })).toBeFocused()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Assignee: is empty' })).toBeVisible()
+  await expect(rows(page)).toHaveText([new RegExp(`Nobody's ${stamp}`)])
+})
+
+test('a long Requirement filter: found by title, ticked without losing focus (DL-428)', async ({
+  page,
+}, testInfo) => {
+  await signIn(page, 'liam')
+  const stamp = `rq-${testInfo.project.name}-${Date.now()}`
+  const headers = { Origin: new URL(page.url()).origin }
+  for (let n = 1; n <= 12; n += 1) {
+    const response = await page.request.post(`/api/projects/${KEY}/requirements`, {
+      headers,
+      data: { title: `Need ${n} ${stamp}` },
+    })
+    expect(response.status()).toBe(201)
+  }
+  const task = await page.request.post(`/api/projects/${KEY}/tasks`, {
+    headers,
+    data: {
+      title: `A task with a title long enough to need an ellipsis beside the panel ${stamp}`,
+    },
+  })
+  expect(task.status()).toBe(201)
+  const { number } = await task.json()
+  await page.goto(`/acme/projects/${KEY}/tasks/backlog`)
+
+  await page.getByRole('button', { name: 'Add filter' }).click()
+  await page.getByRole('menuitem', { name: 'Requirement' }).click()
+  const popover = page.getByRole('dialog', { name: 'Requirement filter' })
+  const find = popover.getByRole('searchbox', { name: 'Find requirement' })
+  await find.fill(stamp)
+  await expect(popover.getByText(/more: type to find them\./)).toHaveCount(0)
+  const twelfth = popover.getByRole('checkbox', { name: new RegExp(`Need 12 ${stamp}$`) })
+  await twelfth.focus()
+  await page.keyboard.press('Space')
+  await expect(
+    page.getByRole('button', { name: new RegExp(`^Requirement: .*Need 12`) }),
+  ).toBeVisible()
+  await expect(twelfth).toBeChecked()
+  await expect(twelfth).toBeFocused()
+  await find.fill('nothing like it')
+  await expect(popover.getByText('No requirement matches.')).toBeVisible()
+  await expectNoA11yViolations(page)
+  await page.keyboard.press('Escape')
+
+  // With a task open in the panel, titles end in an ellipsis (S3-C20's critique).
+  await page.getByRole('button', { name: /^Remove Requirement filter/ }).click()
+  await page.getByRole('searchbox', { name: 'Search tasks' }).fill(stamp)
+  await rows(page)
+    .getByRole('link', { name: `ERP-TA-${number}` })
+    .click()
+  const title = rows(page).getByText(/A task with a title long enough/)
+  await expect(title).toHaveCSS('text-overflow', 'ellipsis')
+  expect(await title.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+})

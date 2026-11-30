@@ -554,6 +554,25 @@ Entry format:
 - **Fix by:** S3-C33 (the slice verification's manual keyboard pass decides: fix or accept)
 - **Status:** open
 
+### TD-140: The backlog's Requirement filter offers only the requirements list's first 2,000
+- **Added:** S3-C20a (ui-reviewer note)
+- **What:** the Requirement filter's options are the requirements list (DL-428), complete only up
+  to its cap (DL-159); past it a requirement can't be chosen and a link naming one reads
+  "Requirement: Unknown", with nothing saying why (the list's `truncated` is not read)
+- **Why:** no project is near 2,000 requirements in v1; server-side search (`q` on the list) was
+  the option the owner didn't choose for now (DL-428)
+- **Fix by:** Slice 6 (search), or earlier if a project nears the cap
+- **Status:** open
+
+### TD-141: A review copy of a review copy shares its test database
+- **Added:** S3-C20a (checkpoint-reviewer note)
+- **What:** `wl review-copy` copies the source's `.env` as it is, so a copy taken from a review copy
+  keeps its `WATERLINE_TEST_DATABASE`; `wl discard-copy` on the second then drops the first's
+  databases while its tests run (DL-392)
+- **Why:** a tooling gap found by a reviewer's sabotage copy; it cost one rerun, not the review
+- **Fix by:** S3-C33 (tooling, with the slice's retro)
+- **Status:** open
+
 ## Resolved
 
 ### TD-1: pre-commit has no frontend or generated-file hooks

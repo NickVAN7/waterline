@@ -1020,8 +1020,12 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   knows: drop the rest before the request too), apply its `change` with
   `router.replace(query.filtered(changes))`, and give the no-results state (UI-FBK-8) a Clear
   filters that calls the bar's `clear()` through a template ref. The bar holds no state but the
-  typing. A filter type other than enum joins with the list that first declares one (DL-419).
-  See `src/views/roster/RosterPage.vue`.
+  typing. A filter whose value may be unset sets `empty` (its `<name>__is_null`, in `multi` too,
+  `['true']` to the bar; send the API `true`); a person filter passes `search` (the people the
+  list may name) and names the ids in the URL itself, as the backlog's do from the members list's
+  `user_id` (DL-428). A filter type other than these joins with the list that first declares one
+  (DL-419). See `src/views/roster/RosterPage.vue`, and `src/views/task/BacklogView.vue` for the
+  person and reference filters.
 - **A success with no other visible trace** (a saved profile) shows `SuccessStatus` under the
   form's buttons, which is visible and polite.
 - **Allowed actions:** `allows(entity, 'project.create')` (`@/composables/allowedActions`)
