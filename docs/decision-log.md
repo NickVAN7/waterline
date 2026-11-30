@@ -5455,3 +5455,18 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Applies to:** ui-design-guide UI-SHL-3, UI-TBL-11, the WCAG table;
   `.claude/skills/vue-screen/traps.md`
 - **Source:** owner, Nov 30, 2026 (S3-C19's and S3-C20's open question)
+
+### DL-428: The backlog's person and reference filters (S3-C20a's re-cut)
+- **Date:** 2026-11-30
+- **Decision:** The filter bar's user type (assignee, reviewer) searches the **project members**
+  (`GET …/members?q=`, `project.view`, so every backlog viewer) in `PersonPicker`, with a fixed
+  **Me**; an inherited admin who isn't a member can't be picked, except as Me. The members list
+  gains a `user_id` filter, as approver-candidates' (DL-422), so a chip names the people in a
+  reloaded or shared URL. The user and reference types add a third operator, **Is empty**
+  (`__is_null`), beside any of and none of, since the API applies an any-of and an is-empty
+  together. The requirement filter searches the project's requirements list (already complete
+  up to its cap) in the browser, by ID or title; workstream and phase list their project's.
+- **Supersedes:** none (DL-419's user and reference types, given their shape)
+- **Superseded by:** none
+- **Applies to:** build plan (S3-C20a); ui-design-guide UI-TBL-10 (when built)
+- **Source:** owner, Nov 30, 2026 (S3-C20a's re-cut, all four as recommended)
