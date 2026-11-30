@@ -166,16 +166,18 @@ test('the backlog filtered by a person picked in the filter, then by "is empty" 
   await expect(rows(page)).toHaveText([new RegExp(`Nobody's ${stamp}`)])
 })
 
-test('a long Requirement filter: found by title, ticked without losing focus (DL-428)', async ({
+test('a long Workstream filter: found by name, ticked without losing focus (DL-428)', async ({
   page,
 }, testInfo) => {
   await signIn(page, 'liam')
   const stamp = `rq-${testInfo.project.name}-${Date.now()}`
   const headers = { Origin: new URL(page.url()).origin }
+  // Workstreams, not requirements: no other spec counts the project's workstreams, while the
+  // requirements spec expects its tree as it made it.
   for (let n = 1; n <= 12; n += 1) {
-    const response = await page.request.post(`/api/projects/${KEY}/requirements`, {
+    const response = await page.request.post(`/api/projects/${KEY}/workstreams`, {
       headers,
-      data: { title: `Need ${n} ${stamp}` },
+      data: { name: `Stream ${n} ${stamp}` },
     })
     expect(response.status()).toBe(201)
   }
@@ -190,26 +192,26 @@ test('a long Requirement filter: found by title, ticked without losing focus (DL
   await page.goto(`/acme/projects/${KEY}/tasks/backlog`)
 
   await page.getByRole('button', { name: 'Add filter' }).click()
-  await page.getByRole('menuitem', { name: 'Requirement' }).click()
-  const popover = page.getByRole('dialog', { name: 'Requirement filter' })
-  const find = popover.getByRole('searchbox', { name: 'Find requirement' })
+  await page.getByRole('menuitem', { name: 'Workstream' }).click()
+  const popover = page.getByRole('dialog', { name: 'Workstream filter' })
+  const find = popover.getByRole('searchbox', { name: 'Find workstream' })
   await find.fill(stamp)
   await expect(popover.getByText(/more: type to find them\./)).toHaveCount(0)
-  const twelfth = popover.getByRole('checkbox', { name: new RegExp(`Need 12 ${stamp}$`) })
+  const twelfth = popover.getByRole('checkbox', { name: new RegExp(`Stream 12 ${stamp}$`) })
   await twelfth.focus()
   await page.keyboard.press('Space')
   await expect(
-    page.getByRole('button', { name: new RegExp(`^Requirement: .*Need 12`) }),
+    page.getByRole('button', { name: new RegExp(`^Workstream: Stream 12`) }),
   ).toBeVisible()
   await expect(twelfth).toBeChecked()
   await expect(twelfth).toBeFocused()
   await find.fill('nothing like it')
-  await expect(popover.getByText('No requirement matches.')).toBeVisible()
+  await expect(popover.getByText('No workstream matches.')).toBeVisible()
   await expectNoA11yViolations(page)
   await page.keyboard.press('Escape')
 
   // With a task open in the panel, titles end in an ellipsis (S3-C20's critique).
-  await page.getByRole('button', { name: /^Remove Requirement filter/ }).click()
+  await page.getByRole('button', { name: /^Remove Workstream filter/ }).click()
   await page.getByRole('searchbox', { name: 'Search tasks' }).fill(stamp)
   await rows(page)
     .getByRole('link', { name: `ERP-TA-${number}` })
