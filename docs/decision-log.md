@@ -5536,3 +5536,16 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Superseded by:** none
 - **Applies to:** build plan (S3-C21a); ui-design-guide UI-SVR-6 (when built)
 - **Source:** owner, Nov 30, 2026 (added to S3-C21a before it starts)
+
+### DL-434: Creating a task (S3-C22's re-cut)
+- **Date:** 2026-11-30
+- **Decision:** The create dialog has no Assignee: the API's create takes none, and a task's
+  assignee is set on the task (S3-C23). A created task lands on the Tasks tab it came from with it
+  open in the side panel and selected, until S3-C23's page. A requirement's **Add task** is in its
+  header actions, on its page and in the requirements side panel, its requirement pre-filled,
+  landing on the backlog with the task open.
+- **Supersedes:** none (the S3-C22 row's "assignee" and "landing on the new task", given shape)
+- **Superseded by:** none
+- **Applies to:** build plan (S3-C22)
+- **Source:** owner, Nov 30, 2026 (S3-C22's re-cut: no assignee at create; the landing and Add
+  task as recommended)
