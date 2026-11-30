@@ -5524,3 +5524,15 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   (when built)
 - **Source:** owner, Nov 30, 2026 (S3-C21's report: "whichever card is selected should be the one
   open in the side panel"; narrow widths and Open as recommended)
+
+### DL-433: The board fills the page's width; its actions join the filter bar's line
+- **Date:** 2026-11-30
+- **Decision:** The task board spans the page's width, its five columns sharing it (each with a
+  minimum width, the board scrolling sideways only below that), instead of SVAR's fixed 280px
+  columns. The board's **Change status**, **Move**, and **Open** move from their own row above
+  the board to the filter bar's line, at its end, wrapping with it at narrow widths. Built in
+  S3-C21a.
+- **Supersedes:** none (S3-C21's layout, not a recorded rule)
+- **Superseded by:** none
+- **Applies to:** build plan (S3-C21a); ui-design-guide UI-SVR-6 (when built)
+- **Source:** owner, Nov 30, 2026 (added to S3-C21a before it starts)
