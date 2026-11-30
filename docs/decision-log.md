@@ -5483,3 +5483,16 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Applies to:** ui-design-guide UI-TBL-10; `.claude/skills/vue-screen/traps.md`;
   `docs/reviews/s3/S3-C20a.md` (owner's answers)
 - **Source:** owner, Nov 30, 2026 (S3-C20a's report, questions 1 and 2, as recommended)
+
+### DL-430: The board page's shape (S3-C21's re-cut)
+- **Date:** 2026-11-30
+- **Decision:** The board tab takes the backlog's filter bar without Status (the columns are the
+  statuses), in the same URL parameters, so a filter carries over between the tabs; it has no
+  Order and no Show done and cancelled. Its Done column holds every Done task (DL-346) until
+  Slice 4's sprints. A card's ID opens the backlog's read-only task panel (DL-425). The Tasks
+  header's Export CSV (what the view shows) and Trash are on both tabs.
+- **Supersedes:** none (the S3-C21 row's "filter bar (assignee, workstream, type, priority)"
+  widened)
+- **Superseded by:** none
+- **Applies to:** build plan (S3-C21)
+- **Source:** owner, Nov 30, 2026 (S3-C21's re-cut, all four as recommended)
