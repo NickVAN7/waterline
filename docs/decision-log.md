@@ -5442,3 +5442,16 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Superseded by:** none
 - **Applies to:** `docs/user-guide/`; build plan (S3-C20)
 - **Source:** owner, Nov 29, 2026 (S3-C20, a new page rather than a section of Projects)
+
+### DL-427: Virtual-scrolled tables' row count and sticky headers become guide rules
+- **Date:** 2026-11-30
+- **Decision:** Two rules from S3-C19's `ui-reviewer` move from the vue-screen traps file into
+  the UI design guide: **UI-TBL-11**, a virtual-scrolled table puts `aria-rowcount` on the
+  table and `aria-rowindex` on each drawn row, the header row included; and an addition to
+  **UI-SHL-3**, a table whose header is sticky inside its own scroll region fills it and pads
+  the region's `scroll-padding-top` by its height.
+- **Supersedes:** none (the traps file's line now points to the rules)
+- **Superseded by:** none
+- **Applies to:** ui-design-guide UI-SHL-3, UI-TBL-11, the WCAG table;
+  `.claude/skills/vue-screen/traps.md`
+- **Source:** owner, Nov 30, 2026 (S3-C19's and S3-C20's open question)

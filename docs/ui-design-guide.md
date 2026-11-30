@@ -133,7 +133,7 @@ screen-reader pass at slice verification, **R** the `ui-reviewer` agent.
 | 3.3.1 / 3.3.2 / 3.3.3 Errors and labels | Visible labels; errors named in text, tied to the field, with a way to fix | UI-FRM-1 to 7 | A (partly), R, M |
 | 3.3.7 Redundant entry | Never ask again for what the user already gave in the same flow | UI-FRM-13 | R |
 | 3.3.8 Accessible authentication | Password fields allow paste and password managers | UI-FRM-10 | R |
-| 4.1.2 / 4.1.3 Name, role, value; status messages | Controls named; results announced through live regions | UI-FRM-9, UI-FBK-2, UI-TBL-3, UI-TBL-6, UI-TBL-9 | A (partly), M |
+| 4.1.2 / 4.1.3 Name, role, value; status messages | Controls named; results announced through live regions | UI-FRM-9, UI-FBK-2, UI-TBL-3, UI-TBL-6, UI-TBL-9, UI-TBL-11 | A (partly), M |
 
 **What axe cannot do** (so the manual pass and the reviewer exist): judge whether a label or
 heading makes sense, check focus order or focus return, check that a live region announces the
@@ -453,7 +453,8 @@ render inside the full shell when signed in.
   sidebar, under the header at `--sidebar-height`, scrolling within itself if it's taller (owner,
   S2 feedback; S3-C0j). Any later sticky
   element needs the same `scroll-padding` treatment and an end-to-end focus check
-  (UI-FBK-10).
+  (UI-FBK-10). A table whose header is sticky inside its own scroll region fills it (never
+  transparent) and pads the region's `scroll-padding-top` by its height (DL-427).
 - **UI-SHL-4** **Org menu** (DL-137; from S2-C0e and S2-C0f): the header reads "Waterline"
   followed by the current org's name, and **that name is the org menu**, a menu button listing
   the orgs to switch to as links (`aria-current="true"` on the current one; each opens
@@ -1027,6 +1028,9 @@ Decided in screen-inventory step 5; restated so the reviewer has one list.
   Remove moves it to Add filter, Clear to the search field, and closing a chip just added with
   no value to Add filter; a chip being edited stays until its popover closes. A list narrowed to
   nothing shows UI-FBK-8's no-results state, its **Clear filters** the bar's Clear.
+- **UI-TBL-11** **A virtual-scrolled table** puts `aria-rowcount` on the table and
+  `aria-rowindex` on each drawn row, the header row included (the header row 1), so a screen
+  reader counts the whole list, not the drawn rows (DL-427).
 
 ### 7.1 SVAR widgets: Kanban, DataGrid, Gantt
 

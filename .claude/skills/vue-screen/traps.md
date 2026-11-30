@@ -188,10 +188,8 @@ overflow-y-auto`): axe's `scrollable-region-focusable` excuses only that, not Pr
   px) drifts from the scroller's sum down a long list. Its cells stay on one line, the table
   scrolling sideways in its region instead (`TaskBacklog`; S3-C19 review).
 - A virtual-scrolled table's rows keep a Tab stop once the focused row scrolls out of the drawn
-  window: the first drawn row (`scroll-index-change`), else Tab skips every row. It sets
-  `aria-rowcount` and each row's `aria-rowindex` (the header row 1), or a screen reader counts the drawn rows only;
-  and its sticky header is filled, not transparent, with `scroll-padding-top` on the region, or
-  rows show through it and a focused row hides under it (`TaskBacklog`; S3-C19 review).
+  window: the first drawn row (`scroll-index-change`), else Tab skips every row; its row count
+  and sticky header follow UI-TBL-11 and UI-SHL-3 (`TaskBacklog`; S3-C19 review).
 - A PrimeVue DataTable is `role="table"`, whose rows' `aria-selected` isn't read out (only a
   grid's is): a single-select table announces the selection in a live region (`TaskBacklog`,
   as `TaskBoard`; S3-C19 review).
