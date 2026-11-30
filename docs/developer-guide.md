@@ -1024,7 +1024,7 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   `['true']` to the bar; send the API `true`); a person filter passes `search` (the people the
   list may name) and names the ids in the URL itself, as the backlog's do from the members list's
   `user_id` (DL-428). A filter type other than these joins with the list that first declares one
-  (DL-419). See `src/views/roster/RosterPage.vue`, and `src/views/task/BacklogView.vue` for the
+  (DL-419). See `src/views/roster/RosterPage.vue`, and `src/views/task/TasksView.vue` for the
   person and reference filters.
 - **A success with no other visible trace** (a saved profile) shows `SuccessStatus` under the
   form's buttons, which is visible and polite.

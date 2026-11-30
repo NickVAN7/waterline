@@ -25,10 +25,11 @@ defineProps<{ project: Project; orgSlug: string | undefined }>()
     >
       Requirements
     </SidebarLink>
-    <!-- The backlog: Tasks' first view; the board joins it in S3-C21 (DL-425). -->
+    <!-- The backlog: Tasks' first view, current on the board too (DL-425, DL-430). -->
     <SidebarLink
       v-if="allows(project, 'task.view')"
       :to="{ name: 'project-backlog', params: { orgSlug, key: project.key } }"
+      :also-on="['project-board']"
     >
       Tasks
     </SidebarLink>

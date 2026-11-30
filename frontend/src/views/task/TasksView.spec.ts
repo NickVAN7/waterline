@@ -16,7 +16,7 @@ import { stubDialog, stubResizeObserver, stubWidth } from '@/test/overlay'
 import { withTrailRoutes } from '@/test/router'
 import { trail } from '@/test/trail'
 
-import BacklogView from './BacklogView.vue'
+import TasksView from './TasksView.vue'
 
 type Project = components['schemas']['ProjectRead']
 type TaskItem = components['schemas']['TaskItem']
@@ -110,7 +110,13 @@ async function mountAt(
       {
         path: '/:orgSlug/projects/:key/tasks/backlog',
         name: 'project-backlog',
-        component: BacklogView,
+        component: TasksView,
+        meta: { settlesItself: true },
+      },
+      {
+        path: '/:orgSlug/projects/:key/tasks/board',
+        name: 'project-board',
+        component: TasksView,
         meta: { settlesItself: true },
       },
       { path: '/:orgSlug/projects/:key/trash', name: 'project-trash', component: Page },
@@ -217,7 +223,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('BacklogView', () => {
+describe('TasksView: the backlog', () => {
   it("lists the project's open tasks in its order, Done and Cancelled left out (DL-346)", async () => {
     const { wrapper, get } = await mountAt(BACKLOG)
 
@@ -613,6 +619,156 @@ describe('BacklogView', () => {
     expect(document.body.textContent).toContain("You don't have permission to move this task.")
   })
 
+  describe('the board (DL-346, DL-430, DL-431)', () => {
+    const BOARD = '/acme/projects/ERP/tasks/board'
+    const addFilterItems = async () => {
+      ;[...document.querySelectorAll('button')]
+        .find((b) => b.textContent!.trim() === 'Add filter')!
+        .click()
+      await flushPromises()
+      return [...document.querySelectorAll('[role=menuitem]')].map((li) => li.textContent!.trim())
+    }
+
+    it('shows every task but Cancelled in its columns, with no Status filter, Order, or toggle', async () => {
+      const { get } = await mountAt(`${BOARD}?status=done&sort=priority&closed=true`)
+
+      expect(listQueries(get)).toEqual([{ status__not: ['cancelled'] }])
+      expect(document.querySelector('[role=region][aria-label="Task board"]')).not.toBeNull()
+      expect(document.querySelector('#backlog-order')).toBeNull()
+      expect(document.body.textContent).not.toContain('Show done and cancelled')
+      expect(await addFilterItems()).not.toContain('Status')
+      await expectNoA11yViolations(document.body)
+    })
+
+    it('has the Board tab current, and each tab carries the filters the two share', async () => {
+      await mountAt(`${BOARD}?q=tax&assignee=me&status=done&sort=priority&closed=true`)
+
+      const tabs = [...document.querySelectorAll('nav[aria-label="Task views"] a')]
+      expect(tabs.map((a) => [a.textContent, a.getAttribute('aria-current')])).toEqual([
+        ['Backlog', null],
+        ['Board', 'page'],
+      ])
+      expect(tabs[0]!.getAttribute('href')).toBe(
+        '/acme/projects/ERP/tasks/backlog?q=tax&assignee=me',
+      )
+    })
+
+    it('sends the shared filters as the backlog does', async () => {
+      const { get } = await mountAt(`${BOARD}?q=tax&assignee__is_null=true&type=bug`)
+
+      expect(listQueries(get)).toEqual([
+        { type: ['bug'], assignee__is_null: true, status__not: ['cancelled'], q: 'tax' },
+      ])
+    })
+
+    it('opens the selected card in the side panel with Open', async () => {
+      const { router } = await mountAt(BOARD, [MOVER], { tasks: [ok(read(2, 'Tax codes'))] })
+      const card = [...document.querySelectorAll<HTMLElement>('article[role=button]')].find((c) =>
+        c.getAttribute('aria-label')!.startsWith('ERP-TA-2 '),
+      )!
+      card.click()
+      await flushPromises()
+
+      ;[...document.querySelectorAll('button')]
+        .find((b) => b.textContent!.trim() === 'Open ERP-TA-2')!
+        .click()
+      await flushPromises()
+
+      expect(router.currentRoute.value.fullPath).toBe(`${BOARD}?open=TA-2`)
+      expect(document.querySelector('dialog[open] h2')!.textContent!.trim()).toBe('Tax codes')
+    })
+
+    const boardCard = (displayId: string) =>
+      [...document.querySelectorAll<HTMLElement>('article[role=button]')].find((c) =>
+        c.getAttribute('aria-label')!.startsWith(`${displayId} `),
+      )!
+    async function changeStatus(label: string) {
+      boardCard('ERP-TA-1').click()
+      await flushPromises()
+      ;[...document.querySelectorAll<HTMLButtonElement>('button[aria-haspopup=menu]')]
+        .find((b) => b.textContent!.trim().startsWith('Change status'))!
+        .click()
+      await flushPromises()
+      ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
+        .find((li) => li.textContent!.trim() === label)!
+        .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
+        .click()
+      await flushPromises()
+    }
+
+    it('reloads the board when a move finds it out of date (TD-85)', async () => {
+      const { get } = await mountAt(BOARD)
+      vi.spyOn(client, 'POST').mockResolvedValue(
+        failed(404, { code: 'not_found', message: '', details: {} }),
+      )
+
+      await changeStatus('In progress')
+
+      expect(listQueries(get)).toHaveLength(2)
+    })
+
+    it("reloads what the user may do after a refused move's 403, and the menus go (TD-85)", async () => {
+      const { get } = await mountAt(BOARD, [MOVER, READER])
+      vi.spyOn(client, 'POST').mockResolvedValue(
+        failed(403, { code: 'forbidden', message: '', details: {} }),
+      )
+
+      await changeStatus('In progress')
+
+      expect(get.mock.calls.filter((call) => call[0] === '/api/projects/{key}')).toHaveLength(2)
+      const menus = [...document.querySelectorAll('button[aria-haspopup=menu]')].map((b) =>
+        b.textContent!.trim(),
+      )
+      expect(menus.filter((m) => /^(Change status|Move)/.test(m))).toEqual([])
+      expect(document.body.textContent).toContain("You can't move ERP-TA-1 to In progress.")
+    })
+
+    it("says so when the board has no tasks, without the backlog's toggle", async () => {
+      await mountAt(BOARD, [MOVER], { lists: [ok({ items: [], truncated: false })] })
+
+      expect(document.querySelector('h3')!.textContent).toBe('No tasks on the board')
+      expect(document.body.textContent).toContain('cancelled ones are left off')
+      expect(document.body.textContent).not.toContain('Show done and cancelled')
+    })
+
+    it('notes above the board that it shows only the first 2,000 (DL-159)', async () => {
+      await mountAt(BOARD, [MOVER], { lists: [ok({ ...LIST, truncated: true })] })
+
+      expect(document.body.textContent).toContain('The board shows the first 2,000')
+    })
+
+    it('has its own page title, after the tab that tells it apart (UI-SHL-9)', async () => {
+      await mountAt(BOARD)
+
+      expect(document.querySelector('h1')!.textContent!.trim()).toBe('ERP rollout task board')
+      expect(document.title).toBe('ERP task board · Waterline')
+    })
+
+    it('focuses the panel title when Open names the task already open', async () => {
+      await mountAt(`${BOARD}?open=TA-2`, [MOVER], { tasks: [ok(read(2, 'Tax codes'))] })
+      boardCard('ERP-TA-2').click()
+      await flushPromises()
+      const open = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+        (b) => b.textContent!.trim() === 'Open ERP-TA-2',
+      )!
+      open.focus()
+
+      open.click()
+      await flushPromises()
+
+      expect(document.activeElement).toBe(document.querySelector('dialog[open] h2'))
+    })
+
+    it('exports what the board shows', async () => {
+      await mountAt(`${BOARD}?type=bug`)
+
+      const link = [...document.querySelectorAll('a')].find((a) => a.textContent === 'Export CSV')!
+      expect(link.getAttribute('href')).toBe(
+        '/api/projects/ERP/tasks/export.csv?type=bug&status__not=cancelled',
+      )
+    })
+  })
+
   describe('the side panel (UI-SHL-11, DL-425)', () => {
     it('opens a task read-only, named by its title, its ID and status above, no full page', async () => {
       const { wrapper } = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], {
@@ -651,6 +807,17 @@ describe('BacklogView', () => {
       expect(dialog.querySelector('a[aria-label="Open full page"]')).toBeNull()
       expect(dialog.querySelector('button[aria-label="Copy link"]')).not.toBeNull()
       await expectNoA11yViolations(wrapper)
+    })
+
+    it("doesn't reload the list as a task opens and closes (the board keeps its selection)", async () => {
+      const { get, router } = await mountAt(BACKLOG, [MOVER], { tasks: [ok(read(2, 'Tax codes'))] })
+
+      await router.push(`${BACKLOG}?open=TA-2`)
+      await flushPromises()
+      await router.push(BACKLOG)
+      await flushPromises()
+
+      expect(listQueries(get)).toHaveLength(1)
     })
 
     it("marks the open task's row", async () => {

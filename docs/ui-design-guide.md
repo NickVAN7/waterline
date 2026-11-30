@@ -1135,7 +1135,10 @@ alternative.**
   alternative sits **outside** the widget and calls the store. Board: Enter or Space selects a
   card (`select-card`); then the card's **status control** (design-doc §6: the alternative to a
   cross-column drop) and our "Move to top / up / down / bottom / after…" menu (order inside a
-  column) call `api.exec('move-card', { id, column, before? })`. An ordered list (the tree,
+  column) call `api.exec('move-card', { id, column, before? })`; **Open** beside them opens the
+  selected card (DL-431). SVAR's `readonly` also stops selecting, so the wrapper never sets it:
+  for those who may not move tasks it refuses every move itself and stops a drag's `pointerdown`
+  before SVAR sees it, and readers select and open cards as anyone does. An ordered list (the tree,
   the backlog, both PrimeVue, DL-375): our row-actions menu (UI-TBL-4) moves a row up, down, to
   the top or bottom, or after another, each through the server first; changing a requirement's
   parent stays the separate "Move to…" action of design-doc §6. Gantt: our edit dialog for dates and our

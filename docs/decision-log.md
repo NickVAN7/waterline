@@ -5493,6 +5493,18 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   header's Export CSV (what the view shows) and Trash are on both tabs.
 - **Supersedes:** none (the S3-C21 row's "filter bar (assignee, workstream, type, priority)"
   widened)
-- **Superseded by:** none
+- **Superseded by:** DL-431 (in part: a card opens through Open)
 - **Applies to:** build plan (S3-C21)
 - **Source:** owner, Nov 30, 2026 (S3-C21's re-cut, all four as recommended)
+
+### DL-431: A board card opens through Open, beside the menus
+- **Date:** 2026-11-30
+- **Decision:** A board card can't hold a link (SVAR's card is itself the focusable button; a
+  link inside would be nested in it and unreachable by keyboard, guide §7.1): a selected card
+  opens in the task panel through an **Open** button beside the status and Move menus, for
+  readers too, who get Open alone. So readers can select, the wrapper never sets SVAR's
+  `readonly`; it refuses their moves and drags itself.
+- **Supersedes:** DL-430 in part ("a card's ID opens the backlog's read-only task panel")
+- **Superseded by:** none
+- **Applies to:** build plan (S3-C21); ui-design-guide UI-SVR-6
+- **Source:** owner, Nov 30, 2026 (S3-C21, mid-checkpoint, option (a) as recommended)

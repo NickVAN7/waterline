@@ -2,7 +2,7 @@
 title: Tasks
 group: Using Waterline
 order: 4
-description: See a project's tasks in its backlog, order them, and find the one you need.
+description: See a project's tasks in its backlog and on its board, order them, and find the one you need.
 ---
 
 **Tasks** are the work that delivers a project. Each one has an ID like `PORTAL-TA-12`, a type, a
@@ -21,6 +21,18 @@ tasks with no one (or nothing) set, such as the unassigned ones, and **Is none o
 **Manual** to go back to the project's order.
 
 Select a task's ID to read it in a side panel beside the list.
+
+## See the board
+
+Choose **Board** above the list to see the tasks in a column for each status, To do to Done;
+cancelled tasks are left off. Switching between the backlog and the board keeps your search and
+filters; the backlog's own Status filter, order, and **Show done and cancelled** stay with the
+backlog.
+
+To change a task's status, drag its card to another column. You can also select a card (click
+it, or press Enter or Space) and choose **Change status**, or **Move** to change its place in its
+column. If you can't make that change, for example moving someone else's task to Done, the card
+stays where it was and a message says why. To read a task, select its card and choose **Open**.
 
 ## Put the tasks in order
 
@@ -41,5 +53,5 @@ spreadsheet.
 
 | Who | Can |
 |---|---|
-| Project admins and members | See the backlog and put tasks in order |
-| Viewers | See the backlog |
+| Project admins and members | See the backlog and the board, put tasks in order, and change their status |
+| Viewers | See the backlog and the board |

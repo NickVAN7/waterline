@@ -41,4 +41,21 @@ describe('SidebarLink', () => {
     expect(link.classes()).not.toContain('border-l-3')
     expect(link.classes()).toContain('pl-3')
   })
+
+  it('is current on the other tabs of its page too (Tasks on its board, DL-430)', async () => {
+    const router = await testRouter('/acme/projects/ERP/tasks/board')
+    const wrapper = mount(
+      {
+        components: { SidebarLink },
+        template: `<nav aria-label="Project"><SidebarLink
+          :to="{ name: 'project-backlog', params: { orgSlug: 'acme', key: 'ERP' } }"
+          :also-on="['project-board']">Tasks</SidebarLink></nav>`,
+      },
+      { global: { plugins: [router] }, attachTo: document.body },
+    )
+    await flushPromises()
+
+    expect(wrapper.get('a').attributes('aria-current')).toBe('page')
+    expect(wrapper.get('a').classes()).toContain('border-l-3')
+  })
 })

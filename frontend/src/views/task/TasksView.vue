@@ -1,20 +1,24 @@
 <script setup lang="ts">
-// A project's backlog (`/{org_slug}/projects/{key}/tasks/backlog`; screen inventory, "Backlog";
-// DL-346, DL-425): Tasks' first view (the board joins it in S3-C21), for those who may read the
-// project's tasks (`task.view`); anyone else who sees the project gets the 403 page. The ranked
-// list on `TaskBacklog`, complete up to 2,000 tasks with a note above it (DL-159), every task not
-// Done or Cancelled unless **Show done and cancelled** is on. The filter bar searches the title
-// and filters status, type, and priority (DL-419), assignee and reviewer (the project members,
-// and Me), and workstream, phase, and requirement, each of those five also "is empty" (DL-428);
-// an explicit Status filter decides the statuses by itself, the toggle then doing nothing to them.
-// The people chosen are named from the members list (`user_id`); the references from their
-// project lists, loaded with the page. **Order** is Manual (the rank) or a display
-// sort; drag and the move menu only in Manual (design-doc §6), for those who may update tasks
-// (`task.update`). The list's state is the URL (`useListQuery`). A task's ID opens it read-only
-// in the side panel (`?open=TA-7`, UI-SHL-11, DL-425), as the requirement tree's. Export CSV
-// downloads what the list shows (S3-C14); Trash opens Trash filtered to tasks (DL-350). A refused
-// move tells the page (TD-85): a stale list is reloaded, and after a 403 so is what the user may
-// do. Loading, the not-found page, and the redirect are `useProjectPage`'s.
+// A project's tasks, in two tabs (screen inventory, "Backlog" and "Board"; DL-346, DL-425,
+// DL-430), for those who may read the project's tasks (`task.view`); anyone else who sees the
+// project gets the 403 page. The route says which tab:
+// - **Backlog** (`…/tasks/backlog`): the ranked list on `TaskBacklog`, every task not Done or
+//   Cancelled unless **Show done and cancelled** is on; an explicit Status filter decides the
+//   statuses by itself. **Order** is Manual (the rank) or a display sort; drag and the move menu
+//   only in Manual (design-doc §6). A task's ID opens it.
+// - **Board** (`…/tasks/board`): `TaskBoard`'s columns, every task but Cancelled (DL-346), in the
+//   project's order; no Status filter (the columns are the statuses), no Order, no toggle. A card,
+//   selected, opens with **Open** (DL-431).
+// Both: complete up to 2,000 tasks with a note above them (DL-159); the filter bar searches the
+// title and filters type and priority (DL-419), assignee and reviewer (the project members, and
+// Me), and workstream, phase, and requirement, each of those five also "is empty" (DL-428), in the
+// same URL parameters, which the tabs carry across (DL-430). The people chosen are named from the
+// members list (`user_id`); the references from their project lists, loaded with the page. Moves
+// are for those who may update tasks (`task.update`). The open task is read-only in the side panel
+// (`?open=TA-7`, UI-SHL-11, DL-425), as the requirement tree's. Export CSV downloads what the view
+// shows (S3-C14); Trash opens Trash filtered to tasks (DL-350). A refused move tells the page
+// (TD-85): a stale view is reloaded, and after a 403 so is what the user may do. Loading, the
+// not-found page, and the redirect are `useProjectPage`'s.
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -33,6 +37,7 @@ import ItemPanel from '@/components/ItemPanel.vue'
 import SelectField from '@/components/SelectField.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import TaskBacklog from '@/components/TaskBacklog.vue'
+import TaskBoard from '@/components/TaskBoard.vue'
 import { type Action, allows } from '@/composables/allowedActions'
 import { useListQuery } from '@/composables/useListQuery'
 import { useLoad } from '@/composables/useLoad'
@@ -50,6 +55,10 @@ type TaskType = components['schemas']['TaskType']
 type Priority = components['schemas']['Priority']
 
 const WHO_TO_ASK = "Ask one of the project's admins if you need its tasks."
+const TABS = [
+  { name: 'project-backlog', label: 'Backlog' },
+  { name: 'project-board', label: 'Board' },
+] as const
 // What the backlog leaves out until the toggle shows it (DL-346).
 const CLOSED: TaskStatus[] = ['done', 'cancelled']
 const SHOW_CLOSED = 'closed'
@@ -61,12 +70,17 @@ const REFERENCES = ['workstream', 'phase', 'requirement'] as const
 const PICKED = [...PEOPLE, ...REFERENCES] as const
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-const { key, project, notFound, retry, reload, whoToAsk } = useProjectPage('project-backlog')
-const loaded = computed(() => project.data.value)
-const allowed = computed(() => allows(loaded.value, 'task.view'))
-
 const route = useRoute()
 const router = useRouter()
+// The tab, from the route: each tab is its own path, so switching remounts the view.
+const onBoard = route.name === 'project-board'
+const VIEW_NAME = onBoard ? 'board' : 'backlog'
+
+const { key, project, notFound, retry, reload, whoToAsk } = useProjectPage(
+  onBoard ? 'project-board' : 'project-backlog',
+)
+const loaded = computed(() => project.data.value)
+const allowed = computed(() => allows(loaded.value, 'task.view'))
 const list = useListQuery({
   limit: 0,
   filters: ['q', 'sort', SHOW_CLOSED] as const,
@@ -91,24 +105,30 @@ const ORDERS = [
   { value: 'number', label: 'ID' },
   { value: '-updated_at', label: 'Last updated' },
 ]
-// An old link's unknown order is Manual, not sent (it would be the list's 422).
+// An old link's unknown order is Manual, not sent (it would be the list's 422); the board has none.
 const order = computed(() =>
-  ORDERS.some((o) => o.value === list.filter.value.sort) ? list.filter.value.sort : '',
+  !onBoard && ORDERS.some((o) => o.value === list.filter.value.sort) ? list.filter.value.sort : '',
 )
 const orderLabel = computed(() => ORDERS.find((o) => o.value === order.value)!.label)
 const setOrder = (value: string) => void router.replace(list.filtered({ sort: value }))
 
-const showClosed = computed(() => list.filter.value[SHOW_CLOSED] === 'true')
+const showClosed = computed(() => !onBoard && list.filter.value[SHOW_CLOSED] === 'true')
 
+// The columns are the statuses: the board has no Status filter (DL-430).
+const STATUS_FILTER: EnumFilter[] = onBoard
+  ? []
+  : [
+      {
+        name: 'status',
+        label: 'Status',
+        options: (Object.keys(TASK_STATUS) as TaskStatus[]).map((value) => ({
+          value,
+          label: TASK_STATUS[value].label,
+        })),
+      },
+    ]
 const filters = computed<EnumFilter[]>(() => [
-  {
-    name: 'status',
-    label: 'Status',
-    options: (Object.keys(TASK_STATUS) as TaskStatus[]).map((value) => ({
-      value,
-      label: TASK_STATUS[value].label,
-    })),
-  },
+  ...STATUS_FILTER,
   {
     name: 'type',
     label: 'Type',
@@ -260,7 +280,7 @@ watch(
 // 422).
 const chosen = computed(() => {
   const allowed: Record<string, (v: string) => boolean> = {
-    status: (v) => v in TASK_STATUS,
+    ...(onBoard ? {} : { status: (v: string) => v in TASK_STATUS }),
     type: (v) => (loaded.value?.task_types ?? []).includes(v as TaskType),
     priority: (v) => v in PRIORITY,
     ...Object.fromEntries(PEOPLE.map((name) => [name, (v: string) => UUID.test(v) || v === 'me'])),
@@ -295,11 +315,12 @@ const chosen = computed(() => {
 // A search or a filter, for the empty state: the order and the toggle aren't filters.
 const filtering = computed(() => !!list.filter.value.q || Object.keys(chosen.value).length > 0)
 
-// The request: the filters as chosen, and Done and Cancelled left out unless the toggle shows
-// them or a Status filter names the statuses itself.
+// The request: the filters as chosen. The backlog leaves Done and Cancelled out unless the toggle
+// shows them or a Status filter names the statuses itself; the board leaves out Cancelled only.
 const query = computed(() => {
-  const status__not =
-    showClosed.value || chosen.value.status
+  const status__not = onBoard
+    ? (['cancelled'] as TaskStatus[])
+    : showClosed.value || chosen.value.status
       ? chosen.value.status__not
       : [...new Set([...(chosen.value.status__not ?? []), ...CLOSED])]
   // The bar's `['true']` for "is empty" is the API's `true`.
@@ -324,7 +345,11 @@ const tasks = useLoad(() =>
     }),
   ),
 )
-watch([allowed, query], () => allowed.value && void tasks.run(), { immediate: true })
+// By value: any URL change (the open task, `?open=`) builds the query afresh, and only a changed
+// request reloads the tasks; a reload would also clear the board's selection.
+watch([allowed, () => JSON.stringify(query.value)], () => allowed.value && void tasks.run(), {
+  immediate: true,
+})
 
 // What the list shows, as a file (S3-C14): the same query, every column.
 const exportHref = computed(() => {
@@ -368,6 +393,19 @@ watch(
   },
   { immediate: true },
 )
+// The board's Open: the panel, as a task's ID opens it on the backlog.
+function openTask(number: number) {
+  // Already open: the same address goes nowhere, so the title takes focus, as opening gives it.
+  if (number === panelNumber.value) return panel.value?.focusTitle()
+  void router.push({ query: { ...route.query, open: `TA-${number}` } })
+}
+// The other tab, with the filters the two share (DL-430): not the backlog's own (its Status filter,
+// Order, and toggle), nor the open task.
+const OWN = ['status', 'status__not', 'sort', SHOW_CLOSED, 'open']
+const shared = computed(() =>
+  Object.fromEntries(Object.entries(route.query).filter(([name]) => !OWN.includes(name))),
+)
+
 function panelClosed() {
   panelNumber.value = null
   closePanel()
@@ -405,7 +443,11 @@ const announcement = computed(() => {
       @retry="retry"
     />
     <template v-else>
-      <ProjectHeader :trail="[{ label: 'Tasks' }]" :project="loaded" page="tasks">
+      <ProjectHeader
+        :trail="[{ label: 'Tasks' }]"
+        :project="loaded"
+        :page="onBoard ? 'task board' : 'tasks'"
+      >
         <!-- A download, not a page: the browser saves the file the server names. -->
         <a
           :href="exportHref"
@@ -419,13 +461,21 @@ const announcement = computed(() => {
           >Trash</RouterLink
         >
       </ProjectHeader>
-      <!-- Tasks' views: the board joins the backlog in S3-C21. -->
+      <!-- Tasks' views: the current one marked by more than color (UI-TOK-9). -->
       <nav aria-label="Task views" class="-mt-3 flex gap-4 border-b border-border-subtle">
         <RouterLink
-          :to="{ name: 'project-backlog', params: { key: loaded.key } }"
-          aria-current="page"
-          class="-mb-px border-b-3 border-accent px-1 pb-2 font-medium text-text"
-          >Backlog</RouterLink
+          v-for="tab in TABS"
+          :key="tab.name"
+          :to="{ name: tab.name, params: { key: loaded.key }, query: shared }"
+          :aria-current="tab.name === route.name ? 'page' : undefined"
+          :class="[
+            '-mb-px px-1 pb-2 font-medium',
+            // The bar only on the current tab: forced colors draw a transparent border too (TD-112).
+            tab.name === route.name
+              ? 'border-b-3 border-accent text-text'
+              : 'text-text-muted hover:text-text',
+          ]"
+          >{{ tab.label }}</RouterLink
         >
       </nav>
       <div class="flex flex-wrap items-end gap-4">
@@ -436,10 +486,15 @@ const announcement = computed(() => {
           :search="list.filter.value.q"
           :filters="filters"
           :values="chosen"
-          :toggle="{ name: SHOW_CLOSED, label: 'Show done and cancelled', checked: showClosed }"
+          :toggle="
+            onBoard
+              ? undefined
+              : { name: SHOW_CLOSED, label: 'Show done and cancelled', checked: showClosed }
+          "
           @change="onFilter"
         />
         <SelectField
+          v-if="!onBoard"
           id="backlog-order"
           label="Order"
           :model-value="order"
@@ -457,12 +512,12 @@ const announcement = computed(() => {
       />
       <div class="flex items-start">
         <section
-          aria-labelledby="backlog-heading"
+          aria-labelledby="tasks-heading"
           :aria-busy="tasks.loading.value && !tasks.data.value ? 'true' : 'false'"
           class="flex min-w-0 flex-1 flex-col gap-3"
         >
           <!-- Not "Backlog": the list's own scroll region inside it is named that (UI-TBL-1). -->
-          <h2 id="backlog-heading" class="sr-only">Tasks</h2>
+          <h2 id="tasks-heading" class="sr-only">Tasks</h2>
           <ErrorState
             v-if="tasks.error.value"
             :key="tasks.failures.value"
@@ -488,25 +543,39 @@ const announcement = computed(() => {
           </EmptyState>
           <EmptyState
             v-else-if="!tasks.data.value.items.length"
-            :heading="showClosed ? 'No tasks yet' : 'No open tasks'"
+            :heading="
+              onBoard ? 'No tasks on the board' : showClosed ? 'No tasks yet' : 'No open tasks'
+            "
             :level="3"
           >
             {{
-              showClosed
-                ? "Tasks added to this project show here, in the project's order."
-                : 'Done and cancelled tasks are hidden: turn on Show done and cancelled to see them.'
+              onBoard
+                ? 'Tasks added to this project show here, in a column for each status; cancelled ones are left off.'
+                : showClosed
+                  ? "Tasks added to this project show here, in the project's order."
+                  : 'Done and cancelled tasks are hidden: turn on Show done and cancelled to see them.'
             }}
           </EmptyState>
           <template v-else>
             <Alert v-if="tasks.data.value.truncated" tone="info">
-              More than 2,000 tasks match. The backlog shows the first 2,000: narrow it with a
-              search or a filter.
+              More than 2,000 tasks match. The {{ VIEW_NAME }} shows the first 2,000: narrow it with
+              a search or a filter.
             </Alert>
             <p v-if="movable && order" class="m-0 text-sm text-text-muted">
               Sorted by {{ orderLabel }}: choose Manual order to move tasks.
             </p>
+            <TaskBoard
+              v-if="onBoard"
+              :project-key="loaded.key"
+              :tasks="tasks.data.value.items"
+              :movable="movable"
+              :open-number="panelNumber"
+              @stale="tasks.run"
+              @refused="reloadProject"
+              @open="openTask"
+            />
             <!-- The height the backlog's scroller fills (`scroll-height="flex"`). -->
-            <div class="flex h-(--split-pane-height) min-h-80 flex-col">
+            <div v-else class="flex h-(--split-pane-height) min-h-80 flex-col">
               <TaskBacklog
                 :project-key="loaded.key"
                 :tasks="tasks.data.value.items"

@@ -701,7 +701,7 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 
 | Screen | Type | Route | Slice | Status |
 |---|---|---|---|---|
-| Board | page (tab of Tasks) | `…/:key/tasks/board` | 3 | — |
+| Board | page (tab of Tasks) | `…/:key/tasks/board` | 3 | Built (S3-C21) |
 | Backlog | page (tab of Tasks) | `…/:key/tasks/backlog` | 3 | Built (S3-C20, S3-C20a) |
 | Task detail (subtasks, dependencies, links, PRs, comments, history) | side panel / full page | `…/:key/tasks/:number` | 3 (comments 6, PRs 8) | A read-only panel on the backlog (S3-C20, DL-425); the rest S3-C23 |
 | Create task | dialog, expandable to full page | `…/:key/tasks/new` | 3 | — |

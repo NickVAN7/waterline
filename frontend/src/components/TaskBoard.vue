@@ -4,7 +4,9 @@
 // move: a drag is held (`api.intercept`) until the server agrees, then applied through `api.exec`,
 // so a refused one leaves the board as the data is (UI-SVR-5). The non-drag way is ours, outside
 // the widget (UI-SVR-6): Enter or Space selects a card, then the status menu moves it to another
-// column and the Move menu within its own. SVAR shows no selection, so the card gets our selected
+// column and the Move menu within its own, and **Open** opens it (`open`, its number; DL-431), for
+// readers too. SVAR's `readonly` would stop selecting as well, so it's never set: for those who
+// may not move tasks the wrapper refuses every move itself and stops a drag before SVAR sees it. SVAR shows no selection, so the card gets our selected
 // look, the choice is announced, and the card's name says it (UI-SVR-4). A refusal tells the page,
 // as the requirement tree's does (TD-85): `stale` (reload the board) or `refused` (a 403: reload
 // what the user may do); a reload that takes the menus away leaves focus on the failure.
@@ -22,21 +24,22 @@ import {
   ref,
   shallowRef,
   useId,
+  provide,
   watch,
 } from 'vue'
 
 import { ApiError, NETWORK_ERROR, api, client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { BOARD_STATUSES, PRIORITY_BADGE, SEVERITY, TASK_STATUS } from '@/app/labels'
-import { focusHeading } from '@/app/routeFocus'
 import { useActionFailure } from '@/composables/useActionFailure'
 import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 
 import Alert from './Alert.vue'
+import Button from './Button.vue'
 import MovePickerDialog from './MovePickerDialog.vue'
 import MoveToMenu, { type MoveAction } from './MoveToMenu.vue'
 import StatusMenu from './StatusMenu.vue'
-import TaskCard from './TaskCard.vue'
+import TaskCard, { OPEN_TASK } from './TaskCard.vue'
 
 type TaskItem = components['schemas']['TaskItem']
 type TaskStatus = components['schemas']['TaskStatus']
@@ -45,8 +48,14 @@ type Card = { id: string; status: TaskStatus; label: string; displayId: string; 
 // SVAR's own move: `before` the card it lands before in the column, none for the column's end.
 type MoveCard = { id: string; column?: TaskStatus; before?: string | null; ours?: boolean }
 
-const props = defineProps<{ projectKey: string; tasks: TaskItem[]; movable: boolean }>()
-const emit = defineEmits<{ stale: []; refused: [] }>()
+const props = defineProps<{
+  projectKey: string
+  tasks: TaskItem[]
+  movable: boolean
+  /** The task open in the side panel, whose card is marked, as the backlog's row (DL-324). */
+  openNumber?: number | null
+}>()
+const emit = defineEmits<{ stale: []; refused: []; open: [number: number] }>()
 
 const NAME = 'Task board'
 const displayId = (task: TaskItem) => `${props.projectKey}-TA-${task.number}`
@@ -81,6 +90,11 @@ const columns = BOARD_STATUSES.map((status) => ({
 // No SVAR card menu: it can't be opened from the keyboard (guide §7.1).
 const cardShape = { menu: false }
 const cardContent = markRaw(TaskCard)
+// `TaskCard` is drawn by SVAR inside this component: it reads the open task from here.
+provide(
+  OPEN_TASK,
+  computed(() => props.openNumber ?? null),
+)
 
 const board = shallowRef<KanbanInstanceApi>()
 const root = ref<HTMLElement>()
@@ -88,6 +102,7 @@ const selectedId = ref<string | null>(null)
 const pending = ref(false)
 const failure = useActionFailure()
 const failureAlert = failure.alert
+const openButton = ref<InstanceType<typeof Button>>()
 const announcement = ref('')
 const moveMenu = ref<InstanceType<typeof MoveToMenu>>()
 const statusMenu = ref<InstanceType<typeof StatusMenu>>()
@@ -222,15 +237,32 @@ function relabel(id: string | null, selected: boolean) {
   const card = id ? current().find((c) => c.id === id) : undefined
   if (card) updateCard(card.id, { label: cardLabel(card.task, selected) })
 }
+// The card open in the panel is the current one (`aria-current`, as the backlog's ID link), set on
+// SVAR's card element itself: a change through SVAR's store (`update-card`) would cost the
+// selection. Again after each redraw (`version`, a reload).
+watch(
+  [() => props.openNumber, version],
+  async () => {
+    await nextTick()
+    for (const card of current()) {
+      const element = cardElement(card.id)
+      if (card.task.number === props.openNumber) element?.setAttribute('aria-current', 'true')
+      else element?.removeAttribute('aria-current')
+    }
+  },
+  { immediate: true },
+)
 
 function init(api: KanbanInstanceApi) {
   board.value = api
   // Our own calls, made once the server agreed, go through; every other move waits for it.
   api.intercept('move-card', (move: MoveCard) => {
     if (move.ours) return true
-    dropped(move)
+    if (props.movable) dropped(move)
     return false
   })
+  // A double-click in a column adds a card in SVAR: tasks are created elsewhere (S3-C22).
+  api.intercept('add-card', () => false)
   api.on('select-card', ({ id }: { id: string | null }) => {
     if (id === selectedId.value) return
     relabel(selectedId.value, false)
@@ -244,10 +276,9 @@ function init(api: KanbanInstanceApi) {
 // SVAR names its region in English ("Kanban board"), from its locale, a value it never changes;
 // the description is how to move a card without a drag (UI-SVR-4).
 const region = () => root.value?.querySelector('.wx-kanban')
-// Linked only while the sentence is there: it goes with the right to move.
+// The sentence is there for everyone now (Open is for readers too); its words follow the right.
 function describeRegion() {
-  if (props.movable) region()?.setAttribute('aria-describedby', descriptionId)
-  else region()?.removeAttribute('aria-describedby')
+  region()?.setAttribute('aria-describedby', descriptionId)
 }
 onMounted(() => {
   region()?.setAttribute('aria-label', NAME)
@@ -323,10 +354,22 @@ watch(
   },
 )
 
-// Focus goes back to the control the failed move came from, or to the heading once it's gone.
+// No drag for those who may not move tasks: SVAR starts one on `pointerdown`, which this stops on
+// its way down (a click still selects the card).
+function blockDrag(event: PointerEvent) {
+  if (!props.movable) event.stopPropagation()
+}
+
+// Focus goes back to the control the failed move came from; once the menus have gone, to the
+// card, or to Open, which everyone keeps.
 function dismiss() {
   failure.message.value = ''
-  if (!props.movable) return void focusHeading()
+  // The menus went with the right to move: the card, if it's still there, then Open.
+  if (!props.movable) {
+    const card = cardElement(originCard)
+    if (card) return card.focus()
+    return openButton.value?.focus()
+  }
   if (origin === 'status') statusMenu.value?.focus()
   else if (origin === 'move') moveMenu.value?.focus()
   else {
@@ -338,33 +381,46 @@ function dismiss() {
 </script>
 
 <template>
-  <div ref="root" class="flex flex-col gap-3">
-    <div v-if="movable" class="flex flex-wrap items-center justify-end gap-3">
-      <span v-if="!selected" :id="reasonId" class="text-sm text-text-muted"
-        >Select a task to move it.</span
-      >
+  <div ref="root" class="flex flex-col gap-3" @pointerdown.capture="blockDrag">
+    <div class="flex flex-wrap items-center justify-end gap-3">
+      <span v-if="!selected" :id="reasonId" class="text-sm text-text-muted">{{
+        movable ? 'Select a task to move or open it.' : 'Select a task to open it.'
+      }}</span>
       <div class="flex flex-wrap items-center justify-end gap-3">
-        <StatusMenu
-          ref="statusMenu"
-          :name="selected?.displayId ?? ''"
-          :status="selected?.status ?? ''"
-          :options="statusOptions"
-          :blocked-by="selected ? undefined : reasonId"
-          :pending="pending"
-          @change="(status) => changeStatus(status as TaskStatus)"
-        />
-        <MoveToMenu
-          ref="moveMenu"
-          :name="selected?.displayId ?? null"
-          :actions="moveActions"
-          :reason-shown-at="reasonId"
-          :pending="pending"
-        />
+        <template v-if="movable">
+          <StatusMenu
+            ref="statusMenu"
+            :name="selected?.displayId ?? ''"
+            :status="selected?.status ?? ''"
+            :options="statusOptions"
+            :blocked-by="selected ? undefined : reasonId"
+            :pending="pending"
+            @change="(status) => changeStatus(status as TaskStatus)"
+          />
+          <MoveToMenu
+            ref="moveMenu"
+            :name="selected?.displayId ?? null"
+            :actions="moveActions"
+            :reason-shown-at="reasonId"
+            :pending="pending"
+          />
+        </template>
+        <Button
+          ref="openButton"
+          variant="secondary"
+          :blocked="!selected"
+          :aria-describedby="selected ? undefined : reasonId"
+          @click="emit('open', selected!.task.number)"
+          >{{ selected ? `Open ${selected.displayId}` : 'Open' }}</Button
+        >
       </div>
     </div>
-    <p v-if="movable" :id="descriptionId" class="m-0 text-sm text-text-muted">
-      Select a task with Enter or Space, then change its status or move it with the menus above the
-      board.
+    <p :id="descriptionId" class="m-0 text-sm text-text-muted">
+      {{
+        movable
+          ? 'Select a task with Enter or Space, then change its status, move it, or open it with the buttons above the board.'
+          : 'Select a task with Enter or Space, then open it with Open above the board.'
+      }}
     </p>
     <p class="sr-only" aria-live="polite">{{ announcement }}</p>
     <Alert
@@ -389,7 +445,7 @@ function dismiss() {
         :card="cardShape"
         :card-content="cardContent"
         :card-css="cardCss"
-        :readonly="!movable"
+        :readonly="false"
         :init="init"
       />
     </Willow>

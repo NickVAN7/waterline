@@ -317,8 +317,8 @@ Trash comes back at the bottom of the top level. The page then says "Restored ER
 is removed from the Trash automatically.
 
 **Tasks**, in the sidebar under the project, opens the **Backlog**
-(`/<organization>/projects/<KEY>/tasks/backlog`; the board joins it as a second view in a later
-checkpoint): the project's tasks in its one order, each with its ID (`ERP-TA-7`), title, status,
+(`/<organization>/projects/<KEY>/tasks/backlog`), with the **Board** as its second tab
+(`…/tasks/board`; both mark Tasks current in the sidebar): the project's tasks in its one order, each with its ID (`ERP-TA-7`), title, status,
 priority, and assignee, up to 2,000 (above that, a note says it shows the first 2,000). Done and
 Cancelled tasks are left out until **Show done and cancelled** is on; a **Status** filter decides
 the statuses by itself, so "Status: Done" shows the done tasks with the switch off. The filter bar
@@ -339,6 +339,16 @@ opens it in a side panel, read-only for now (its type, priority, severity for a 
 reviewer, and description), with **Copy link**, which copies the backlog's address with the task
 open. **Export CSV** downloads the list as it's searched, filtered, and sorted. The search, the
 filters, the switch, the order, and the open task are in the address.
+
+The **Board** shows every task but the cancelled ones in five columns, To do, In progress,
+Blocked, In review, and Done, each in the project's one order, with every Done task until sprints
+arrive (DL-346, DL-430). Its filter bar is the backlog's without Status (the columns are the
+statuses), and the two tabs share their filters, so switching keeps them; it has no Order and no
+Show done and cancelled. Members who may change tasks drag a card to another column (the server
+decides: a refused drop snaps back, with the reason, such as a member moving someone else's task
+to Done, design-doc §6), or select a card (click, or Enter or Space) and use **Change status** or
+**Move**. Anyone who can see the board selects a card and chooses **Open ERP-TA-7** to read it in
+the side panel, its card then marked "Open"; viewers can't drag (DL-431). **Export CSV** on the board downloads what it shows.
 
 **Members**, in the sidebar under the project (`/<organization>/projects/<KEY>/members`), lists
 its active members and their roles (Admin, Member, Viewer); anyone on the project can see it. The

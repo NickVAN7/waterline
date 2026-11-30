@@ -196,23 +196,24 @@ describe('TaskBoard', () => {
         .textContent!.replace(/\s+/g, ' ')
         .trim(),
     ).toBe(
-      'Select a task with Enter or Space, then change its status or move it with the menus above the board.',
+      'Select a task with Enter or Space, then change its status, move it, or open it with the buttons above the board.',
     )
   })
 
-  it('links the description only while the board can be changed', async () => {
+  it('describes the board to a reader as how to open a card, and follows the right', async () => {
     mountBoard(TASKS, false)
     await flushPromises()
     const region = document.querySelector('[role=region]')!
-    expect(region.hasAttribute('aria-describedby')).toBe(false)
+    const description = () =>
+      document.getElementById(region.getAttribute('aria-describedby')!)!.textContent!.trim()
+    expect(description()).toBe(
+      'Select a task with Enter or Space, then open it with Open above the board.',
+    )
 
     await wrapper.setProps({ movable: true })
     await flushPromises()
-    expect(document.getElementById(region.getAttribute('aria-describedby')!)).not.toBeNull()
 
-    await wrapper.setProps({ movable: false })
-    await flushPromises()
-    expect(region.hasAttribute('aria-describedby')).toBe(false)
+    expect(description()).toContain('change its status, move it, or open it')
   })
 
   it('keeps focus on a card as it is selected', async () => {
@@ -301,17 +302,96 @@ describe('TaskBoard', () => {
       const button = menuButton(name)
       expect(button.getAttribute('aria-disabled')).toBe('true')
       expect(document.getElementById(button.getAttribute('aria-describedby')!)!.textContent).toBe(
-        'Select a task to move it.',
+        'Select a task to move or open it.',
       )
     },
   )
 
-  it('has no menus and no drag on a board the user may not change', async () => {
+  it('has no menus on a board the user may not change, but selects and opens a card (DL-431)', async () => {
+    mountBoard(TASKS, false)
+    await flushPromises()
+    expect(document.querySelector('button[aria-haspopup=menu]')).toBeNull()
+    const open = () =>
+      [...document.querySelectorAll('button')].find((b) =>
+        b.textContent!.trim().startsWith('Open'),
+      )!
+    expect(open().getAttribute('aria-disabled')).toBe('true')
+    expect(document.getElementById(open().getAttribute('aria-describedby')!)!.textContent).toBe(
+      'Select a task to open it.',
+    )
+
+    await select('PMT-TA-2')
+    open().click()
+
+    expect(open().textContent!.trim()).toBe('Open PMT-TA-2')
+    expect(wrapper.emitted('open')).toEqual([[2]])
+    // axe waits on its own timers.
+    vi.useRealTimers()
+    await expectNoA11yViolations(document.body)
+  })
+
+  it("refuses a reader's drop, and stops a drag before SVAR starts one", async () => {
+    const post = vi.spyOn(client, 'POST')
     mountBoard(TASKS, false)
     await flushPromises()
 
-    expect(document.querySelector('button[aria-haspopup=menu]')).toBeNull()
-    expect((wrapper.findComponent(Kanban).props() as { readonly: boolean }).readonly).toBe(true)
+    await drop('PMT-TA-2', 'in_progress')
+    const down = new PointerEvent('pointerdown', { bubbles: true, cancelable: true })
+    const reached = vi.fn()
+    card('PMT-TA-2').addEventListener('pointerdown', reached)
+    card('PMT-TA-2').dispatchEvent(down)
+
+    expect(post).not.toHaveBeenCalled()
+    expect(inColumn('In progress')).not.toContain('PMT-TA-2')
+    expect(reached).not.toHaveBeenCalled()
+  })
+
+  it('adds no card on a double-click in a column (tasks are made elsewhere)', async () => {
+    mountBoard()
+    await flushPromises()
+    const before = document.querySelectorAll('article[role=button]').length
+    const kanban = wrapper.findComponent(Kanban).vm as unknown as {
+      exec: (action: string, data: object) => void
+    }
+
+    kanban.exec('add-card', { card: { label: 'New card', status: 'todo' } })
+    await flushPromises()
+
+    expect(document.querySelectorAll('article[role=button]')).toHaveLength(before)
+  })
+
+  it('marks the card open in the panel, in its words and as current, keeping the selection (DL-324)', async () => {
+    mountBoard()
+    await flushPromises()
+    await select('PMT-TA-2')
+
+    await wrapper.setProps({ openNumber: 2 })
+    await flushPromises()
+
+    expect(card('PMT-TA-2').textContent).toContain('Open')
+    expect(card('PMT-TA-2').querySelector('.font-semibold')!.textContent).toBe('Tax codes')
+    expect(card('PMT-TA-2').getAttribute('aria-current')).toBe('true')
+    expect(card('PMT-TA-1').hasAttribute('aria-current')).toBe(false)
+    // The selection the Open button acted on stays.
+    expect(card('PMT-TA-2').classList).toContain('wl-selected')
+
+    await wrapper.setProps({ openNumber: null })
+    await flushPromises()
+    expect(card('PMT-TA-2').hasAttribute('aria-current')).toBe(false)
+    expect(card('PMT-TA-2').querySelector('.font-semibold')).toBeNull()
+    expect(card('PMT-TA-2').classList).toContain('wl-selected')
+  })
+
+  it('opens the selected card for those who may move it too', async () => {
+    mountBoard()
+    await flushPromises()
+    await select('PMT-TA-1')
+
+    ;[...document.querySelectorAll('button')]
+      .find((b) => b.textContent!.trim() === 'Open PMT-TA-1')!
+      .click()
+
+    expect(wrapper.emitted('open')).toEqual([[1]])
   })
 
   describe('a drop', () => {
@@ -651,7 +731,7 @@ describe('TaskBoard', () => {
       expect(document.activeElement).toBe(document.querySelector('[role=alert]'))
     })
 
-    it('dismissing the message once the menus have gone focuses the heading', async () => {
+    it('dismissing the message once the menus have gone focuses the card, still there', async () => {
       const heading = vi.spyOn(routeFocus, 'focusHeading').mockResolvedValue()
       vi.spyOn(client, 'POST').mockResolvedValue(FORBIDDEN)
       mountBoard()
@@ -663,7 +743,22 @@ describe('TaskBoard', () => {
 
       await dismissAlert()
 
-      expect(heading).toHaveBeenCalled()
+      expect(document.activeElement).toBe(card('PMT-TA-4'))
+      expect(heading).not.toHaveBeenCalled()
+    })
+
+    it('dismissing it with the card gone too focuses Open, which readers keep', async () => {
+      vi.spyOn(client, 'POST').mockResolvedValue(FORBIDDEN)
+      mountBoard()
+      await flushPromises()
+      await select('PMT-TA-4')
+      await choose(/^Move PMT-TA-4$/, 'Move up')
+      await wrapper.setProps({ movable: false, tasks: TASKS.filter((t) => t.number !== 4) })
+      await flushPromises()
+
+      await dismissAlert()
+
+      expect(document.activeElement!.textContent!.trim()).toBe('Open')
     })
   })
 })

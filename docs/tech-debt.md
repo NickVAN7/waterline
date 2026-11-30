@@ -573,6 +573,15 @@ Entry format:
 - **Fix by:** S3-C33 (tooling, with the slice's retro)
 - **Status:** open
 
+### TD-142: The board's Done tasks count toward the task list's 2,000
+- **Added:** S3-C21 (Impeccable critique)
+- **What:** the board asks for every task but Cancelled (DL-430), so a project's Done tasks
+  count toward the list's 2,000 (DL-159); past it the board shows the first 2,000 in rank order,
+  which can leave open tasks off it (the note above it says to narrow it)
+- **Why:** no v1 project is near 2,000 tasks; the owner kept every Done task until sprints (DL-430)
+- **Fix by:** Slice 4 (sprints give the board its cut-off)
+- **Status:** open
+
 ## Resolved
 
 ### TD-1: pre-commit has no frontend or generated-file hooks
