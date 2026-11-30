@@ -7,7 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S3-C21 (Board page) done; next: S3-C21a (Selecting a task opens it, DL-432), after the owner's approval.
+S3-C21a (Selecting a task opens it) done; next: S3-C22 (Create task), after the owner's approval.
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)

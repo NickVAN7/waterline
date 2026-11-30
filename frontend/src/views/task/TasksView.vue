@@ -41,6 +41,7 @@ import TaskBoard from '@/components/TaskBoard.vue'
 import { type Action, allows } from '@/composables/allowedActions'
 import { useListQuery } from '@/composables/useListQuery'
 import { useLoad } from '@/composables/useLoad'
+import { useSplitWidth } from '@/composables/useSplitWidth'
 import ForbiddenView from '@/views/errors/ForbiddenView.vue'
 import NotFoundView from '@/views/errors/NotFoundView.vue'
 import ProjectHeader from '@/views/project/ProjectHeader.vue'
@@ -393,11 +394,24 @@ watch(
   },
   { immediate: true },
 )
-// The board's Open: the panel, as a task's ID opens it on the backlog.
+// Opening a task: the board's Open, or selecting one at split widths. The selected task is the
+// open one there (DL-432); below 80rem, where the panel covers the list, selecting only selects.
+const wide = useSplitWidth()
 function openTask(number: number) {
   // Already open: the same address goes nowhere, so the title takes focus, as opening gives it.
   if (number === panelNumber.value) return panel.value?.focusTitle()
-  void router.push({ query: { ...route.query, open: `TA-${number}` } })
+  const to = { query: { ...route.query, open: `TA-${number}` } }
+  // Another task swaps in, in place: Back still closes the panel.
+  void (panelNumber.value ? router.replace(to) : router.push(to))
+}
+// The panel's opener gone (Open, taken away as the width crossed 80rem): the selected card,
+// else the heading.
+const boardRef = ref<InstanceType<typeof TaskBoard>>()
+function panelFallback() {
+  if (!boardRef.value?.focusSelected()) void focusHeading()
+}
+function onSelect(number: number) {
+  if (wide.value) openTask(number)
 }
 // The other tab, with the filters the two share (DL-430): not the backlog's own (its Status filter,
 // Order, and toggle), nor the open task.
@@ -493,6 +507,8 @@ const announcement = computed(() => {
           "
           @change="onFilter"
         />
+        <!-- The board's Change status, Move, and Open, on the filters' line (DL-433). -->
+        <div v-if="onBoard" id="task-actions" class="ml-auto" />
         <SelectField
           v-if="!onBoard"
           id="backlog-order"
@@ -566,10 +582,13 @@ const announcement = computed(() => {
             </p>
             <TaskBoard
               v-if="onBoard"
+              ref="boardRef"
               :project-key="loaded.key"
               :tasks="tasks.data.value.items"
               :movable="movable"
               :open-number="panelNumber"
+              :opens-on-select="wide"
+              actions-to="#task-actions"
               @stale="tasks.run"
               @refused="reloadProject"
               @open="openTask"
@@ -581,8 +600,10 @@ const announcement = computed(() => {
                 :tasks="tasks.data.value.items"
                 :movable="movable && !order"
                 :open-number="panelNumber"
+                :opens-on-select="wide"
                 @stale="tasks.run"
                 @refused="reloadProject"
+                @select="onSelect"
               />
             </div>
           </template>
@@ -592,7 +613,7 @@ const announcement = computed(() => {
           ref="panel"
           :title="shown?.title ?? `${loaded.key}-TA-${panelNumber}`"
           :label="`Task ${loaded.key}-TA-${panelNumber}`"
-          :fallback-focus="focusHeading"
+          :fallback-focus="panelFallback"
           @dismiss="closePanel"
           @closed="panelClosed"
         >

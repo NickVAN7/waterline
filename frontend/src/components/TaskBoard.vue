@@ -31,6 +31,7 @@ import {
 import { ApiError, NETWORK_ERROR, api, client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { BOARD_STATUSES, PRIORITY_BADGE, SEVERITY, TASK_STATUS } from '@/app/labels'
+import { focusHeading } from '@/app/routeFocus'
 import { useActionFailure } from '@/composables/useActionFailure'
 import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 
@@ -52,10 +53,34 @@ const props = defineProps<{
   projectKey: string
   tasks: TaskItem[]
   movable: boolean
-  /** The task open in the side panel, whose card is marked, as the backlog's row (DL-324). */
+  /** The task open in the side panel, whose card is marked, as the backlog's row (DL-324), and
+   * selected: the selected card is the open one (DL-432). */
   openNumber?: number | null
+  /** Selecting a card opens it (`open`), with no Open button: at split widths (DL-432). */
+  opensOnSelect?: boolean
+  /** Where the toolbar goes (the page's filter bar line, DL-433); in place without one. */
+  actionsTo?: string
 }>()
 const emit = defineEmits<{ stale: []; refused: []; open: [number: number] }>()
+
+// What the toolbar says and holds, by what the user may do and whether selecting opens.
+const hasActions = computed(() => props.movable || !props.opensOnSelect)
+const reason = computed(() =>
+  props.movable
+    ? props.opensOnSelect
+      ? 'Select a task to move it.'
+      : 'Select a task to move or open it.'
+    : 'Select a task to open it.',
+)
+const description = computed(() =>
+  props.movable
+    ? props.opensOnSelect
+      ? 'Select a task with Enter or Space to open it; change its status or move it with Change status and Move.'
+      : 'Select a task with Enter or Space, then change its status, move it, or open it with Change status, Move, and Open.'
+    : props.opensOnSelect
+      ? 'Select a task with Enter or Space to open it.'
+      : 'Select a task with Enter or Space, then open it with Open.',
+)
 
 const NAME = 'Task board'
 const displayId = (task: TaskItem) => `${props.projectKey}-TA-${task.number}`
@@ -136,6 +161,7 @@ watch(cards, async () => {
   selectedId.value = null
   version.value += 1
   await nextTick()
+  selectOpen()
   if (failure.message.value && document.activeElement === document.body) {
     failureAlert.value?.focus()
   }
@@ -264,14 +290,74 @@ function init(api: KanbanInstanceApi) {
   // A double-click in a column adds a card in SVAR: tasks are created elsewhere (S3-C22).
   api.intercept('add-card', () => false)
   api.on('select-card', ({ id }: { id: string | null }) => {
+    // The selected card chosen again: SVAR re-sends it. Closed since, it opens again (DL-432).
+    if (id && id === selectedId.value) {
+      const again = current().find((c) => c.id === id)
+      if (again && props.opensOnSelect && again.task.number !== props.openNumber) {
+        emit('open', again.task.number)
+      }
+      return
+    }
     if (id === selectedId.value) return
     relabel(selectedId.value, false)
     selectedId.value = id
     relabel(id, true)
     const card = id ? current().find((c) => c.id === id) : undefined
-    if (card) announce(`${card.displayId} selected.`)
+    // The open card stays selected: SVAR clearing it (a click on the board's background) puts
+    // it back (DL-432).
+    if (!card) return void nextTick(selectOpen)
+    // Only the user's own choice is said, and opened (the open card selected for them isn't).
+    if (card.task.number === props.openNumber) return
+    announce(`${card.displayId} selected.`)
+    if (props.opensOnSelect) emit('open', card.task.number)
   })
+  selectOpen()
 }
+
+// The task opened another way (a link, Back, a reload) becomes the selected card (DL-432).
+function selectOpen() {
+  const card = current().find((c) => c.task.number === props.openNumber)
+  if (card && card.id !== selectedId.value) board.value?.exec('select-card', { id: card.id })
+}
+watch(() => props.openNumber, selectOpen)
+// The selected card kept in view as the board's width changes: the panel opening beside it
+// narrows the board to its columns' minimum, which can scroll the card out of sight. Only on a
+// width change, and only the board's own sideways scroller: the page is never scrolled.
+let resized: ResizeObserver | undefined
+let lastWidth = 0
+onMounted(() => {
+  resized = new ResizeObserver(([entry]) => {
+    const width = entry?.contentRect.width ?? 0
+    if (width === lastWidth) return
+    lastWidth = width
+    const card = selectedId.value ? cardElement(selectedId.value) : null
+    const scroller = root.value?.querySelector<HTMLElement>('.wx-scroll')
+    if (!card || !scroller) return
+    const box = card.getBoundingClientRect()
+    const view = scroller.getBoundingClientRect()
+    if (box.right > view.right) scroller.scrollLeft += box.right - view.right
+    else if (box.left < view.left) scroller.scrollLeft -= view.left - box.left
+  })
+  if (root.value) resized.observe(root.value)
+})
+onBeforeUnmount(() => resized?.disconnect())
+
+// Crossing 80rem takes Open away (or brings it): focus on it goes to the selected card.
+watch(
+  () => props.opensOnSelect,
+  async () => {
+    await nextTick()
+    // Nothing selected (focus was on a blocked Open): the heading, as the panel's fallback.
+    if (document.activeElement === document.body && !focusSelected()) void focusHeading()
+  },
+)
+/** Focus on the selected card, for the page's panel closing after its opener went: false without one. */
+function focusSelected() {
+  const card = selectedId.value ? cardElement(selectedId.value) : null
+  card?.focus()
+  return !!card
+}
+defineExpose({ focusSelected })
 
 // SVAR names its region in English ("Kanban board"), from its locale, a value it never changes;
 // the description is how to move a card without a drag (UI-SVR-4).
@@ -382,46 +468,42 @@ function dismiss() {
 
 <template>
   <div ref="root" class="flex flex-col gap-3" @pointerdown.capture="blockDrag">
-    <div class="flex flex-wrap items-center justify-end gap-3">
-      <span v-if="!selected" :id="reasonId" class="text-sm text-text-muted">{{
-        movable ? 'Select a task to move or open it.' : 'Select a task to open it.'
-      }}</span>
+    <!-- Deferred: the page's target renders in the same pass as the board. -->
+    <Teleport v-if="hasActions" :to="actionsTo" :disabled="!actionsTo" defer>
       <div class="flex flex-wrap items-center justify-end gap-3">
-        <template v-if="movable">
-          <StatusMenu
-            ref="statusMenu"
-            :name="selected?.displayId ?? ''"
-            :status="selected?.status ?? ''"
-            :options="statusOptions"
-            :blocked-by="selected ? undefined : reasonId"
-            :pending="pending"
-            @change="(status) => changeStatus(status as TaskStatus)"
-          />
-          <MoveToMenu
-            ref="moveMenu"
-            :name="selected?.displayId ?? null"
-            :actions="moveActions"
-            :reason-shown-at="reasonId"
-            :pending="pending"
-          />
-        </template>
-        <Button
-          ref="openButton"
-          variant="secondary"
-          :blocked="!selected"
-          :aria-describedby="selected ? undefined : reasonId"
-          @click="emit('open', selected!.task.number)"
-          >{{ selected ? `Open ${selected.displayId}` : 'Open' }}</Button
-        >
+        <span v-if="!selected" :id="reasonId" class="text-sm text-text-muted">{{ reason }}</span>
+        <div class="flex flex-wrap items-center justify-end gap-3">
+          <template v-if="movable">
+            <StatusMenu
+              ref="statusMenu"
+              :name="selected?.displayId ?? ''"
+              :status="selected?.status ?? ''"
+              :options="statusOptions"
+              :blocked-by="selected ? undefined : reasonId"
+              :pending="pending"
+              @change="(status) => changeStatus(status as TaskStatus)"
+            />
+            <MoveToMenu
+              ref="moveMenu"
+              :name="selected?.displayId ?? null"
+              :actions="moveActions"
+              :reason-shown-at="reasonId"
+              :pending="pending"
+            />
+          </template>
+          <Button
+            v-if="!opensOnSelect"
+            ref="openButton"
+            variant="secondary"
+            :blocked="!selected"
+            :aria-describedby="selected ? undefined : reasonId"
+            @click="emit('open', selected!.task.number)"
+            >{{ selected ? `Open ${selected.displayId}` : 'Open' }}</Button
+          >
+        </div>
       </div>
-    </div>
-    <p :id="descriptionId" class="m-0 text-sm text-text-muted">
-      {{
-        movable
-          ? 'Select a task with Enter or Space, then change its status, move it, or open it with the buttons above the board.'
-          : 'Select a task with Enter or Space, then open it with Open above the board.'
-      }}
-    </p>
+    </Teleport>
+    <p :id="descriptionId" class="m-0 text-sm text-text-muted">{{ description }}</p>
     <p class="sr-only" aria-live="polite">{{ announcement }}</p>
     <Alert
       v-if="failure.message.value"
@@ -446,6 +528,7 @@ function dismiss() {
         :card-content="cardContent"
         :card-css="cardCss"
         :readonly="false"
+        :render="{ fixedColumnWidth: false }"
         :init="init"
       />
     </Willow>

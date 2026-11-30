@@ -196,7 +196,7 @@ describe('TaskBoard', () => {
         .textContent!.replace(/\s+/g, ' ')
         .trim(),
     ).toBe(
-      'Select a task with Enter or Space, then change its status, move it, or open it with the buttons above the board.',
+      'Select a task with Enter or Space, then change its status, move it, or open it with Change status, Move, and Open.',
     )
   })
 
@@ -206,14 +206,135 @@ describe('TaskBoard', () => {
     const region = document.querySelector('[role=region]')!
     const description = () =>
       document.getElementById(region.getAttribute('aria-describedby')!)!.textContent!.trim()
-    expect(description()).toBe(
-      'Select a task with Enter or Space, then open it with Open above the board.',
-    )
+    expect(description()).toBe('Select a task with Enter or Space, then open it with Open.')
 
     await wrapper.setProps({ movable: true })
     await flushPromises()
 
     expect(description()).toContain('change its status, move it, or open it')
+  })
+
+  describe('selecting opens, at split widths (DL-432)', () => {
+    it('opens the card selected, with no Open button, and says so', async () => {
+      mountBoard()
+      await flushPromises()
+      await wrapper.setProps({ opensOnSelect: true })
+      await flushPromises()
+
+      await select('PMT-TA-2')
+
+      expect(wrapper.emitted('open')).toEqual([[2]])
+      const buttons = [...document.querySelectorAll('button')].map((b) => b.textContent!.trim())
+      expect(buttons.some((b) => b.startsWith('Open'))).toBe(false)
+      const region = document.querySelector('[role=region]')!
+      expect(document.getElementById(region.getAttribute('aria-describedby')!)!.textContent).toBe(
+        'Select a task with Enter or Space to open it; change its status or move it with Change status and Move.',
+      )
+    })
+
+    it('has no toolbar for a reader there: selecting is how a card opens', async () => {
+      mountBoard(TASKS, false)
+      await flushPromises()
+      await wrapper.setProps({ opensOnSelect: true })
+      await flushPromises()
+
+      // The move picker's dialog is there, closed, with its own Move button.
+      const ours = [...document.querySelectorAll('button:not(dialog *)')].filter((b) =>
+        /^(Open|Change status|Move)/.test(b.textContent!.trim()),
+      )
+      expect(ours).toEqual([])
+      await select('PMT-TA-1')
+      expect(wrapper.emitted('open')).toEqual([[1]])
+    })
+
+    it('selects the card opened another way, without opening it again', async () => {
+      mountBoard()
+      await flushPromises()
+      await wrapper.setProps({ opensOnSelect: true, openNumber: 3 })
+      await flushPromises()
+
+      expect(card('PMT-TA-3').classList).toContain('wl-selected')
+      expect(wrapper.emitted('open')).toBeUndefined()
+    })
+
+    it('moves focus from Open to the selected card when crossing to split widths takes Open away', async () => {
+      mountBoard()
+      await flushPromises()
+      await select('PMT-TA-2')
+      const open = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+        (b) => b.textContent!.trim() === 'Open PMT-TA-2',
+      )!
+      open.focus()
+
+      await wrapper.setProps({ opensOnSelect: true })
+      await flushPromises()
+
+      expect(document.activeElement).toBe(card('PMT-TA-2'))
+    })
+
+    it('opens the selected card again once its panel has closed', async () => {
+      mountBoard()
+      await flushPromises()
+      await wrapper.setProps({ opensOnSelect: true })
+      await select('PMT-TA-2')
+      await wrapper.setProps({ openNumber: 2 })
+      await flushPromises()
+      await wrapper.setProps({ openNumber: null })
+      await flushPromises()
+
+      await select('PMT-TA-2')
+
+      expect(wrapper.emitted('open')).toEqual([[2], [2]])
+    })
+
+    it('keeps the open card selected when SVAR clears the selection (a click on the background)', async () => {
+      mountBoard()
+      await flushPromises()
+      await wrapper.setProps({ openNumber: 3 })
+      await flushPromises()
+      const kanban = wrapper.findComponent(Kanban).vm as unknown as {
+        exec: (action: string, data: object) => void
+      }
+
+      kanban.exec('select-card', { id: null })
+      await flushPromises()
+
+      expect(card('PMT-TA-3').classList).toContain('wl-selected')
+    })
+
+    it('keeps the open card selected after a reload', async () => {
+      mountBoard()
+      await flushPromises()
+      await wrapper.setProps({ openNumber: 3 })
+      await flushPromises()
+
+      await wrapper.setProps({ tasks: [...TASKS] })
+      await flushPromises()
+
+      expect(card('PMT-TA-3').classList).toContain('wl-selected')
+    })
+  })
+
+  it("puts its toolbar where the page says (the filters' line, DL-433)", async () => {
+    const target = document.createElement('div')
+    target.id = 'task-actions'
+    document.body.append(target)
+    mountBoard()
+    await flushPromises()
+    await wrapper.setProps({ actionsTo: '#task-actions' })
+    await flushPromises()
+
+    expect(target.querySelector('button[aria-haspopup=menu]')).not.toBeNull()
+    expect(wrapper.element.querySelector('button[aria-haspopup=menu]')).toBeNull()
+  })
+
+  it("lets its columns share the page's width (DL-433)", async () => {
+    mountBoard()
+    await flushPromises()
+
+    expect(
+      (wrapper.findComponent(Kanban).props() as { render: { fixedColumnWidth: boolean } }).render,
+    ).toEqual({ fixedColumnWidth: false })
   })
 
   it('keeps focus on a card as it is selected', async () => {

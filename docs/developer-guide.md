@@ -894,7 +894,8 @@ frontend/src/
                      TaskBacklog (the backlog: DataTable with row reorder, DL-372)
   composables/       shared logic: useFormErrors, useActionFailure, useLoad, useListQuery,
                      usePasswordPolicy, useAvailability, useRouteOrg, useSettingsSave,
-                     useSignOut, useTheme,
+                     useSignOut, useTheme, usePeopleList,
+                     useSplitWidth (the item panel's 80rem split width, DL-383),
                      useUsernameSuggestion, useWorkspace,
                      temporaryPassword,
                      allowedActions (`allows()`)

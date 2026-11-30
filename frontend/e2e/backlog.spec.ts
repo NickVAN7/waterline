@@ -48,6 +48,13 @@ test('the backlog: a long list moved by the menu, a task in the panel, in our co
   // Move to bottom, from the keyboard: the moved row, not drawn before, is scrolled to and has
   // focus (TD-138), its place in the whole list read out.
   await rows(page).first().click()
+  // At 80rem the selected row is the open task (DL-432): selecting opened it beside the list.
+  await expect(page.getByRole('heading', { level: 2, name: `Task 1 ${stamp}` })).toBeFocused()
+  // Esc closes it, the row still selected, with focus back on it.
+  const first = rows(page).filter({ hasText: `Task 1 ${stamp}` })
+  await page.keyboard.press('Escape')
+  await expect(first).toHaveAttribute('aria-selected', 'true')
+  await expect(first).toBeFocused()
   const move = page.getByRole('button', { name: /^Move ERP-TA-/ })
   await move.focus()
   await page.keyboard.press('Enter')
@@ -219,4 +226,36 @@ test('a long Workstream filter: found by name, ticked without losing focus (DL-4
   const title = rows(page).getByText(/A task with a title long enough/)
   await expect(title).toHaveCSS('text-overflow', 'ellipsis')
   expect(await title.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+})
+
+test.describe('below 80rem, where the panel covers the list', () => {
+  test.use({ viewport: { width: 1100, height: 800 } })
+
+  test('selecting a row only selects; its ID opens the task over the list (DL-432)', async ({
+    page,
+  }, testInfo) => {
+    await signIn(page, 'liam')
+    const stamp = `narrow-${testInfo.project.name}-${Date.now()}`
+    const headers = { Origin: new URL(page.url()).origin }
+    const created = await page.request.post(`/api/projects/${KEY}/tasks`, {
+      headers,
+      data: { title: `Narrow ${stamp}` },
+    })
+    const { number } = await created.json()
+    await page.goto(`/acme/projects/${KEY}/tasks/backlog?q=${stamp}`)
+
+    await rows(page).first().click()
+    await expect(page.getByText(`ERP-TA-${number} selected.`)).toBeAttached()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page).not.toHaveURL(/open=/)
+    await rows(page)
+      .first()
+      .getByRole('link', { name: `ERP-TA-${number}` })
+      .click()
+
+    await expect(
+      page.getByRole('dialog').getByRole('heading', { level: 2, name: `Narrow ${stamp}` }),
+    ).toBeFocused()
+    await expectNoA11yViolations(page)
+  })
 })

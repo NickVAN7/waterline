@@ -20,7 +20,8 @@ person, choose **Me** or add anyone on the project with **Add a person**; **Is e
 tasks with no one (or nothing) set, such as the unassigned ones, and **Is none of** keeps them. **Order** sorts the list by priority, due date, ID, or last update; choose
 **Manual** to go back to the project's order.
 
-Select a task's ID to read it in a side panel beside the list.
+Select a task to read it in a side panel beside the list. On a smaller screen, where the panel
+covers the list, selecting a task only selects it: select its ID to read it.
 
 ## See the board
 
@@ -32,7 +33,8 @@ backlog.
 To change a task's status, drag its card to another column. You can also select a card (click
 it, or press Enter or Space) and choose **Change status**, or **Move** to change its place in its
 column. If you can't make that change, for example moving someone else's task to Done, the card
-stays where it was and a message says why. To read a task, select its card and choose **Open**.
+stays where it was and a message says why. Selecting a card also opens it beside the board; on a
+smaller screen, choose **Open**.
 
 ## Put the tasks in order
 

@@ -550,7 +550,10 @@ render inside the full shell when signed in.
   - **Where:** at 80rem and wider (DL-383), a split pane right of the page, from under the app
     header to the window's foot, the page (its header too) narrowing beside it (DL-356); the list
     stays usable (scroll, select, expand, open another item); below 80rem, a modal overlay (the page inert, focus kept
-    in it, Esc closes). Crossing the width keeps what the panel holds, and the focus in it.
+    in it, Esc closes). Crossing the width keeps what the panel holds, and the focus in it. On the
+    backlog and the board, at split widths the selected task is the open one: selecting a row or a
+    card opens it, another swaps in, and closing leaves it selected with focus on it; below 80rem
+    selecting only selects (DL-432).
   - **Size:** 560px by default, or narrower so the list keeps 30rem (480px) of `main`'s content
     box, never below 400px (DL-385); 400 to 800px, by a vertical separator that drags, steps through
     400, 560, and 800 on a click without a drag (WCAG 2.5.7, DL-355), and works from the keyboard
@@ -1135,8 +1138,10 @@ alternative.**
   alternative sits **outside** the widget and calls the store. Board: Enter or Space selects a
   card (`select-card`); then the card's **status control** (design-doc §6: the alternative to a
   cross-column drop) and our "Move to top / up / down / bottom / after…" menu (order inside a
-  column) call `api.exec('move-card', { id, column, before? })`; **Open** beside them opens the
-  selected card (DL-431). SVAR's `readonly` also stops selecting, so the wrapper never sets it:
+  column) call `api.exec('move-card', { id, column, before? })`. From 80rem selecting a card opens
+  it (DL-432); below, where the panel covers the board, **Open** beside them opens the selected
+  card (DL-431). They sit on the filter bar's line, at its end (DL-433), and the board's columns
+  share its width. SVAR's `readonly` also stops selecting, so the wrapper never sets it:
   for those who may not move tasks it refuses every move itself and stops a drag's `pointerdown`
   before SVAR sees it, and readers select and open cards as anyone does. An ordered list (the tree,
   the backlog, both PrimeVue, DL-375): our row-actions menu (UI-TBL-4) moves a row up, down, to

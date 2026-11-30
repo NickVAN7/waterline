@@ -219,6 +219,84 @@ describe('TaskBacklog', () => {
     expect(titleOf('PMT-TA-1').classList).not.toContain('truncate')
   })
 
+  describe('the selected row is the open task (DL-432)', () => {
+    it('tells the page which task the user selected', async () => {
+      const wrapper = mountBacklog()
+      await flushPromises()
+
+      row('PMT-TA-2').click()
+      await flushPromises()
+
+      expect(wrapper.emitted('select')).toEqual([[2]])
+    })
+
+    it('selects the task opened another way, without telling the page again', async () => {
+      const wrapper = mountBacklog()
+      await flushPromises()
+
+      await wrapper.setProps({ openNumber: 3 })
+      await flushPromises()
+
+      expect(row('PMT-TA-3').getAttribute('aria-selected')).toBe('true')
+      expect(wrapper.emitted('select')).toBeUndefined()
+    })
+
+    it("keeps the open task selected when its row is clicked again, and doesn't say it again", async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      mountBacklog(TASKS, true, 3)
+      await flushPromises()
+      await vi.runAllTimersAsync()
+
+      row('PMT-TA-3').click()
+      await flushPromises()
+      await vi.runAllTimersAsync()
+
+      expect(row('PMT-TA-3').getAttribute('aria-selected')).toBe('true')
+      expect(document.querySelector('p[aria-live=polite]')!.textContent).toBe('')
+      vi.useRealTimers()
+    })
+
+    it('opens the selected row again once its panel has closed, where selecting opens', async () => {
+      const wrapper = mountBacklog()
+      await wrapper.setProps({ opensOnSelect: true })
+      await flushPromises()
+      row('PMT-TA-2').click()
+      await flushPromises()
+
+      row('PMT-TA-2').click()
+      await flushPromises()
+
+      expect(wrapper.emitted('select')).toEqual([[2], [2]])
+      expect(row('PMT-TA-2').getAttribute('aria-selected')).toBe('true')
+    })
+
+    it("doesn't announce a selection undone before it's said", async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      mountBacklog()
+      await flushPromises()
+
+      row('PMT-TA-2').click()
+      await flushPromises()
+      row('PMT-TA-2').click()
+      await flushPromises()
+      await vi.runAllTimersAsync()
+
+      expect(row('PMT-TA-2').getAttribute('aria-selected')).not.toBe('true')
+      expect(document.querySelector('p[aria-live=polite]')!.textContent).toBe('')
+      vi.useRealTimers()
+    })
+
+    it('keeps the open task selected after a reload', async () => {
+      const wrapper = mountBacklog(TASKS, true, 3)
+      await flushPromises()
+
+      await wrapper.setProps({ tasks: [...TASKS] })
+      await flushPromises()
+
+      expect(row('PMT-TA-3').getAttribute('aria-selected')).toBe('true')
+    })
+  })
+
   describe('one Tab stop in the rows (DL-372)', () => {
     it('is the first row at first, its ID link the only one after it (DL-266)', async () => {
       mountBacklog()

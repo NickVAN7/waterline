@@ -46,7 +46,7 @@ async function drag(page: Page, from: Locator, to: Locator) {
 // (narrower, the board scrolls sideways).
 test.use({ viewport: { width: 1800, height: 900 } })
 
-test('the board: a drag and Change status the server agrees to, both refused, and Open', async ({
+test('the board: full width, a drag and Change status allowed and refused, selecting opens', async ({
   page,
 }, testInfo) => {
   await signIn(page, 'liam')
@@ -55,6 +55,14 @@ test('the board: a drag and Change status the server agrees to, both refused, an
   const liam = (await members.json()).items[0].user_id as string
   await createTask(page, `Draft ${stamp}`)
   const mine = await createTask(page, `Liam's ${stamp}`, liam)
+  // One in Done, the last column, which the open panel pushes off the narrowed board.
+  const finished = await createTask(page, `Finished ${stamp}`)
+  const read = await page.request.get(`/api/projects/${KEY}/tasks/${finished}`)
+  const done = await page.request.patch(`/api/projects/${KEY}/tasks/${finished}`, {
+    headers: { Origin: new URL(page.url()).origin },
+    data: { version: (await read.json()).version, status: 'done' },
+  })
+  expect(done.status()).toBe(200)
 
   // The Board tab, carrying the search.
   await page.goto(`/acme/projects/${KEY}/tasks/backlog?q=${stamp}`)
@@ -87,27 +95,52 @@ test('the board: a drag and Change status the server agrees to, both refused, an
   await page.reload()
   await expect(column(page, 'In progress').getByRole('button', { name: /Draft/ })).toBeVisible()
 
-  // Selected with Enter, in our colors; then Change status, the drag's alternative (UI-SVR-6):
-  // the server agrees to Blocked, with the menu open checked for axe and our colors.
+  // The columns share the board's width (DL-433): the last one ends at the board's edge.
+  const edges = await page.evaluate(() => {
+    const board = document.querySelector('.wx-content')!.getBoundingClientRect()
+    const columns = Array.from(document.querySelectorAll('.wx-column'), (c) =>
+      c.getBoundingClientRect(),
+    )
+    return { board: board.right, last: columns.at(-1)!.right, first: columns[0]!.width }
+  })
+  expect(Math.abs(edges.board - edges.last)).toBeLessThan(2)
+  expect(edges.first).toBeGreaterThan(280)
+  // Change status and Move on the filters' line (DL-433).
+  const search = (await page.getByRole('searchbox', { name: 'Search tasks' }).boundingBox())!
+  const status = (await page.getByRole('button', { name: /^Change status/ }).boundingBox())!
+  expect(Math.abs(status.y + status.height - (search.y + search.height))).toBeLessThan(4)
+
+  // Enter selects the card, which opens it beside the board (DL-432): no Open button, the open
+  // card marked, in our colors.
+  await expect(page.getByRole('button', { name: /^Open/ })).toHaveCount(0)
   await card(page, `Liam's ${stamp}`).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByText(`ERP-TA-${mine} selected.`)).toBeAttached()
+  await expect(page.getByRole('heading', { level: 2, name: `Liam's ${stamp}` })).toBeFocused()
+  await expect(card(page, `Liam's ${stamp}`)).toHaveAttribute('aria-current', 'true')
+  await expectNoA11yViolations(page)
   await expectOnlyTokenColors(page, '.wx-kanban')
+  // Esc closes it; the card stays selected, with focus.
+  await page.keyboard.press('Escape')
+  await expect(card(page, `Liam's ${stamp}`)).toBeFocused()
+  await expect(page.getByText(`ERP-TA-${mine} selected.`)).toBeAttached()
+  await expectFocusNotObscured(page, 40)
+
+  // A card in Done: the panel narrows the board to its columns' minimum, and the card chosen is
+  // scrolled back into view.
+  await card(page, `Finished ${stamp}`).click()
+  await expect(page.getByRole('heading', { level: 2, name: `Finished ${stamp}` })).toBeVisible()
+  await expect(card(page, `Finished ${stamp}`)).toBeInViewport()
+  await page.keyboard.press('Escape')
+  await card(page, `Liam's ${stamp}`).click()
+  await page.keyboard.press('Escape')
+
+  // Change status, the drag's alternative (UI-SVR-6): the server agrees to Blocked, with the menu
+  // open checked for axe.
   await page.getByRole('button', { name: /^Change status/ }).click()
   await expect(page.getByRole('menuitem', { name: 'Blocked' })).toBeVisible()
   await expectNoA11yViolations(page)
   await page.getByRole('menuitem', { name: 'Blocked' }).click()
   await expect(column(page, 'Blocked').getByRole('button', { name: /Liam's/ })).toBeVisible()
-
-  // Open beside the menus: the panel, and the open card marked, in our colors.
-  await page.getByRole('button', { name: `Open ERP-TA-${mine}` }).click()
-  await expect(page.getByRole('heading', { level: 2, name: `Liam's ${stamp}` })).toBeFocused()
-  await expect(card(page, `Liam's ${stamp}`)).toHaveAttribute('aria-current', 'true')
-  await expectNoA11yViolations(page)
-  await expectOnlyTokenColors(page, '.wx-kanban')
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: `Open ERP-TA-${mine}` })).toBeFocused()
-  await expectFocusNotObscured(page, 40)
 
   // Ben, a member, may not move Liam's task to Done (design-doc §6): the drop snaps back, and
   // the reason is shown.
@@ -122,6 +155,7 @@ test('the board: a drag and Change status the server agrees to, both refused, an
   // And through Change status: refused the same way, the card where it was.
   await page.getByRole('button', { name: 'Dismiss' }).click()
   await card(page, `Liam's ${stamp}`).click()
+  await expect(page.getByRole('heading', { level: 2, name: `Liam's ${stamp}` })).toBeVisible()
   await page.getByRole('button', { name: /^Change status/ }).click()
   await page.getByRole('menuitem', { name: 'Done' }).click()
   await expect(page.getByRole('alert')).toContainText(`You can't move ERP-TA-${mine} to Done.`)
@@ -133,7 +167,7 @@ test('a reader selects and opens a card, with no menus and no drag (DL-431)', as
 }, testInfo) => {
   await signIn(page, 'liam')
   const stamp = `reader-${testInfo.project.name}-${Date.now()}`
-  const number = await createTask(page, `Read only ${stamp}`)
+  await createTask(page, `Read only ${stamp}`)
   await page.context().clearCookies()
 
   await signIn(page, 'dev')
@@ -149,8 +183,33 @@ test('a reader selects and opens a card, with no menus and no drag (DL-431)', as
   await page.mouse.up()
   await expect(column(page, 'To do').getByRole('button', { name: /Read only/ })).toBeVisible()
 
+  // Selecting opens it (DL-432).
   await card(page, `Read only ${stamp}`).click()
-  await page.getByRole('button', { name: `Open ERP-TA-${number}` }).click()
   await expect(page.getByRole('heading', { level: 2, name: `Read only ${stamp}` })).toBeVisible()
   await expectNoA11yViolations(page)
+})
+
+test.describe('below 80rem, where the panel covers the board', () => {
+  test.use({ viewport: { width: 1100, height: 800 } })
+
+  test('selecting only selects; Open opens the task over the board (DL-432)', async ({
+    page,
+  }, testInfo) => {
+    await signIn(page, 'liam')
+    const stamp = `narrow-${testInfo.project.name}-${Date.now()}`
+    const number = await createTask(page, `Narrow ${stamp}`)
+    await page.goto(`/acme/projects/${KEY}/tasks/board?q=${stamp}`)
+
+    await card(page, `Narrow ${stamp}`).click()
+    await expect(page.getByText(`ERP-TA-${number} selected.`)).toBeAttached()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.getByRole('button', { name: `Open ERP-TA-${number}` }).click()
+
+    await expect(
+      page.getByRole('dialog').getByRole('heading', { level: 2, name: `Narrow ${stamp}` }),
+    ).toBeFocused()
+    await expectNoA11yViolations(page)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('button', { name: `Open ERP-TA-${number}` })).toBeFocused()
+  })
 })

@@ -769,6 +769,111 @@ describe('TasksView: the backlog', () => {
     })
   })
 
+  describe('selecting a task opens it, at split widths (DL-432)', () => {
+    const row = (displayId: string) =>
+      [...document.querySelectorAll<HTMLElement>('tbody tr[data-task-row]')].find(
+        (r) => r.querySelector('a')!.textContent === displayId,
+      )!
+
+    it('opens the backlog row selected, and swaps in the next in place', async () => {
+      stubWidth(true)
+      const { router } = await mountAt(BACKLOG, [MOVER], {
+        tasks: [ok(read(1, 'Invoice run')), ok(read(2, 'Tax codes'))],
+      })
+      const replace = vi.spyOn(router, 'replace')
+
+      row('ERP-TA-1').click()
+      await flushPromises()
+      expect(router.currentRoute.value.fullPath).toBe(`${BACKLOG}?open=TA-1`)
+      expect(replace).not.toHaveBeenCalled()
+      row('ERP-TA-2').click()
+      await flushPromises()
+
+      expect(router.currentRoute.value.fullPath).toBe(`${BACKLOG}?open=TA-2`)
+      expect(replace).toHaveBeenCalledTimes(1)
+      // The split pane, beside the list: not a dialog.
+      expect([...document.querySelectorAll('h2')].map((h) => h.textContent!.trim())).toContain(
+        'Tax codes',
+      )
+    })
+
+    it('only selects below 80rem, where the panel covers the list', async () => {
+      const { router } = await mountAt(BACKLOG)
+
+      row('ERP-TA-1').click()
+      await flushPromises()
+
+      expect(router.currentRoute.value.fullPath).toBe(BACKLOG)
+      expect(row('ERP-TA-1').getAttribute('aria-selected')).toBe('true')
+    })
+
+    it("opens the board card selected, with Change status and Move on the filters' line and no Open (DL-433)", async () => {
+      stubWidth(true)
+      const { router } = await mountAt('/acme/projects/ERP/tasks/board', [MOVER], {
+        tasks: [ok(read(2, 'Tax codes'))],
+      })
+      const actions = document.getElementById('task-actions')!
+      // In the filter bar's row, beside it.
+      expect(
+        actions.parentElement!.querySelector('[role=group][aria-label=Filters]'),
+      ).not.toBeNull()
+      expect(
+        [...actions.querySelectorAll('button')].map((b) => b.textContent!.trim().split(' ')[0]),
+      ).toEqual(['Change', 'Move'])
+
+      ;[...document.querySelectorAll<HTMLElement>('article[role=button]')]
+        .find((c) => c.getAttribute('aria-label')!.startsWith('ERP-TA-2 '))!
+        .click()
+      await flushPromises()
+
+      expect(router.currentRoute.value.fullPath).toBe('/acme/projects/ERP/tasks/board?open=TA-2')
+      await expectNoA11yViolations(document.body)
+    })
+
+    it("puts focus on the board's selected card when the panel closes after Open went (crossing 80rem)", async () => {
+      const width = stubWidth(false)
+      const { router } = await mountAt('/acme/projects/ERP/tasks/board', [MOVER], {
+        tasks: [ok(read(2, 'Tax codes'))],
+      })
+      const card = () =>
+        [...document.querySelectorAll<HTMLElement>('article[role=button]')].find((c) =>
+          c.getAttribute('aria-label')!.startsWith('ERP-TA-2 '),
+        )!
+      card().click()
+      await flushPromises()
+      // Focused first, as a real click does (jsdom's doesn't): the panel's opener.
+      const open = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+        (b) => b.textContent!.trim() === 'Open ERP-TA-2',
+      )!
+      open.focus()
+      open.click()
+      await flushPromises()
+
+      width.resize(true)
+      await flushPromises()
+      // Now the split pane, beside the board: its Close.
+      document.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click()
+      await flushPromises()
+
+      expect(router.currentRoute.value.query).toEqual({})
+      expect(document.activeElement).toBe(card())
+    })
+
+    it('keeps the task selected when the panel closes', async () => {
+      stubWidth(true)
+      const { router } = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], {
+        tasks: [ok(read(2, 'Tax codes'))],
+      })
+      expect(row('ERP-TA-2').getAttribute('aria-selected')).toBe('true')
+
+      await router.push(BACKLOG)
+      await flushPromises()
+
+      expect(row('ERP-TA-2').getAttribute('aria-selected')).toBe('true')
+      expect(document.querySelector('dialog[open]')).toBeNull()
+    })
+  })
+
   describe('the side panel (UI-SHL-11, DL-425)', () => {
     it('opens a task read-only, named by its title, its ID and status above, no full page', async () => {
       const { wrapper } = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], {

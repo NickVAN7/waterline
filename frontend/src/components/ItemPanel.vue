@@ -16,7 +16,8 @@
 // the page then calls `close()`, which returns focus to the ID that opened the panel, or to
 // `fallbackFocus`. Esc that something inside has cancelled (an edit form, a menu) doesn't close
 // it. Shared by every item that opens this way (requirements; tasks in Slice 3).
-import { inject, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { useSplitWidth } from '@/composables/useSplitWidth'
+import { inject, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { type RouteLocationRaw, useRouter } from 'vue-router'
 
 import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
@@ -37,12 +38,8 @@ const router = useRouter()
 // without the layout (a spec), it stays in place.
 const sidePane = inject<string | null>('sidePane', null)
 
-// Where the split pane starts: 80rem (DL-383; at 64rem the list kept about 176px, TD-108).
-const query = window.matchMedia('(min-width: 80rem)')
-const wide = ref(query.matches)
-const onWidth = () => (wide.value = query.matches)
-onMounted(() => query.addEventListener('change', onWidth))
-onBeforeUnmount(() => query.removeEventListener('change', onWidth))
+// Where the split pane starts (DL-383).
+const wide = useSplitWidth()
 
 // In CSS pixels, as DL-322 states them; drawn in rem.
 const WIDTH = { initial: 560, min: 400, max: 800, step: 16 }

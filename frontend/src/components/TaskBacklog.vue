@@ -33,8 +33,11 @@ const props = defineProps<{
   tasks: TaskItem[]
   movable: boolean
   openNumber?: number | null
+  /** Selecting a row opens it (`select` tells the page), as at split widths (DL-432). */
+  opensOnSelect?: boolean
 }>()
-const emit = defineEmits<{ stale: []; refused: [] }>()
+// `select`: the user chose a row, its number; the page opens it at split widths (DL-432).
+const emit = defineEmits<{ stale: []; refused: []; select: [number: number] }>()
 
 const NAME = 'Backlog'
 // Every row is `h-12` (3rem), and the virtual scroller's `itemSize` the same in px, from the
@@ -66,7 +69,8 @@ watch(
   () => props.tasks,
   async (tasks) => {
     rows.value = [...tasks]
-    selection.value = null
+    // The open task stays the selected one (DL-432); any other selection goes.
+    selection.value = openRow()
     focusedId.value = null
     await nextTick()
     if (failure.message.value && document.activeElement === document.body) {
@@ -77,6 +81,17 @@ watch(
 )
 
 const indexOf = (id: string) => rows.value.findIndex((task) => task.id === id)
+function openRow() {
+  return rows.value.find((task) => task.number === props.openNumber) ?? null
+}
+// The task opened another way (its ID, a link, Back) becomes the selected row.
+watch(
+  () => props.openNumber,
+  () => {
+    const row = openRow()
+    if (row) selection.value = row
+  },
+)
 const selectedIndex = computed(() => (selection.value ? indexOf(selection.value.id) : -1))
 
 const STALE = "This task's place had changed, so the backlog has been reloaded."
@@ -291,15 +306,27 @@ const announcement = ref('')
 let announcing: ReturnType<typeof setTimeout> | undefined
 onBeforeUnmount(() => clearTimeout(announcing))
 watch(selection, (task) => {
+  // Every change ends what was being said: a selection gone isn't announced late.
   clearTimeout(announcing)
   announcement.value = ''
-  if (task) {
-    announcing = setTimeout(
-      () => (announcement.value = `${displayId(task)} selected.`),
-      ANNOUNCE_DELAY_MS,
-    )
-  }
+  // The open task stays selected: a click on its row again, which unselects it in PrimeVue,
+  // leaves it as it was (DL-432).
+  if (!task && openRow()) return void (selection.value = openRow())
+  // Only the user's own choice is told and said; the open task selected for them is neither.
+  if (!task || task.number === props.openNumber) return
+  emit('select', task.number)
+  announcing = setTimeout(
+    () => (announcement.value = `${displayId(task)} selected.`),
+    ANNOUNCE_DELAY_MS,
+  )
 })
+// Where selecting opens (split widths), a click on the selected row, closed since, opens it again
+// rather than unselecting it (PrimeVue's single selection toggles).
+function onUnselect(event: { data: TaskItem }) {
+  if (!props.opensOnSelect || event.data.number === props.openNumber) return
+  selection.value = event.data
+  emit('select', event.data.number)
+}
 const headerPt = { headerCell: { scope: 'col' } }
 const cellPt = { bodyCell: { class: 'whitespace-nowrap' } }
 </script>
@@ -343,6 +370,7 @@ const cellPt = { bodyCell: { class: 'whitespace-nowrap' } }
       scroll-height="flex"
       :virtual-scroller-options="scrollerOptions"
       :pt="pt"
+      @row-unselect="onUnselect"
       @row-reorder="onReorder"
       @focusin="onFocusin"
       @keydown="onKeydown"

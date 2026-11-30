@@ -194,6 +194,11 @@ overflow-y-auto`): axe's `scrollable-region-focusable` excuses only that, not Pr
   on each tick, or dropping a value the URL no longer holds, moves the focused box and focus drops
   to `<body>`; jsdom doesn't show the blur, so the e2e ticks with Space and expects focus kept
   (`FilterBar`; S3-C20a review, e2e `backlog.spec.ts`).
+- Where selecting opens an item (DL-432), pressing the selected item again while it's closed opens
+  it: SVAR re-sends `select-card` with the same id and PrimeVue's single selection toggles it off,
+  so neither may leave that press doing nothing. A handler that keeps an element in view as a
+  widget resizes acts on that dimension only and scrolls the widget's own scroller, never with
+  `scrollIntoView`, which scrolls the page too (`TaskBoard`, `TaskBacklog`; S3-C21a review).
 - A PrimeVue DataTable is `role="table"`, whose rows' `aria-selected` isn't read out (only a
   grid's is): a single-select table announces the selection in a live region (`TaskBacklog`,
   as `TaskBoard`; S3-C19 review).

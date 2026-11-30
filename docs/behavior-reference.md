@@ -347,8 +347,12 @@ statuses), and the two tabs share their filters, so switching keeps them; it has
 Show done and cancelled. Members who may change tasks drag a card to another column (the server
 decides: a refused drop snaps back, with the reason, such as a member moving someone else's task
 to Done, design-doc §6), or select a card (click, or Enter or Space) and use **Change status** or
-**Move**. Anyone who can see the board selects a card and chooses **Open ERP-TA-7** to read it in
-the side panel, its card then marked "Open"; viewers can't drag (DL-431). **Export CSV** on the board downloads what it shows.
+**Move**, on the filter bar's line; its five columns share the page's width (DL-433). Anyone who
+can see the board selects a card to read it in the side panel, its card then marked "Open";
+viewers can't drag. On the backlog and the board the selected task is the open one from 80rem:
+selecting another swaps it in, and closing the panel leaves it selected; below 80rem, where the
+panel covers the list, selecting only selects, and the backlog's ID or the board's **Open
+ERP-TA-7** opens it (DL-431, DL-432). **Export CSV** on the board downloads what it shows.
 
 **Members**, in the sidebar under the project (`/<organization>/projects/<KEY>/members`), lists
 its active members and their roles (Admin, Member, Viewer); anyone on the project can see it. The
