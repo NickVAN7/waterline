@@ -190,10 +190,9 @@ overflow-y-auto`): axe's `scrollable-region-focusable` excuses only that, not Pr
 - A virtual-scrolled table's rows keep a Tab stop once the focused row scrolls out of the drawn
   window: the first drawn row (`scroll-index-change`), else Tab skips every row; its row count
   and sticky header follow UI-TBL-11 and UI-SHL-3 (`TaskBacklog`; S3-C19 review).
-- A list of checkboxes inside an open popover holds still: what it listed when it opened stays,
-  in its places, ticked or not, or a box the user just toggled moves or goes and focus drops to
-  `<body>` (re-sorting "chosen first" on each tick, or dropping a value the URL no longer holds);
-  and a find field narrowing it says its result in a polite live region outside the popover
+- A list of checkboxes inside an open popover holds still (UI-TBL-10): re-sorting "chosen first"
+  on each tick, or dropping a value the URL no longer holds, moves the focused box and focus drops
+  to `<body>`; jsdom doesn't show the blur, so the e2e ticks with Space and expects focus kept
   (`FilterBar`; S3-C20a review, e2e `backlog.spec.ts`).
 - A PrimeVue DataTable is `role="table"`, whose rows' `aria-selected` isn't read out (only a
   grid's is): a single-select table announces the selection in a live region (`TaskBacklog`,

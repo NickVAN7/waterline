@@ -1031,7 +1031,10 @@ Decided in screen-inventory step 5; restated so the reviewer has one list.
   (UI-TBL-2), and the count is announced (UI-TBL-3). Focus never drops when a control goes:
   Remove moves it to Add filter, Clear to the search field, and closing a chip just added with
   no value to Add filter; a chip being edited stays until its popover closes. A list narrowed to
-  nothing shows UI-FBK-8's no-results state, its **Clear filters** the bar's Clear.
+  nothing shows UI-FBK-8's no-results state, its **Clear filters** the bar's Clear. While a
+  chip's popover is open its values keep their order and stay listed when unticked, so the
+  focused checkbox never moves or goes; a **Find** field announces its result in a polite live
+  region outside the popover, only for text typed and never after the popover closes (DL-429).
 - **UI-TBL-11** **A virtual-scrolled table** puts `aria-rowcount` on the table and
   `aria-rowindex` on each drawn row, the header row included (the header row 1), so a screen
   reader counts the whole list, not the drawn rows (DL-427).

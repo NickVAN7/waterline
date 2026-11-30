@@ -5470,3 +5470,16 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Superseded by:** none
 - **Applies to:** build plan (S3-C20a); ui-design-guide UI-TBL-10 (when built)
 - **Source:** owner, Nov 30, 2026 (S3-C20a's re-cut, all four as recommended)
+
+### DL-429: A filter popover holds still, and its Find field announces its result
+- **Date:** 2026-11-30
+- **Decision:** UI-TBL-10 gains S3-C20a's proposed rule: while a chip's popover is open, its
+  values keep their order and stay listed when unticked, so the focused checkbox never moves or
+  goes; a **Find** field announces its result in a polite live region outside the popover, only
+  for text typed and never after the popover closes. A chip naming several requirements keeps
+  their IDs and titles (UI-TBL-10's "names its values" unchanged).
+- **Supersedes:** none
+- **Superseded by:** none
+- **Applies to:** ui-design-guide UI-TBL-10; `.claude/skills/vue-screen/traps.md`;
+  `docs/reviews/s3/S3-C20a.md` (owner's answers)
+- **Source:** owner, Nov 30, 2026 (S3-C20a's report, questions 1 and 2, as recommended)
