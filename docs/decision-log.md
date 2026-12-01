@@ -5549,3 +5549,32 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Applies to:** build plan (S3-C22)
 - **Source:** owner, Nov 30, 2026 (S3-C22's re-cut: no assignee at create; the landing and Add
   task as recommended)
+
+### DL-435: S3-C21a's answers: focus stays on the list; the backlog's Move joins the filters' line
+- **Date:** 2026-12-01
+- **Decision:** At split widths, selecting a task opens it with focus kept on the row or card, so
+  a keyboard user can browse; opening by the backlog's ID or the board's Open still moves focus to
+  the panel's title (UI-SHL-11). The backlog's Move moves to the filter bar's line, as the board's
+  actions did (DL-433). Back after a swap stays as built: a selection replaces the open task in
+  history, the backlog's ID link pushes. Built in S3-C23 (DL-131).
+- **Supersedes:** UI-SHL-11 in part (the title taking focus when a selection opens it); DL-433 in
+  part (the board only)
+- **Superseded by:** none
+- **Applies to:** build plan (S3-C23); ui-design-guide UI-SHL-11, UI-SVR-6 (when built);
+  `docs/reviews/s3/S3-C21a.md` (owner's answers)
+- **Source:** owner, Dec 1, 2026 (S3-C21a's three questions, as recommended)
+
+### DL-436: Task detail in two rows, edited as the requirement is (S3-C23's re-cut)
+- **Date:** 2026-12-01
+- **Decision:** S3-C23 shows the task (panel and page) with every field and edits its title,
+  description, type, priority, and severity through one Edit form, with the status menu and Copy
+  branch name; a new row, S3-C23a, adds the people and planning fields (assignee, reviewer, phase,
+  workstream, dates, estimate, time taken, the requirement) to that form, and the restriction. A
+  task is edited as a requirement is: Edit turns the fields into one form saved together, the
+  status menu its own control (DL-263).
+- **Supersedes:** none: the planned split re-cut before either row starts (S3-C23, the view and
+  its controls; S3-C23a, "Edit task"), the Edit form moving into S3-C23 and S3-C23a taking the
+  people and planning fields
+- **Superseded by:** none
+- **Applies to:** build plan (S3-C23, S3-C23a)
+- **Source:** owner, Dec 1, 2026 (S3-C23's re-cut, both as recommended)

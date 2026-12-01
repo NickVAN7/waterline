@@ -7,7 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S3-C22 (Create task) done; next: S3-C23 (Task detail), after the owner's approval.
+S3-C22 (Create task) done; S3-C23 (Task detail) in progress (approved Dec 1).
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)
