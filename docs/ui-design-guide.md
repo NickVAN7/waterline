@@ -87,7 +87,8 @@ items in §10. A **second spike** covered the SVAR widgets (§7.1).
   `<dialog>` opened with `showModal()` for modals. PrimeVue is used where no native element does
   the job: **menu** (user menu, row actions), **popover** (org menu, project selector),
   **select** and **combobox** (fixed choices; searchable pickers for members, staff, and orgs),
-  **checkbox** and **input** styling. The **toast** is our own component built to §6.2;
+  **checkbox** and **input** styling, and the **date picker** and **number input** (`DatePicker`,
+  `InputNumber`, DL-438). The **toast** is our own component built to §6.2;
   PrimeVue's Toast is not used unless a check shows it meets UI-FBK-9 and UI-FBK-10. Never
   hand-roll a focus trap, roving tabindex, or ARIA state machine; the one exception is the
   requirement tree's ID links, of which only one is in the Tab order (DL-266). **The project selector is a
@@ -1258,6 +1259,7 @@ Shared components live in `src/components/`; each has a spec that calls the axe 
 | `IconButton`, `FieldHint` | `IconButton` requires an accessible-name prop; `--control-height-sm` minimum. `FieldHint` is UI-FRM-17 |
 | `FormField` | Wires label, required asterisk, help, hint, and error ids and `aria-*` for every control inside it |
 | `TextField`, `PasswordField`, `SelectField`, `CheckboxField`, `RadioGroup` | Built on `FormField`; `PasswordField` has the inside toggle (UI-FRM-10) |
+| `DateField`, `NumberField` | Built on `FormField` over PrimeVue's `DatePicker` and `InputNumber` (DL-438): a date passed as the API's `YYYY-MM-DD` string, never through `toISOString()` (as UI-SVR-8), from S3-C23a |
 | `PasswordRequirements` | The live requirements list under a new-password field (UI-FRM-10, DL-91), from S1-C14a |
 | `PersonPicker` | The searchable people combobox (UI-FRM-12, DL-422), on the caller's server search; a failed search says so at the field (UI-FRM-7), from S3-C17 |
 | `Alert` | Tone, icon, text, optional actions, optional dismiss (UI-FBK-13); `role="alert"` only per UI-FBK-2 |

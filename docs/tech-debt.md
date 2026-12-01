@@ -573,6 +573,14 @@ Entry format:
 - **Fix by:** S3-C33 (the owner's UI review decides: a picker, or titles first in the labels)
 - **Status:** open
 
+### TD-144: No screen reassigns a requirement's or a task's reporter
+- **Added:** DL-438 (S3-C23a's re-cut)
+- **What:** the API lets a project admin reassign the reporter (`requirement.reassign_reporter`,
+  `task.reassign_reporter`, DL-211), but both details show the reporter as a read-only fact
+- **Why:** the owner kept it out of S3-C23a so the two items get it together
+- **Fix by:** S3-C33 (the slice's tech-debt review: the owner picks the row)
+- **Status:** open
+
 ## Resolved
 
 ### TD-1: pre-commit has no frontend or generated-file hooks

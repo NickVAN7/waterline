@@ -5591,3 +5591,22 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Applies to:** build plan (S3-C23); `backend/openapi.json`
 - **Source:** owner, Dec 1, 2026 (S3-C23, during the build: added to the task read, as recommended,
   over looking the names up in the browser)
+
+### DL-438: S3-C23a's re-cut: a trashed requirement named, the reporter left as it is, PrimeVue's date and number inputs
+- **Date:** 2026-12-01
+- **Decision:** (1) A task whose requirement is in the trash (a restored task keeps its link,
+  DL-413) shows that requirement on its detail by ID and title with a "Deleted" badge, as History
+  does (DL-276): the task read's `requirement` gains `deleted` (true for one in the trash), and the
+  list's Requirement "Is empty" still leaves the task out, since it has one. (2) The reporter stays
+  a read-only fact on the task's detail, as on the requirement's: reassigning it
+  (`task.reassign_reporter`, `requirement.reassign_reporter`, DL-211) comes to both together
+  (TD-144). (3) The start and due dates are PrimeVue's `DatePicker` and the estimate and time
+  taken its `InputNumber`, each in a `FormField`-based field (`DateField`, `NumberField`), themed in
+  the preset; a date goes between the picker's local `Date` and the API's date string without
+  `toISOString()` (as UI-SVR-8); UI-STY-3 lists both.
+- **Supersedes:** none (UI-STY-3 listed no date or number input)
+- **Superseded by:** none
+- **Applies to:** build plan (S3-C23a); `docs/ui-design-guide.md` UI-STY-3 and §8's components;
+  `docs/tech-debt.md` TD-144
+- **Source:** owner, Dec 1, 2026 (S3-C23a's re-cut; (1) S3-C23's review question, as recommended;
+  (2) as recommended; (3) PrimeVue's over the recommended native inputs)
