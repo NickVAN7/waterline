@@ -23,6 +23,7 @@ import Badge from '@/components/Badge.vue'
 import Button from '@/components/Button.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import MarkdownView from '@/components/MarkdownView.vue'
+import MoreActionsMenu, { type MoreAction } from '@/components/MoreActionsMenu.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import StatusMenu from '@/components/StatusMenu.vue'
@@ -32,11 +33,14 @@ import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 import { useLoad } from '@/composables/useLoad'
 import NotFoundView from '@/views/errors/NotFoundView.vue'
 
+import RestrictionDialog from '@/views/requirement/RestrictionDialog.vue'
+
 import EditTaskForm from './EditTaskForm.vue'
 import TaskFacts from './TaskFacts.vue'
 
 type Status = components['schemas']['TaskStatus']
 type Task = components['schemas']['TaskRead']
+type RestrictionBody = components['schemas']['TaskRestrictionUpdate']
 
 const props = defineProps<{
   project: components['schemas']['ProjectRead']
@@ -198,6 +202,29 @@ async function copyBranch() {
   copying = setTimeout(() => (copied.value = text), ANNOUNCE_DELAY_MS)
 }
 
+// ⋯ More actions (DL-325): Change restriction…, for those who may raise or lower it (DL-251, as the
+// requirement's); an empty menu isn't shown.
+const restricting = ref<InstanceType<typeof RestrictionDialog>>()
+const restrictable = computed(
+  () =>
+    allows(task.value, 'task.raise_restriction') || allows(task.value, 'task.lower_restriction'),
+)
+const moreActions = computed<MoreAction[]>(() => {
+  const shown = task.value
+  if (!shown) return []
+  return restrictable.value
+    ? [{ label: 'Change restriction…', run: () => restricting.value?.open(shown) }]
+    : []
+})
+async function saveRestriction(number: number, body: RestrictionBody) {
+  item.data.value = await api(
+    client.PUT('/api/projects/{key}/tasks/{number}/restriction', {
+      params: { path: { key: props.project.key, number } },
+      body,
+    }),
+  )
+}
+
 const editing = ref(false)
 // Edit mode's heading, in place of the title the form holds (F17, DL-395).
 const editingTitle = computed(() => `Editing ${id.value}`)
@@ -302,6 +329,7 @@ defineExpose({ dirty: computed(() => editing.value && !!editForm.value?.dirty), 
             @change="(next) => changeStatus(next as Status)"
           />
           <Button v-if="!editing" variant="secondary" @click="copyBranch">Copy branch name</Button>
+          <MoreActionsMenu v-if="!editing" :name="id" :actions="moreActions" />
           <p
             v-if="!editing"
             aria-live="polite"
@@ -339,12 +367,24 @@ defineExpose({ dirty: computed(() => editing.value && !!editForm.value?.dirty), 
         @refused="editRefused"
         @gone="editGone"
       >
-        <template #details>
-          <!-- Its groups join the form's grid, beside the short fields (F17). -->
-          <dl class="contents">
-            <TaskFacts :project-key="project.key" :task="task" />
-          </dl>
-        </template>
+        <!-- The facts the form doesn't change join its grid in their places (F17). -->
+        <template #reporter
+          ><dl class="contents">
+            <TaskFacts :project-key="project.key" :task="task" part="reporter" /></dl
+        ></template>
+        <template #requirement
+          ><dl class="contents">
+            <TaskFacts :project-key="project.key" :task="task" part="requirement" /></dl
+        ></template>
+        <template #restriction
+          ><dl class="contents">
+            <TaskFacts
+              :project-key="project.key"
+              :task="task"
+              part="restriction"
+              :restrictable="restrictable"
+            /></dl
+        ></template>
       </EditTaskForm>
       <!-- Two columns of term and value (DL-325, DL-326). -->
       <dl v-else class="m-0 grid gap-x-6 gap-y-3 @sm:grid-cols-2">
@@ -376,6 +416,17 @@ defineExpose({ dirty: computed(() => editing.value && !!editForm.value?.dirty), 
         <p v-else class="m-0 text-sm text-text-muted">No description.</p>
       </section>
     </template>
+    <!-- Not behind the action: a 403 may reload it away while the dialog is open (traps). -->
+    <RestrictionDialog
+      ref="restricting"
+      noun="task"
+      :item-id="(n) => `${project.key}-TA-${n}`"
+      :save="saveRestriction"
+      :project-level="project.restriction_level"
+      :fallback-focus="focusHeading"
+      @saved="announce('Restriction saved.')"
+      @refused="reload"
+    />
     <!-- Outside the busy region, where a screen reader holds changes back until they're done. -->
     <p class="sr-only" aria-live="polite">
       {{ item.loading.value && !task ? 'Loading the task…' : said }}

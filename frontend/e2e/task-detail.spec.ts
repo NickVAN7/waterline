@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 
 import { expectNoA11yViolations } from './support/a11y'
 import { signIn } from './support/demo'
+import { expectOnlyTokenColors } from './support/theme'
 
 // A task's detail (DL-436, DL-435): selected in the backlog it opens beside the list with focus
 // kept on the row; its full page; Edit; the status menu. Each theme run makes its own task.
@@ -62,11 +63,39 @@ test('a task: opened by selecting it, its page, Edit, and Change status', async 
   await expect(title).toBeFocused()
   await expectNoA11yViolations(page)
   await title.fill(`Ledger posted ${stamp}`)
+  // The people and planning (S3-C23a): an assignee from the picker, a due date typed, the
+  // calendar opened (its colors our tokens, axe), and an estimate.
+  const assignee = page.getByRole('combobox', { name: 'Assignee' })
+  await assignee.fill('ben')
+  await page.getByRole('option', { name: /^Ben/ }).click()
+  const due = page.getByRole('combobox', { name: 'Due date', exact: true })
+  await due.fill('2026-12-20')
+  await due.locator('xpath=following-sibling::button').click()
+  await expect(page.locator('.p-datepicker-panel')).toBeVisible()
+  // Its transitions done: a color mid-way is neither token.
+  await page.waitForFunction(
+    () =>
+      document.querySelector('.p-datepicker-panel')!.getAnimations({ subtree: true }).length === 0,
+  )
+  // Colors first: axe scrolls as it checks, and PrimeVue closes the calendar on any scroll.
+  await expectOnlyTokenColors(page, '.p-datepicker-panel')
+  await expectNoA11yViolations(page)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.p-datepicker-panel')).toBeHidden()
+  await page.getByRole('spinbutton', { name: 'Estimate', exact: true }).fill('5')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(
     page.getByRole('heading', { level: 1, name: `Ledger posted ${stamp}` }),
   ).toBeVisible()
   await expect(page.getByRole('button', { name: 'Edit' })).toBeFocused()
+  const fact = (term: string) =>
+    page.locator('main dl > div', { has: page.getByText(term, { exact: true }) })
+  await expect(fact('Assignee')).toContainText('Ben')
+  // The day itself, as the browser's locale writes it: never a day off (UI-SVR-8).
+  await expect(fact('Due date')).toContainText(
+    new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(2026, 11, 20)),
+  )
+  await expect(fact('Estimate')).toContainText('5')
 
   // Change status: In progress (the badge under the h1, not the live region saying so).
   await page.getByRole('button', { name: /^Change status/ }).click()
@@ -74,4 +103,36 @@ test('a task: opened by selecting it, its page, Edit, and Change status', async 
   await expect(page.locator('main header').getByText('Status: In progress')).toBeVisible()
   await page.reload()
   await expect(page.locator('main header').getByText('Status: In progress')).toBeVisible()
+})
+
+test.describe('below 80rem, the panel a modal dialog', () => {
+  test.use({ viewport: { width: 1100, height: 800 } })
+
+  test("Esc in the edit form's calendar closes the calendar, not the dialog (traps)", async ({
+    page,
+  }, testInfo) => {
+    await signIn(page, 'liam')
+    const stamp = `calendar-${testInfo.project.name}-${Date.now()}`
+    const created = await page.request.post('/api/projects/ERP/tasks', {
+      headers: { Origin: new URL(page.url()).origin },
+      data: { title: `Calendar ${stamp}` },
+    })
+    const { number } = await created.json()
+    await page.goto(`/acme/projects/ERP/tasks/backlog?open=TA-${number}`)
+    const dialog = page.getByRole('dialog', { name: `Calendar ${stamp}` })
+    await expect(dialog).toBeVisible()
+
+    await dialog.getByRole('button', { name: 'Edit' }).click()
+    // Named "Editing ERP-TA-n" now (F17).
+    const editing = page.getByRole('dialog', { name: `Editing ERP-TA-${number}` })
+    const start = editing.getByRole('combobox', { name: 'Start date', exact: true })
+    await start.locator('xpath=following-sibling::button').click()
+    await expect(page.locator('.p-datepicker-panel')).toBeVisible()
+    await expectNoA11yViolations(page)
+    await page.keyboard.press('Escape')
+
+    await expect(page.locator('.p-datepicker-panel')).toBeHidden()
+    await expect(editing).toBeVisible()
+    await expect(editing.getByRole('textbox', { name: 'Title', exact: true })).toBeVisible()
+  })
 })

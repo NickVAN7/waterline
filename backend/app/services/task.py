@@ -565,8 +565,9 @@ class TaskService:
         reporter = _person(users, task.reporter_id)
         done, total = await self.repository.subtask_counts(task.id)
         requirement = (
+            # One in the trash is still named, marked deleted (a restored task keeps it, DL-438).
             await RequirementRepository(self.session).get_in_project(
-                project.id, task.requirement_id
+                project.id, task.requirement_id, include_deleted=True
             )
             if task.requirement_id
             else None
@@ -616,7 +617,11 @@ class TaskService:
             allowed_actions=allowed_actions(ctx, target),
             allowed_transitions=[s for s in TaskStatus if s in transitions],
             requirement=(
-                TaskRequirementRef(number=requirement.number, title=requirement.title)
+                TaskRequirementRef(
+                    number=requirement.number,
+                    title=requirement.title,
+                    deleted=requirement.deleted_at is not None,
+                )
                 if requirement
                 else None
             ),

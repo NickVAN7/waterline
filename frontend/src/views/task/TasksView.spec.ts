@@ -15,14 +15,12 @@ import { requirementId, requirementItem } from '@/test/requirements'
 import { stubDialog, stubResizeObserver, stubWidth } from '@/test/overlay'
 import { withTrailRoutes } from '@/test/router'
 import { trail } from '@/test/trail'
-import { taskRead as read } from '@/test/tasks'
+import { phase, taskRead as read, workstream } from '@/test/tasks'
 
 import TasksView from './TasksView.vue'
 
 type Project = components['schemas']['ProjectRead']
 type TaskItem = components['schemas']['TaskItem']
-type WorkstreamRead = components['schemas']['WorkstreamRead']
-type PhaseRead = components['schemas']['PhaseRead']
 
 const Page = { template: '<h1>page</h1>' }
 const id = (n: number) => `0190f0a0-0000-7000-8000-${String(n).padStart(12, '0')}`
@@ -131,35 +129,6 @@ const chip = (text: string) =>
   [...document.querySelectorAll('button[aria-haspopup=dialog]')].find(
     (b) => b.textContent!.trim() === text,
   )
-function workstream(n: number, name: string, archived = false): WorkstreamRead {
-  return {
-    id: id(n),
-    name,
-    description: '',
-    lead_id: null,
-    lead_name: null,
-    lead_is_active: null,
-    archived,
-    created_at: '2026-11-29T10:00:00Z',
-    updated_at: '2026-11-29T10:00:00Z',
-    allowed_actions: [],
-  }
-}
-function phase(n: number, name: string): PhaseRead {
-  return {
-    id: id(n),
-    name,
-    description: '',
-    start_date: null,
-    end_date: null,
-    baseline_start: null,
-    baseline_end: null,
-    status: 'planned',
-    created_at: '2026-11-29T10:00:00Z',
-    updated_at: '2026-11-29T10:00:00Z',
-    allowed_actions: [],
-  }
-}
 // Everything a member reads, the references included (DL-428).
 const CONTENT = project({
   allowed_actions: [

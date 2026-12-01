@@ -83,3 +83,17 @@
     display: revert;
   }
 }
+
+/* The calendar (DateField, S3-C23a): today underlined, a cue that isn't a fill (its fill would
+   match a hovered day's), and the selected day outlined in forced colors, where both fills are
+   dropped (UI-TOK-9). Unlayered for the same reason as the tab bar's. */
+td[data-p-today='true'] > .p-datepicker-day {
+  text-decoration: underline;
+}
+@media (forced-colors: active) {
+  /* Not while focused: the focus ring shows there instead (UI-TOK-5). */
+  .p-datepicker-day-selected:not(:focus-visible) {
+    outline: var(--focus-ring-width) solid Highlight;
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+}

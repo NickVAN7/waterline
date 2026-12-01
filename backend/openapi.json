@@ -17586,15 +17586,20 @@
           "title": {
             "type": "string",
             "title": "Title"
+          },
+          "deleted": {
+            "type": "boolean",
+            "title": "Deleted"
           }
         },
         "type": "object",
         "required": [
           "number",
-          "title"
+          "title",
+          "deleted"
         ],
         "title": "TaskRequirementRef",
-        "description": "The requirement a task delivers, as its detail names and links it (S3-C23, DL-437)."
+        "description": "The requirement a task delivers, as its detail names and links it (S3-C23, DL-437);\n`deleted` when it's in the trash, still named (DL-438)."
       },
       "TaskRestrictionUpdate": {
         "properties": {

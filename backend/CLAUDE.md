@@ -57,8 +57,9 @@ feature map, and async rules: `docs/build-plan.md`; conventions: `docs/design-do
   requirement's parent change, and a new item's first revision pointer use `direct_update` (no
   version bump; `touch_updated_at` per the developer guide's "Direct updates"; DL-168, DL-207,
   DL-210, DL-214, DL-215).
-- **Soft delete** is filtered globally; only trash/restore queries and History's naming of a
-  deleted parent opt in (`include_deleted=True`, DL-276).
+- **Soft delete** is filtered globally; only trash/restore queries, History's naming of a
+  deleted parent (DL-276), and a task's read naming its requirement in the trash (DL-438) opt in
+  (`include_deleted=True`).
 - **Immutable:** project `key`, `project_id` on items, `task_id` on subtasks.
 - **Markdown** is stored and returned as-is, never rendered by the backend (DL-140).
 

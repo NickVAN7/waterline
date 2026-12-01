@@ -210,11 +210,43 @@ async def test_the_read_names_its_requirement_phase_and_workstream(
     bare = (await client.get(f"{TASKS}/2")).json()
 
     assert (named["requirement"], named["phase_name"], named["workstream_name"]) == (
-        {"number": 7, "title": "Refunds"},
+        {"number": 7, "title": "Refunds", "deleted": False},
         "Build",
         "Finance",
     )
     assert (bare["requirement"], bare["phase_name"], bare["workstream_name"]) == (None, None, None)
+
+
+async def test_the_read_names_its_requirement_in_the_trash_marked_deleted(
+    client: AsyncClient, t: Tenancy, member: User
+) -> None:
+    """DL-438: a restored task keeps its link to a requirement still in the trash (DL-413), and
+    its detail names it. Bug: the soft-delete filter hides it, so the task reads as having none."""
+    gone = await RequirementFactory.create_async(
+        project=t.project, number=3, title="Old refunds", deleted_at=LONG_AGO
+    )
+    await task(t, 1, "i0", requirement_id=gone.id)
+
+    read = (await client.get(f"{TASKS}/1")).json()
+
+    assert read["requirement"] == {"number": 3, "title": "Old refunds", "deleted": True}
+
+
+@pytest.mark.security
+async def test_the_read_never_names_another_projects_requirement_from_the_trash(
+    client: AsyncClient, t: Tenancy, member: User
+) -> None:
+    """Bug: opting out of the soft-delete filter also drops the project scope."""
+    elsewhere = await ProjectFactory.create_async(key="LDG")
+    foreign = await RequirementFactory.create_async(
+        project=elsewhere, number=3, title="Not yours", deleted_at=LONG_AGO
+    )
+    await task(t, 1, "i0", requirement_id=foreign.id)
+
+    read = (await client.get(f"{TASKS}/1")).json()
+
+    assert read["requirement"] is None
+    assert "Not yours" not in str(read)
 
 
 async def test_a_task_in_the_trash_is_a_404(client: AsyncClient, t: Tenancy, member: User) -> None:

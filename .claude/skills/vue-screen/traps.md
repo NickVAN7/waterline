@@ -217,6 +217,15 @@ base`: PrimeVue's layer comes later and wins over `base`, and `!important` isn't
   disabled tokens: it's where the item is, not a blocked choice (`StatusMenu`, DL-395). A choice
   blocked by state is the item above (`MoveToMenu`) (S3-C0q review).
 
+- A PrimeVue control's built-in icon button (a date field's calendar button) is named for its
+  field through `pt` (`Choose the due date`), never left on PrimeVue's locale default: two on one
+  form never share a name (S3-C23a review).
+- A field whose text can differ from its model (a date typed that doesn't parse) keeps that text
+  through every re-render (the widget's own too, as on focus) and through an Enter that submits
+  the form without a blur, since the widget writes the model back; its spec types it over a value
+  already set, then sets the error, focuses it again, and checks the text is still there
+  (S3-C23a review).
+
 ## Specs and end-to-end tests
 
 - Whatever `createApp.ts` wires up (a plugin, the client's middleware, the session handler) has a
@@ -254,6 +263,9 @@ base`: PrimeVue's layer comes later and wins over `base`, and `!important` isn't
 - An e2e step on a virtual-scrolled list finds a row by its content, after scrolling to it:
   `first()` is the first row **drawn**, not the list's first, and a row out of the drawn window
   isn't in the page at all, so a click on it waits out the test (`backlog.spec.ts`; S3-C20).
+- A spec of a local-day conversion (a date field) runs in a zone east and one west of UTC
+  (`process.env.TZ`): in UTC, or on one side only, a `toISOString()` slip or a date read as UTC
+  midnight passes (S3-C23a review).
 - A mocked 422 has the server's real shape: the top-level `message` is "The request is invalid.",
   and the reason is in `details.fields` (S2-C15 review).
 - An e2e reflow check on content in a modal dialog measures the dialog and its panels

@@ -115,10 +115,12 @@ class TaskItem(BaseModel):
 
 
 class TaskRequirementRef(BaseModel):
-    """The requirement a task delivers, as its detail names and links it (S3-C23, DL-437)."""
+    """The requirement a task delivers, as its detail names and links it (S3-C23, DL-437);
+    `deleted` when it's in the trash, still named (DL-438)."""
 
     number: int
     title: str
+    deleted: bool
 
 
 class TaskRead(TaskItem):

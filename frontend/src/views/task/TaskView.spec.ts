@@ -10,10 +10,12 @@ import { installRouteFocus } from '@/app/routeFocus'
 import { useCurrentUserStore } from '@/stores/currentUser'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, ok } from '@/test/api'
-import { stubDialog, stubResizeObserver } from '@/test/overlay'
+import { stubDialog, stubResizeObserver, stubWidth } from '@/test/overlay'
 import { project } from '@/test/projects'
 import { withTrailRoutes } from '@/test/router'
-import { taskRead } from '@/test/tasks'
+import { choosePerson } from '@/test/picker'
+import { requirementId, requirementItem } from '@/test/requirements'
+import { phase, taskId, taskRead, workstream } from '@/test/tasks'
 import { trail } from '@/test/trail'
 
 import TaskView from './TaskView.vue'
@@ -29,9 +31,13 @@ const EDITABLE: TaskRead = taskRead(7, 'Post the ledger', {
   status: 'in_progress',
   priority: 'high',
   severity: 's2',
+  assignee_id: taskId(50),
   assignee_name: 'Ana Ruiz',
   assignee_is_active: true,
-  requirement: { number: 3, title: 'Vendor master' },
+  requirement_id: requirementId(3),
+  requirement: { number: 3, title: 'Vendor master', deleted: false },
+  phase_id: taskId(40),
+  workstream_id: taskId(60),
   phase_name: 'Build',
   workstream_name: 'Finance',
   start_date: '2026-12-01',
@@ -41,12 +47,45 @@ const EDITABLE: TaskRead = taskRead(7, 'Post the ledger', {
   description_md: '## Steps\n\nPost it.',
   branch_name: 'erp-ta-7-post-the-ledger',
   version: 4,
-  allowed_actions: ['task.view', 'task.update'],
+  allowed_actions: [
+    'task.view',
+    'task.update',
+    'requirement.view',
+    'phase.view',
+    'workstream.view',
+  ],
   allowed_transitions: ['todo', 'blocked', 'in_review'],
 })
 
+// What the Edit form's fields choose from (S3-C23a): every spec's answer unless it says otherwise.
+const LISTS = {
+  '/api/projects/{key}/phases': ok({
+    items: [phase(40, 'Build'), phase(41, 'Test')],
+    truncated: false,
+  }),
+  // Live ones only: the task's Finance is archived.
+  '/api/projects/{key}/workstreams': ok({
+    items: [workstream(61, 'Payroll')],
+    truncated: false,
+  }),
+  '/api/projects/{key}/requirements': ok({
+    items: [requirementItem(3, 'Vendor master'), requirementItem(4, 'Refunds')],
+    truncated: false,
+  }),
+  '/api/projects/{key}/task-person-candidates': ok({
+    items: [{ user_id: taskId(51), name: 'Ben Ode', email: 'ben@acme.test', username: 'ben' }],
+    total: 1,
+    limit: 20,
+    offset: 0,
+  }),
+}
+
 /** Mounts the page from a link; `projects` and `tasks` answer the GETs in turn. */
-async function mountAt(projects: Project[], tasks: unknown[]) {
+async function mountAt(
+  projects: Project[],
+  tasks: unknown[],
+  others: Record<string, unknown> = LISTS,
+) {
   useCurrentUserStore().me = me()
   const answers = { project: projects.map((p) => ok(p)), task: [...tasks] }
   const next = (list: unknown[]) => (list.length > 1 ? list.shift() : list[0])
@@ -54,7 +93,11 @@ async function mountAt(projects: Project[], tasks: unknown[]) {
     .spyOn(client, 'GET')
     .mockImplementation(((path: string) =>
       Promise.resolve(
-        path === '/api/projects/{key}/tasks/{number}' ? next(answers.task) : next(answers.project),
+        path in others
+          ? others[path]
+          : path === '/api/projects/{key}/tasks/{number}'
+            ? next(answers.task)
+            : next(answers.project),
       )) as never)
   const router = createRouter({
     history: createMemoryHistory(),
@@ -105,6 +148,8 @@ beforeEach(() => {
   setActivePinia(createPinia())
   stubResizeObserver()
   stubDialog()
+  // PrimeVue's DatePicker asks `matchMedia` as it mounts; jsdom has none.
+  stubWidth(false)
 })
 afterEach(() => {
   document.body.innerHTML = ''
@@ -385,7 +430,9 @@ describe('TaskView', () => {
       const patch = vi.spyOn(client, 'PATCH').mockResolvedValue(ok({ ...EDITABLE, type: 'chore' }))
       await startEditing()
       // A bug's Severity is last, after the details: Type's help says so.
-      expect(document.body.textContent).toContain('A bug also has a Severity, after the details.')
+      expect(document.body.textContent).toContain(
+        'A bug also has a Severity, at the end of the details.',
+      )
       const severity = field<HTMLSelectElement>('#edit-task-severity')
       severity.value = 's1'
       severity.dispatchEvent(new Event('change'))
@@ -480,5 +527,268 @@ describe('TaskView', () => {
 
       expect(wrapper.get('h1').text()).toBe('Page not found')
     })
+  })
+
+  describe('Edit: people and planning (S3-C23a, DL-436, DL-438)', () => {
+    async function editWith(
+      tasks: unknown[] = [ok(EDITABLE)],
+      others: Record<string, unknown> = LISTS,
+    ) {
+      const mounted = await mountAt([READER, READER], tasks, others)
+      button('Edit')!.click()
+      await flushPromises()
+      return mounted
+    }
+    const field = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+    const optionsOf = (id: string) =>
+      [...field<HTMLSelectElement>(id).options].map((o) => o.textContent!.trim())
+    const choose = async (id: string, value: string) => {
+      const select = field<HTMLSelectElement>(id)
+      select.value = value
+      select.dispatchEvent(new Event('change'))
+      await flushPromises()
+    }
+    const save = async () => {
+      document.querySelector<HTMLFormElement>('main form')!.requestSubmit()
+      await flushPromises()
+    }
+    const sentBody = (patch: { mock: { calls: unknown[][] } }) =>
+      (patch.mock.calls[0]![1] as { body: object }).body
+
+    it("fills each field with the task's, the reporter and restriction kept as facts in their places", async () => {
+      await editWith()
+
+      expect(field<HTMLInputElement>('edit-task-assignee_id').value).toBe('Ana Ruiz')
+      expect(field<HTMLInputElement>('edit-task-reviewer_id').value).toBe('')
+      expect(field<HTMLSelectElement>('edit-task-requirement_id').value).toBe(requirementId(3))
+      expect(field<HTMLSelectElement>('edit-task-phase_id').value).toBe(taskId(40))
+      // The archived one is kept while it's the task's, named so; only live ones are offered.
+      expect(optionsOf('edit-task-workstream_id')).toEqual([
+        'None',
+        'Finance (archived)',
+        'Payroll',
+      ])
+      expect(field<HTMLInputElement>('edit-task-start_date').value).toBe('2026-12-01')
+      expect(field<HTMLInputElement>('edit-task-time_estimate').value).toBe('12.5')
+      expect(facts().map(([term]) => term)).toEqual(['Reporter', 'Restriction'])
+      await expectNoA11yViolations(document.body)
+    })
+
+    it("sends the people and planning changed, and only them, in the API's shapes", async () => {
+      const patch = vi.spyOn(client, 'PATCH').mockResolvedValue(ok({ ...EDITABLE, version: 5 }))
+      await editWith()
+
+      await choosePerson('edit-task-reviewer_id', 'ben', 'Ben Ode')
+      const assignee = field<HTMLInputElement>('edit-task-assignee_id')
+      assignee.focus()
+      assignee.value = ''
+      assignee.dispatchEvent(new Event('input'))
+      await flushPromises()
+      await choose('edit-task-phase_id', taskId(41))
+      await choose('edit-task-requirement_id', '')
+      const due = field<HTMLInputElement>('edit-task-due_date')
+      due.value = '2026-12-20'
+      due.dispatchEvent(new Event('input'))
+      due.dispatchEvent(new Event('blur'))
+      const taken = field<HTMLInputElement>('edit-task-time_taken')
+      taken.value = '4.25'
+      taken.dispatchEvent(new Event('blur'))
+      await flushPromises()
+
+      await save()
+
+      expect(sentBody(patch)).toEqual({
+        version: 4,
+        assignee_id: null,
+        reviewer_id: taskId(51),
+        requirement_id: null,
+        phase_id: taskId(41),
+        due_date: '2026-12-20',
+        time_taken: '4.25',
+      })
+    })
+
+    it('a 422 on a person shows at that field, focused (UI-FRM-5)', async () => {
+      vi.spyOn(client, 'PATCH').mockResolvedValue(
+        failed(422, {
+          code: 'validation_error',
+          message: 'The request is invalid.',
+          details: {
+            fields: [
+              {
+                loc: ['body', 'reviewer_id'],
+                message: "Ben can't update tasks here.",
+                type: 'not_allowed',
+              },
+            ],
+          },
+        }),
+      )
+      await editWith()
+      await choosePerson('edit-task-reviewer_id', 'ben', 'Ben Ode')
+
+      await save()
+
+      expect(document.body.textContent).toContain("Ben can't update tasks here.")
+      expect(document.activeElement).toBe(field('edit-task-reviewer_id'))
+    })
+
+    it('a 404 with a phase chosen and gone: the lists reload, the phase goes back, saying why', async () => {
+      vi.spyOn(client, 'PATCH').mockResolvedValue(
+        failed(404, { code: 'not_found', message: '', details: {} }),
+      )
+      const { get } = await editWith([ok(EDITABLE)], {
+        ...LISTS,
+        '/api/projects/{key}/phases': ok({ items: [phase(40, 'Build')], truncated: false }),
+      })
+      // The list loaded before Test was deleted elsewhere: offered once, then gone.
+      const select = field<HTMLSelectElement>('edit-task-phase_id')
+      select.add(new Option('Test', taskId(41)))
+      await choose('edit-task-phase_id', taskId(41))
+
+      await save()
+
+      expect(field<HTMLSelectElement>('edit-task-phase_id').value).toBe(taskId(40))
+      expect(document.body.textContent).toContain("What you chose isn't there any more.")
+      expect(document.activeElement).toBe(field('edit-task-phase_id'))
+      expect(get.mock.calls.filter((c) => c[0] === '/api/projects/{key}/phases')).toHaveLength(2)
+    })
+
+    it('a 404 with a phase chosen, the task itself gone: the page becomes not found', async () => {
+      vi.spyOn(client, 'PATCH').mockResolvedValue(
+        failed(404, { code: 'not_found', message: '', details: {} }),
+      )
+      const gone = failed(404, { code: 'not_found', message: '', details: {} })
+      const { wrapper } = await editWith([ok(EDITABLE), gone])
+      await choose('edit-task-phase_id', taskId(41))
+
+      await save()
+
+      expect(wrapper.get('h1').text()).toBe('Page not found')
+    })
+
+    it("lists that couldn't load say so, with Try again; the fields offer the task's own meanwhile", async () => {
+      const down = failed(500, { code: 'internal_error', message: '', details: {} })
+      await editWith([ok(EDITABLE)], { ...LISTS, '/api/projects/{key}/phases': down })
+
+      expect(document.body.textContent).toContain(
+        "Couldn't load the phases, workstreams, and requirements",
+      )
+      expect(optionsOf('edit-task-phase_id')).toEqual(['None', 'Build'])
+    })
+
+    it('saves nothing for a task with no estimate or time taken, nothing changed (the null pair)', async () => {
+      const patch = vi.spyOn(client, 'PATCH')
+      const { wrapper } = await editWith([
+        ok({ ...EDITABLE, time_estimate: null, time_taken: null }),
+      ])
+
+      await save()
+
+      expect(patch).not.toHaveBeenCalled()
+      expect(wrapper.get('h1').text()).toBe('Post the ledger')
+    })
+
+    it("Try again loads the lists, then focuses the first field they fill (Phase, for one who can't read requirements)", async () => {
+      const down = failed(500, { code: 'internal_error', message: '', details: {} })
+      const others: Record<string, unknown> = { ...LISTS, '/api/projects/{key}/phases': down }
+      await editWith(
+        [
+          ok({
+            ...EDITABLE,
+            allowed_actions: ['task.view', 'task.update', 'phase.view', 'workstream.view'],
+          }),
+        ],
+        others,
+      )
+      expect(document.body.textContent).toContain("Couldn't load the phases and workstreams")
+      others['/api/projects/{key}/phases'] = LISTS['/api/projects/{key}/phases']
+      const retry = button('Try again')!
+      retry.focus()
+
+      retry.click()
+      await flushPromises()
+
+      expect(document.activeElement).toBe(field('edit-task-phase_id'))
+    })
+
+    it.each([
+      ['may change it: where to', ['task.raise_restriction'], true],
+      ['may not: nothing', [], false],
+    ])('the restriction in edit mode says how it changes to one who %s', async (_, more, said) => {
+      await editWith([ok({ ...EDITABLE, allowed_actions: [...EDITABLE.allowed_actions, ...more] })])
+
+      expect(document.body.textContent!.includes('Changed from More actions')).toBe(said)
+    })
+
+    it("shows the requirement as a fact to one who can't read requirements, and doesn't load them", async () => {
+      const { get } = await editWith([
+        ok({
+          ...EDITABLE,
+          allowed_actions: ['task.view', 'task.update', 'phase.view', 'workstream.view'],
+        }),
+      ])
+
+      expect(field('edit-task-requirement_id')).toBeNull()
+      expect(facts().map(([term]) => term)).toEqual(['Reporter', 'Requirement', 'Restriction'])
+      expect(get.mock.calls.some((c) => c[0] === '/api/projects/{key}/requirements')).toBe(false)
+    })
+  })
+
+  describe("the restriction (DL-251, as the requirement's)", () => {
+    it("is changed from More actions for those who may raise it, through the task's own PUT", async () => {
+      const restricted = { ...EDITABLE, restriction_level: 'confidential' as const, version: 5 }
+      const put = vi.spyOn(client, 'PUT').mockResolvedValue(ok(restricted))
+      await mountAt(
+        [READER],
+        [
+          ok({
+            ...EDITABLE,
+            allowed_actions: [...EDITABLE.allowed_actions, 'task.raise_restriction'],
+          }),
+        ],
+      )
+
+      document
+        .querySelector<HTMLButtonElement>('button[aria-label="More actions for ERP-TA-7"]')!
+        .click()
+      await flushPromises()
+      menuItems()
+        .find((li) => li.textContent!.trim() === 'Change restriction…')!
+        .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
+        .click()
+      await flushPromises()
+      expect(document.querySelector('dialog[open] h2')!.textContent!.trim()).toBe(
+        'Restriction of ERP-TA-7',
+      )
+      const level = document.querySelector<HTMLInputElement>(
+        'dialog[open] input[value="confidential"]',
+      )!
+      level.click()
+      document.querySelector<HTMLFormElement>('dialog[open] form')!.requestSubmit()
+      await flushPromises()
+
+      expect(put).toHaveBeenCalledWith('/api/projects/{key}/tasks/{number}/restriction', {
+        params: { path: { key: 'ERP', number: 7 } },
+        body: { level: 'confidential', categories: [] },
+      })
+      expect(document.querySelector('dialog[open]')).toBeNull()
+    })
+
+    it('is offered to no one who may neither raise nor lower it', async () => {
+      await mountAt([READER], [ok(EDITABLE)])
+
+      expect(document.querySelector('button[aria-label="More actions for ERP-TA-7"]')).toBeNull()
+    })
+  })
+
+  it('names a requirement in the trash, marked Deleted, its ID not a link to a page it has no more (DL-438)', async () => {
+    await mountAt(
+      [READER],
+      [ok({ ...EDITABLE, requirement: { number: 3, title: 'Vendor master', deleted: true } })],
+    )
+
+    expect(facts()).toContainEqual(['Requirement', 'ERP-RQ-3 Vendor master Deleted'])
+    expect(document.querySelector('main a[href$="/requirements/3"]')).toBeNull()
   })
 })

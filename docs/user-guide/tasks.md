@@ -40,13 +40,18 @@ smaller screen, choose **Open**.
 
 Select a task to read it beside the list, or choose **Open full page** to give it a page of its
 own. You see everything about it: its type, priority, who it's assigned to and who reviews it,
-the requirement it delivers (or **No requirement**), its dates, its estimate and the time taken,
-and its description.
+the requirement it delivers (or **No requirement**; one in the trash is marked **Deleted**), its
+dates, its estimate and the time taken, and its description.
 
-Select **Edit** to change its **Title**, **Type**, **Priority**, **Severity** (for a defect), or
-**Description**, then **Save**. To move it along, choose **Change status**: it lists only the
+Select **Edit** to change its **Title**, **Type**, **Priority**, **Assignee**, **Reviewer**,
+**Requirement**, **Phase**, **Workstream**, **Start date**, **Due date**, **Estimate**, **Time
+taken**, **Severity** (for a defect), or **Description**, then **Save**. Type a date, or pick it
+from the calendar beside it; leave a field empty to clear it. The assignee and reviewer are
+people who can change the project's tasks. The reporter stays as it is. To move it along, choose **Change status**: it lists only the
 statuses you can move it to. **Copy branch name** copies a branch name for the task to paste into
-git.
+git. To change who may see it as restricted, choose **⋯ More actions**, then **Change
+restriction…**: members can raise a task's restriction; only the project's admins can lower it,
+and never below the project's own.
 
 > [!WARNING]
 > If someone else saved the task while you were editing, your save is refused. Copy what you
@@ -81,5 +86,6 @@ spreadsheet.
 
 | Who | Can |
 |---|---|
-| Project admins and members | See the backlog and the board, add and edit tasks, put them in order, and change their status |
+| Project admins | What members can, and lower a task's restriction |
+| Project admins and members | See the backlog and the board, add and edit tasks, put them in order, change their status, and raise a task's restriction |
 | Viewers | See the backlog and the board |

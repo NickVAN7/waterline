@@ -891,7 +891,9 @@ frontend/src/
                      PersonPicker (the searchable people combobox, DL-422),
                      TaskBoard and TaskCard (the board, the only SVAR import, UI-SVR-4),
                      StatusMenu (an item's Change status menu, DL-395),
-                     TaskBacklog (the backlog: DataTable with row reorder, DL-372)
+                     TaskBacklog (the backlog: DataTable with row reorder, DL-372),
+                     DateField and NumberField (PrimeVue's DatePicker and InputNumber on
+                     FormField, DL-438)
   composables/       shared logic: useFormErrors, useActionFailure, useLoad, useListQuery,
                      usePasswordPolicy, useAvailability, useRouteOrg, useSettingsSave,
                      useSignOut, useTheme, usePeopleList,

@@ -4018,13 +4018,16 @@ export interface components {
         };
         /**
          * TaskRequirementRef
-         * @description The requirement a task delivers, as its detail names and links it (S3-C23, DL-437).
+         * @description The requirement a task delivers, as its detail names and links it (S3-C23, DL-437);
+         *     `deleted` when it's in the trash, still named (DL-438).
          */
         TaskRequirementRef: {
             /** Number */
             number: number;
             /** Title */
             title: string;
+            /** Deleted */
+            deleted: boolean;
         };
         /**
          * TaskRestrictionUpdate

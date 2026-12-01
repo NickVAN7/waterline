@@ -337,11 +337,16 @@ any other way, nothing moves, and a note says to choose Manual order. A filtered
 a task goes before or after the task it's dropped next to, in the project's one order. A task's ID
 opens it in a side panel, with **Open full page** (`…/tasks/<number>`) and **Copy link**, which
 copies the backlog's address with the task open. A task shows its type, priority, severity (for a
-bug), assignee, reviewer, reporter, the requirement it delivers (a link) or a "No requirement" flag
-(flagged, not blocked), phase, workstream, start and due dates, estimate and time taken (plain
+bug), assignee, reviewer, reporter, the requirement it delivers (a link; one in the trash, as a
+restored task keeps it, marked "Deleted", DL-438) or a "No requirement" flag (flagged, not
+blocked), phase, workstream, start and due dates, estimate and time taken (plain
 numbers: no unit is fixed), restriction, and description. Members who may change tasks choose
-**Edit** to change its title, type, priority, severity, and description together (someone else's
-save in between is refused, with Reload), or **Change status**, which lists only the statuses they
+**Edit** to change its title, type, priority, assignee and reviewer (people who may update the
+project's tasks, DL-347), requirement, phase, workstream (live ones, its own archived one kept),
+dates, estimate and time taken, severity, and description together (someone else's save in
+between is refused, with Reload; a requirement, phase, or workstream chosen and deleted meanwhile
+goes back to the task's, the list reloaded; the reporter isn't changed there, TD-144), and
+**⋯ More actions** → **Change restriction…** as on a requirement (DL-251), or **Change status**, which lists only the statuses they
 may move it to (design-doc §5) and its own; **Copy branch name** copies `erp-ta-7-<title>` for git.
 A change made in the panel shows in the list, and closing the panel over unsaved edits asks first
 (DL-436). **Export CSV** downloads the list as it's searched, filtered, and sorted. The search, the

@@ -78,7 +78,10 @@ let announcing: ReturnType<typeof setTimeout> | undefined
 const optionLabel = (option: Option) =>
   isMore(option)
     ? `${option.more} more ${option.more === 1 ? 'match' : 'matches'}, click to expand`
-    : `${option.name} (${option.email})`
+    : // A person named by a read that has no email (an item's assignee) shows by name.
+      option.email
+      ? `${option.name} (${option.email})`
+      : option.name
 const combobox = ref<
   InstanceType<typeof AutoComplete> & {
     hide: () => void

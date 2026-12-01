@@ -65,6 +65,7 @@ import { hasAcceptanceCriteria } from './templates'
 
 type Status = components['schemas']['RequirementStatus']
 type Requirement = components['schemas']['RequirementRead']
+type RestrictionBody = components['schemas']['RequirementRestrictionUpdate']
 
 const props = defineProps<{
   project: components['schemas']['ProjectRead']
@@ -334,9 +335,13 @@ defineExpose({
   awaiting,
 })
 
-function restrictionSaved(saved: Requirement) {
-  item.data.value = saved
-  announce('Restriction saved.')
+async function saveRestriction(number: number, body: RestrictionBody) {
+  item.data.value = await api(
+    client.PUT('/api/projects/{key}/requirements/{number}/restriction', {
+      params: { path: { key: props.project.key, number } },
+      body,
+    }),
+  )
 }
 </script>
 
@@ -534,10 +539,12 @@ function restrictionSaved(saved: Requirement) {
       </Tabs>
       <RestrictionDialog
         ref="restricting"
-        :project-key="project.key"
+        noun="requirement"
+        :item-id="(n) => `${project.key}-RQ-${n}`"
+        :save="saveRestriction"
         :project-level="project.restriction_level"
         :fallback-focus="focusHeading"
-        @saved="restrictionSaved"
+        @saved="announce('Restriction saved.')"
         @refused="reload"
       />
       <!-- Not behind the delete action: a 403 may reload it away while the dialog is open. -->

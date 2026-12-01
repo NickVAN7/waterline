@@ -174,6 +174,25 @@ export const overrides = {
     // The breadcrumb trail (S3-C0e, DL-327): flush with the h1 below it, on the page's own
     // background; its crumbs' colors are `Breadcrumbs`' (muted links, the current one in text).
     breadcrumb: { root: { padding: '0', background: 'transparent' } },
+    // The date fields (S3-C23a, DL-438): Aura's today mark and icon button are its surface
+    // scale, its selected day the primary pair; ours are the hover fill, the outlined button's
+    // look, and the accent pair (the e2e's theme check on the open calendar).
+    datepicker: {
+      today: { background: token('hover'), color: token('text') },
+      date: { selectedBackground: token('accent'), selectedColor: token('on-accent') },
+      dropdown: {
+        background: 'transparent',
+        hoverBackground: token('hover'),
+        activeBackground: token('hover'),
+        borderColor: token('border'),
+        hoverBorderColor: token('border'),
+        activeBorderColor: token('border'),
+        color: token('text'),
+        hoverColor: token('text'),
+        activeColor: token('text'),
+        focusRing: { color: token('focus'), shadow: 'none' },
+      },
+    },
     button: {
       root: {
         primary: buttonSeverity('accent', 'accent-hover', 'on-accent'),
@@ -190,6 +209,15 @@ export const overrides = {
           hoverColor: token('text'),
           activeColor: token('text'),
           focusRing: { color: token('focus'), shadow: 'none' },
+        },
+      },
+      // PrimeVue's own icon buttons inside its widgets (the calendar's month arrows, S3-C23a):
+      // our ghost button's look, not Aura's surface grey. `Button` doesn't use PrimeVue's.
+      text: {
+        secondary: {
+          color: token('text'),
+          hoverBackground: token('hover'),
+          activeBackground: token('hover'),
         },
       },
     },

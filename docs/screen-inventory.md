@@ -703,7 +703,7 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 |---|---|---|---|---|
 | Board | page (tab of Tasks) | `…/:key/tasks/board` | 3 | Built (S3-C21) |
 | Backlog | page (tab of Tasks) | `…/:key/tasks/backlog` | 3 | Built (S3-C20, S3-C20a) |
-| Task detail (subtasks, dependencies, links, PRs, comments, history) | side panel / full page | `…/:key/tasks/:number` | 3 (comments 6, PRs 8) | Built (S3-C23: the panel and page, Edit, the status menu, Copy branch name; the people and planning fields S3-C23a; subtasks and History S3-C24) |
+| Task detail (subtasks, dependencies, links, PRs, comments, history) | side panel / full page | `…/:key/tasks/:number` | 3 (comments 6, PRs 8) | Built (S3-C23: the panel and page, Edit, the status menu, Copy branch name; S3-C23a: the people and planning fields, the restriction; subtasks and History S3-C24) |
 | Create task | dialog, expandable to full page | `…/:key/tasks/new` | 3 | Built (S3-C22; from the Tasks header and a requirement's Add task, DL-434) |
 | Send back from review (optional comment) | dialog | — | 3 (prompt 6) | — |
 | Sprints page and sprint summary | page | `…/:key/sprints`, `…/:key/sprints/:id` | 4 | — |

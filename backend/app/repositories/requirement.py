@@ -117,13 +117,21 @@ class RequirementRepository:
         return {requirement.id: requirement for requirement in requirements}
 
     async def get_in_project(
-        self, project_id: uuid.UUID, requirement_id: uuid.UUID, *, hold: bool = False
+        self,
+        project_id: uuid.UUID,
+        requirement_id: uuid.UUID,
+        *,
+        hold: bool = False,
+        include_deleted: bool = False,
     ) -> Requirement | None:
-        """The requirement with this ID if it's in the project; a deleted one is hidden. With
-        `hold`, it's held `FOR SHARE` until the transaction ends, so a delete waits (TD-71)."""
+        """The requirement with this ID if it's in the project; a deleted one is hidden unless
+        `include_deleted` (a task naming its requirement in the trash, DL-438). With `hold`, it's
+        held `FOR SHARE` until the transaction ends, so a delete waits (TD-71)."""
         statement = select(Requirement).where(
             Requirement.project_id == project_id, Requirement.id == requirement_id
         )
+        if include_deleted:
+            statement = statement.execution_options(**{INCLUDE_DELETED: True})
         return await self.session.scalar(
             statement.with_for_update(read=True) if hold else statement
         )
