@@ -142,6 +142,13 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/task/NewTaskView.vue'),
     meta: { settlesItself: true },
   },
+  // A task's page (DL-436): numbers only, so `new`, `backlog`, and `board` are never one.
+  {
+    path: '/:orgSlug/projects/:key/tasks/:number(\\d+)',
+    name: 'project-task',
+    component: () => import('@/views/task/TaskView.vue'),
+    meta: { settlesItself: true },
+  },
   {
     path: '/:orgSlug/projects/:key/tasks/board',
     name: 'project-board',

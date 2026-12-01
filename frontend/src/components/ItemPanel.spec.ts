@@ -126,6 +126,35 @@ describe('ItemPanel below 80rem', () => {
 })
 
 describe('ItemPanel at 80rem and wider', () => {
+  it('leaves focus where it was when opened without taking it, in the split pane (DL-435)', async () => {
+    const { wrapper, opener } = await mountPanel({ wide: true })
+    ;(wrapper.vm as unknown as { close: () => void }).close()
+    await flushPromises()
+    opener.focus()
+
+    await (wrapper.vm as unknown as { open: (o: { takeFocus: boolean }) => Promise<void> }).open({
+      takeFocus: false,
+    })
+    await flushPromises()
+
+    expect(region().style.display).not.toBe('none')
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('takes focus all the same in the overlay, which holds it (DL-435)', async () => {
+    const { wrapper, opener } = await mountPanel()
+    ;(wrapper.vm as unknown as { close: () => void }).close()
+    await flushPromises()
+    opener.focus()
+
+    await (wrapper.vm as unknown as { open: (o: { takeFocus: boolean }) => Promise<void> }).open({
+      takeFocus: false,
+    })
+    await flushPromises()
+
+    expect(document.activeElement).toBe(heading())
+  })
+
   it('is a complementary region named by its label, not a dialog, its title focused', async () => {
     const { wrapper } = await mountPanel({ wide: true })
 

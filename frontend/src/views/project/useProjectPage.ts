@@ -24,6 +24,7 @@ export function useProjectPage(
     | 'project-backlog'
     | 'project-board'
     | 'project-task-new'
+    | 'project-task'
     | 'project-members'
     | 'project-trash'
     | 'project-access'

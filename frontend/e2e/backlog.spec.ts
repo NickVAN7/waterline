@@ -48,11 +48,13 @@ test('the backlog: a long list moved by the menu, a task in the panel, in our co
   // Move to bottom, from the keyboard: the moved row, not drawn before, is scrolled to and has
   // focus (TD-138), its place in the whole list read out.
   await rows(page).first().click()
-  // At 80rem the selected row is the open task (DL-432): selecting opened it beside the list.
-  await expect(page.getByRole('heading', { level: 2, name: `Task 1 ${stamp}` })).toBeFocused()
-  // Esc closes it, the row still selected, with focus back on it.
+  // At 80rem the selected row is the open task (DL-432): selecting opened it beside the list, focus
+  // kept on the row (DL-435).
   const first = rows(page).filter({ hasText: `Task 1 ${stamp}` })
-  await page.keyboard.press('Escape')
+  await expect(page.getByRole('heading', { level: 2, name: `Task 1 ${stamp}` })).toBeVisible()
+  await expect(first).toBeFocused()
+  // Closed, the row is still selected, with focus back on it.
+  await page.getByRole('button', { name: 'Close' }).click()
   await expect(first).toHaveAttribute('aria-selected', 'true')
   await expect(first).toBeFocused()
   const move = page.getByRole('button', { name: /^Move ERP-TA-/ })
@@ -81,7 +83,11 @@ test('the backlog: a long list moved by the menu, a task in the panel, in our co
     .getByRole('link')
   await link.click()
   await expect(page.getByRole('heading', { level: 2, name: `Task 2 ${stamp}` })).toBeFocused()
-  await expect(page.getByRole('link', { name: 'Open full page' })).toHaveCount(0)
+  // The task's own page, from the panel (DL-436).
+  await expect(page.getByRole('link', { name: 'Open full page' })).toHaveAttribute(
+    'href',
+    /\/acme\/projects\/ERP\/tasks\/\d+$/,
+  )
   await expectNoA11yViolations(page)
   // The open row marked, and the ID a full pointer target (UI-TOK-6), not by the spacing rule.
   await expectOnlyTokenColors(page, '[data-pc-name=datatable]')

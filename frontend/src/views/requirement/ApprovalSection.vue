@@ -370,7 +370,7 @@ async function dismiss() {
         </Alert>
         <!-- Terms and values as the requirement's details list above (DL-325): one way to read a
              label and its value in the panel and on the page. -->
-        <dl class="m-0 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+        <dl class="m-0 grid gap-x-6 gap-y-3 @sm:grid-cols-2">
           <div class="flex flex-col items-start gap-1">
             <dt class="text-sm font-medium text-text-muted">Latest request</dt>
             <dd class="m-0">

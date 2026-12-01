@@ -252,9 +252,9 @@ These sit in the same `@theme static` block as §3.1.
 
   --text-xs: 0.875rem;    /* 14px: badges, table meta; the smallest size allowed */
   --text-sm: 0.9375rem;   /* 15px: tables, help text */
-  --text-base: 1rem;      /* 16px: body, form fields */
-  --text-lg: 1.25rem;     /* 20px: h3, lead text */
-  --text-xl: 1.5rem;      /* 24px: h2 */
+  --text-base: 1rem;      /* 16px: body, form fields; an h3 inside an item's section */
+  --text-lg: 1.25rem;     /* 20px: a section h2 in an item's detail (under the panel's xl title), on Account and My work; an h3; lead text */
+  --text-xl: 1.5rem;      /* 24px: a section h2 on settings, overview, access review, and Documentation pages; the side panel's title */
   --text-2xl: 2rem;       /* 32px: h1 */
   /* Line height: body 1.5 (`leading-normal`), headings 1.25 (`leading-tight`).
      Weights: 400 body, 500 labels and table headers, 600 headings. */
@@ -553,13 +553,16 @@ render inside the full shell when signed in.
     in it, Esc closes). Crossing the width keeps what the panel holds, and the focus in it. On the
     backlog and the board, at split widths the selected task is the open one: selecting a row or a
     card opens it, another swaps in, and closing leaves it selected with focus on it; below 80rem
-    selecting only selects (DL-432).
+    selecting only selects (DL-432). A selection that opens it keeps focus on the row or card, so
+    a keyboard user browses; the ID, Open, or a link moves focus to the title (DL-435).
   - **Size:** 560px by default, or narrower so the list keeps 30rem (480px) of `main`'s content
     box, never below 400px (DL-385); 400 to 800px, by a vertical separator that drags, steps through
     400, 560, and 800 on a click without a drag (WCAG 2.5.7, DL-355), and works from the keyboard
     (`role="separator"`, named, `aria-valuenow/min/max` and a value text, Left and Right
     arrows); the width is kept per viewer in `localStorage`, in try/catch, and a kept width is
-    used as it is. Beside the pane the tree's status badges stay whole, the tree scrolling
+    used as it is. An item's details go to two columns by the item's own width (a container
+    query at `@sm`, 24rem), so one column at the narrowest pane, two at its default. Beside the
+    pane the tree's status badges stay whole, the tree scrolling
     sideways in its own named region in the Tab order (UI-TBL-1).
   - **Address:** the list's route with the item open (e.g. `?open=TA-45`), so Back closes it and
     the address can be shared; another item's ID swaps it and updates `?open`. A direct link to
@@ -880,6 +883,7 @@ render inside the full shell when signed in.
   | severity `s1` | danger, with an alert icon | S1 |
   | severity `s2` | warning | S2 |
   | severity `s3`, `s4` | neutral | S3, S4 |
+  | no requirement (a task's detail, S3-C23) | warning, with an alert icon | No requirement |
 
 - **UI-FBK-6** **Persistent banners** sit at the top of `main` and are text plus icon plus
   tone: the archived project (info tone, "This project is archived. It is read-only."). **They

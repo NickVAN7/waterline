@@ -35,6 +35,8 @@ const props = defineProps<{
   openNumber?: number | null
   /** Selecting a row opens it (`select` tells the page), as at split widths (DL-432). */
   opensOnSelect?: boolean
+  /** Where the Move menu goes (the page's filter bar line, DL-435); in place without one. */
+  actionsTo?: string
 }>()
 // `select`: the user chose a row, its number; the page opens it at split widths (DL-432).
 const emit = defineEmits<{ stale: []; refused: []; select: [number: number] }>()
@@ -87,15 +89,13 @@ function openRow() {
 }
 // The task opened another way (its ID, a link, Back, one just created) becomes the selected row,
 // scrolled to if the scroller hasn't drawn it (a new task is last).
-watch(
-  () => props.openNumber,
-  () => {
-    const row = openRow()
-    if (!row) return
-    selection.value = row
-    void showRow(row.id)
-  },
-)
+function selectOpen() {
+  const row = openRow()
+  if (!row) return
+  selection.value = row
+  void showRow(row.id)
+}
+watch(() => props.openNumber, selectOpen)
 const selectedIndex = computed(() => (selection.value ? indexOf(selection.value.id) : -1))
 
 const STALE = "This task's place had changed, so the backlog has been reloaded."
@@ -336,22 +336,28 @@ function onUnselect(event: { data: TaskItem }) {
 }
 const headerPt = { headerCell: { scope: 'col' } }
 const cellPt = { bodyCell: { class: 'whitespace-nowrap' } }
+
+// For the page: an opening it cancelled (Keep editing) puts the selection back on the open task.
+defineExpose({ selectOpen })
 </script>
 
 <template>
   <div ref="root" class="flex min-h-0 flex-1 flex-col gap-3">
-    <div v-if="movable" class="flex flex-wrap items-center justify-end gap-3">
-      <span v-if="!selection" :id="reasonId" class="text-sm text-text-muted"
-        >Select a task to move it.</span
-      >
-      <MoveToMenu
-        ref="moveMenu"
-        :name="selection ? displayId(selection) : null"
-        :actions="moveActions"
-        :reason-shown-at="reasonId"
-        :pending="pending"
-      />
-    </div>
+    <!-- Deferred: the page's target renders in the same pass as the list. -->
+    <Teleport v-if="movable" :to="actionsTo" :disabled="!actionsTo" defer>
+      <div class="flex flex-wrap items-center justify-end gap-3">
+        <span v-if="!selection" :id="reasonId" class="text-sm text-text-muted"
+          >Select a task to move it.</span
+        >
+        <MoveToMenu
+          ref="moveMenu"
+          :name="selection ? displayId(selection) : null"
+          :actions="moveActions"
+          :reason-shown-at="reasonId"
+          :pending="pending"
+        />
+      </div>
+    </Teleport>
     <p class="sr-only" aria-live="polite">{{ announcement }}</p>
     <Alert
       v-if="failure.message.value"

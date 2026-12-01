@@ -5578,3 +5578,16 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Superseded by:** none
 - **Applies to:** build plan (S3-C23, S3-C23a)
 - **Source:** owner, Dec 1, 2026 (S3-C23's re-cut, both as recommended)
+
+### DL-437: The task read names its requirement, phase, and workstream
+- **Date:** 2026-12-01
+- **Decision:** `GET …/tasks/{number}` gains `requirement` (`{number, title}`, or null), `phase_name`,
+  and `workstream_name` (an archived workstream by its name too), so the task's detail names and
+  links them in one request. Whoever reads the task may read them: the requirement's, phase's, and
+  workstream's view actions share the task's gate (`_CONTENT_VIEWERS`), and item restriction
+  drives no visibility in v1 (design-doc §3.1).
+- **Supersedes:** none
+- **Superseded by:** none
+- **Applies to:** build plan (S3-C23); `backend/openapi.json`
+- **Source:** owner, Dec 1, 2026 (S3-C23, during the build: added to the task read, as recommended,
+  over looking the names up in the browser)

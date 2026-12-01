@@ -3928,7 +3928,8 @@ export interface components {
         /**
          * TaskRead
          * @description One task, with what the caller may do to it: `allowed_actions`, and `allowed_transitions`,
-         *     the statuses design-doc §5's table lets them move it to (a hint; the update checks).
+         *     the statuses design-doc §5's table lets them move it to (a hint; the update checks). Its
+         *     requirement, phase, and workstream are named too, for its detail (DL-437).
          */
         TaskRead: {
             /**
@@ -4009,6 +4010,21 @@ export interface components {
             allowed_actions: components["schemas"]["Action"][];
             /** Allowed Transitions */
             allowed_transitions: components["schemas"]["TaskStatus"][];
+            requirement: components["schemas"]["TaskRequirementRef"] | null;
+            /** Phase Name */
+            phase_name: string | null;
+            /** Workstream Name */
+            workstream_name: string | null;
+        };
+        /**
+         * TaskRequirementRef
+         * @description The requirement a task delivers, as its detail names and links it (S3-C23, DL-437).
+         */
+        TaskRequirementRef: {
+            /** Number */
+            number: number;
+            /** Title */
+            title: string;
         };
         /**
          * TaskRestrictionUpdate

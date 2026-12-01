@@ -409,26 +409,6 @@ Entry format:
 - **Fix by:** S3-C33 (the slice's tech-debt review: the owner picks the row)
 - **Status:** open
 
-### TD-121: The panel's two-column grids follow the window's width, not the panel's
-- **Added:** S3-C0p (Impeccable critique, P2)
-- **What:** the details, the Approval section's list, and edit mode's grid switch to two columns
-  at `sm:` (the window), so a 400px split pane gets two columns of about 160px: a parent's ID and
-  title, a requester with a badge and a date, and the Priority field are squeezed.
-- **Why:** a container-query layout reaches every item that opens in the panel; S3-C0p kept to its
-  findings (owner, Nov 19).
-- **Fix by:** S3-C23 (the task panel reuses this layout): container queries on the panel's body
-- **Status:** open
-
-### TD-122: Heading sizes don't follow the type-scale tokens' roles
-- **Added:** S3-C0p (Impeccable critique, P2)
-- **What:** `tokens.css` names `text-lg`, `text-xl`, and `text-2xl` as the h3, h2, and h1 sizes;
-  the requirement's section `h2`s are `text-lg`, its `h3`s (Approvers, the decide panel's) the
-  body size, set apart by weight alone.
-- **Why:** aligning them changes every page's headings and the token comments, wider than S3-C0p
-  (owner, Nov 19).
-- **Fix by:** S3-C23 (with TD-121): align the headings or the token comments
-- **Status:** open
-
 ### TD-123: One conflict message says "approve it again" for every Approval action
 - **Added:** S3-C0p (Impeccable critique, minor)
 - **What:** `ApprovalSection`'s `fail()` gives every 409 the same text, "approve it again if you
@@ -1042,6 +1022,19 @@ Entry format:
 - **Added:** DC-2026-11-19 (DL-393 moved GitHub to Slice 8)
 - **Status:** resolved in S3-C0r: the three say Slice 8, the spec test's comment with the
   owner's approval (DL-399)
+
+### TD-121: The panel's two-column grids follow the window's width, not the panel's
+- **Added:** S3-C0p (Impeccable critique, P2)
+- **Status:** resolved in S3-C23: each detail (requirement, task) is a container, and its grids
+  (the details, the Approval section's list, edit mode's) go to two columns at `@sm` of it, the
+  pane's width or the page's; e2e at the narrowest pane
+
+### TD-122: Heading sizes don't follow the type-scale tokens' roles
+- **Added:** S3-C0p (Impeccable critique, P2)
+- **Status:** resolved in S3-C23: the token comments (`tokens.css`, the guide's) name where each
+  size is a section `h2` as built (`text-lg` in an item's detail, Account, and My work; `text-xl` on
+  settings, overview, access review, and Documentation); raising an item's to `text-xl` would match
+  the panel's own title
 
 ### TD-124: Approve by hand's confirmation names the bypassed approvers without their email
 - **Added:** S3-C0p (ui-reviewer finding 4)

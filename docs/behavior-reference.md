@@ -335,9 +335,16 @@ move it with **Move** (top, up, down, bottom, or after another task), or drag it
 the server decides each move, so a refused one leaves the list as it was, with the reason. Sorted
 any other way, nothing moves, and a note says to choose Manual order. A filtered list still moves:
 a task goes before or after the task it's dropped next to, in the project's one order. A task's ID
-opens it in a side panel, read-only for now (its type, priority, severity for a bug, assignee,
-reviewer, and description), with **Copy link**, which copies the backlog's address with the task
-open. **Export CSV** downloads the list as it's searched, filtered, and sorted. The search, the
+opens it in a side panel, with **Open full page** (`…/tasks/<number>`) and **Copy link**, which
+copies the backlog's address with the task open. A task shows its type, priority, severity (for a
+bug), assignee, reviewer, reporter, the requirement it delivers (a link) or a "No requirement" flag
+(flagged, not blocked), phase, workstream, start and due dates, estimate and time taken (plain
+numbers: no unit is fixed), restriction, and description. Members who may change tasks choose
+**Edit** to change its title, type, priority, severity, and description together (someone else's
+save in between is refused, with Reload), or **Change status**, which lists only the statuses they
+may move it to (design-doc §5) and its own; **Copy branch name** copies `erp-ta-7-<title>` for git.
+A change made in the panel shows in the list, and closing the panel over unsaved edits asks first
+(DL-436). **Export CSV** downloads the list as it's searched, filtered, and sorted. The search, the
 filters, the switch, the order, and the open task are in the address.
 
 The **Board** shows every task but the cancelled ones in five columns, To do, In progress,

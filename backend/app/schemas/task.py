@@ -114,9 +114,17 @@ class TaskItem(BaseModel):
     restriction_categories: list[RestrictionCategory]
 
 
+class TaskRequirementRef(BaseModel):
+    """The requirement a task delivers, as its detail names and links it (S3-C23, DL-437)."""
+
+    number: int
+    title: str
+
+
 class TaskRead(TaskItem):
     """One task, with what the caller may do to it: `allowed_actions`, and `allowed_transitions`,
-    the statuses design-doc §5's table lets them move it to (a hint; the update checks)."""
+    the statuses design-doc §5's table lets them move it to (a hint; the update checks). Its
+    requirement, phase, and workstream are named too, for its detail (DL-437)."""
 
     description_md: str
     reporter_id: uuid.UUID
@@ -138,6 +146,12 @@ class TaskRead(TaskItem):
     updated_at: datetime
     allowed_actions: list[Action]
     allowed_transitions: list[TaskStatus]
+    # Named, for the detail: null when there's none (DL-437). Who reads the task may read its
+    # requirement, phase, and workstream: their view actions share the task's gate
+    # (`_CONTENT_VIEWERS`).
+    requirement: TaskRequirementRef | None
+    phase_name: str | None
+    workstream_name: str | None
 
 
 class TaskList(BaseModel):

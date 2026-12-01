@@ -52,6 +52,7 @@ from app.schemas.task import (
     TaskList,
     TaskMove,
     TaskRead,
+    TaskRequirementRef,
     TaskRestrictionUpdate,
     TaskUpdate,
 )
@@ -563,6 +564,19 @@ class TaskService:
         users = await self._people([task])
         reporter = _person(users, task.reporter_id)
         done, total = await self.repository.subtask_counts(task.id)
+        requirement = (
+            await RequirementRepository(self.session).get_in_project(
+                project.id, task.requirement_id
+            )
+            if task.requirement_id
+            else None
+        )
+        phases = await PhaseRepository(self.session).names(
+            project.id, {task.phase_id} if task.phase_id else set()
+        )
+        workstreams = await WorkstreamRepository(self.session).names(
+            project.id, {task.workstream_id} if task.workstream_id else set()
+        )
         applies = effective(
             Restriction(task.restriction_level, frozenset(_categories(task))),
             Restriction(
@@ -601,6 +615,13 @@ class TaskService:
             updated_at=task.updated_at,
             allowed_actions=allowed_actions(ctx, target),
             allowed_transitions=[s for s in TaskStatus if s in transitions],
+            requirement=(
+                TaskRequirementRef(number=requirement.number, title=requirement.title)
+                if requirement
+                else None
+            ),
+            phase_name=phases.get(task.phase_id) if task.phase_id else None,
+            workstream_name=workstreams.get(task.workstream_id) if task.workstream_id else None,
         )
 
     async def list(self, ctx: AuthzContext, project: Project, query: BaseModel) -> TaskList:

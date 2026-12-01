@@ -20,7 +20,13 @@
 // (TD-85): a stale view is reloaded, and after a 403 so is what the user may do. Loading, the
 // not-found page, and the redirect are `useProjectPage`'s.
 import { computed, nextTick, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import {
+  onBeforeRouteLeave,
+  onBeforeRouteUpdate,
+  type RouteLocationNormalized,
+  useRoute,
+  useRouter,
+} from 'vue-router'
 
 import { api, ApiError, client } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -29,6 +35,7 @@ import { focusHeading } from '@/app/routeFocus'
 import Alert from '@/components/Alert.vue'
 import Badge from '@/components/Badge.vue'
 import Button from '@/components/Button.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import FilterBar, { type EnumFilter, type FilterChanges } from '@/components/FilterBar.vue'
@@ -49,7 +56,7 @@ import ProjectPageLoading from '@/views/project/ProjectPageLoading.vue'
 import { useProjectPage } from '@/views/project/useProjectPage'
 
 import CreateTaskDialog from './CreateTaskDialog.vue'
-import TaskSummary from './TaskSummary.vue'
+import TaskDetail from './TaskDetail.vue'
 
 type Task = components['schemas']['TaskRead']
 type TaskStatus = components['schemas']['TaskStatus']
@@ -390,11 +397,15 @@ watch(
     shown.value = undefined
     panelNumber.value = number
     await nextTick()
-    if (!was) await panel.value?.open()
-    else await panel.value?.swapped()
+    // A selection that opened it keeps focus on the list (DL-435); the ID or Open moves it.
+    const takeFocus = !bySelection
+    bySelection = false
+    if (!was) await panel.value?.open({ takeFocus })
+    else await panel.value?.swapped({ takeFocus })
   },
   { immediate: true },
 )
+let bySelection = false
 // Opening a task: the board's Open, or selecting one at split widths. The selected task is the
 // open one there (DL-432); below 80rem, where the panel covers the list, selecting only selects.
 const wide = useSplitWidth()
@@ -408,13 +419,70 @@ function openTask(number: number) {
 // The panel's opener gone (Open, taken away as the width crossed 80rem): the selected card,
 // else the heading.
 const boardRef = ref<InstanceType<typeof TaskBoard>>()
+const backlogRef = ref<InstanceType<typeof TaskBacklog>>()
 const creating = ref<InstanceType<typeof CreateTaskDialog>>()
 function panelFallback() {
   if (!boardRef.value?.focusSelected()) void focusHeading()
 }
 function onSelect(number: number) {
-  if (wide.value) openTask(number)
+  if (!wide.value) return
+  bySelection = number !== panelNumber.value
+  openTask(number)
 }
+// The board's `open`: at split widths a selection (Open is only below 80rem), so it keeps focus on
+// the card as the backlog's row does (DL-435).
+function onBoardOpen(number: number) {
+  if (wide.value) bySelection = number !== panelNumber.value
+  openTask(number)
+}
+
+// A change made in the panel (a save, a status) shows in the list: it reloads, keeping the open
+// task selected. Not on the first load, which changes nothing.
+function detailChanged(task: Task) {
+  const before = shown.value
+  shown.value = task
+  if (before && before.number === task.number && before.version !== task.version) void tasks.run()
+}
+// Unsaved edits in the panel (DL-323): Close, Esc, Back, another task, Open full page, and the
+// other tab each change the route, so each asks here first, naming the task being left and what
+// happens, as the requirements' panel does.
+const detail = ref<InstanceType<typeof TaskDetail>>()
+const discarding = ref<InstanceType<typeof ConfirmDialog>>()
+async function keepEdits(to: RouteLocationNormalized): Promise<boolean> {
+  if (!detail.value?.dirty || !panelNumber.value) return true
+  const leaving = `${loaded.value!.key}-TA-${panelNumber.value}`
+  const next = to.name !== route.name ? null : String(to.query.open ?? '')
+  if (next === `TA-${panelNumber.value}`) return true
+  const tab = { 'project-backlog': 'the backlog', 'project-board': 'the board' }[String(to.name)]
+  const happens =
+    next === null
+      ? tab
+        ? `Switching to ${tab} discards them.`
+        : 'Leaving this page discards them.'
+      : next
+        ? `Opening ${loaded.value!.key}-${next} discards them.`
+        : 'Closing the panel discards them.'
+  const discard =
+    (await discarding.value?.open({
+      title: 'Discard your changes?',
+      text: `Your edits to ${leaving} aren't saved. ${happens}`,
+      button: 'Discard changes',
+      variant: 'danger',
+      dismiss: 'Keep editing',
+      // An opening by selection keeps focus on the list (DL-435): the dialog returns it there.
+      navigates: !bySelection,
+    })) ?? true
+  if (!discard) {
+    // Kept editing: the open task is still the selected one (DL-432), and the next opening is
+    // judged afresh.
+    bySelection = false
+    boardRef.value?.selectOpen()
+    backlogRef.value?.selectOpen()
+  }
+  return discard
+}
+onBeforeRouteUpdate(keepEdits)
+onBeforeRouteLeave(keepEdits)
 // The other tab, with the filters the two share (DL-430): not the backlog's own (its Status filter,
 // Order, and toggle), nor the open task.
 const OWN = ['status', 'status__not', 'sort', SHOW_CLOSED, 'open']
@@ -511,7 +579,7 @@ const announcement = computed(() => {
           @change="onFilter"
         />
         <!-- The board's Change status, Move, and Open, on the filters' line (DL-433). -->
-        <div v-if="onBoard" id="task-actions" class="ml-auto" />
+        <div id="task-actions" class="ml-auto" />
         <SelectField
           v-if="!onBoard"
           id="backlog-order"
@@ -594,16 +662,18 @@ const announcement = computed(() => {
               actions-to="#task-actions"
               @stale="tasks.run"
               @refused="reloadProject"
-              @open="openTask"
+              @open="onBoardOpen"
             />
             <!-- The height the backlog's scroller fills (`scroll-height="flex"`). -->
             <div v-else class="flex h-(--split-pane-height) min-h-80 flex-col">
               <TaskBacklog
+                ref="backlogRef"
                 :project-key="loaded.key"
                 :tasks="tasks.data.value.items"
                 :movable="movable && !order"
                 :open-number="panelNumber"
                 :opens-on-select="wide"
+                actions-to="#task-actions"
                 @stale="tasks.run"
                 @refused="reloadProject"
                 @select="onSelect"
@@ -614,8 +684,13 @@ const announcement = computed(() => {
         <ItemPanel
           v-if="panelNumber"
           ref="panel"
-          :title="shown?.title ?? `${loaded.key}-TA-${panelNumber}`"
+          :title="
+            detail?.editing
+              ? `Editing ${loaded.key}-TA-${panelNumber}`
+              : (shown?.title ?? `${loaded.key}-TA-${panelNumber}`)
+          "
           :label="`Task ${loaded.key}-TA-${panelNumber}`"
+          :full-page="{ name: 'project-task', params: { key: loaded.key, number: panelNumber } }"
           :fallback-focus="panelFallback"
           @dismiss="closePanel"
           @closed="panelClosed"
@@ -629,17 +704,21 @@ const announcement = computed(() => {
               ><span class="sr-only">Status: </span>{{ TASK_STATUS[shown.status].label }}</Badge
             >
           </template>
-          <TaskSummary
+          <TaskDetail
+            ref="detail"
             :key="panelNumber"
+            in-panel
             :project="loaded"
             :number="panelNumber"
+            :reload-project="reloadProject"
             :focus-heading="() => panel?.focusTitle()"
-            @changed="(task: Task) => (shown = task)"
+            @changed="detailChanged"
             @gone="tasks.run"
           />
         </ItemPanel>
       </div>
     </template>
+    <ConfirmDialog v-if="loaded" ref="discarding" />
     <!-- Not behind the create action: a 403 may reload it away while the dialog is open. -->
     <CreateTaskDialog
       v-if="loaded"

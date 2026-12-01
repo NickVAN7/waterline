@@ -36,6 +36,22 @@ column. If you can't make that change, for example moving someone else's task to
 stays where it was and a message says why. Selecting a card also opens it beside the board; on a
 smaller screen, choose **Open**.
 
+## Read and change a task
+
+Select a task to read it beside the list, or choose **Open full page** to give it a page of its
+own. You see everything about it: its type, priority, who it's assigned to and who reviews it,
+the requirement it delivers (or **No requirement**), its dates, its estimate and the time taken,
+and its description.
+
+Select **Edit** to change its **Title**, **Type**, **Priority**, **Severity** (for a defect), or
+**Description**, then **Save**. To move it along, choose **Change status**: it lists only the
+statuses you can move it to. **Copy branch name** copies a branch name for the task to paste into
+git.
+
+> [!WARNING]
+> If someone else saved the task while you were editing, your save is refused. Copy what you
+> typed before you reload, or it's lost.
+
 ## Add a task
 
 Choose **New task** above the list or the board. Give it a **Title**, and choose its **Type**,
@@ -65,5 +81,5 @@ spreadsheet.
 
 | Who | Can |
 |---|---|
-| Project admins and members | See the backlog and the board, add tasks, put them in order, and change their status |
+| Project admins and members | See the backlog and the board, add and edit tasks, put them in order, and change their status |
 | Viewers | See the backlog and the board |

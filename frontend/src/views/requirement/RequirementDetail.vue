@@ -342,7 +342,9 @@ function restrictionSaved(saved: Requirement) {
 
 <template>
   <NotFoundView v-if="gone && !inPanel" />
-  <div v-else class="flex flex-col gap-6">
+  <!-- A container: its grids go to two columns by its own width, the panel's or the page's, not
+       the window's (TD-121). -->
+  <div v-else class="@container flex flex-col gap-6">
     <p v-if="gone" class="m-0">
       This requirement isn't there any more: it may have been deleted, or the link is wrong.
     </p>
@@ -452,7 +454,7 @@ function restrictionSaved(saved: Requirement) {
         </template>
       </EditRequirementForm>
       <!-- Two columns of term and value (DL-325, DL-326). -->
-      <dl v-else class="m-0 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+      <dl v-else class="m-0 grid gap-x-6 gap-y-3 @sm:grid-cols-2">
         <div class="flex flex-col gap-1">
           <dt class="text-sm font-medium text-text-muted">Priority</dt>
           <dd class="m-0">{{ PRIORITY[requirement.priority] }}</dd>

@@ -15,12 +15,12 @@ import { requirementId, requirementItem } from '@/test/requirements'
 import { stubDialog, stubResizeObserver, stubWidth } from '@/test/overlay'
 import { withTrailRoutes } from '@/test/router'
 import { trail } from '@/test/trail'
+import { taskRead as read } from '@/test/tasks'
 
 import TasksView from './TasksView.vue'
 
 type Project = components['schemas']['ProjectRead']
 type TaskItem = components['schemas']['TaskItem']
-type TaskRead = components['schemas']['TaskRead']
 type WorkstreamRead = components['schemas']['WorkstreamRead']
 type PhaseRead = components['schemas']['PhaseRead']
 
@@ -47,29 +47,6 @@ function item(number: number, title: string, extra: Partial<TaskItem> = {}): Tas
     due_date: null,
     restriction_level: null,
     restriction_categories: [],
-    ...extra,
-  }
-}
-function read(number: number, title: string, extra: Partial<TaskRead> = {}): TaskRead {
-  return {
-    ...item(number, title),
-    description_md: '',
-    reporter_id: id(99),
-    reporter_name: 'Rita Reporter',
-    reporter_is_active: true,
-    start_date: null,
-    time_estimate: null,
-    time_taken: null,
-    effective_restriction_level: null,
-    effective_restriction_categories: [],
-    subtasks_done: 0,
-    subtasks_total: 0,
-    branch_name: 'erp-ta-2',
-    version: 1,
-    created_at: '2026-11-29T10:00:00Z',
-    updated_at: '2026-11-29T10:00:00Z',
-    allowed_actions: [],
-    allowed_transitions: [],
     ...extra,
   }
 }
@@ -120,6 +97,7 @@ async function mountAt(
         meta: { settlesItself: true },
       },
       { path: '/:orgSlug/projects/:key/trash', name: 'project-trash', component: Page },
+      { path: '/:orgSlug/projects/:key/tasks/:number', name: 'project-task', component: Page },
     ]),
   })
   installRouteFocus(router)
@@ -797,6 +775,129 @@ describe('TasksView: the backlog', () => {
       )
     })
 
+    it('keeps focus on the selected row as it opens, so a keyboard user browses (DL-435)', async () => {
+      stubWidth(true)
+      await mountAt(BACKLOG, [MOVER], { tasks: [ok(read(1, 'Invoice run'))] })
+      row('ERP-TA-1').focus()
+
+      row('ERP-TA-1').click()
+      await flushPromises()
+
+      expect([...document.querySelectorAll('h2')].map((h) => h.textContent!.trim())).toContain(
+        'Invoice run',
+      )
+      expect(document.activeElement).toBe(row('ERP-TA-1'))
+    })
+
+    it('keeps focus on the list when a selection swaps another task in (DL-435)', async () => {
+      stubWidth(true)
+      await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], {
+        tasks: [ok(read(2, 'Tax codes')), ok(read(1, 'Invoice run'))],
+      })
+      row('ERP-TA-1').focus()
+
+      row('ERP-TA-1').click()
+      await flushPromises()
+
+      expect([...document.querySelectorAll('h2')].map((h) => h.textContent!.trim())).toContain(
+        'Invoice run',
+      )
+      expect(document.activeElement).toBe(row('ERP-TA-1'))
+    })
+
+    it("an Esc in the panel's edit form keeps the panel and what was typed", async () => {
+      stubWidth(true)
+      const editable = read(2, 'Tax codes', { allowed_actions: ['task.view', 'task.update'] })
+      const { router } = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], { tasks: [ok(editable)] })
+      ;[...document.querySelectorAll<HTMLButtonElement>('main button')]
+        .find((b) => b.textContent!.trim() === 'Edit')!
+        .click()
+      await flushPromises()
+      const title = document.querySelector<HTMLInputElement>('#edit-task-title')!
+      title.value = 'Tax codes, changed'
+      title.dispatchEvent(new Event('input'))
+
+      title.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      )
+      await flushPromises()
+
+      expect(router.currentRoute.value.query.open).toBe('TA-2')
+      expect(document.querySelector<HTMLInputElement>('#edit-task-title')!.value).toBe(
+        'Tax codes, changed',
+      )
+      expect(document.body.textContent).not.toContain('Discard your changes?')
+    })
+
+    // Over unsaved edits in TA-2's panel, the user selects TA-1's row (DL-323, DL-435).
+    async function selectOverEdits(answer: 'Discard changes' | 'Keep editing') {
+      stubWidth(true)
+      const editable = read(2, 'Tax codes', { allowed_actions: ['task.view', 'task.update'] })
+      const mounted = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], {
+        tasks: [ok(editable), ok(read(1, 'Invoice run'))],
+      })
+      ;[...document.querySelectorAll<HTMLButtonElement>('main button')]
+        .find((b) => b.textContent!.trim() === 'Edit')!
+        .click()
+      await flushPromises()
+      const title = document.querySelector<HTMLInputElement>('#edit-task-title')!
+      title.value = 'Tax codes, changed'
+      title.dispatchEvent(new Event('input'))
+      row('ERP-TA-1').focus()
+      row('ERP-TA-1').click()
+      await flushPromises()
+      ;[...document.querySelectorAll<HTMLButtonElement>('dialog[open] button')]
+        .find((b) => b.textContent!.trim() === answer)!
+        .click()
+      await flushPromises()
+      return mounted
+    }
+
+    it('a discard confirmed after selecting another row swaps it in, focus back on that row', async () => {
+      const { router } = await selectOverEdits('Discard changes')
+
+      expect(router.currentRoute.value.query.open).toBe('TA-1')
+      expect([...document.querySelectorAll('h2')].map((h) => h.textContent!.trim())).toContain(
+        'Invoice run',
+      )
+      expect(document.activeElement).toBe(row('ERP-TA-1'))
+    })
+
+    it('after Keep editing, an opening by its ID moves focus to the title again (DL-435)', async () => {
+      const { router } = await selectOverEdits('Keep editing')
+
+      void router.push(`${BACKLOG}?open=TA-1`)
+      await flushPromises()
+      ;[...document.querySelectorAll<HTMLButtonElement>('dialog[open] button')]
+        .find((b) => b.textContent!.trim() === 'Discard changes')!
+        .click()
+      await flushPromises()
+
+      expect(router.currentRoute.value.query.open).toBe('TA-1')
+      expect(document.activeElement!.textContent!.trim()).toBe('Invoice run')
+      expect(document.activeElement!.tagName).toBe('H2')
+    })
+
+    it('Keep editing after selecting another row keeps the open task the selected one', async () => {
+      const { router } = await selectOverEdits('Keep editing')
+
+      expect(router.currentRoute.value.query.open).toBe('TA-2')
+      expect(row('ERP-TA-2').getAttribute('aria-selected')).toBe('true')
+      expect(row('ERP-TA-1').getAttribute('aria-selected')).toBe('false')
+      expect(document.querySelector<HTMLInputElement>('#edit-task-title')!.value).toBe(
+        'Tax codes, changed',
+      )
+    })
+
+    it("puts the backlog's Move on the filters' line (DL-435)", async () => {
+      await mountAt(BACKLOG, [MOVER])
+
+      const actions = document.getElementById('task-actions')!
+      expect(
+        [...actions.querySelectorAll('button')].map((b) => b.textContent!.trim().split(' ')[0]),
+      ).toEqual(['Move'])
+    })
+
     it('only selects below 80rem, where the panel covers the list', async () => {
       const { router } = await mountAt(BACKLOG)
 
@@ -940,7 +1041,7 @@ describe('TasksView: the backlog', () => {
   })
 
   describe('the side panel (UI-SHL-11, DL-425)', () => {
-    it('opens a task read-only, named by its title, its ID and status above, no full page', async () => {
+    it('opens a task in the panel with every fact, named by its title, its ID and status above (DL-436)', async () => {
       const { wrapper } = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], {
         tasks: [
           ok(
@@ -968,15 +1069,94 @@ describe('TasksView: the backlog', () => {
       expect(facts).toEqual([
         ['Type', 'Defect'],
         ['Priority', 'High'],
-        ['Severity', 'S2'],
         // The badge, as anywhere outside a people list (UI-FBK-6).
         ['Assignee', 'Ana Ruiz Deactivated'],
         ['Reviewer', 'None'],
+        ['Reporter', 'Rita Reporter'],
+        // Flagged, not blocked (design-doc §6).
+        ['Requirement', 'No requirement'],
+        ['Phase', 'None'],
+        ['Workstream', 'None'],
+        ['Start date', 'None'],
+        ['Due date', 'None'],
+        ['Estimate', 'None'],
+        ['Time taken', 'None'],
+        ['Restriction', 'None'],
+        ['Severity', 'S2'],
       ])
       expect(dialog.querySelector('h3')!.textContent).toBe('Rates')
-      expect(dialog.querySelector('a[aria-label="Open full page"]')).toBeNull()
+      expect(dialog.querySelector('a[aria-label="Open full page"]')!.getAttribute('href')).toBe(
+        '/acme/projects/ERP/tasks/2',
+      )
       expect(dialog.querySelector('button[aria-label="Copy link"]')).not.toBeNull()
       await expectNoA11yViolations(wrapper)
+    })
+
+    it('reloads the list after a change made in the panel, not on its first load', async () => {
+      const editable = read(2, 'Tax codes', {
+        allowed_actions: ['task.view', 'task.update'],
+        allowed_transitions: ['blocked'],
+      })
+      const { get } = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], { tasks: [ok(editable)] })
+      expect(listQueries(get)).toHaveLength(1)
+      vi.spyOn(client, 'PATCH').mockResolvedValue(
+        ok({ ...editable, status: 'blocked', version: 2 }),
+      )
+      ;[...document.querySelectorAll<HTMLButtonElement>('dialog[open] button')]
+        .find((b) => b.textContent!.trim().startsWith('Change status'))!
+        .click()
+      await flushPromises()
+      ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
+        .find((li) => li.textContent!.trim() === 'Blocked')!
+        .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
+        .click()
+      await flushPromises()
+
+      expect(listQueries(get)).toHaveLength(2)
+    })
+
+    it('asks before closing the panel over unsaved edits (DL-323)', async () => {
+      const editable = read(2, 'Tax codes', { allowed_actions: ['task.view', 'task.update'] })
+      const { router } = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], { tasks: [ok(editable)] })
+      ;[...document.querySelectorAll<HTMLButtonElement>('dialog[open] button')]
+        .find((b) => b.textContent!.trim() === 'Edit')!
+        .click()
+      await flushPromises()
+      expect(document.querySelector('dialog[open] h2')!.textContent!.trim()).toBe(
+        'Editing ERP-TA-2',
+      )
+      const title = document.querySelector<HTMLInputElement>('#edit-task-title')!
+      title.value = 'Tax codes, changed'
+      title.dispatchEvent(new Event('input'))
+
+      document.querySelector<HTMLButtonElement>('dialog[open] button[aria-label="Close"]')!.click()
+      await flushPromises()
+
+      expect(document.body.textContent).toContain('Discard your changes?')
+      expect(document.body.textContent).toContain(
+        "Your edits to ERP-TA-2 aren't saved. Closing the panel discards them.",
+      )
+      expect(router.currentRoute.value.query.open).toBe('TA-2')
+    })
+
+    it('names the tab when switching to the board would discard the edits', async () => {
+      const editable = read(2, 'Tax codes', { allowed_actions: ['task.view', 'task.update'] })
+      const { router } = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], { tasks: [ok(editable)] })
+      ;[...document.querySelectorAll<HTMLButtonElement>('dialog[open] button')]
+        .find((b) => b.textContent!.trim() === 'Edit')!
+        .click()
+      await flushPromises()
+      const title = document.querySelector<HTMLInputElement>('#edit-task-title')!
+      title.value = 'Tax codes, changed'
+      title.dispatchEvent(new Event('input'))
+
+      void router.push({ name: 'project-board', params: { orgSlug: 'acme', key: 'ERP' } })
+      await flushPromises()
+
+      expect(document.body.textContent).toContain(
+        "Your edits to ERP-TA-2 aren't saved. Switching to the board discards them.",
+      )
+      expect(router.currentRoute.value.name).toBe('project-backlog')
     })
 
     it("doesn't reload the list as a task opens and closes (the board keeps its selection)", async () => {

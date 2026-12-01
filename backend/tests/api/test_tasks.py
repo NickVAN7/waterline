@@ -194,6 +194,29 @@ async def test_the_read_names_its_people_with_their_badge_flag(
     )
 
 
+async def test_the_read_names_its_requirement_phase_and_workstream(
+    client: AsyncClient, t: Tenancy, member: User
+) -> None:
+    """DL-437: the detail names and links them. Bug: only the IDs, or another project's names."""
+    refunds = await RequirementFactory.create_async(project=t.project, number=7, title="Refunds")
+    build = await PhaseFactory.create_async(project=t.project, name="Build")
+    finance = await WorkstreamFactory.create_async(
+        project=t.project, name="Finance", archived_at=LONG_AGO
+    )
+    await task(t, 1, "i0", requirement_id=refunds.id, phase_id=build.id, workstream_id=finance.id)
+    await task(t, 2, "i1")
+
+    named = (await client.get(f"{TASKS}/1")).json()
+    bare = (await client.get(f"{TASKS}/2")).json()
+
+    assert (named["requirement"], named["phase_name"], named["workstream_name"]) == (
+        {"number": 7, "title": "Refunds"},
+        "Build",
+        "Finance",
+    )
+    assert (bare["requirement"], bare["phase_name"], bare["workstream_name"]) == (None, None, None)
+
+
 async def test_a_task_in_the_trash_is_a_404(client: AsyncClient, t: Tenancy, member: User) -> None:
     await task(t, 1, "i0", deleted_at=LONG_AGO)
 

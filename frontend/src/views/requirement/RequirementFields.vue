@@ -44,7 +44,7 @@ defineExpose({ focus })
     :error="errors.title"
     @update:model-value="emit('edit', 'title')"
   />
-  <div v-if="$slots.details" class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+  <div v-if="$slots.details" class="grid gap-x-6 gap-y-3 @sm:grid-cols-2">
     <PriorityField
       v-model="priority"
       :prefix="prefix"

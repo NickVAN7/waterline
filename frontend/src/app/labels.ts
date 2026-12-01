@@ -259,6 +259,13 @@ export const NOT_EXPORT_CONTROLLED = 'Not export-controlled'
 /** The badge after a deactivated user's name, everywhere it appears (UI-FBK-6). */
 export const DEACTIVATED: BadgeLabel = { label: 'Deactivated', tone: 'neutral', icon: 'x' }
 
+/** A task that delivers no requirement: flagged, not blocked (design-doc §6, "Task"). */
+export const NO_REQUIREMENT: BadgeLabel = {
+  label: 'No requirement',
+  tone: 'warning',
+  icon: 'alert',
+}
+
 /** A requirement named in another's history while it's in the trash (DL-276). */
 export const DELETED: BadgeLabel = { label: 'Deleted', tone: 'neutral', icon: 'x' }
 

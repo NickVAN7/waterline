@@ -314,7 +314,8 @@ function init(api: KanbanInstanceApi) {
   selectOpen()
 }
 
-// The task opened another way (a link, Back, a reload) becomes the selected card (DL-432).
+// The task opened another way (a link, Back, a reload) becomes the selected card (DL-432); the
+// page calls it too when an opening is cancelled (Keep editing), the open task unchanged.
 function selectOpen() {
   const card = current().find((c) => c.task.number === props.openNumber)
   if (card && card.id !== selectedId.value) board.value?.exec('select-card', { id: card.id })
@@ -357,7 +358,7 @@ function focusSelected() {
   card?.focus()
   return !!card
 }
-defineExpose({ focusSelected })
+defineExpose({ focusSelected, selectOpen })
 
 // SVAR names its region in English ("Kanban board"), from its locale, a value it never changes;
 // the description is how to move a card without a drag (UI-SVR-4).

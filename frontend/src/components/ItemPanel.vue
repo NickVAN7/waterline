@@ -149,23 +149,25 @@ function rememberOpener() {
   opener = active instanceof HTMLElement && active !== document.body ? active : null
 }
 
-async function open(): Promise<void> {
+/** `takeFocus` false: a list that opens what's selected keeps focus on it, so a keyboard user
+ * browses (DL-435); only in the split pane, since the overlay holds focus itself. */
+async function open({ takeFocus = true } = {}): Promise<void> {
   rememberOpener()
   if (storedWidth() === null) width.value = fittingWidth()
   isOpen.value = true
   await nextTick()
   if (!wide.value) dialog.value?.showModal()
-  heading.value?.focus()
+  if (takeFocus || !wide.value) heading.value?.focus()
 }
 
 // Another item in the open panel (DL-323): its ID, now focused, is where Close returns.
-async function swapped(): Promise<void> {
+async function swapped({ takeFocus = true } = {}): Promise<void> {
   rememberOpener()
   // The last item's "Link copied." isn't this one's.
   clearTimeout(announcing)
   said.value = ''
   await nextTick()
-  heading.value?.focus()
+  if (takeFocus || !wide.value) heading.value?.focus()
 }
 
 function close({ returnFocus: back = true } = {}): void {

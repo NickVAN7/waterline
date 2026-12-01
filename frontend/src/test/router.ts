@@ -44,6 +44,7 @@ export async function testRouter(path = '/') {
       { path: '/:orgSlug/projects/:key/tasks/backlog', name: 'project-backlog', component: Page },
       { path: '/:orgSlug/projects/:key/tasks/board', name: 'project-board', component: Page },
       { path: '/:orgSlug/projects/:key/tasks/new', name: 'project-task-new', component: Page },
+      { path: '/:orgSlug/projects/:key/tasks/:number', name: 'project-task', component: Page },
       { path: '/:orgSlug/projects/:key/members', name: 'project-members', component: Page },
       { path: '/:orgSlug/projects/:key/access', name: 'project-access', component: Page },
       { path: '/:orgSlug/projects/:key/settings', name: 'project-settings', component: Page },
