@@ -874,6 +874,71 @@ describe('TasksView: the backlog', () => {
     })
   })
 
+  describe('New task (DL-434)', () => {
+    const CREATOR = project({
+      allowed_actions: ['project.view', 'task.view', 'task.update', 'task.create'],
+    })
+    const newTask = () =>
+      [...document.querySelectorAll('header button')].find((b) => b.textContent === 'New task')
+
+    it('is in the header for those who may create tasks, on both tabs, and no one else', async () => {
+      await mountAt(BACKLOG, [CREATOR])
+      expect(newTask()).toBeDefined()
+      document.body.innerHTML = ''
+      vi.restoreAllMocks()
+
+      await mountAt('/acme/projects/ERP/tasks/board', [CREATOR])
+      expect(newTask()).toBeDefined()
+      document.body.innerHTML = ''
+      vi.restoreAllMocks()
+
+      await mountAt(BACKLOG, [MOVER])
+      expect(newTask()).toBeUndefined()
+    })
+
+    it('becomes the not-found page when a create finds the project gone (UI-FBK-14)', async () => {
+      const gone = failed(404, { code: 'not_found', message: '', details: {} })
+      const { wrapper } = await mountAt(BACKLOG, [CREATOR, CREATOR], { lists: [ok(LIST), gone] })
+      vi.spyOn(client, 'POST').mockResolvedValue(gone)
+      ;(newTask() as HTMLButtonElement).click()
+      await flushPromises()
+      const title = document.querySelector<HTMLInputElement>('#create-task-title')!
+      title.value = 'Post the ledger'
+      title.dispatchEvent(new Event('input'))
+
+      document.querySelector<HTMLFormElement>('dialog[open] form')!.requestSubmit()
+      await flushPromises()
+
+      expect(wrapper.get('h1').text()).toBe('Page not found')
+    })
+
+    it('creates a task, reloads the list, and opens it, selected', async () => {
+      const { get, router } = await mountAt(BACKLOG, [CREATOR], {
+        lists: [
+          ok(LIST),
+          ok({ items: [...LIST.items, item(7, 'Post the ledger')], truncated: false }),
+        ],
+        tasks: [ok(read(7, 'Post the ledger'))],
+      })
+      vi.spyOn(client, 'POST').mockResolvedValue(ok(read(7, 'Post the ledger')))
+      ;(newTask() as HTMLButtonElement).click()
+      await flushPromises()
+      const title = document.querySelector<HTMLInputElement>('#create-task-title')!
+      title.value = 'Post the ledger'
+      title.dispatchEvent(new Event('input'))
+
+      document.querySelector<HTMLFormElement>('dialog[open] form')!.requestSubmit()
+      await flushPromises()
+
+      expect(listQueries(get)).toHaveLength(2)
+      expect(router.currentRoute.value.fullPath).toBe(`${BACKLOG}?open=TA-7`)
+      const row = [...document.querySelectorAll('tbody tr[data-task-row]')].find(
+        (r) => r.querySelector('a')!.textContent === 'ERP-TA-7',
+      )!
+      expect(row.getAttribute('aria-selected')).toBe('true')
+    })
+  })
+
   describe('the side panel (UI-SHL-11, DL-425)', () => {
     it('opens a task read-only, named by its title, its ID and status above, no full page', async () => {
       const { wrapper } = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], {

@@ -48,6 +48,7 @@ import ProjectHeader from '@/views/project/ProjectHeader.vue'
 import ProjectPageLoading from '@/views/project/ProjectPageLoading.vue'
 import { useProjectPage } from '@/views/project/useProjectPage'
 
+import CreateTaskDialog from './CreateTaskDialog.vue'
 import TaskSummary from './TaskSummary.vue'
 
 type Task = components['schemas']['TaskRead']
@@ -407,6 +408,7 @@ function openTask(number: number) {
 // The panel's opener gone (Open, taken away as the width crossed 80rem): the selected card,
 // else the heading.
 const boardRef = ref<InstanceType<typeof TaskBoard>>()
+const creating = ref<InstanceType<typeof CreateTaskDialog>>()
 function panelFallback() {
   if (!boardRef.value?.focusSelected()) void focusHeading()
 }
@@ -474,6 +476,7 @@ const announcement = computed(() => {
           class="flex min-h-(--control-height) items-center px-2 font-medium"
           >Trash</RouterLink
         >
+        <Button v-if="allows(loaded, 'task.create')" @click="creating?.open()">New task</Button>
       </ProjectHeader>
       <!-- Tasks' views: the current one marked by more than color (UI-TOK-9). -->
       <nav aria-label="Task views" class="-mt-3 flex gap-4 border-b border-border-subtle">
@@ -637,6 +640,17 @@ const announcement = computed(() => {
         </ItemPanel>
       </div>
     </template>
+    <!-- Not behind the create action: a 403 may reload it away while the dialog is open. -->
+    <CreateTaskDialog
+      v-if="loaded"
+      ref="creating"
+      :project="loaded"
+      :land-on="onBoard ? 'project-board' : 'project-backlog'"
+      :fallback-focus="focusHeading"
+      @created="tasks.run"
+      @refused="reloadProject"
+      @stale="tasks.run"
+    />
     <!-- Outside the busy regions, where a screen reader holds changes back until they're done. -->
     <p class="sr-only" aria-live="polite">{{ announcement }}</p>
   </div>

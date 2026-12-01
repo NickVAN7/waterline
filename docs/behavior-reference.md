@@ -354,6 +354,19 @@ selecting another swaps it in, and closing the panel leaves it selected; below 8
 panel covers the list, selecting only selects, and the backlog's ID or the board's **Open
 ERP-TA-7** opens it (DL-431, DL-432). **Export CSV** on the board downloads what it shows.
 
+**New task**, in the Tasks header on both tabs for those who may create tasks (members and up),
+opens the create dialog: Title (required), Type (the project type's types, a bug a "Defect" on an
+ERP project), Description, Priority (Medium), and Requirement (none, or any in the project, for
+those who may read requirements); no assignee, which is set on the task (DL-434). **Open as a full
+page** carries what was typed to `…/tasks/new`, whose Cancel goes back to where the dialog was
+opened. The form can be filled while the requirements load; a failed load says so at the
+Requirement field, with Try again. Created, the task opens in the side panel on the tab it came
+from, selected and scrolled to, the list reloaded with it and its search and filters cleared (a
+new task may not match them); from the full page, Back goes to where the user was. A requirement's **Add task** (on its page and in the requirements side panel) opens the
+same dialog with that requirement chosen and named under its title, and the task opens in the
+backlog. A requirement deleted
+meanwhile says so on the Requirement field, which goes back to none.
+
 **Members**, in the sidebar under the project (`/<organization>/projects/<KEY>/members`), lists
 its active members and their roles (Admin, Member, Viewer); anyone on the project can see it. The
 project's admins (and organization owners and admins, workspace owners and admins, and system

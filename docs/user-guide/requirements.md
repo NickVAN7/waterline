@@ -45,6 +45,8 @@ if it helps, and select **Save**. A changed title or description is saved as a n
 > If someone else saved the requirement while you were editing, your save is refused. Copy what
 > you typed before you reload, or it's lost.
 
+**Add task** creates a task that delivers this requirement; see [Tasks](/docs/tasks).
+
 ## Change its status or restriction
 
 **Change status** sets where the requirement stands, such as **In progress** or **Deferred**. Its

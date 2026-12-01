@@ -582,6 +582,16 @@ Entry format:
 - **Fix by:** Slice 4 (sprints give the board its cut-off)
 - **Status:** open
 
+### TD-143: A requirement is chosen from a native select of up to 2,000
+- **Added:** S3-C22 (Impeccable critique)
+- **What:** the create-task form's Requirement and the create-requirement form's Parent are native
+  selects over the whole requirements list, each label "KEY-RQ-n Title", so the browser's
+  type-ahead finds a requirement only by its key and number, not its title
+- **Why:** the requirement forms' pattern, kept for both; a searchable picker is a new control for
+  these fields (PersonPicker's pattern, DL-422), so the owner's
+- **Fix by:** S3-C33 (the owner's UI review decides: a picker, or titles first in the labels)
+- **Status:** open
+
 ## Resolved
 
 ### TD-1: pre-commit has no frontend or generated-file hooks

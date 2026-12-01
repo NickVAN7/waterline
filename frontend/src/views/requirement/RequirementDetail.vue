@@ -4,7 +4,8 @@
 // (DL-148; "Approved · modified" when edited since its approval, design-doc §6.1), restriction,
 // priority, reporter, and its description through `MarkdownView` (the one sanitizing renderer,
 // UI-MD-1), with a quiet note under it when it has no "Acceptance Criteria" heading (DL-149, F15).
-// Its header (DL-325, DL-326): Edit, the status menu (`requirement.update`), and ⋯ More actions
+// Its header (DL-325, DL-326): Edit, the status menu (`requirement.update`), Add task (`task.create`,
+// the create-task dialog with this requirement chosen, DL-434), and ⋯ More actions
 // (Change restriction… for `requirement.raise_restriction` or `.lower_restriction`, DL-251;
 // Delete…), then Priority, Reporter, Parent, and Restriction as a definition list; on the page the
 // ID and status (with Awaiting approval while a request is pending, DL-386) go under the `h1`, in
@@ -42,6 +43,7 @@ import Badge from '@/components/Badge.vue'
 import Button from '@/components/Button.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import MarkdownView from '@/components/MarkdownView.vue'
+import CreateTaskDialog from '@/views/task/CreateTaskDialog.vue'
 import MoreActionsMenu, { type MoreAction } from '@/components/MoreActionsMenu.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusMenu from '@/components/StatusMenu.vue'
@@ -300,6 +302,15 @@ function approvalChanged(saved: Requirement) {
 const restricting = ref<InstanceType<typeof RestrictionDialog>>()
 const deleting = ref<InstanceType<typeof DeleteRequirementDialog>>()
 const moreMenu = ref<InstanceType<typeof MoreActionsMenu>>()
+const addingTask = ref<InstanceType<typeof CreateTaskDialog>>()
+// Add task found this requirement gone: reloading it now would take away the dialog the user is
+// in, so it waits for the dialog to close, then goes as an edit does (`editGone`).
+const requirementGone = ref(false)
+async function afterAddTask() {
+  if (!requirementGone.value) return
+  requirementGone.value = false
+  await editGone()
+}
 // ⋯ More actions (DL-325): Change restriction…, then Delete… after a separator; only those
 // `allowed_actions` allow, so an empty menu isn't shown.
 const moreActions = computed<MoreAction[]>(() => {
@@ -388,6 +399,13 @@ function restrictionSaved(saved: Requirement) {
             :pending="changing"
             @change="(status) => changeStatus(status as Status)"
           />
+          <!-- A task for this requirement (DL-434): created, it opens in the backlog. -->
+          <Button
+            v-if="!editing && allows(project, 'task.create')"
+            variant="secondary"
+            @click="addingTask?.open(requirement.id, `${id} ${requirement.title}`)"
+            >Add task</Button
+          >
           <MoreActionsMenu v-if="!editing" ref="moreMenu" :name="id" :actions="moreActions" />
         </component>
         <div v-if="!inPanel" class="flex flex-wrap items-center gap-3">
@@ -528,6 +546,16 @@ function restrictionSaved(saved: Requirement) {
         @deleted="(deletedId) => emit('deleted', deletedId)"
         @refused="reload"
         @gone="editGone"
+      />
+      <!-- Not behind Add task: a 403 may reload it away while the dialog is open. -->
+      <CreateTaskDialog
+        ref="addingTask"
+        :project="project"
+        land-on="project-backlog"
+        :fallback-focus="focusHeading"
+        @refused="reload"
+        @stale="requirementGone = true"
+        @dismissed="afterAddTask"
       />
     </template>
     <!-- Outside the busy region, where a screen reader holds changes back until they're done. -->

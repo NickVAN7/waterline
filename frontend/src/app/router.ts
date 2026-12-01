@@ -135,6 +135,13 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/task/TasksView.vue'),
     meta: { settlesItself: true },
   },
+  // Creating a task on a full page (DL-434).
+  {
+    path: '/:orgSlug/projects/:key/tasks/new',
+    name: 'project-task-new',
+    component: () => import('@/views/task/NewTaskView.vue'),
+    meta: { settlesItself: true },
+  },
   {
     path: '/:orgSlug/projects/:key/tasks/board',
     name: 'project-board',

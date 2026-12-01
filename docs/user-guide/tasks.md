@@ -36,6 +36,16 @@ column. If you can't make that change, for example moving someone else's task to
 stays where it was and a message says why. Selecting a card also opens it beside the board; on a
 smaller screen, choose **Open**.
 
+## Add a task
+
+Choose **New task** above the list or the board. Give it a **Title**, and choose its **Type**,
+**Priority**, and the **Requirement** it delivers, if any; describe it if that helps. **Open as a
+full page** gives you more room, keeping what you typed. Select **Create task**: it opens beside
+the list. Its assignee is set on the task once it's created.
+
+You can also add a task from a requirement: open the requirement and choose **Add task**. The
+requirement is filled in for you, and the new task opens in the backlog.
+
 ## Put the tasks in order
 
 In **Manual** order, select a task's row and choose **Move**: to the top, up, down, to the bottom,
@@ -55,5 +65,5 @@ spreadsheet.
 
 | Who | Can |
 |---|---|
-| Project admins and members | See the backlog and the board, put tasks in order, and change their status |
+| Project admins and members | See the backlog and the board, add tasks, put them in order, and change their status |
 | Viewers | See the backlog and the board |

@@ -69,8 +69,9 @@ watch(
   () => props.tasks,
   async (tasks) => {
     rows.value = [...tasks]
-    // The open task stays the selected one (DL-432); any other selection goes.
+    // The open task stays the selected one (DL-432), in view; any other selection goes.
     selection.value = openRow()
+    if (selection.value) void showRow(selection.value.id)
     focusedId.value = null
     await nextTick()
     if (failure.message.value && document.activeElement === document.body) {
@@ -84,12 +85,15 @@ const indexOf = (id: string) => rows.value.findIndex((task) => task.id === id)
 function openRow() {
   return rows.value.find((task) => task.number === props.openNumber) ?? null
 }
-// The task opened another way (its ID, a link, Back) becomes the selected row.
+// The task opened another way (its ID, a link, Back, one just created) becomes the selected row,
+// scrolled to if the scroller hasn't drawn it (a new task is last).
 watch(
   () => props.openNumber,
   () => {
     const row = openRow()
-    if (row) selection.value = row
+    if (!row) return
+    selection.value = row
+    void showRow(row.id)
   },
 )
 const selectedIndex = computed(() => (selection.value ? indexOf(selection.value.id) : -1))
@@ -109,8 +113,7 @@ const rowElement = (id: string) =>
 
 // The row may be outside the drawn range (Move to bottom on a long list): the region is scrolled
 // to it first, and the scroller draws it on the scroll event, a frame later.
-async function focusRow(id: string) {
-  focusedId.value = id
+async function showRow(id: string) {
   await nextTick()
   const region = root.value?.querySelector<HTMLElement>('[role="region"]')
   if (!rowElement(id) && region) {
@@ -118,6 +121,10 @@ async function focusRow(id: string) {
     await new Promise(requestAnimationFrame)
     await nextTick()
   }
+}
+async function focusRow(id: string) {
+  focusedId.value = id
+  await showRow(id)
   rowElement(id)?.focus()
 }
 

@@ -13,7 +13,7 @@ import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, ok } from '@/test/api'
 import { stubDialog, stubResizeObserver } from '@/test/overlay'
 import { project } from '@/test/projects'
-import { requirementRead } from '@/test/requirements'
+import { requirementItem, requirementRead } from '@/test/requirements'
 import { withTrailRoutes } from '@/test/router'
 
 import RequirementView from './RequirementView.vue'
@@ -249,10 +249,12 @@ describe('RequirementView', () => {
       get.mock.calls.filter(
         (call) => call[0] === '/api/projects/{key}/requirements/{number}/revisions',
       )
-    expect(wrapper.findAll('[role=tab]').map((t) => t.text())).toEqual(['History', 'Revisions'])
+    // The requirement's own tabs: not the create-task dialog's editor's, closed in the page.
+    const tabs = () => wrapper.findAll('[role=tab]').filter((t) => !t.element.closest('dialog'))
+    expect(tabs().map((t) => t.text())).toEqual(['History', 'Revisions'])
     expect(revisionCalls()).toHaveLength(0)
 
-    await wrapper.findAll('[role=tab]')[1]!.trigger('click')
+    await tabs()[1]!.trigger('click')
     await flushPromises()
 
     expect(revisionCalls()).toHaveLength(1)
@@ -1272,6 +1274,85 @@ describe('RequirementView', () => {
       // Settled as a navigation: the Delete button that took focus back is gone (UI-SHL-9).
       expect(document.activeElement).toBe(wrapper.get('h1').element)
       expect(document.title).toBe('Page not found · Waterline')
+    })
+  })
+
+  describe('Add task (DL-434)', () => {
+    const TASKER = project({
+      allowed_actions: ['project.view', 'requirement.view', 'task.view', 'task.create'],
+    })
+    const addTask = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('main button')].find(
+        (b) => b.textContent!.trim() === 'Add task',
+      )
+
+    it('is in the header for those who may create tasks, and no one else', async () => {
+      await mountAt([TASKER], [ok(REFUNDS)])
+      expect(addTask()).toBeDefined()
+      document.body.innerHTML = ''
+      vi.restoreAllMocks()
+
+      await mountAt([READER], [ok(REFUNDS)])
+      expect(addTask()).toBeUndefined()
+    })
+
+    it('keeps the dialog while it says the requirement is gone, then shows the page gone once it closes', async () => {
+      const gone = failed(404, { code: 'not_found', message: '', details: {} })
+      const { wrapper, get } = await mountAt([TASKER], [ok(REFUNDS), gone])
+      const others = get.getMockImplementation()!
+      get.mockImplementation(((path: string, ...rest: unknown[]) =>
+        path === '/api/projects/{key}/requirements'
+          ? Promise.resolve(ok({ items: [requirementItem(7, 'Refunds')], truncated: false }))
+          : (others as (...a: unknown[]) => unknown)(path, ...rest)) as never)
+      vi.spyOn(client, 'POST').mockResolvedValue(gone)
+      addTask()!.click()
+      await flushPromises()
+      const title = document.querySelector<HTMLInputElement>('#create-task-title')!
+      title.value = 'Refund by card'
+      title.dispatchEvent(new Event('input'))
+
+      document.querySelector<HTMLFormElement>('dialog[open] form')!.requestSubmit()
+      await flushPromises()
+      // Still open, saying so at its field, focus there.
+      expect(document.querySelector('dialog[open]')!.textContent).toContain(
+        "The requirement you chose isn't there any more.",
+      )
+      expect(document.activeElement).toBe(document.querySelector('#create-task-requirement'))
+
+      ;[...document.querySelectorAll<HTMLButtonElement>('dialog[open] button')]
+        .find((b) => b.textContent!.trim() === 'Cancel')!
+        .click()
+      await flushPromises()
+
+      expect(wrapper.get('h1').text()).toBe('Page not found')
+      expect(document.activeElement).toBe(wrapper.get('h1').element)
+    })
+
+    it('creates a task for this requirement, landing on the backlog with it open', async () => {
+      const { get, router } = await mountAt([TASKER], [ok(REFUNDS)])
+      const others = get.getMockImplementation()!
+      get.mockImplementation(((path: string, ...rest: unknown[]) =>
+        path === '/api/projects/{key}/requirements'
+          ? Promise.resolve(ok({ items: [requirementItem(7, 'Refunds')], truncated: false }))
+          : (others as (...a: unknown[]) => unknown)(path, ...rest)) as never)
+      const post = vi
+        .spyOn(client, 'POST')
+        .mockResolvedValue(ok({ number: 12 } as components['schemas']['TaskRead']))
+
+      addTask()!.click()
+      await flushPromises()
+      const select = document.querySelector<HTMLSelectElement>('#create-task-requirement')!
+      expect(select.value).toBe(REFUNDS.id)
+      const title = document.querySelector<HTMLInputElement>('#create-task-title')!
+      title.value = 'Refund by card'
+      title.dispatchEvent(new Event('input'))
+      document.querySelector<HTMLFormElement>('dialog[open] form')!.requestSubmit()
+      await flushPromises()
+
+      expect(
+        (post.mock.calls[0]![1] as { body: { requirement_id: string } }).body.requirement_id,
+      ).toBe(REFUNDS.id)
+      expect(router.currentRoute.value.fullPath).toBe('/acme/projects/ERP/tasks/backlog?open=TA-12')
     })
   })
 })
