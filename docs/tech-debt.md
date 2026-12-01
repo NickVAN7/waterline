@@ -247,12 +247,13 @@ Entry format:
 
 ### TD-86: npm overrides pin `minimatch` and `glob`
 - **Added:** `658e50b` (`chore(deps):`, Oct 31, 2026; logged after the fact)
-- **What:** `frontend/package.json` has `overrides` pinning `minimatch` 11.0.3 and `glob`
-  14.0.3, past the versions their parent packages ask for, to clear `wl audit`
-  (GHSA-g3hv-75wg-m249, GHSA-3g3m-2fjr-6pw4).
+- **What:** `frontend/package.json` has `overrides` pinning `minimatch` 11.0.9 and `glob`
+  14.0.6 (raised from 11.0.3 and 14.0.3 on Dec 1, 2026, for GHSA-qxr8-q827-836c), past the
+  versions their parent packages ask for, to clear `wl audit` (GHSA-g3hv-75wg-m249,
+  GHSA-3g3m-2fjr-6pw4).
 - **Why:** the parents hadn't released versions that pull the fixed ones; an override silently
   outlives its need, so it's logged here.
-- **Fix by:** Slice 3 (its tech-debt review), and at any dependency bump before it: remove the `overrides`, reinstall, and rerun `uv run wl audit`; still needed at S2-C22 (removing them brings back the `minimatch` advisories) (owner, S2-C22 tech-debt review, Nov 8, 2026)
+- **Fix by:** Slice 3 (its tech-debt review), and at any dependency bump before it: remove the `overrides`, reinstall, and rerun `uv run wl audit`; still needed at S2-C22 (removing them brings back the `minimatch` advisories) (owner, S2-C22 tech-debt review, Nov 8, 2026), and on Dec 1, 2026 (the same)
 - **Status:** open
 
 ### TD-87: The CSP allows inline styles
