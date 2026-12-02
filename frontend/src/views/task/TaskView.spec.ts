@@ -57,8 +57,11 @@ const EDITABLE: TaskRead = taskRead(7, 'Post the ledger', {
   allowed_transitions: ['todo', 'blocked', 'in_review'],
 })
 
-// What the Edit form's fields choose from (S3-C23a): every spec's answer unless it says otherwise.
+// What the Edit form's fields choose from (S3-C23a), and the subtasks and History below the
+// description (S3-C24): every spec's answer unless it says otherwise.
 const LISTS = {
+  '/api/projects/{key}/tasks/{number}/subtasks': ok({ items: [], truncated: false }),
+  '/api/projects/{key}/tasks/{number}/activity': ok({ items: [], next_cursor: null }),
   '/api/projects/{key}/phases': ok({
     items: [phase(40, 'Build'), phase(41, 'Test')],
     truncated: false,
@@ -346,6 +349,22 @@ describe('TaskView', () => {
         body: { version: 4, status: 'in_review' },
       })
       expect(wrapper.text()).toContain('Status: In review')
+    })
+
+    it('reloads History after a move, so its entry shows (DL-439)', async () => {
+      vi.spyOn(client, 'PATCH').mockResolvedValue(
+        ok({ ...EDITABLE, status: 'in_review', version: 5 }),
+      )
+      const { get } = await mountAt([READER], [ok(EDITABLE)])
+      const feeds = () =>
+        get.mock.calls.filter(
+          (call) => (call as unknown[])[0] === '/api/projects/{key}/tasks/{number}/activity',
+        )
+      expect(feeds()).toHaveLength(1)
+
+      await chooseStatus('In review')
+
+      expect(feeds()).toHaveLength(2)
     })
 
     it('says why a refused move was refused, after reloading what the user may do', async () => {

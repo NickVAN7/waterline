@@ -65,6 +65,12 @@ async function mountAt(
   useCurrentUserStore().me = me()
   const next = (list: unknown[]) => (list.length > 1 ? list.shift() : list[0])
   const answers = { project: projects.map((p) => ok(p)), lists: [...lists], tasks: [...tasks] }
+  // The open task's subtasks and History (S3-C24), empty unless a spec says otherwise.
+  others = {
+    '/api/projects/{key}/tasks/{number}/subtasks': ok({ items: [], truncated: false }),
+    '/api/projects/{key}/tasks/{number}/activity': ok({ items: [], next_cursor: null }),
+    ...others,
+  }
   const get = vi
     .spyOn(client, 'GET')
     .mockImplementation(((path: string) =>
@@ -821,6 +827,25 @@ describe('TasksView: the backlog', () => {
       await flushPromises()
       return mounted
     }
+
+    it('asks before dropping a subtask title typed in the panel (DL-323, S3-C24)', async () => {
+      stubWidth(true)
+      const managed = read(2, 'Tax codes', { allowed_actions: ['task.view', 'subtask.manage'] })
+      await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], {
+        tasks: [ok(managed), ok(read(1, 'Invoice run'))],
+      })
+      const field = [...document.querySelectorAll<HTMLInputElement>('input[type=text]')].find(
+        (input) =>
+          document.querySelector(`label[for="${input.id}"]`)?.textContent === 'New subtask',
+      )!
+      field.value = 'Sign off'
+      field.dispatchEvent(new Event('input'))
+
+      row('ERP-TA-1').click()
+      await flushPromises()
+
+      expect(document.querySelector('dialog[open]')!.textContent).toContain('Discard your changes?')
+    })
 
     it('a discard confirmed after selecting another row swaps it in, focus back on that row', async () => {
       const { router } = await selectOverEdits('Discard changes')

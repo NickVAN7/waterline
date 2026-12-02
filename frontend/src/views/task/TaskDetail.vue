@@ -2,7 +2,9 @@
 // A task itself (design-doc §6, screen inventory "Task detail"; S3-C23, DL-436), on its page or in
 // the Tasks side panel (`inPanel`, UI-SHL-11): its title, ID, and status; its type, priority, and
 // severity (a bug's); then `TaskFacts` (people, planning, the requirement or the "No requirement"
-// flag, restriction); then its description through `MarkdownView` (UI-MD-1). Its header, as the
+// flag, restriction); then its description through `MarkdownView` (UI-MD-1); then its subtasks
+// (`TaskSubtasks`) and a tab strip with History alone (S3-C24, DL-439; Comments joins it in
+// Slice 6). Its header, as the
 // requirement's (DL-325, DL-326): **Edit** (`task.update`), turning title, type, priority,
 // severity, and description into a form in place (DL-263); the **status menu**, its statuses those
 // the task's `allowed_transitions` name (design-doc §5's table, the server deciding) and its own;
@@ -11,6 +13,11 @@
 // panel. A refused change asks the host to reload what the user may do (`reloadProject`, false when
 // the user may no longer read it); `focusHeading` is where focus goes when the control that had it
 // is gone. `dirty`: an edit with unsaved changes, for the panel's Discard your changes? (DL-323).
+import Tab from 'primevue/tab'
+import TabList from 'primevue/tablist'
+import TabPanel from 'primevue/tabpanel'
+import TabPanels from 'primevue/tabpanels'
+import Tabs from 'primevue/tabs'
 import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
 
 import { api, ApiError, client } from '@/api/client'
@@ -22,6 +29,7 @@ import Alert from '@/components/Alert.vue'
 import Badge from '@/components/Badge.vue'
 import Button from '@/components/Button.vue'
 import ErrorState from '@/components/ErrorState.vue'
+import ItemHistory from '@/components/ItemHistory.vue'
 import MarkdownView from '@/components/MarkdownView.vue'
 import MoreActionsMenu, { type MoreAction } from '@/components/MoreActionsMenu.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -37,6 +45,7 @@ import RestrictionDialog from '@/views/requirement/RestrictionDialog.vue'
 
 import EditTaskForm from './EditTaskForm.vue'
 import TaskFacts from './TaskFacts.vue'
+import TaskSubtasks from './TaskSubtasks.vue'
 
 type Status = components['schemas']['TaskStatus']
 type Task = components['schemas']['TaskRead']
@@ -99,6 +108,13 @@ const crumbs = computed(() =>
   ]),
 )
 const status = computed(() => TASK_STATUS[task.value?.status ?? 'todo'])
+// What a change on the page alters, so History reloads to show it: a restriction change doesn't
+// bump `version` (DL-168).
+const historyStamp = computed(() => {
+  const t = task.value
+  return t ? [t.version, t.restriction_level, t.restriction_categories.join()].join('|') : ''
+})
+const tab = ref<string | number>('history')
 
 // A refused change reloads what the user may do (UI-FRM-7), then the task.
 async function reload() {
@@ -265,9 +281,14 @@ async function editGone() {
   else await replacedPage()
 }
 
-// Typed in the edit form and not saved: the side panel asks before it drops it (DL-323).
+// Typed in the edit form, or the subtasks' Add or Rename, and not saved: the side panel asks
+// before it drops it (DL-323).
 // `editing`: for the panel's title, which reads "Editing <ID>" meanwhile (F17).
-defineExpose({ dirty: computed(() => editing.value && !!editForm.value?.dirty), editing })
+const subtasks = ref<InstanceType<typeof TaskSubtasks>>()
+defineExpose({
+  dirty: computed(() => (editing.value && !!editForm.value?.dirty) || !!subtasks.value?.dirty),
+  editing,
+})
 </script>
 
 <template>
@@ -415,6 +436,32 @@ defineExpose({ dirty: computed(() => editing.value && !!editForm.value?.dirty), 
         <MarkdownView v-if="task.description_md.trim()" :source="task.description_md" :level="2" />
         <p v-else class="m-0 text-sm text-text-muted">No description.</p>
       </section>
+      <TaskSubtasks
+        ref="subtasks"
+        :project-key="project.key"
+        :task="task"
+        :reload="reload"
+        :focus-heading="focusHeading"
+        class="border-t border-border-subtle pt-6"
+      />
+      <!-- As the requirement's, on the page and in the panel, opening on History; the tab isn't in
+           the URL (DL-268, DL-269). -->
+      <Tabs v-model:value="tab" class="border-t border-border-subtle pt-6">
+        <TabList :pt="{ content: { 'aria-label': 'About this task' } }">
+          <Tab value="history">History</Tab>
+        </TabList>
+        <TabPanels class="px-0 pb-0">
+          <TabPanel value="history">
+            <ItemHistory
+              kind="task"
+              :project-key="project.key"
+              :number="number"
+              :stamp="historyStamp"
+              :focus-heading="focusHeading"
+            />
+          </TabPanel>
+        </TabPanels>
+      </Tabs>
     </template>
     <!-- Not behind the action: a 403 may reload it away while the dialog is open (traps). -->
     <RestrictionDialog

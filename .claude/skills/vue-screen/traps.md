@@ -217,6 +217,9 @@ base`: PrimeVue's layer comes later and wins over `base`, and `!important` isn't
   disabled tokens: it's where the item is, not a blocked choice (`StatusMenu`, DL-395). A choice
   blocked by state is the item above (`MoveToMenu`) (S3-C0q review).
 
+- A control repeated per row (a checkbox, a row's menu) is told apart by the row's identity: when
+  its visible label can repeat (a subtask's title), the row's ID is tied to it by
+  `aria-describedby` (S3-C24 review).
 - A PrimeVue control's built-in icon button (a date field's calendar button) is named for its
   field through `pt` (`Choose the due date`), never left on PrimeVue's locale default: two on one
   form never share a name (S3-C23a review).

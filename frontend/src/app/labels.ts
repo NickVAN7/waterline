@@ -316,6 +316,22 @@ export const HISTORY_FIELD: Partial<Record<components['schemas']['ActivityField'
   restriction_categories: 'restriction categories',
   parent_requirement_id: 'parent',
   workstream_id: 'workstream',
+  assignee_id: 'assignee',
+  reviewer_id: 'reviewer',
+  phase_id: 'phase',
+  severity: 'severity',
+  start_date: 'start date',
+  due_date: 'due date',
+  requirement_id: 'requirement',
+  time_estimate: 'estimate',
+}
+
+const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+/** A date-only value (`2026-12-02`) as its calendar day, read as local, not as UTC midnight,
+ * which shows the day before west of UTC. */
+export function calendarDay(value: string): string {
+  const [year, month, date] = value.split('-').map(Number)
+  return dayFormat.format(new Date(year!, month! - 1, date!))
 }
 
 /** A person's workspace role and system admin as text ("Owner, System admin"), or `none` with

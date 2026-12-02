@@ -135,4 +135,70 @@ test.describe('below 80rem, the panel a modal dialog', () => {
     await expect(editing).toBeVisible()
     await expect(editing.getByRole('textbox', { name: 'Title', exact: true })).toBeVisible()
   })
+
+  // The checklist inside the modal panel (S3-C24, DL-439): its ⋯ menu works there (a fixed layer),
+  // a move keeps focus on the moved row's menu (a moved node loses focus in a browser, not in
+  // jsdom), Esc in a rename cancels it alone, and History tells the task's creation.
+  test('subtasks in the modal panel: add, check off, rename, move, delete, and History', async ({
+    page,
+  }, testInfo) => {
+    await signIn(page, 'liam')
+    const stamp = `subtasks-${testInfo.project.name}-${Date.now()}`
+    const origin = { Origin: new URL(page.url()).origin }
+    const created = await page.request.post('/api/projects/ERP/tasks', {
+      headers: origin,
+      data: { title: `Checklist ${stamp}` },
+    })
+    const { number } = await created.json()
+    await page.goto(`/acme/projects/ERP/tasks/backlog?open=TA-${number}`)
+    const dialog = page.getByRole('dialog', { name: `Checklist ${stamp}` })
+    await expect(dialog.getByText('No subtasks.')).toBeVisible()
+
+    const field = dialog.getByRole('textbox', { name: 'New subtask', exact: true })
+    const ids = dialog.locator('li[data-subtask] .font-mono')
+    for (const [at, title] of ['Map', 'Load', 'Check'].entries()) {
+      await field.fill(title)
+      await field.press('Enter')
+      await expect(ids).toHaveCount(at + 1)
+      await expect(field).toHaveValue('')
+      await expect(field).toBeFocused()
+    }
+    await expect(ids).toHaveText([1, 2, 3].map((n) => `ERP-TA-${number}.${n}`))
+
+    await dialog.getByRole('checkbox', { name: 'Map' }).check()
+    await expect(dialog.getByText('1 of 3 done')).toBeVisible()
+    await expectNoA11yViolations(page)
+
+    // Move ERP-TA-n.1 to the bottom, from its menu, by the keyboard: its own row's node moves.
+    const menu = dialog.getByRole('button', { name: `More actions for ERP-TA-${number}.1` })
+    await menu.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('menuitem', { name: 'Move up (already first)' })).toBeVisible()
+    await expectNoA11yViolations(page)
+    await page.getByRole('menuitem', { name: 'Move to bottom' }).click()
+    await expect(ids).toHaveText([2, 3, 1].map((n) => `ERP-TA-${number}.${n}`))
+    await expect(menu).toBeFocused()
+
+    // Rename, then Esc: the rename goes, the dialog stays.
+    await menu.click()
+    await page.getByRole('menuitem', { name: 'Rename' }).click()
+    const rename = dialog.getByRole('textbox', { name: `Title of ERP-TA-${number}.1`, exact: true })
+    await expect(rename).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(rename).toBeHidden()
+    await expect(dialog).toBeVisible()
+    await expect(menu).toBeFocused()
+
+    // Delete ERP-TA-n.3, confirmed: focus to the row after it.
+    await dialog.getByRole('button', { name: `More actions for ERP-TA-${number}.3` }).click()
+    await page.getByRole('menuitem', { name: 'Delete…' }).click()
+    const confirm = page.getByRole('dialog', { name: `Delete ERP-TA-${number}.3?` })
+    await confirm.getByRole('button', { name: 'Delete' }).click()
+    await expect(ids).toHaveText([2, 1].map((n) => `ERP-TA-${number}.${n}`))
+    await expect(menu).toBeFocused()
+    await expect(dialog.getByText('1 of 2 done')).toBeVisible()
+
+    await expect(dialog.getByRole('tab', { name: 'History' })).toBeVisible()
+    await expect(dialog.getByText('created the task')).toBeVisible()
+  })
 })

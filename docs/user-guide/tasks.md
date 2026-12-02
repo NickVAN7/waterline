@@ -57,6 +57,17 @@ and never below the project's own.
 > If someone else saved the task while you were editing, your save is refused. Copy what you
 > typed before you reload, or it's lost.
 
+## Break a task into subtasks
+
+Under a task's description, **Subtasks** is its checklist, with how many are done. Type a title
+in **New subtask** and press Enter (or **Add**); the field stays ready for the next one. Tick a
+subtask's box when it's done. Its **⋯** menu renames it, moves it up or down the list, or deletes
+it, for good.
+
+**History**, below the subtasks, lists who changed the task and when: its status, people,
+dates, and the rest. Changes to its title, description, type, time taken, and subtasks aren't
+listed.
+
 ## Add a task
 
 Choose **New task** above the list or the board. Give it a **Title**, and choose its **Type**,
@@ -87,5 +98,5 @@ spreadsheet.
 | Who | Can |
 |---|---|
 | Project admins | What members can, and lower a task's restriction |
-| Project admins and members | See the backlog and the board, add and edit tasks, put them in order, change their status, and raise a task's restriction |
+| Project admins and members | See the backlog and the board, add and edit tasks and their subtasks, put them in order, change their status, and raise a task's restriction |
 | Viewers | See the backlog and the board |

@@ -1,16 +1,21 @@
 <script setup lang="ts">
-// A requirement's History tab (design-doc §6.1, §10; DL-147, DL-160, DL-273 to DL-276): its
-// entries newest first, in plain language, the names resolved by the server (a former member's
-// included, with the "Deactivated" badge; "System" for an app command; a parent by its ID, with
-// "Deleted" while it's in the trash; an approval's revision by its number). A cursor feed: "Show
-// more" appends the next page (`CursorFeed`, UI-TBL-9). It reloads when the requirement changes
-// (`stamp`), so a change made on the page shows here. Its approval requests' entries come in the
-// same feed, each saying whose it is (`entity_type`, DL-388, DL-395): requested, rejected,
-// approved, cancelled, and an approver replaced (DL-397: a re-open round's approval logs nothing
-// on the requirement, so the request's own entry is its only record).
+// A requirement's or a task's History tab (design-doc §6.1, §10; DL-147, DL-160, DL-273 to
+// DL-276; the task's S3-C24, DL-439): its entries newest first, in plain language, the names
+// resolved by the server (a former member's included, with the "Deactivated" badge; "System" for
+// an app command; a parent or requirement by its ID, with "Deleted" while it's in the trash; an
+// approval's revision by its number). A cursor feed: "Show more" appends the next page
+// (`CursorFeed`, UI-TBL-9). It reloads when the item changes (`stamp`), so a change made on the
+// page shows here. A requirement's approval requests' entries come in the same feed, each saying
+// whose it is (`entity_type`, DL-388, DL-395): requested, rejected, approved, cancelled, and an
+// approver replaced (DL-397: a re-open round's approval logs nothing on the requirement, so the
+// request's own entry is its only record). A task's title, description, type, time taken, and
+// subtasks aren't logged (design-doc §10).
+import { computed } from 'vue'
+
 import { api, client } from '@/api/client'
 import type { components } from '@/api/schema'
 import {
+  calendarDay,
   DEACTIVATED,
   DELETED,
   HISTORY_FIELD,
@@ -18,29 +23,37 @@ import {
   REQUIREMENT_STATUS,
   RESTRICTION_CATEGORY,
   RESTRICTION_LEVEL,
+  SEVERITY,
   SYSTEM_ACTOR,
+  TASK_STATUS,
   type BadgeLabel,
 } from '@/app/labels'
-import Badge from '@/components/Badge.vue'
-import CursorFeed from '@/components/CursorFeed.vue'
+
+import Badge from './Badge.vue'
+import CursorFeed from './CursorFeed.vue'
 
 type Entry = components['schemas']['ActivityEntry']
 // A part of an entry's sentence: plain words, or a value that may carry a badge.
 type Part = string | { text: string; badge?: BadgeLabel }
 
 const props = defineProps<{
+  kind: 'requirement' | 'task'
   projectKey: string
   number: number
   stamp: string
   focusHeading: () => void | Promise<void>
 }>()
 
-const fetchPage = (before?: string) =>
-  api(
-    client.GET('/api/projects/{key}/requirements/{number}/activity', {
-      params: { path: { key: props.projectKey, number: props.number }, query: { before } },
-    }),
+const fetchPage = (before?: string) => {
+  const params = { path: { key: props.projectKey, number: props.number }, query: { before } }
+  return api(
+    props.kind === 'task'
+      ? client.GET('/api/projects/{key}/tasks/{number}/activity', { params })
+      : client.GET('/api/projects/{key}/requirements/{number}/activity', { params }),
   )
+}
+// The item a link's other side is: a task's requirement, a requirement's task.
+const other = computed(() => (props.kind === 'task' ? 'requirement' : 'task'))
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -50,7 +63,17 @@ function value(entry: Entry, which: 'old' | 'new'): Part {
   const active = which === 'old' ? entry.old_value_is_active : entry.new_value_is_active
   switch (entry.field_changed) {
     case 'status':
-      return raw ? REQUIREMENT_STATUS[raw as keyof typeof REQUIREMENT_STATUS].label : 'none'
+      if (!raw) return 'none'
+      return entry.entity_type === 'task'
+        ? TASK_STATUS[raw as keyof typeof TASK_STATUS].label
+        : REQUIREMENT_STATUS[raw as keyof typeof REQUIREMENT_STATUS].label
+    case 'severity':
+      return raw ? SEVERITY[raw as keyof typeof SEVERITY].label : 'none'
+    case 'start_date':
+    case 'due_date':
+      return raw ? calendarDay(raw) : 'none'
+    case 'time_estimate':
+      return raw ? Number(raw).toLocaleString() : 'none'
     case 'priority':
       return raw ? PRIORITY[raw as keyof typeof PRIORITY] : 'none'
     case 'restriction_level':
@@ -65,12 +88,18 @@ function value(entry: Entry, which: 'old' | 'new'): Part {
             .join(', ')
         : 'none'
     case 'parent_requirement_id':
-      if (!raw) return 'the top level'
+    case 'requirement_id':
+      if (!raw) return entry.field_changed === 'requirement_id' ? 'none' : 'the top level'
       return { text: name ?? '', badge: active === false ? DELETED : undefined }
     case 'workstream_id':
       // An archived workstream is still named; workstreams are never deleted.
       return raw ? (name ?? '') : 'none'
+    case 'phase_id':
+      // A phase is deleted for good once nothing uses it: the server has no name left for it.
+      return raw ? (name ?? 'a deleted phase') : 'none'
     default:
+      // A person: an assignee or reviewer may be none.
+      if (!raw) return 'none'
       return { text: name ?? '', badge: active === false ? DEACTIVATED : undefined }
   }
 }
@@ -95,14 +124,15 @@ function requestSentence(entry: Entry): Part[] {
 
 function sentence(entry: Entry): Part[] {
   if (entry.entity_type === 'approval_request') return requestSentence(entry)
-  if (entry.action === 'created') return ['created the requirement']
+  if (entry.action === 'created') return [`created the ${props.kind}`]
   if (entry.action === 'deleted') return ['deleted it']
   if (entry.action === 'restored') return ['restored it']
-  // A delete detaching a task logs the task's ID as the old value (DL-413, TD-134).
+  // A requirement's delete detaching its tasks logs the other side's ID as the old value, on
+  // both (DL-413, TD-134).
   if (entry.action === 'unlinked') {
-    if (!entry.old_value_name) return ['unlinked a task']
+    if (!entry.old_value_name) return [`unlinked a ${other.value}`]
     const deleted = entry.old_value_is_active === false ? DELETED : undefined
-    return ['unlinked task', { text: entry.old_value_name, badge: deleted }]
+    return [`unlinked ${other.value}`, { text: entry.old_value_name, badge: deleted }]
   }
   if (entry.field_changed === 'approved_revision_id') {
     return entry.new_value_name ? [`approved revision ${entry.new_value_name}`] : ['approved it']
@@ -123,7 +153,7 @@ function sentence(entry: Entry): Part[] {
       thing="the history"
       :noun="['entry', 'entries']"
       empty-heading="No history yet"
-      empty-text="Changes to this requirement show here."
+      :empty-text="`Changes to this ${kind} show here.`"
       :empty-level="3"
     >
       <template #item="{ item: entry }">

@@ -349,7 +349,12 @@ goes back to the task's, the list reloaded; the reporter isn't changed there, TD
 **⋯ More actions** → **Change restriction…** as on a requirement (DL-251), or **Change status**, which lists only the statuses they
 may move it to (design-doc §5) and its own; **Copy branch name** copies `erp-ta-7-<title>` for git.
 A change made in the panel shows in the list, and closing the panel over unsaved edits asks first
-(DL-436). **Export CSV** downloads the list as it's searched, filtered, and sorted. The search, the
+(DL-436). Below the description, **Subtasks** lists the task's checklist (`ERP-TA-7.1`, …) with
+"1 of 3 done"; members who may change tasks tick one off, add one under the list, and rename,
+move, or delete one (confirmed, for good; its number is never reused) from its **⋯** menu.
+Subtasks have no versions: the last change wins, and none of it shows in History (design-doc
+§10). Then **History**, the task's changes as on a requirement's: its title, description, type,
+and time taken aren't logged (DL-439). **Export CSV** downloads the list as it's searched, filtered, and sorted. The search, the
 filters, the switch, the order, and the open task are in the address.
 
 The **Board** shows every task but the cancelled ones in five columns, To do, In progress,

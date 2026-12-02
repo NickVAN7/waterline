@@ -3,11 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { client } from '@/api/client'
 import type { components } from '@/api/schema'
+import { SEVERITY } from '@/app/labels'
 import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, ok } from '@/test/api'
 
-import RequirementHistory from './RequirementHistory.vue'
+import ItemHistory from './ItemHistory.vue'
 
 type Entry = components['schemas']['ActivityEntry']
 
@@ -40,8 +41,8 @@ function mountHistory(...answers: unknown[]) {
   const get = vi.spyOn(client, 'GET')
   for (const answer of answers) get.mockResolvedValueOnce(answer as never)
   const focusHeading = vi.fn()
-  const wrapper = mount(RequirementHistory, {
-    props: { projectKey: 'ERP', number: 7, stamp: '1', focusHeading },
+  const wrapper = mount(ItemHistory, {
+    props: { kind: 'requirement' as const, projectKey: 'ERP', number: 7, stamp: '1', focusHeading },
     attachTo: document.body,
   })
   return { wrapper, get, focusHeading }
@@ -65,7 +66,7 @@ afterEach(() => {
 })
 enableAutoUnmount(afterEach)
 
-describe('RequirementHistory', () => {
+describe('ItemHistory', () => {
   it("says each change in plain language, newest first, with when, and the requirement's feed asked for", async () => {
     const { get } = mountHistory(
       feed([
@@ -362,8 +363,14 @@ describe('RequirementHistory', () => {
           'cursor-2',
         ) as never,
       )
-    const wrapper = mount(RequirementHistory, {
-      props: { projectKey: 'ERP', number: 7, stamp: '1', focusHeading: vi.fn() },
+    const wrapper = mount(ItemHistory, {
+      props: {
+        kind: 'requirement' as const,
+        projectKey: 'ERP',
+        number: 7,
+        stamp: '1',
+        focusHeading: vi.fn(),
+      },
       attachTo: document.body,
     })
     await flushPromises()
@@ -387,8 +394,14 @@ describe('RequirementHistory', () => {
       .mockResolvedValueOnce(feed([entry('2', { action: 'restored' })], 'cursor-2') as never)
       .mockReturnValueOnce(new Promise((resolve) => (reloaded = resolve)) as never)
       .mockReturnValueOnce(new Promise((resolve) => (more = resolve)) as never)
-    const wrapper = mount(RequirementHistory, {
-      props: { projectKey: 'ERP', number: 7, stamp: '1', focusHeading: vi.fn() },
+    const wrapper = mount(ItemHistory, {
+      props: {
+        kind: 'requirement' as const,
+        projectKey: 'ERP',
+        number: 7,
+        stamp: '1',
+        focusHeading: vi.fn(),
+      },
       attachTo: document.body,
     })
     await flushPromises()
@@ -435,8 +448,14 @@ describe('RequirementHistory', () => {
 
   it('is busy, and says so, while the history loads', async () => {
     vi.spyOn(client, 'GET').mockReturnValue(new Promise(() => {}) as never)
-    mount(RequirementHistory, {
-      props: { projectKey: 'ERP', number: 7, stamp: '1', focusHeading: vi.fn() },
+    mount(ItemHistory, {
+      props: {
+        kind: 'requirement' as const,
+        projectKey: 'ERP',
+        number: 7,
+        stamp: '1',
+        focusHeading: vi.fn(),
+      },
       attachTo: document.body,
     })
     await flushPromises()
@@ -484,5 +503,84 @@ describe('RequirementHistory', () => {
     await flushPromises()
 
     expect(lines()).toEqual(['Ben Ortiz deleted it', 'Ben Ortiz created the requirement'])
+  })
+})
+
+describe("ItemHistory: a task's (S3-C24, DL-439)", () => {
+  const taskEntry = (id: string, fields: Partial<Entry> = {}) =>
+    entry(id, { entity_type: 'task', entity_id: 't-5', entity_name: 'ERP-TA-5', ...fields })
+  function mountTaskHistory(answer: unknown) {
+    const get = vi.spyOn(client, 'GET').mockResolvedValueOnce(answer as never)
+    mount(ItemHistory, {
+      props: { kind: 'task', projectKey: 'ERP', number: 5, stamp: '1', focusHeading: vi.fn() },
+      attachTo: document.body,
+    })
+    return get
+  }
+
+  it("asks for the task's feed and says its fields' changes in the task's words", async () => {
+    const get = mountTaskHistory(
+      feed([
+        taskEntry('9', { field_changed: 'status', old_value: 'todo', new_value: 'in_review' }),
+        taskEntry('8', { field_changed: 'severity', old_value: null, new_value: 's2' }),
+        taskEntry('7', { field_changed: 'due_date', old_value: null, new_value: '2026-12-09' }),
+        taskEntry('6', { field_changed: 'time_estimate', old_value: '3', new_value: '1250.5' }),
+        taskEntry('5', {
+          field_changed: 'assignee_id',
+          old_value: 'u-ann',
+          old_value_name: 'Ann Lee',
+          old_value_is_active: false,
+          new_value: null,
+        }),
+        taskEntry('4', {
+          field_changed: 'requirement_id',
+          old_value: null,
+          new_value: 'r-3',
+          new_value_name: 'ERP-RQ-3',
+          new_value_is_active: false,
+        }),
+        taskEntry('3', {
+          field_changed: 'phase_id',
+          old_value: 'p-gone',
+          new_value: 'p-2',
+          new_value_name: 'Build',
+          new_value_is_active: true,
+        }),
+        taskEntry('2', {
+          action: 'unlinked',
+          old_value: 'r-3',
+          old_value_name: 'ERP-RQ-3',
+          old_value_is_active: false,
+        }),
+        taskEntry('1', { action: 'created' }),
+      ]),
+    )
+    await flushPromises()
+
+    const due = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(
+      new Date(2026, 11, 9),
+    )
+    expect(lines()).toEqual([
+      'Ben Ortiz changed the status from To do to In review',
+      `Ben Ortiz changed the severity from none to ${SEVERITY.s2.label}`,
+      `Ben Ortiz changed the due date from none to ${due}`,
+      `Ben Ortiz changed the estimate from 3 to ${(1250.5).toLocaleString()}`,
+      'Ben Ortiz changed the assignee from Ann Lee Deactivated to none',
+      'Ben Ortiz changed the requirement from none to ERP-RQ-3 Deleted',
+      'Ben Ortiz changed the phase from a deleted phase to Build',
+      'Ben Ortiz unlinked requirement ERP-RQ-3 Deleted',
+      'Ben Ortiz created the task',
+    ])
+    expect(get).toHaveBeenCalledWith('/api/projects/{key}/tasks/{number}/activity', {
+      params: { path: { key: 'ERP', number: 5 }, query: { before: undefined } },
+    })
+    await expectNoA11yViolations(document.body)
+  })
+
+  it('says what fills an empty one', async () => {
+    mountTaskHistory(feed([]))
+    await flushPromises()
+
+    expect(document.body.textContent).toContain('Changes to this task show here.')
   })
 })

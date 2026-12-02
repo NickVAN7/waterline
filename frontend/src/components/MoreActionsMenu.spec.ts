@@ -87,6 +87,26 @@ describe('MoreActionsMenu', () => {
     expect(focusedWhenRun).toBe(wrapper.get('button').element)
   })
 
+  it('keeps a blocked action listed and focusable with its reason, doing nothing (UI-TOK-10)', async () => {
+    const up = vi.fn()
+    const wrapper = mountMenu([
+      { label: 'Move up', run: up, blockedReason: 'already first' },
+      { label: 'Move down', run: vi.fn() },
+    ])
+    await open(wrapper)
+
+    const [blocked, free] = items()
+    expect(blocked!.textContent!.trim()).toBe('Move up (already first)')
+    expect(blocked!.getAttribute('aria-disabled')).toBe('true')
+    expect(free!.hasAttribute('aria-disabled')).toBe(false)
+    const content = blocked!.querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
+    expect(content.className).toContain('text-disabled-text')
+    content.click()
+    await flushPromises()
+    expect(up).not.toHaveBeenCalled()
+    await expectNoA11yViolations(document.body)
+  })
+
   it('closes on Esc alone: the key is cancelled at its layer, so a panel around it stays', async () => {
     const wrapper = mountMenu([{ label: 'Delete…', run: vi.fn(), danger: true }])
     await open(wrapper)

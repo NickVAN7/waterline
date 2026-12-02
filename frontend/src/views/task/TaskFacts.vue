@@ -10,7 +10,7 @@
 import { computed } from 'vue'
 
 import type { components } from '@/api/schema'
-import { DEACTIVATED, DELETED, NO_REQUIREMENT, NO_RESTRICTION } from '@/app/labels'
+import { calendarDay, DEACTIVATED, DELETED, NO_REQUIREMENT, NO_RESTRICTION } from '@/app/labels'
 import Badge from '@/components/Badge.vue'
 import RestrictionBadge from '@/views/project/RestrictionBadge.vue'
 
@@ -27,14 +27,7 @@ const props = defineProps<{
 const shows = (fact: 'people' | 'reporter' | 'requirement' | 'plain' | 'restriction') =>
   !props.part || props.part === fact
 
-// A date-only value is the calendar day itself: read as local, not as UTC midnight, which shows
-// the day before west of UTC.
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
-function day(value: string | null) {
-  if (!value) return 'None'
-  const [year, month, date] = value.split('-').map(Number)
-  return dateFormat.format(new Date(year!, month! - 1, date!))
-}
+const day = (value: string | null) => (value ? calendarDay(value) : 'None')
 const amount = (value: string | null) => (value === null ? 'None' : Number(value).toLocaleString())
 
 const people = computed(() =>

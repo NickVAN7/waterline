@@ -58,7 +58,7 @@ import ApprovalSection from './ApprovalSection.vue'
 import DeleteRequirementDialog from './DeleteRequirementDialog.vue'
 import EditRequirementForm from './EditRequirementForm.vue'
 import RequirementFacts from './RequirementFacts.vue'
-import RequirementHistory from './RequirementHistory.vue'
+import ItemHistory from '@/components/ItemHistory.vue'
 import RequirementRevisions from './RequirementRevisions.vue'
 import RestrictionDialog from './RestrictionDialog.vue'
 import { hasAcceptanceCriteria } from './templates'
@@ -516,7 +516,8 @@ async function saveRestriction(number: number, body: RestrictionBody) {
         </TabList>
         <TabPanels class="px-0 pb-0">
           <TabPanel value="history">
-            <RequirementHistory
+            <ItemHistory
+              kind="requirement"
               :project-key="project.key"
               :number="number"
               :stamp="historyStamp"

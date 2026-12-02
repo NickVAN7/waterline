@@ -3,15 +3,22 @@
 // ERP-RQ-7", its tooltip the native `title`, as `RowActions`), opening PrimeVue's Menu
 // (UI-STY-3). Only the actions given are listed, so the caller passes those `allowed_actions`
 // allow; nothing is rendered without any (hidden, not disabled). A `danger` action comes after a
-// separator, in the danger color. The menu is in a fixed layer, as `StatusMenu`'s, so it works
-// inside the side panel's modal dialog.
+// separator, in the danger color. An action its state rules out (a subtask's Move up on the
+// first) stays listed and focusable with the reason in its label, `aria-disabled` in the disabled
+// tokens, as `MoveToMenu`'s (UI-TOK-10). The menu is in a fixed layer, as `StatusMenu`'s, so it
+// works inside the side panel's modal dialog.
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import { computed, ref, useId } from 'vue'
 
 import Icon from './Icon.vue'
 
-export type MoreAction = { label: string; run: () => void; danger?: boolean }
+export type MoreAction = {
+  label: string
+  run: () => void
+  danger?: boolean
+  blockedReason?: string
+}
 
 const props = defineProps<{ name: string; actions: MoreAction[] }>()
 
@@ -26,13 +33,14 @@ defineExpose({ focus: () => button.value?.focus() })
 const items = computed<MenuItem[]>(() =>
   props.actions.flatMap((action, index) => {
     const item: MenuItem = {
-      label: action.label,
+      label: action.blockedReason ? `${action.label} (${action.blockedReason})` : action.label,
       danger: action.danger,
+      blocked: Boolean(action.blockedReason),
       // Focus goes back to the button first: the menu item that has it is about to go, and a
       // dialog the action opens returns focus to whatever had it (UI-FRM-14).
       command: () => {
         button.value?.focus()
-        action.run()
+        if (!action.blockedReason) action.run()
       },
     }
     return action.danger && index > 0 ? [{ separator: true }, item] : [item]
@@ -45,9 +53,17 @@ function toggle(event: Event) {
 }
 // PrimeVue sets `aria-level`, which a menu item may not have (axe `aria-allowed-attr`).
 const pt = {
-  item: () => ({ 'aria-level': undefined }),
+  item: ({ context }: { context: { item: MenuItem } }) => ({
+    'aria-level': undefined,
+    'aria-disabled': context.item.blocked ? 'true' : undefined,
+  }),
+  // On the content, which sets its own color over the item's.
   itemContent: ({ context }: { context: { item: MenuItem } }) => ({
-    class: context.item.danger ? 'text-danger' : undefined,
+    class: context.item.blocked
+      ? 'text-disabled-text'
+      : context.item.danger
+        ? 'text-danger'
+        : undefined,
   }),
 }
 </script>
