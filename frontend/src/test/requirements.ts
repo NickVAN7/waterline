@@ -41,6 +41,8 @@ export function requirementRead(number: number, title: string): Requirement {
     has_children: false,
     ancestors: [],
     can_delete_children: false,
+    task_count: 0,
+    subtree_task_count: 0,
     can_delete_tasks: false,
     approved_at: null,
     version: 1,

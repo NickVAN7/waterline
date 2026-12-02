@@ -3486,6 +3486,10 @@ export interface components {
             has_children: boolean;
             /** Can Delete Children */
             can_delete_children: boolean;
+            /** Task Count */
+            task_count: number;
+            /** Subtree Task Count */
+            subtree_task_count: number;
             /** Can Delete Tasks */
             can_delete_tasks: boolean;
             /** Approved At */

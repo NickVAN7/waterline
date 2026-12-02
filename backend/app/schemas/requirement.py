@@ -114,6 +114,10 @@ class RequirementRead(BaseModel):
     has_children: bool
     # Whether the caller may delete the whole subtree with it (`?children=delete`, DL-222).
     can_delete_children: bool
+    # Its live linked tasks, and with its live descendants': the delete dialog asks about them
+    # only when the delete touches some (design-doc §9, DL-440).
+    task_count: int
+    subtree_task_count: int
     # Whether the caller may delete the tasks linked to it and its live descendants with it
     # (`?tasks=delete`, design-doc §9).
     can_delete_tasks: bool

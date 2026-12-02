@@ -10,6 +10,7 @@ import { installRouteFocus } from '@/app/routeFocus'
 import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 import { useCurrentUserStore } from '@/stores/currentUser'
 import { expectNoA11yViolations } from '@/test/a11y'
+import { taskRead } from '@/test/tasks'
 import { failed, me, ok } from '@/test/api'
 import { stubDialog, stubResizeObserver } from '@/test/overlay'
 import { project } from '@/test/projects'
@@ -76,9 +77,11 @@ async function mountAt(
             : path === '/api/projects/{key}/requirements/{number}/activity' ||
                 path === '/api/projects/{key}/requirements/{number}/revisions'
               ? ok({ items: [], next_cursor: null })
-              : path === '/api/projects/{key}/requirements/{number}'
-                ? next(answers.item)
-                : next(answers.project),
+              : path === '/api/projects/{key}/requirements/{number}/tasks'
+                ? ok({ items: [taskRead(4, 'Load vendors', { status: 'done' })], truncated: false })
+                : path === '/api/projects/{key}/requirements/{number}'
+                  ? next(answers.item)
+                  : next(answers.project),
       )) as never)
   const router = createRouter({
     history: createMemoryHistory(),
@@ -96,6 +99,8 @@ async function mountAt(
         component: RequirementView,
         meta: { settlesItself: true },
       },
+      // Where the Tasks tab's links go (DL-440).
+      { path: '/:orgSlug/projects/:key/tasks/:number', name: 'project-task', component: Page },
     ]),
   })
   installRouteFocus(router)
@@ -266,6 +271,37 @@ describe('RequirementView', () => {
     await flushPromises()
     expect(revisionCalls()).toHaveLength(1)
     await expectNoA11yViolations(wrapper)
+  })
+
+  it('has a Tasks tab for those who may read tasks, loaded only once opened (DL-440)', async () => {
+    const { wrapper, get } = await mountAt(
+      [READER],
+      [ok({ ...REFUNDS, allowed_actions: ['requirement.view', 'task.view'] })],
+    )
+    const taskCalls = () =>
+      get.mock.calls.filter((call) => call[0] === '/api/projects/{key}/requirements/{number}/tasks')
+    const tabs = () => wrapper.findAll('[role=tab]').filter((t) => !t.element.closest('dialog'))
+    expect(tabs().map((t) => t.text())).toEqual(['History', 'Revisions', 'Tasks'])
+    expect(taskCalls()).toHaveLength(0)
+
+    await tabs()[2]!.trigger('click')
+    await flushPromises()
+
+    expect(taskCalls()).toHaveLength(1)
+    const open = wrapper.findAll('[role=tabpanel]').find((p) => p.isVisible())!
+    expect(open.text()).toContain('ERP-TA-4')
+    expect(open.text()).toContain('1 of 1 done')
+    await expectNoA11yViolations(wrapper)
+  })
+
+  it('has no Tasks tab for one who may not read tasks', async () => {
+    const { wrapper } = await mountAt(
+      [READER],
+      [ok({ ...REFUNDS, allowed_actions: ['requirement.view'] })],
+    )
+
+    const tabs = wrapper.findAll('[role=tab]').filter((t) => !t.element.closest('dialog'))
+    expect(tabs.map((t) => t.text())).toEqual(['History', 'Revisions'])
   })
 
   it('shows "Approved · modified" for an approved requirement edited since (design-doc §6.1)', async () => {
@@ -1179,7 +1215,12 @@ describe('RequirementView', () => {
 
       expect(deleteCall(del)).toEqual([
         '/api/projects/{key}/requirements/{number}',
-        { params: { path: { key: 'ERP', number: 7 }, query: { children: 'promote' } } },
+        {
+          params: {
+            path: { key: 'ERP', number: 7 },
+            query: { children: 'promote', tasks: 'detach' },
+          },
+        },
       ])
       expect(router.currentRoute.value.fullPath).toBe('/acme/projects/ERP/requirements')
       expect(router.options.history.state.deleted).toBe('ERP-RQ-7')
@@ -1203,7 +1244,7 @@ describe('RequirementView', () => {
       await flushPromises()
 
       expect(deleteCall(del)![1]).toEqual({
-        params: { path: { key: 'ERP', number: 7 }, query: { children: 'delete' } },
+        params: { path: { key: 'ERP', number: 7 }, query: { children: 'delete', tasks: 'detach' } },
       })
     })
 
@@ -1220,7 +1261,169 @@ describe('RequirementView', () => {
       await flushPromises()
 
       expect(deleteCall(del)![1]).toEqual({
-        params: { path: { key: 'ERP', number: 7 }, query: { children: 'promote' } },
+        params: {
+          path: { key: 'ERP', number: 7 },
+          query: { children: 'promote', tasks: 'detach' },
+        },
+      })
+    })
+
+    it('asks about its tasks only when the delete touches some, the count following the children (DL-440)', async () => {
+      const del = vi.spyOn(client, 'DELETE').mockResolvedValue(ok(undefined))
+      await mountAt(
+        [READER],
+        [
+          ok(
+            deletable({
+              has_children: true,
+              can_delete_children: true,
+              task_count: 0,
+              subtree_task_count: 3,
+              can_delete_tasks: true,
+            }),
+          ),
+        ],
+      )
+
+      await more('Delete…')
+      // None on it: nothing to ask while its children stay.
+      expect(dialog().querySelector('input[name=delete-tasks]')).toBeNull()
+      dialog().querySelector<HTMLInputElement>('input[name=delete-children][value=delete]')!.click()
+      await flushPromises()
+      const legends = [...dialog().querySelectorAll('legend')].map((l) =>
+        l.textContent!.replace(/\s+/g, ' ').trim(),
+      )
+      expect(legends).toEqual(['Its children', 'Its tasks and its children’s (3)'])
+      const keep = dialog().querySelector<HTMLInputElement>(
+        'input[name=delete-tasks][value=detach]',
+      )!
+      expect(keep.checked).toBe(true)
+      expect(keep.closest('label')!.textContent!.trim()).toBe('Keep them, without a requirement')
+      dialog().querySelector<HTMLInputElement>('input[name=delete-tasks][value=delete]')!.click()
+      await flushPromises()
+      await expectNoA11yViolations(dialog())
+      dialog().querySelector('form')!.requestSubmit()
+      await flushPromises()
+
+      expect(deleteCall(del)![1]).toEqual({
+        params: { path: { key: 'ERP', number: 7 }, query: { children: 'delete', tasks: 'delete' } },
+      })
+    })
+
+    it("says its tasks stay when the server says they can't go with it (design-doc §9)", async () => {
+      const del = vi.spyOn(client, 'DELETE').mockResolvedValue(ok(undefined))
+      await mountAt(
+        [READER],
+        [ok(deletable({ task_count: 2, subtree_task_count: 2, can_delete_tasks: false }))],
+      )
+
+      await more('Delete…')
+      expect(dialog().querySelector('input[name=delete-tasks]')).toBeNull()
+      expect(dialog().textContent!.replace(/\s+/g, ' ')).toContain(
+        "Its 2 tasks stay, without a requirement. They can't be deleted with it: you can't delete every task linked to it and its children yourself.",
+      )
+      dialog().querySelector('form')!.requestSubmit()
+      await flushPromises()
+
+      expect(deleteCall(del)![1]).toEqual({
+        params: {
+          path: { key: 'ERP', number: 7 },
+          query: { children: 'promote', tasks: 'detach' },
+        },
+      })
+    })
+
+    it('puts Keep back each time it opens: a cancelled Delete them too never carries over', async () => {
+      const del = vi.spyOn(client, 'DELETE').mockResolvedValue(ok(undefined))
+      await mountAt(
+        [READER],
+        [ok(deletable({ task_count: 1, subtree_task_count: 1, can_delete_tasks: true }))],
+      )
+
+      await more('Delete…')
+      dialog().querySelector<HTMLInputElement>('input[name=delete-tasks][value=delete]')!.click()
+      await flushPromises()
+      ;[...dialog().querySelectorAll('button')]
+        .find((b) => b.textContent!.trim() === 'Cancel')!
+        .click()
+      await flushPromises()
+      await more('Delete…')
+
+      expect(
+        dialog().querySelector<HTMLInputElement>('input[name=delete-tasks][value=detach]')!.checked,
+      ).toBe(true)
+      dialog().querySelector('form')!.requestSubmit()
+      await flushPromises()
+      expect(deleteCall(del)![1]).toEqual({
+        params: {
+          path: { key: 'ERP', number: 7 },
+          query: { children: 'promote', tasks: 'detach' },
+        },
+      })
+    })
+
+    it('says a single task stays when it may not go', async () => {
+      await mountAt(
+        [READER],
+        [ok(deletable({ task_count: 1, subtree_task_count: 1, can_delete_tasks: false }))],
+      )
+
+      await more('Delete…')
+
+      expect(dialog().textContent!.replace(/\s+/g, ' ')).toContain(
+        "Its task stays, without a requirement. It can't be deleted with it",
+      )
+    })
+
+    it('ties the Trash note to the choice (UI-FRM-3)', async () => {
+      await mountAt(
+        [READER],
+        [ok(deletable({ task_count: 2, subtree_task_count: 2, can_delete_tasks: true }))],
+      )
+
+      await more('Delete…')
+
+      const group = dialog().querySelector<HTMLElement>('fieldset[aria-describedby]')!
+      expect(
+        document.getElementById(group.getAttribute('aria-describedby')!)!.textContent,
+      ).toContain("Restoring the requirement doesn't bring them back")
+    })
+
+    it('asks nothing about tasks once the children stay again, when only they have some', async () => {
+      const del = vi.spyOn(client, 'DELETE').mockResolvedValue(ok(undefined))
+      await mountAt(
+        [READER],
+        [
+          ok(
+            deletable({
+              has_children: true,
+              can_delete_children: true,
+              task_count: 0,
+              subtree_task_count: 2,
+              can_delete_tasks: true,
+            }),
+          ),
+        ],
+      )
+
+      await more('Delete…')
+      dialog().querySelector<HTMLInputElement>('input[name=delete-children][value=delete]')!.click()
+      await flushPromises()
+      dialog().querySelector<HTMLInputElement>('input[name=delete-tasks][value=delete]')!.click()
+      await flushPromises()
+      dialog()
+        .querySelector<HTMLInputElement>('input[name=delete-children][value=promote]')!
+        .click()
+      await flushPromises()
+
+      expect(dialog().querySelector('input[name=delete-tasks]')).toBeNull()
+      dialog().querySelector('form')!.requestSubmit()
+      await flushPromises()
+      expect(deleteCall(del)![1]).toEqual({
+        params: {
+          path: { key: 'ERP', number: 7 },
+          query: { children: 'promote', tasks: 'detach' },
+        },
       })
     })
 

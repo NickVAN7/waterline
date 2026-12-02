@@ -2,7 +2,8 @@
 // The decide panel (design-doc §6.2; S2-C20a, DL-284), for a named approver whose row is pending:
 // the approver's review first (DL-285, screen inventory Piece 6), the revision the request is
 // bound to and, on a re-approval, the changes since the last approved revision (S2-C19a's
-// compare); then the decision, final (DL-195), with an optional comment. Rejecting without a
+// compare); the tasks that deliver it, each opening to its subtasks, for one who may read tasks
+// (DL-196, DL-440); then the decision, final (DL-195), with an optional comment. Rejecting without a
 // comment asks to confirm (DL-196). A refusal that ends the panel (a 403, or the request no longer
 // pending) goes to the section (`failed`), whose alert outlives the panel; the rest stay here.
 import { computed, nextTick, ref, useId } from 'vue'
@@ -19,6 +20,7 @@ import TextField from '@/components/TextField.vue'
 import { useFormErrors } from '@/composables/useFormErrors'
 import { useLoad } from '@/composables/useLoad'
 
+import RequirementTasks from './RequirementTasks.vue'
 import RevisionCompare from './RevisionCompare.vue'
 
 type Request = components['schemas']['ApprovalRequestRead']
@@ -29,6 +31,8 @@ const props = defineProps<{
   number: number
   request: Request
   approvedRevisionNumber: number | null
+  /** Whether the approver may read the requirement's tasks (`task.view`). */
+  showsTasks?: boolean
 }>()
 const emit = defineEmits<{
   decided: [request: Request, decision: Decision]
@@ -187,6 +191,14 @@ async function dismissed() {
         :focus-heading="() => changesHeading?.focus()"
       />
     </section>
+    <RequirementTasks
+      v-if="showsTasks"
+      :project-key="projectKey"
+      :number="number"
+      :level="3"
+      subtasks
+      :focus-heading="() => reviewHeading?.focus()"
+    />
     <section :aria-labelledby="decideId" class="flex flex-col gap-3">
       <h3 :id="decideId" class="m-0 text-base font-semibold">Your decision</h3>
       <!-- No submit: a final decision is never made by Enter in the comment. -->

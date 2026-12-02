@@ -119,6 +119,18 @@ describe('RequirementsTree', () => {
     ])
   })
 
+  it('shows each row\'s task coverage as "done of live", or none (DL-440)', async () => {
+    mountTree([{ ...item(1, 'Invoicing'), task_count: 5, tasks_done: 2 }, item(2, 'Payments')])
+    await flushPromises()
+
+    const tasks = rows().map((r) => r.querySelectorAll('td')[3]!)
+    // "done" is heard, not shown: the cell reads "2 of 5" (DL-440).
+    expect(tasks.map((cell) => cell.textContent!.trim())).toEqual(['2 of 5 done', '–None'])
+    expect(tasks[0]!.querySelector('.sr-only')!.textContent).toBe(' done')
+    // The dash is for the eye; a screen reader hears "None".
+    expect(tasks[1]!.querySelector('[aria-hidden=true]')!.textContent).toBe('–')
+  })
+
   it("nests children under their parent, in the list's order", async () => {
     mountTree()
     await flushPromises()
@@ -153,7 +165,7 @@ describe('RequirementsTree', () => {
     expect(document.querySelector('table')!.getAttribute('aria-label')).toBe('Requirements')
     expect(
       [...document.querySelectorAll('thead th')].map((th) => th.getAttribute('scope')),
-    ).toEqual(['col', 'col', 'col'])
+    ).toEqual(['col', 'col', 'col', 'col'])
     expect(row('Card payments').getAttribute('aria-selected')).toBe('true')
     await expectNoA11yViolations(document.body)
   })

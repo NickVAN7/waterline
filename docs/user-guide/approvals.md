@@ -29,7 +29,8 @@ review the latest.
 ## Approve or reject
 
 When you're asked to approve, the request shows on [My work](/docs/my-work), whatever your role.
-Open it to see the revision under approval and, if it was approved before, what changed since.
+Open it to see the revision under approval and, if it was approved before, what changed since,
+and the tasks that deliver it: open a task to see its subtasks.
 
 Add a **Comment** if you like, then select **Approve** or **Reject**. Your decision is final, and the
 requester and the other approvers see your comment. One rejection ends the whole request.

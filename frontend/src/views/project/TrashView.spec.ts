@@ -74,6 +74,7 @@ async function mountAt(projects: Project[], trashes: unknown[], at = '/acme/proj
         component: Page,
       },
       { path: '/:orgSlug/projects/:key/tasks/backlog', name: 'project-backlog', component: Page },
+      { path: '/:orgSlug/projects/:key/tasks/:number', name: 'project-task', component: Page },
     ]),
   })
   installRouteFocus(router)
@@ -312,7 +313,7 @@ describe('TrashView', () => {
       expect(restoreButton('ERP-TA-5')).toBeUndefined()
     })
 
-    it("restores through the task's endpoint, and links the task in the backlog's panel", async () => {
+    it("restores through the task's endpoint, and links the task's page (DL-440)", async () => {
       const post = vi.spyOn(client, 'POST').mockResolvedValue(ok({}))
       const { wrapper } = await mountAt([READER], [page([task(4, 'Tax codes')]), page([])])
 
@@ -326,7 +327,7 @@ describe('TrashView', () => {
       const link = [...document.querySelectorAll('main a')].find(
         (a) => a.textContent === 'Open ERP-TA-4',
       )!
-      expect(link.getAttribute('href')).toBe('/acme/projects/ERP/tasks/backlog?open=TA-4')
+      expect(link.getAttribute('href')).toBe('/acme/projects/ERP/tasks/4')
     })
 
     it('leads back to Tasks when filtered to tasks (DL-350)', async () => {

@@ -11,7 +11,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.enums import ActivityAction, ActivityEntityType, ProjectRole
+from app.enums import ActivityAction, ActivityEntityType, ProjectRole, TaskStatus
 from app.models.requirement import Requirement
 from app.models.task import Task
 from app.models.user import User
@@ -367,3 +367,48 @@ async def test_who_may_not_delete_the_requirement_may_not_delete_its_tasks(
     body = (await client.get(f"{REQUIREMENTS}/1")).json()
 
     assert body["can_delete_tasks"] is False
+
+
+# --- task_count, subtree_task_count (DL-440) -------------------------------------------------
+
+
+async def test_the_read_counts_its_own_linked_tasks_and_its_subtrees(
+    client: AsyncClient, session: AsyncSession, t: Tenancy, admin: User
+) -> None:
+    """Bug: the dialog asks about tasks a delete wouldn't touch, or skips ones it would: a
+    cancelled task counts (a delete detaches it too); a task in the trash, one on a descendant in
+    the trash, and one on another requirement don't."""
+    rq1, rq2 = await a_subtree(t, admin)
+    trashed_child = await RequirementFactory.create_async(
+        project=t.project, number=3, parent_requirement_id=rq1.id, deleted_at=EARLIER
+    )
+    other = await RequirementFactory.create_async(project=t.project, number=4)
+    await a_task(t, 1, rq1)
+    await a_task(t, 2, rq1, status=TaskStatus.CANCELLED)
+    await a_task(t, 3, rq1, deleted_at=EARLIER)
+    await a_task(t, 4, rq2)
+    await a_task(t, 5, trashed_child)
+    await a_task(t, 6, other)
+
+    first = (await client.get(f"{REQUIREMENTS}/1")).json()
+    child = (await client.get(f"{REQUIREMENTS}/2")).json()
+
+    assert (first["task_count"], first["subtree_task_count"]) == (2, 3)
+    assert (child["task_count"], child["subtree_task_count"]) == (1, 1)
+
+
+async def test_a_reader_who_may_not_delete_still_gets_the_counts(
+    client: AsyncClient, session: AsyncSession, t: Tenancy
+) -> None:
+    """Bug: the counts computed only behind the delete check, so a viewer's read says 0."""
+    await person(client, t, ProjectRole.VIEWER, signed_in=True)
+    rq = await RequirementFactory.create_async(project=t.project, number=1)
+    await a_task(t, 1, rq)
+
+    body = (await client.get(f"{REQUIREMENTS}/1")).json()
+
+    assert (body["task_count"], body["subtree_task_count"], body["can_delete_tasks"]) == (
+        1,
+        1,
+        False,
+    )

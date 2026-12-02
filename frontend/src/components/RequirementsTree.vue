@@ -544,6 +544,21 @@ const headerPt = { headerCell: { scope: 'col' } }
           </span>
         </template>
       </Column>
+      <Column header="Tasks" :pt="headerPt">
+        <template #body="{ node }">
+          <!-- Coverage (design-doc §6, DL-440): done of its live tasks, cancelled ones left out;
+               a dash, read as "None", when it has none. Text only. -->
+          <span v-memo="[node.data.task_count, node.data.tasks_done]" class="whitespace-nowrap">
+            <template v-if="node.data.task_count"
+              >{{ node.data.tasks_done }} of {{ node.data.task_count
+              }}<span class="sr-only"> done</span></template
+            >
+            <template v-else
+              ><span aria-hidden="true">–</span><span class="sr-only">None</span></template
+            >
+          </span>
+        </template>
+      </Column>
     </TreeTable>
   </div>
 </template>

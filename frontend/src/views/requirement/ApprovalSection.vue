@@ -432,6 +432,7 @@ async function dismiss() {
           :number="requirement.number"
           :request="request"
           :approved-revision-number="requirement.approved_revision_number"
+          :shows-tasks="allows(requirement, 'task.view')"
           @decided="decided"
           @failed="(error) => fail(error, '')"
         />

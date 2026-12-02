@@ -246,6 +246,8 @@ shows it for you to decide on:
   older than the requirement's current one.
 - On a requirement approved before, **Changes since approved revision N** compares the approved
   revision with the one under approval, as the Revisions tab's compare does.
+- For an approver who may read tasks, **Tasks** lists the tasks that deliver it, as the Tasks tab
+  does; each opens to its subtasks, done or not (DL-196, DL-440).
 - Under **Your decision**, add an optional **Comment** (the requester and the other approvers
   see it), then press **Approve** or **Reject**. A decision is final. Rejecting ends the whole
   request; with no comment, Waterline asks first: **Reject without a comment** goes ahead, and
@@ -294,9 +296,13 @@ says it moves to the project's Trash, where it can be restored. If it has childr
 happens to them: **Move them up to its parent** (the default; they take its place) or **Delete
 them too**, with their own children. When you can't delete one of them yourself, only moving them
 up is offered, and the dialog says why. Any pending approval request on it (and on its children,
-when they go too) is cancelled; restoring doesn't bring the request back. Tasks linked to it (and
-to its children, when they go too) are unlinked, and restoring doesn't link them again; the
-dialog doesn't say so yet, nor offer to delete them (TD-135). **Delete requirement**
+when they go too) is cancelled; restoring doesn't bring the request back. When tasks are linked
+to it (and to its children, when they go too), the dialog says how many and asks: **Keep them,
+without a requirement** (the default; they're unlinked, and restoring doesn't link them again) or
+**Delete them too**, which says they go to the Trash and don't come back with the requirement;
+when you can't delete every task linked to it and its children yourself, it says they stay. A task
+deleted with it is restored on its own, and keeps its link to the requirement (DL-413, DL-440).
+**Delete requirement**
 deletes it and opens the requirements tree, which says "ERP-RQ-7 moved to Trash." with **Open
 Trash**. A link to a deleted requirement shows the page-not-found page.
 

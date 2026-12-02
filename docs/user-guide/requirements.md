@@ -66,7 +66,10 @@ See [Approvals](/docs/approvals) for how a request works and how to decide on on
 
 **History** lists every change, who made it, and when, including each approval request: when
 approval was requested, approved, rejected, or cancelled, and when an approver was replaced. **Revisions** lists the saved versions of
-the title and description; **Compare revisions** shows what changed between any two.
+the title and description; **Compare revisions** shows what changed between any two. **Tasks**
+lists the tasks that deliver it, with their status and who's on each, and how many are done. In
+the tree, the **Tasks** column shows the same count for each requirement; cancelled tasks aren't
+counted.
 
 ## Move or delete a requirement
 
@@ -74,7 +77,9 @@ Select a row and open its **Move** menu to move the requirement up or down among
 **Move to…** to give it a new parent. Its children move with it.
 
 To delete a requirement, open it, then **More actions** and **Delete…**. It goes to the
-project's [Trash](/docs/trash), where it can be restored.
+project's [Trash](/docs/trash), where it can be restored. If tasks deliver it, choose whether to
+keep them, without a requirement, or delete them too; restoring the requirement doesn't bring
+deleted tasks back, or link kept ones again.
 
 ## Who can do this
 

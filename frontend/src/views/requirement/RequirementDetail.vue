@@ -60,6 +60,7 @@ import EditRequirementForm from './EditRequirementForm.vue'
 import RequirementFacts from './RequirementFacts.vue'
 import ItemHistory from '@/components/ItemHistory.vue'
 import RequirementRevisions from './RequirementRevisions.vue'
+import RequirementTasks from './RequirementTasks.vue'
 import RestrictionDialog from './RestrictionDialog.vue'
 import { hasAcceptanceCriteria } from './templates'
 
@@ -117,6 +118,9 @@ const historyStamp = computed(() => {
 const tab = ref<string | number>('history')
 const revisionsOpened = ref(false)
 watch(tab, (open) => open === 'revisions' && (revisionsOpened.value = true))
+// Tasks too: loaded when first opened, then kept (DL-440).
+const tasksOpened = ref(false)
+watch(tab, (open) => open === 'tasks' && (tasksOpened.value = true))
 // A new revision or an approval reloads Revisions.
 const revisionsStamp = computed(() => {
   const r = item.data.value
@@ -513,6 +517,7 @@ async function saveRestriction(number: number, body: RestrictionBody) {
         <TabList :pt="{ content: { 'aria-label': 'About this requirement' } }">
           <Tab value="history">History</Tab>
           <Tab value="revisions">Revisions</Tab>
+          <Tab v-if="allows(requirement, 'task.view')" value="tasks">Tasks</Tab>
         </TabList>
         <TabPanels class="px-0 pb-0">
           <TabPanel value="history">
@@ -533,6 +538,15 @@ async function saveRestriction(number: number, body: RestrictionBody) {
               :approved-revision-number="
                 statusBadge === APPROVED_MODIFIED ? requirement.approved_revision_number : null
               "
+              :focus-heading="focusHeading"
+            />
+          </TabPanel>
+          <TabPanel v-if="allows(requirement, 'task.view')" value="tasks">
+            <RequirementTasks
+              v-if="tasksOpened"
+              :project-key="project.key"
+              :number="requirement.number"
+              :level="2"
               :focus-heading="focusHeading"
             />
           </TabPanel>

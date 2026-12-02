@@ -489,19 +489,6 @@ Entry format:
 
 ---
 
-### TD-135: The requirement delete dialog doesn't offer the linked-tasks choice
-- **Added:** S3-C9a (ui-reviewer note)
-- **What:** the API takes `?tasks=detach|delete` and the read carries `can_delete_tasks`
-  (S3-C9a), but `DeleteRequirementDialog.vue` sends no `tasks` value (so detach) and doesn't say
-  linked tasks are unlinked; design-doc §9 asks for a choice per category. The read has no
-  `has_tasks`, so the dialog can't ask only when there are tasks.
-- **Why:** no screen links a task to a requirement before S3-C22; the dialog's tasks fieldset
-  belongs with the requirement's Tasks section.
-- **Fix by:** S3-C25 (Requirement ↔ tasks): the fieldset beside "Its children", on
-  `can_delete_tasks` with the note when delete isn't offered, and the read telling it whether
-  any task is linked
-- **Status:** open
-
 ### TD-136: My work's spec fixture isn't typed by the API's, and the page sends no `today`
 - **Added:** S3-C11 (ui-reviewer notes)
 - **What:** `MyWorkView.spec.ts`'s `work()` fixture goes through `ok<T>()` (`src/test/api.ts`),
@@ -1083,6 +1070,12 @@ Entry format:
 - **Status:** resolved in S3-C12: a `linked`/`unlinked` entry's other item is named by its
   display ID; the requirement's History says "unlinked task ERP-TA-5" (the task's History
   page is S3-C24)
+
+### TD-135: The requirement delete dialog doesn't offer the linked-tasks choice
+- **Added:** S3-C9a (ui-reviewer note)
+- **Status:** resolved in S3-C25: the dialog asks about the tasks a delete touches, with their
+  count (the read's `task_count` and `subtree_task_count`, DL-440), on `can_delete_tasks`, with
+  the note when deleting them isn't offered
 
 ### TD-138: The backlog's scroll to an undrawn row has no automated check
 - **Added:** S3-C19 (checkpoint-reviewer finding 4, ui-reviewer gaps)

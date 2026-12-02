@@ -1,6 +1,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { client } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -9,6 +10,7 @@ import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, ok, validationFailed } from '@/test/api'
 import { stubDialog } from '@/test/overlay'
 import { requirementRead } from '@/test/requirements'
+import { taskRead } from '@/test/tasks'
 
 import ApprovalSection from './ApprovalSection.vue'
 
@@ -87,11 +89,13 @@ function answering(latest: Request | null, { revisionFails = false } = {}) {
           ? ok(latest)
           : path === REVISION && !revisionFails
             ? ok(REVISIONS[options.params.path.revision_number!])
-            : failed(500, { code: 'internal_error', message: 'Boom', details: {} }),
+            : path === '/api/projects/{key}/requirements/{number}/tasks'
+              ? ok({ items: [taskRead(4, 'Load vendors', { status: 'done' })], truncated: false })
+              : failed(500, { code: 'internal_error', message: 'Boom', details: {} }),
     )) as never
 }
 
-function mountSection(
+async function mountSection(
   shown: Requirement,
   latest: Request | null,
   options: { revisionFails?: boolean } = {},
@@ -100,9 +104,22 @@ function mountSection(
   const post = vi.spyOn(client, 'POST')
   const reloadPage = vi.fn(() => Promise.resolve())
   const reloadRequirement = vi.fn(() => Promise.resolve(true))
+  // On the requirement's page, so the tasks' links take its org (DL-440).
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/:orgSlug/projects/:key/requirements/:number', component: { template: '<div />' } },
+      {
+        path: '/:orgSlug/projects/:key/tasks/:number',
+        name: 'project-task',
+        component: { template: '<div />' },
+      },
+    ],
+  })
+  await router.push('/acme/projects/ERP/requirements/7')
   mount(ApprovalSection, {
     props: { projectKey: 'ERP', requirement: shown, reloadPage, reloadRequirement },
-    global: { plugins: [PrimeVue] },
+    global: { plugins: [PrimeVue, router] },
     attachTo: document.body,
   })
   return { get, post, reloadPage, reloadRequirement }
@@ -142,7 +159,7 @@ enableAutoUnmount(afterEach)
 
 describe('DecidePanel', () => {
   it('shows the panel only when the request offers its decision (DL-233)', async () => {
-    mountSection(requirement(), request({ allowed_actions: [] }))
+    await mountSection(requirement(), request({ allowed_actions: [] }))
     await flushPromises()
 
     expect(headings()).not.toContain('Your decision')
@@ -151,7 +168,7 @@ describe('DecidePanel', () => {
   })
 
   it('shows the revision under approval, not the current one (DL-285)', async () => {
-    const { get } = mountSection(requirement(), request())
+    const { get } = await mountSection(requirement(), request())
     await flushPromises()
 
     expect(get).toHaveBeenCalledWith(REVISION, {
@@ -163,15 +180,40 @@ describe('DecidePanel', () => {
     await expectNoA11yViolations(document.body)
   })
 
+  it("shows the requirement's tasks, each opening to its subtasks, to an approver who may read them (DL-196, DL-440)", async () => {
+    const { get } = await mountSection(requirement({ allowed_actions: ['task.view'] }), request())
+    await flushPromises()
+
+    const review = headings()
+    expect(review.indexOf('Tasks')).toBeGreaterThan(review.indexOf('Revision 3, under approval'))
+    expect(review.indexOf('Tasks')).toBeLessThan(review.indexOf('Your decision'))
+    expect(get).toHaveBeenCalledWith('/api/projects/{key}/requirements/{number}/tasks', {
+      params: { path: { key: 'ERP', number: 7 } },
+    })
+    expect(text()).toContain('ERP-TA-4')
+    expect(button('Subtasks of ERP-TA-4')!.getAttribute('aria-expanded')).toBe('false')
+    await expectNoA11yViolations(document.body)
+  })
+
+  it('leaves the tasks out for an approver who may not read them', async () => {
+    const { get } = await mountSection(requirement(), request())
+    await flushPromises()
+
+    expect(headings()).not.toContain('Tasks')
+    expect(
+      get.mock.calls.some((call) => call[0] === '/api/projects/{key}/requirements/{number}/tasks'),
+    ).toBe(false)
+  })
+
   it('shows no changes on a first approval', async () => {
-    mountSection(requirement(), request())
+    await mountSection(requirement(), request())
     await flushPromises()
 
     expect(headings().some((h) => h.startsWith('Changes since'))).toBe(false)
   })
 
   it('on a re-approval, shows the changes since the approved revision (DL-285)', async () => {
-    mountSection(requirement({ approved_revision_number: 1 }), request())
+    await mountSection(requirement({ approved_revision_number: 1 }), request())
     await flushPromises()
 
     expect(headings()).toContain('Changes since approved revision 1')
@@ -186,7 +228,7 @@ describe('DecidePanel', () => {
 
   it('approves with the comment, and says the request waits for the others', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    const { post, reloadRequirement } = mountSection(requirement(), request())
+    const { post, reloadRequirement } = await mountSection(requirement(), request())
     await flushPromises()
     post.mockResolvedValue(ok(request({ allowed_actions: [] })))
 
@@ -207,7 +249,7 @@ describe('DecidePanel', () => {
 
   it('the approval that completes the request reloads the requirement', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    const { post, reloadRequirement } = mountSection(requirement(), request())
+    const { post, reloadRequirement } = await mountSection(requirement(), request())
     await flushPromises()
     post.mockResolvedValue(ok(request({ status: 'approved', allowed_actions: [] })))
 
@@ -224,7 +266,7 @@ describe('DecidePanel', () => {
   })
 
   it('rejects with a comment without asking to confirm, and reloads the requirement', async () => {
-    const { post, reloadRequirement } = mountSection(requirement(), request())
+    const { post, reloadRequirement } = await mountSection(requirement(), request())
     await flushPromises()
     post.mockResolvedValue(ok(request({ status: 'rejected', allowed_actions: [] })))
 
@@ -241,7 +283,7 @@ describe('DecidePanel', () => {
   })
 
   it('asks to confirm a rejection without a comment; Add a comment goes to the field (DL-196)', async () => {
-    const { post } = mountSection(requirement(), request())
+    const { post } = await mountSection(requirement(), request())
     await flushPromises()
 
     press('Reject')
@@ -256,7 +298,7 @@ describe('DecidePanel', () => {
   })
 
   it('rejects without a comment once confirmed', async () => {
-    const { post } = mountSection(requirement(), request())
+    const { post } = await mountSection(requirement(), request())
     await flushPromises()
     post.mockResolvedValue(ok(request({ status: 'rejected', allowed_actions: [] })))
 
@@ -271,7 +313,7 @@ describe('DecidePanel', () => {
   })
 
   it('a 403 reloads the page and the request, then focuses the section alert', async () => {
-    const { post, get, reloadPage } = mountSection(requirement(), request())
+    const { post, get, reloadPage } = await mountSection(requirement(), request())
     await flushPromises()
     post.mockResolvedValue(failed(403, { code: 'forbidden', message: 'No', details: {} }))
     get.mockImplementation(answering(request({ allowed_actions: [] })))
@@ -288,7 +330,7 @@ describe('DecidePanel', () => {
   })
 
   it("says a request no longer pending can't be decided, and shows where it stands", async () => {
-    const { post, get, reloadRequirement } = mountSection(requirement(), request())
+    const { post, get, reloadRequirement } = await mountSection(requirement(), request())
     await flushPromises()
     post.mockResolvedValue(
       validationFailed([
@@ -315,7 +357,7 @@ describe('DecidePanel', () => {
   })
 
   it('shows a refused comment under the field and focuses it (422)', async () => {
-    const { post } = mountSection(requirement(), request())
+    const { post } = await mountSection(requirement(), request())
     await flushPromises()
     post.mockResolvedValue(
       validationFailed([
@@ -337,7 +379,7 @@ describe('DecidePanel', () => {
   })
 
   it('a failed rejection shows its alert, whose dismiss returns to Reject (UI-FBK-13)', async () => {
-    const { post } = mountSection(requirement(), request())
+    const { post } = await mountSection(requirement(), request())
     await flushPromises()
     post.mockResolvedValue(failed(500, { code: 'internal_error', message: 'Boom', details: {} }))
 
@@ -352,7 +394,7 @@ describe('DecidePanel', () => {
   })
 
   it('says when the revision fails to load, and Try again loads it', async () => {
-    const { get } = mountSection(requirement(), request(), { revisionFails: true })
+    const { get } = await mountSection(requirement(), request(), { revisionFails: true })
     await flushPromises()
     expect(text()).toContain("Couldn't load the revision")
     get.mockImplementation(answering(request()))
@@ -365,7 +407,7 @@ describe('DecidePanel', () => {
   })
 
   it("Enter in the comment doesn't decide: a decision is final (DL-195)", async () => {
-    const { post } = mountSection(requirement(), request())
+    const { post } = await mountSection(requirement(), request())
     await flushPromises()
 
     await typeComment('Looks right.')
@@ -377,14 +419,14 @@ describe('DecidePanel', () => {
 
   // DL-195: re-opening an approved requirement binds the request to the approved revision.
   it('shows no changes when the revision under approval is the approved one', async () => {
-    mountSection(requirement({ approved_revision_number: 3 }), request())
+    await mountSection(requirement({ approved_revision_number: 3 }), request())
     await flushPromises()
 
     expect(headings().some((h) => h.startsWith('Changes since'))).toBe(false)
   })
 
   it('says the decision is under way, and that a decision is final (UI-FRM-8)', async () => {
-    const { post } = mountSection(requirement(), request())
+    const { post } = await mountSection(requirement(), request())
     await flushPromises()
     post.mockReturnValue(new Promise(() => {}) as never)
 
@@ -401,7 +443,7 @@ describe('DecidePanel', () => {
 
   it("the description's headings sit below the panel's (UI-SHL-8)", async () => {
     REVISIONS[3] = revision(3, 'Refunds by card', '# Scope')
-    mountSection(requirement(), request())
+    await mountSection(requirement(), request())
     await flushPromises()
     REVISIONS[3] = revision(3, 'Refunds by card', 'Refund within 14 days.')
 
@@ -409,7 +451,7 @@ describe('DecidePanel', () => {
   })
 
   it('Retry repeats a confirmed rejection from Reject, without asking again', async () => {
-    const { post } = mountSection(requirement(), request())
+    const { post } = await mountSection(requirement(), request())
     await flushPromises()
     post.mockResolvedValueOnce(failed(503, { code: 'network_error', message: '', details: {} }))
     press('Reject')

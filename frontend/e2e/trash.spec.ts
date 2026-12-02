@@ -77,3 +77,62 @@ test('an admin deletes a requirement with its child, and restores both from Tras
   const back = await page.request.get(`/api/projects/${KEY}/requirements/${child.number}`)
   expect(((await back.json()) as { parent_id: string }).parent_id).toBe(parent.id)
 })
+
+// Deleting a requirement with tasks (build plan S3-C25, DL-440, design-doc §9): its Tasks tab lists
+// them; the delete dialog asks about them, with their count; deleted with it, they're in Trash,
+// and a task restored alone opens on its page, its requirement still named, "Deleted".
+test('an admin deletes a requirement with its tasks, and restores one task', async ({
+  page,
+}, testInfo) => {
+  await signIn(page, 'ivan')
+  const origin = { Origin: new URL(page.url()).origin }
+  const stamp = `${testInfo.project.name} ${Date.now()}`
+  const made = await page.request.post(`/api/projects/${KEY}/requirements`, {
+    headers: origin,
+    data: { title: `Vendor sync ${stamp}`, description_md: '' },
+  })
+  expect(made.status()).toBe(201)
+  const requirement = (await made.json()) as { id: string; number: number }
+  const task = async (title: string) => {
+    const response = await page.request.post(`/api/projects/${KEY}/tasks`, {
+      headers: origin,
+      data: { title, requirement_id: requirement.id },
+    })
+    expect(response.status()).toBe(201)
+    return ((await response.json()) as { number: number }).number
+  }
+  const first = await task(`Map vendor fields ${stamp}`)
+  await task(`Load vendors ${stamp}`)
+  const requirementId = `${KEY}-RQ-${requirement.number}`
+  const taskId = `${KEY}-TA-${first}`
+
+  // Its Tasks tab (DL-440): both, none done.
+  await page.goto(`/globex/projects/${KEY}/requirements/${requirement.number}`)
+  await page.getByRole('tab', { name: 'Tasks' }).click()
+  const tab = page.getByRole('tabpanel')
+  await expect(tab.getByRole('link', { name: taskId })).toBeVisible()
+  await expect(tab.getByText('0 of 2 done')).toBeVisible()
+  await expectNoA11yViolations(page)
+
+  // Delete…, its tasks deleted too.
+  await page.getByRole('button', { name: `More actions for ${requirementId}` }).click()
+  await page.getByRole('menuitem', { name: 'Delete…' }).click()
+  const dialog = page.getByRole('dialog', { name: `Delete ${requirementId}?` })
+  const tasks = dialog.getByRole('group', { name: 'Its tasks (2)' })
+  await expect(tasks.getByRole('radio', { name: 'Keep them, without a requirement' })).toBeChecked()
+  await tasks.getByRole('radio', { name: 'Delete them too' }).check()
+  await expectNoA11yViolations(page)
+  await dialog.getByRole('button', { name: 'Delete requirement' }).click()
+  await expect(page.getByText(`${requirementId} moved to Trash.`)).toBeVisible()
+
+  // Trash lists all three; the task restored alone opens on its page.
+  await page.goto(`/globex/projects/${KEY}/trash`)
+  await expect(page.getByRole('row').filter({ hasText: stamp })).toHaveCount(3)
+  await page.getByRole('button', { name: `Restore ${taskId}` }).click()
+  await expect(page.getByText(`Restored ${taskId}.`)).toBeVisible()
+  await page.getByRole('link', { name: `Open ${taskId}` }).click()
+  await expect(page).toHaveURL(`/globex/projects/${KEY}/tasks/${first}`)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Map vendor fields ${stamp}`)
+  // Still its requirement, in the trash (DL-413, DL-438).
+  await expect(page.getByRole('main').getByText('Deleted', { exact: true })).toBeVisible()
+})

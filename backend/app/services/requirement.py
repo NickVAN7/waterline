@@ -814,21 +814,24 @@ class RequirementService:
             for item in await self.repository.live_descendants(requirement.id)
         )
 
-    async def _can_delete_tasks(
+    async def _linked_tasks(
         self, ctx: AuthzContext, project: Project, requirement: Requirement
-    ) -> bool:
-        """Whether the caller may delete the requirement with the tasks linked to it and to
-        every live descendant (`?tasks=delete`, whatever happens to the children)."""
-        target = project_target(project, requirement)
-        if requirement.deleted_at is not None or not authorize(
-            ctx, Action.REQUIREMENT_DELETE, target
-        ):
-            return False
+    ) -> tuple[int, int, bool]:
+        """The live tasks linked to the requirement, to it and every live descendant, and whether
+        the caller may delete the requirement with all of the latter (`?tasks=delete`, whatever
+        happens to the children): the delete dialog's linked-tasks choice (design-doc §9,
+        DL-440). Cancelled ones count: a delete detaches or deletes them too."""
         subtree = [requirement, *await self.repository.live_descendants(requirement.id)]
-        return all(
-            authorize(ctx, Action.TASK_DELETE, project_target(project, task))
-            for task in await TaskRepository(self.session).linked([item.id for item in subtree])
+        tasks = await TaskRepository(self.session).linked([item.id for item in subtree])
+        own = sum(task.requirement_id == requirement.id for task in tasks)
+        may = (
+            requirement.deleted_at is None
+            and authorize(ctx, Action.REQUIREMENT_DELETE, project_target(project, requirement))
+            and all(
+                authorize(ctx, Action.TASK_DELETE, project_target(project, task)) for task in tasks
+            )
         )
+        return own, len(tasks), may
 
     async def revisions(self, requirement: Requirement, query: BaseModel) -> Feed[RevisionItem]:
         """The requirement's revisions, newest first, cursor-paged (append-only, design-doc
@@ -860,6 +863,9 @@ class RequirementService:
                 frozenset(RestrictionCategory(c) for c in project.restriction_categories),
             ),
         )
+        own_tasks, subtree_tasks, may_delete_tasks = await self._linked_tasks(
+            ctx, project, requirement
+        )
         return RequirementRead(
             id=requirement.id,
             number=requirement.number,
@@ -881,7 +887,9 @@ class RequirementService:
             approved_revision_number=await self._revision_number(requirement.approved_revision_id),
             has_children=await self.repository.has_children(requirement.id),
             can_delete_children=await self._can_delete_children(ctx, project, requirement),
-            can_delete_tasks=await self._can_delete_tasks(ctx, project, requirement),
+            task_count=own_tasks,
+            subtree_task_count=subtree_tasks,
+            can_delete_tasks=may_delete_tasks,
             approved_at=requirement.approved_at,
             version=requirement.version,
             created_at=requirement.created_at,

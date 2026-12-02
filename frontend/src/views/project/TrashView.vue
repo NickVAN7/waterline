@@ -13,8 +13,7 @@
 // Reached from each list page's Trash link, filtered to that page's type (`?type=requirement`),
 // the filter removable; the breadcrumb leads back to that list, the requirements' unless it's
 // filtered to tasks (DL-350). Each row is its type's: its ID (`RQ`, `TA`), its Restore and the
-// action that offers it, and the success's link (a task's opens in the backlog's panel until it
-// has a page, DL-425; TD-133).
+// action that offers it, and the success's link (to its page; DL-440, TD-133).
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { type RouteLocationRaw, useRouter } from 'vue-router'
 
@@ -101,11 +100,7 @@ const KIND = {
 const idOf = (row: Item) => `${loaded.value!.key}-${KIND[row.type].prefix}-${row.number}`
 const openRestored = (item: { type: TrashType; number: number }): RouteLocationRaw =>
   item.type === 'task'
-    ? {
-        name: 'project-backlog',
-        params: { key: loaded.value!.key },
-        query: { open: `TA-${item.number}` },
-      }
+    ? { name: 'project-task', params: { key: loaded.value!.key, number: item.number } }
     : { name: 'project-requirement', params: { key: loaded.value!.key, number: item.number } }
 
 // The restored item, linked from the success (DL-290).
