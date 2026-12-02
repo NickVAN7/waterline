@@ -689,7 +689,7 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 | Screen | Type | Route | Slice | Status |
 |---|---|---|---|---|
 | Requirement tree with coverage columns; filter bar (matches with their ancestors, DL-351) | page | `…/:key/requirements` | 2 (coverage 3, 5; filters 3) | Built (S2-C17; coverage and filters to come) |
-| Requirement detail (History, Revisions tabs; approval; its Tasks section) | side panel / full page | `…/:key/requirements/:number` | 2 (Tasks section 3, S3-C25) | Built (S2-C18 to S2-C20a; the Tasks section to come) |
+| Requirement detail (History, Revisions, Tasks tabs; approval) | side panel / full page | `…/:key/requirements/:number` | 2 (Tasks tab 3, S3-C25, DL-440) | Built (S2-C18 to S2-C20a; the Tasks tab to come) |
 | Create requirement | dialog, expandable to full page | `…/:key/requirements/new` | 2 | Built (S2-C17a, S2-C18a) |
 | Revision compare | inline in the Revisions tab | — | 2 | Built (S2-C19a) |
 | Delete requirement (detach, promote, delete) | dialog | — | 2 (tasks 3) | Built (S2-C21; the linked tasks to come) |

@@ -981,7 +981,8 @@ ApprovalRequest → Approval (one per approver), attached to a requirement, gate
   `entity_type`: requested, approved, rejected, cancelled, and an approver replaced, the
   request's approval kept since a re-open round's logs nothing on the requirement, DL-388,
   DL-395, DL-397) beside a Revisions
-  tab (the list and the compare above). The tabs sit below the requirement's details and
+  tab (the list and the compare above), and a Tasks tab: the tasks linked to it, each with its
+  status and assignee, and "2 of 5 done" (DL-440). The tabs sit below the requirement's details and
   description, on its page and in its side panel (DL-268), and open on History; the selected tab
   isn't in the URL (DL-269).
 - Status and priority changes are *not* revisions — they go to `activity_log`.
@@ -1377,7 +1378,9 @@ could delete directly (§5). For linked items they can't delete, or children who
 requirement they can't delete, only *detach* or *promote* is offered, with a note explaining why;
 the server says which (the requirement read's `can_delete_children`, DL-222, and
 `can_delete_tasks`, over the tasks linked to the requirement and every live descendant, DL-413),
-so the dialog never works the rule out itself. The dialog never lets someone delete
+so the dialog never works the rule out itself. It asks about linked tasks only when the delete
+would touch some, naming how many: the read's `task_count` (its own) or `subtree_task_count`
+(with its live descendants', once its children are deleted too; DL-440). The dialog never lets someone delete
 indirectly what they couldn't delete directly: a delete of the subtree with any descendant the
 user couldn't delete directly is a 403, and nothing is deleted (DL-221). Every requirement in a
 deleted subtree is treated as deleted: each one's pending approval request is cancelled and

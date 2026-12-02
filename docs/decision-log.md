@@ -3369,7 +3369,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   description, on its full page and in its side panel alike (both show `RequirementDetail`);
   the details, the description, and the edit mode (DL-263) stay as they are, outside the tabs.
 - **Supersedes:** none
-- **Superseded by:** none
+- **Superseded by:** DL-440 in part (a third tab, Tasks)
 - **Applies to:** design-doc §6.1; build plan (S2-C19)
 - **Source:** owner, Nov 4, 2026 (chat session, S2-C19 re-cut)
 
@@ -5623,3 +5623,23 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Superseded by:** none
 - **Applies to:** build plan (S3-C24); `docs/tech-debt.md` TD-145
 - **Source:** owner, Dec 2, 2026 (S3-C24's re-cut, all four as recommended)
+
+### DL-440: S3-C25's re-cut: a Tasks tab, subtasks opened in the review, the delete dialog told how many tasks
+- **Date:** 2026-12-02
+- **Decision:** (1) A requirement's linked tasks are a third tab, **Tasks**, after History and
+  Revisions (loaded when first opened, as Revisions): each task's ID (a link to its page),
+  title, status, and assignee, every status, in the backlog's order, with "2 of 5 done" (cancelled
+  ones left out, as coverage); Add task stays in the header (DL-434). (2) The approver's review
+  shows the same list, each task opening to its subtasks (read-only, done or not), loaded when
+  opened. (3) The requirement read gains `task_count` (its own live linked tasks) and
+  `subtree_task_count` (with its live descendants'), so the delete dialog asks about linked tasks
+  only when the delete would touch some, naming how many: its own, or the subtree's once its
+  children are deleted too. (4) The tree's coverage column for tasks reads "2 of 5" (done of
+  live, cancelled left out), a dash when none, text only. A restored task's link in Trash opens
+  its page (C23 built it).
+- **Supersedes:** DL-268 in part (the requirement's tabs: History, Revisions, and now Tasks)
+- **Superseded by:** none
+- **Applies to:** design-doc §6, §6.1, §9; build plan (S3-C25); screen inventory ("Requirement
+  detail"); `backend/openapi.json`
+- **Source:** owner, Dec 2, 2026 (S3-C25's re-cut; (1) a tab over the recommended section, the rest
+  as recommended)
