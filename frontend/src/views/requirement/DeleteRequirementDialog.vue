@@ -3,7 +3,8 @@
 // only when it has some (`has_children`, DL-288): promoted to its parent, or deleted with it,
 // offered only when the server says the whole subtree may go (`can_delete_children`, DL-222),
 // with a note saying why otherwise; the tasks linked to what it deletes, asked only when there are
-// some (the read's `task_count`, or `subtree_task_count` once its children go too, DL-440): kept,
+// some (the read's `linked_task_count`, or `subtree_linked_task_count` once its children go too,
+// DL-440): kept,
 // without a requirement, or deleted with it, offered only when the server says each may go
 // (`can_delete_tasks`, design-doc §9); and the pending approval requests it cancels (DL-289). A
 // confirmation, so it opens on Cancel (UI-FRM-14). Deleted: it closes without returning focus,
@@ -41,8 +42,8 @@ const id = computed(() => `${props.projectKey}-RQ-${shown.value?.number ?? ''}`)
 // The tasks this delete touches: its own, and its children's once they're deleted too.
 const taskCount = computed(() =>
   children.value === 'delete'
-    ? (shown.value?.subtree_task_count ?? 0)
-    : (shown.value?.task_count ?? 0),
+    ? (shown.value?.subtree_linked_task_count ?? 0)
+    : (shown.value?.linked_task_count ?? 0),
 )
 const tasksNoun = computed(() => (taskCount.value === 1 ? 'task' : `${taskCount.value} tasks`))
 const approvals = computed(() =>

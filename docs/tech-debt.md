@@ -1074,8 +1074,8 @@ Entry format:
 ### TD-135: The requirement delete dialog doesn't offer the linked-tasks choice
 - **Added:** S3-C9a (ui-reviewer note)
 - **Status:** resolved in S3-C25: the dialog asks about the tasks a delete touches, with their
-  count (the read's `task_count` and `subtree_task_count`, DL-440), on `can_delete_tasks`, with
-  the note when deleting them isn't offered
+  count (the read's `linked_task_count` and `subtree_linked_task_count`, DL-440), on
+  `can_delete_tasks`, with the note when deleting them isn't offered
 
 ### TD-138: The backlog's scroll to an undrawn row has no automated check
 - **Added:** S3-C19 (checkpoint-reviewer finding 4, ui-reviewer gaps)

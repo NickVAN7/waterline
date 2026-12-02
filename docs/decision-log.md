@@ -5631,10 +5631,11 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   title, status, and assignee, every status, in the backlog's order, with "2 of 5 done" (cancelled
   ones left out, as coverage); Add task stays in the header (DL-434). (2) The approver's review
   shows the same list, each task opening to its subtasks (read-only, done or not), loaded when
-  opened. (3) The requirement read gains `task_count` (its own live linked tasks) and
-  `subtree_task_count` (with its live descendants'), so the delete dialog asks about linked tasks
-  only when the delete would touch some, naming how many: its own, or the subtree's once its
-  children are deleted too. (4) The tree's coverage column for tasks reads "2 of 5" (done of
+  opened. (3) The requirement read gains `linked_task_count` (its own live linked tasks,
+  cancelled ones included) and `subtree_linked_task_count` (with its live descendants'), so the
+  delete dialog asks about linked tasks only when the delete would touch some, naming how many:
+  its own, or the subtree's once its children are deleted too; named apart from the tree row's
+  `task_count`, which is coverage and leaves cancelled ones out. (4) The tree's coverage column for tasks reads "2 of 5" (done of
   live, cancelled left out), a dash when none, text only. A restored task's link in Trash opens
   its page (C23 built it).
 - **Supersedes:** DL-268 in part (the requirement's tabs: History, Revisions, and now Tasks)
@@ -5642,4 +5643,5 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Applies to:** design-doc §6, §6.1, §9; build plan (S3-C25); screen inventory ("Requirement
   detail"); `backend/openapi.json`
 - **Source:** owner, Dec 2, 2026 (S3-C25's re-cut; (1) a tab over the recommended section, the rest
-  as recommended)
+  as recommended; the counts' names at S3-C25's report, as recommended, over `task_count` and
+  `subtree_task_count`)

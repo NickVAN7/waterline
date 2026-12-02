@@ -16077,13 +16077,13 @@
             "type": "boolean",
             "title": "Can Delete Children"
           },
-          "task_count": {
+          "linked_task_count": {
             "type": "integer",
-            "title": "Task Count"
+            "title": "Linked Task Count"
           },
-          "subtree_task_count": {
+          "subtree_linked_task_count": {
             "type": "integer",
-            "title": "Subtree Task Count"
+            "title": "Subtree Linked Task Count"
           },
           "can_delete_tasks": {
             "type": "boolean",
@@ -16152,8 +16152,8 @@
           "approved_revision_number",
           "has_children",
           "can_delete_children",
-          "task_count",
-          "subtree_task_count",
+          "linked_task_count",
+          "subtree_linked_task_count",
           "can_delete_tasks",
           "approved_at",
           "version",

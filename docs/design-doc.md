@@ -1379,8 +1379,9 @@ requirement they can't delete, only *detach* or *promote* is offered, with a not
 the server says which (the requirement read's `can_delete_children`, DL-222, and
 `can_delete_tasks`, over the tasks linked to the requirement and every live descendant, DL-413),
 so the dialog never works the rule out itself. It asks about linked tasks only when the delete
-would touch some, naming how many: the read's `task_count` (its own) or `subtree_task_count`
-(with its live descendants', once its children are deleted too; DL-440). The dialog never lets someone delete
+would touch some, naming how many: the read's `linked_task_count` (its own) or
+`subtree_linked_task_count` (with its live descendants', once its children are deleted too;
+cancelled ones counted, unlike the tree's coverage; DL-440). The dialog never lets someone delete
 indirectly what they couldn't delete directly: a delete of the subtree with any descendant the
 user couldn't delete directly is a 403, and nothing is deleted (DL-221). Every requirement in a
 deleted subtree is treated as deleted: each one's pending approval request is cancelled and

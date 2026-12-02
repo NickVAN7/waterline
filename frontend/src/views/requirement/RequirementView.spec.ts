@@ -1277,8 +1277,8 @@ describe('RequirementView', () => {
             deletable({
               has_children: true,
               can_delete_children: true,
-              task_count: 0,
-              subtree_task_count: 3,
+              linked_task_count: 0,
+              subtree_linked_task_count: 3,
               can_delete_tasks: true,
             }),
           ),
@@ -1314,7 +1314,15 @@ describe('RequirementView', () => {
       const del = vi.spyOn(client, 'DELETE').mockResolvedValue(ok(undefined))
       await mountAt(
         [READER],
-        [ok(deletable({ task_count: 2, subtree_task_count: 2, can_delete_tasks: false }))],
+        [
+          ok(
+            deletable({
+              linked_task_count: 2,
+              subtree_linked_task_count: 2,
+              can_delete_tasks: false,
+            }),
+          ),
+        ],
       )
 
       await more('Delete…')
@@ -1337,7 +1345,15 @@ describe('RequirementView', () => {
       const del = vi.spyOn(client, 'DELETE').mockResolvedValue(ok(undefined))
       await mountAt(
         [READER],
-        [ok(deletable({ task_count: 1, subtree_task_count: 1, can_delete_tasks: true }))],
+        [
+          ok(
+            deletable({
+              linked_task_count: 1,
+              subtree_linked_task_count: 1,
+              can_delete_tasks: true,
+            }),
+          ),
+        ],
       )
 
       await more('Delete…')
@@ -1365,7 +1381,15 @@ describe('RequirementView', () => {
     it('says a single task stays when it may not go', async () => {
       await mountAt(
         [READER],
-        [ok(deletable({ task_count: 1, subtree_task_count: 1, can_delete_tasks: false }))],
+        [
+          ok(
+            deletable({
+              linked_task_count: 1,
+              subtree_linked_task_count: 1,
+              can_delete_tasks: false,
+            }),
+          ),
+        ],
       )
 
       await more('Delete…')
@@ -1378,7 +1402,15 @@ describe('RequirementView', () => {
     it('ties the Trash note to the choice (UI-FRM-3)', async () => {
       await mountAt(
         [READER],
-        [ok(deletable({ task_count: 2, subtree_task_count: 2, can_delete_tasks: true }))],
+        [
+          ok(
+            deletable({
+              linked_task_count: 2,
+              subtree_linked_task_count: 2,
+              can_delete_tasks: true,
+            }),
+          ),
+        ],
       )
 
       await more('Delete…')
@@ -1398,8 +1430,8 @@ describe('RequirementView', () => {
             deletable({
               has_children: true,
               can_delete_children: true,
-              task_count: 0,
-              subtree_task_count: 2,
+              linked_task_count: 0,
+              subtree_linked_task_count: 2,
               can_delete_tasks: true,
             }),
           ),

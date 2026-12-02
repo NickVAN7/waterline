@@ -369,7 +369,7 @@ async def test_who_may_not_delete_the_requirement_may_not_delete_its_tasks(
     assert body["can_delete_tasks"] is False
 
 
-# --- task_count, subtree_task_count (DL-440) -------------------------------------------------
+# --- linked_task_count, subtree_linked_task_count (DL-440) -----------------------------------
 
 
 async def test_the_read_counts_its_own_linked_tasks_and_its_subtrees(
@@ -393,8 +393,8 @@ async def test_the_read_counts_its_own_linked_tasks_and_its_subtrees(
     first = (await client.get(f"{REQUIREMENTS}/1")).json()
     child = (await client.get(f"{REQUIREMENTS}/2")).json()
 
-    assert (first["task_count"], first["subtree_task_count"]) == (2, 3)
-    assert (child["task_count"], child["subtree_task_count"]) == (1, 1)
+    assert (first["linked_task_count"], first["subtree_linked_task_count"]) == (2, 3)
+    assert (child["linked_task_count"], child["subtree_linked_task_count"]) == (1, 1)
 
 
 async def test_a_reader_who_may_not_delete_still_gets_the_counts(
@@ -407,7 +407,11 @@ async def test_a_reader_who_may_not_delete_still_gets_the_counts(
 
     body = (await client.get(f"{REQUIREMENTS}/1")).json()
 
-    assert (body["task_count"], body["subtree_task_count"], body["can_delete_tasks"]) == (
+    assert (
+        body["linked_task_count"],
+        body["subtree_linked_task_count"],
+        body["can_delete_tasks"],
+    ) == (
         1,
         1,
         False,
