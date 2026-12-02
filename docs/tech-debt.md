@@ -581,6 +581,14 @@ Entry format:
 - **Fix by:** S3-C33 (the slice's tech-debt review: the owner picks the row)
 - **Status:** open
 
+### TD-145: No screen shows or edits a subtask's description
+- **Added:** DL-439 (S3-C24's re-cut)
+- **What:** a subtask has a plain-text description (design-doc §6, "Subtask"), which the API
+  reads and writes, but the task's checklist shows and edits titles only
+- **Why:** nothing in the app or the seed writes one yet; the owner kept the checklist to titles
+- **Fix by:** S3-C33 (the slice's tech-debt review: the owner picks the row)
+- **Status:** open
+
 ## Resolved
 
 ### TD-1: pre-commit has no frontend or generated-file hooks

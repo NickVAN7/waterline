@@ -5610,3 +5610,16 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   `docs/tech-debt.md` TD-144
 - **Source:** owner, Dec 1, 2026 (S3-C23a's re-cut; (1) S3-C23's review question, as recommended;
   (2) as recommended; (3) PrimeVue's over the recommended native inputs)
+
+### DL-439: S3-C24's re-cut: the checklist after the description, History in a tab, titles only
+- **Date:** 2026-12-02
+- **Decision:** On the task's detail (panel and page), a Subtasks section follows the
+  description, its heading with the "3 of 5 done" count (the task read's `subtasks_done` and
+  `subtasks_total`; not on backlog rows or board cards), then a tab strip with History alone, as
+  the requirement's History and Revisions (Comments joins it in Slice 6). The checklist shows and
+  edits each subtask's title only; its plain-text description waits (TD-145). A subtask is added
+  through a field and Add button under the list, which clears and keeps focus for the next.
+- **Supersedes:** none (the S3-C24 row's checklist and History, given shape)
+- **Superseded by:** none
+- **Applies to:** build plan (S3-C24); `docs/tech-debt.md` TD-145
+- **Source:** owner, Dec 2, 2026 (S3-C24's re-cut, all four as recommended)
