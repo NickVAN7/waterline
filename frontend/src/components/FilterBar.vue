@@ -8,7 +8,8 @@ export const FIND_SHOWN = 20
 </script>
 
 <script setup lang="ts">
-// A list's filter bar (DL-419, UI-TBL-10): a search field (`q`), an Add filter menu of the list's
+// A list's filter bar (DL-419, UI-TBL-10): a search field (`q`, where the list takes one, DL-441),
+// an Add filter menu of the list's
 // declared filters, a chip per filter in use (its button opens a popover with the operator and
 // the values; a named remove button), Clear while a search or a filter is set, and the list's
 // toggle last ("Show deactivated"; not a chip, since it widens the list; Clear leaves it alone,
@@ -18,8 +19,10 @@ export const FIND_SHOWN = 20
 // (`name`) or "none of" (`name__not`) its options; one whose value may be unset (a person, a
 // reference) is also "is empty" (`name__is_null`), since the API applies an any-of and an
 // is-empty together (DL-428). A person filter lists Me and the people chosen, and adds more
-// through `PersonPicker` (its `search`); a long list of options gets a find field. Other types
-// join with their first lists (DL-419).
+// through `PersonPicker` (its `search`); a long list of options gets a find field. A yes-or-no
+// filter (`boolean`) picks one of its two options with no operator, and a filter the API takes
+// only as "any of" (`anyOnly`) has none either (DL-441). Other types join with their first lists
+// (DL-419).
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import Popover from 'primevue/popover'
@@ -42,13 +45,17 @@ export type EnumFilter = {
   unknown?: string
   /** A person filter's search, for its picker (the people the list may name). */
   search?: (q: string, offset: number) => Promise<PersonPage>
+  /** Yes or no: its two options as radio buttons, one value, no operator. */
+  boolean?: boolean
+  /** "Any of" only: no operator. */
+  anyOnly?: boolean
 }
 export type FilterChanges = Record<string, string | string[]>
 
 const props = defineProps<{
-  /** The search field's label ("Search people"). */
-  searchLabel: string
-  search: string
+  /** The search field's label ("Search people"); no search field without one. */
+  searchLabel?: string
+  search?: string
   filters?: EnumFilter[]
   /** The repeated filters' values, by parameter (`role`, `role__not`; `['true']` for
    * `<name>__is_null`). */
@@ -68,13 +75,13 @@ const chipButtons = ref<Record<string, HTMLButtonElement | null>>({})
 
 // --- Search ---------------------------------------------------------------------------------
 
-const typed = ref(props.search)
+const typed = ref(props.search ?? '')
 // The URL echoes what the bar sent a moment later; only an outside change (Back, a link, Clear)
 // rewrites the field, so a keystroke typed meanwhile is never lost.
-let sent = props.search
+let sent = props.search ?? ''
 watch(
   () => props.search,
-  (search) => {
+  (search = '') => {
     if (search !== sent) typed.value = sent = search
   },
 )
@@ -105,7 +112,7 @@ const inUse = (filter: EnumFilter) =>
 function cleared(filter: EnumFilter): FilterChanges {
   return {
     [filter.name]: [],
-    [`${filter.name}__not`]: [],
+    ...(filter.boolean || filter.anyOnly ? {} : { [`${filter.name}__not`]: [] }),
     ...(filter.empty ? { [`${filter.name}__is_null`]: '' } : {}),
   }
 }
@@ -289,8 +296,13 @@ function onPerson(filter: EnumFilter, next: Person | null) {
 
 async function onShow() {
   await nextTick()
-  // The popover sits at the end of `<body>`: focus goes in, on the operator chosen (traps.md).
-  document.getElementById(popoverId)?.querySelector<HTMLElement>('input:checked')?.focus()
+  // The popover sits at the end of `<body>`: focus goes in, on the operator chosen (traps.md), or
+  // where there's none, the value chosen or the first.
+  const inside = document.getElementById(popoverId)
+  ;(
+    inside?.querySelector<HTMLElement>('input:checked') ??
+    inside?.querySelector<HTMLElement>('input')
+  )?.focus()
 }
 
 async function onHide() {
@@ -348,8 +360,11 @@ async function clear() {
   for (const filter of filters.value) Object.assign(changes, cleared(filter))
   emit('change', changes)
   await nextTick()
-  // Clear has gone with what it cleared.
-  searchInput.value?.focus()
+  // Clear has gone with what it cleared: to the search field, or without one to Add filter, once
+  // the host has passed the cleared values.
+  if (searchInput.value) searchInput.value.focus()
+  else if (addButton.value) addButton.value.focus()
+  else focusAdd = true
 }
 
 function onToggle(event: Event) {
@@ -366,7 +381,7 @@ const menuPt = { item: () => ({ 'aria-level': undefined }) }
 
 <template>
   <div role="group" aria-label="Filters" class="flex flex-wrap items-center gap-2">
-    <div class="flex items-center gap-2">
+    <div v-if="searchLabel" class="flex items-center gap-2">
       <label :for="`${id}-search`" class="font-medium">{{ searchLabel }}</label>
       <input
         :id="`${id}-search`"
@@ -459,7 +474,25 @@ const menuPt = { item: () => ({ 'aria-level': undefined }) }
       @hide="onHide"
     >
       <div v-if="editing" class="flex w-64 max-w-full flex-col gap-3">
-        <fieldset class="m-0 flex flex-col gap-1 border-0 p-0">
+        <!-- Yes or no: the value is the choice, so no operator (DL-441). -->
+        <fieldset v-if="editing.boolean" class="m-0 flex flex-col gap-1 border-0 p-0">
+          <legend class="mb-1 font-medium">{{ editing.label }}</legend>
+          <label
+            v-for="option in editing.options"
+            :key="option.value"
+            class="flex items-center gap-2"
+          >
+            <input
+              type="radio"
+              :name="`${id}-boolean`"
+              class="size-(--target-min) shrink-0"
+              :checked="anyOf(editing).includes(option.value)"
+              @change="apply(editing, [option.value])"
+            />
+            <span>{{ option.label }}</span>
+          </label>
+        </fieldset>
+        <fieldset v-else-if="!editing.anyOnly" class="m-0 flex flex-col gap-1 border-0 p-0">
           <legend class="mb-1 font-medium">{{ editing.label }}</legend>
           <label class="flex items-center gap-2">
             <input
@@ -494,10 +527,16 @@ const menuPt = { item: () => ({ 'aria-level': undefined }) }
         </fieldset>
         <!-- A rule between the operator and the values (owner, S3-C16's report). -->
         <fieldset
-          v-if="operator !== 'empty'"
-          class="m-0 flex flex-col gap-1 border-x-0 border-t border-b-0 border-border-subtle p-0 pt-3"
+          v-if="!editing.boolean && operator !== 'empty'"
+          :class="[
+            'm-0 flex flex-col gap-1 p-0',
+            editing.anyOnly
+              ? 'border-0'
+              : 'border-x-0 border-t border-b-0 border-border-subtle pt-3',
+          ]"
         >
-          <legend class="sr-only">{{ editing.label }} values</legend>
+          <legend v-if="editing.anyOnly" class="mb-1 font-medium">{{ editing.label }}</legend>
+          <legend v-else class="sr-only">{{ editing.label }} values</legend>
           <div v-if="isLong(live(editing))" class="mb-2 flex flex-col gap-1">
             <label :for="`${id}-find`" class="font-medium"
               >Find {{ editing.label.toLowerCase() }}</label

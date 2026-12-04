@@ -13,6 +13,7 @@ import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, ok } from '@/test/api'
 import { stubDialog, stubResizeObserver, stubWidth } from '@/test/overlay'
 import { requirementRead } from '@/test/requirements'
+import { workstream } from '@/test/tasks'
 import { project } from '@/test/projects'
 import { withTrailRoutes } from '@/test/router'
 import { trail } from '@/test/trail'
@@ -72,6 +73,10 @@ async function mountAt(
     state = undefined as Record<string, string> | undefined,
     // The latest approval request the panel's Approval section finds, or none.
     latest = null as components['schemas']['ApprovalRequestRead'] | null,
+    // The project's workstreams, for the filter bar.
+    workstreams = [] as components['schemas']['WorkstreamRead'][],
+    // The project members a person filter's lookup finds.
+    members = [] as { user_id: string; name: string }[],
   } = {},
 ) {
   useCurrentUserStore().me = me()
@@ -83,15 +88,19 @@ async function mountAt(
       Promise.resolve(
         path === '/api/projects/{key}/requirements'
           ? next(answers.tree)
-          : path === '/api/projects/{key}/requirements/{number}/approval-requests'
-            ? ok({ items: latest ? [latest] : [], total: latest ? 1 : 0, limit: 1, offset: 0 })
-            : path === '/api/approval-requests/{request_id}'
-              ? ok(latest)
-              : path === '/api/projects/{key}/requirements/{number}/activity'
-                ? ok({ items: [], next_cursor: null })
-                : path === '/api/projects/{key}/requirements/{number}'
-                  ? next(answers.requirements)
-                  : next(answers.project),
+          : path === '/api/projects/{key}/workstreams'
+            ? ok({ items: workstreams })
+            : path === '/api/projects/{key}/members'
+              ? ok({ items: members, total: members.length, limit: 20, offset: 0 })
+              : path === '/api/projects/{key}/requirements/{number}/approval-requests'
+                ? ok({ items: latest ? [latest] : [], total: latest ? 1 : 0, limit: 1, offset: 0 })
+                : path === '/api/approval-requests/{request_id}'
+                  ? ok(latest)
+                  : path === '/api/projects/{key}/requirements/{number}/activity'
+                    ? ok({ items: [], next_cursor: null })
+                    : path === '/api/projects/{key}/requirements/{number}'
+                      ? next(answers.requirements)
+                      : next(answers.project),
       )) as never)
   const router = createRouter({
     history: createMemoryHistory(),
@@ -135,7 +144,7 @@ const projectCalls = (get: Spy) =>
 // The tree's Move menu button: the trail's "…" fold is a menu button too.
 const moveButton = () =>
   [...document.querySelectorAll<HTMLButtonElement>('button[aria-haspopup=menu]')].find(
-    (b) => !b.closest('nav'),
+    (b) => !b.closest('nav') && !b.closest('[aria-label=Filters]'),
   )
 
 async function moveUp(title: string) {
@@ -1040,5 +1049,298 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
 
     expect(confirmation()!.textContent).toContain(happens)
     expect(router.currentRoute.value.query.open).toBe('RQ-2')
+  })
+
+  describe('filters (DL-351, DL-441)', () => {
+    const FILTERED = '/acme/projects/ERP/requirements'
+    // RQ-2 matches; RQ-1 is its ancestor, shown for context.
+    const MATCHES: Tree = {
+      items: [
+        { ...item(1, 'Invoicing'), context: true },
+        { ...item(2, 'Payments'), parent_id: id(1) },
+      ],
+      truncated: false,
+    }
+    const query = (get: Spy) =>
+      (treeCalls(get).at(-1)![1] as { params: { query: unknown } }).params.query
+    const chips = () =>
+      [...document.querySelectorAll('[aria-label=Filters] button[aria-haspopup=dialog]')].map((b) =>
+        b.textContent!.trim(),
+      )
+
+    it('has a filter bar with no search, and asks for the whole tree with nothing set', async () => {
+      const { get } = await mountAt([READER])
+
+      expect(document.querySelector('[aria-label=Filters]')).not.toBeNull()
+      expect(document.querySelector('[aria-label=Filters] input[type=search]')).toBeNull()
+      expect(query(get)).toEqual({})
+    })
+
+    it("sends the URL's filters, dropping a value the tree doesn't know, with a chip for each", async () => {
+      const { get } = await mountAt([READER], [ok(MATCHES)], {
+        at: `${FILTERED}?status=draft&status=bogus&approval=awaiting&has_tasks=true&reporter=me&workstream__is_null=true`,
+      })
+
+      expect(query(get)).toEqual({
+        status: ['draft'],
+        approval: ['awaiting'],
+        reporter: ['me'],
+        has_tasks: true,
+      })
+      expect(chips()).toEqual([
+        'Status: Draft',
+        'Reporter: Me',
+        'Approval: Awaiting approval',
+        'Has tasks: Yes',
+      ])
+    })
+
+    it('sends "has no tasks" as false', async () => {
+      const { get } = await mountAt([READER], [ok(MATCHES)], { at: `${FILTERED}?has_tasks=false` })
+
+      expect(query(get)).toEqual({ has_tasks: false })
+    })
+
+    it('shows the matches under their ancestors, no move menu, and says how many match', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const { wrapper } = await mountAt([MOVER], [ok(MATCHES)], { at: `${FILTERED}?status=draft` })
+
+      expect(wrapper.findAll('tbody tr').map((r) => r.find('td').text().trim())).toEqual([
+        'Invoicing (not a match)',
+        'Payments',
+      ])
+      expect(moveButton()).toBeUndefined()
+      expect(document.body.textContent).toContain('Moving is off while the tree is filtered')
+      expect(document.querySelector('main > div > p[aria-live=polite]')!.textContent!.trim()).toBe(
+        '1 requirement matches',
+      )
+      vi.useRealTimers()
+      await expectNoA11yViolations(wrapper)
+    })
+
+    it('says no requirement matches, and Clear filters asks for the whole tree again', async () => {
+      const { wrapper, get, router } = await mountAt(
+        [READER],
+        [ok({ items: [], truncated: false }), ok(TREE)],
+        { at: `${FILTERED}?priority=high` },
+      )
+
+      expect(wrapper.text()).toContain('No requirements match these filters')
+      ;[...document.querySelectorAll<HTMLButtonElement>('main button')]
+        .find((b) => b.textContent!.trim() === 'Clear filters')!
+        .click()
+      await flushPromises()
+
+      expect(router.currentRoute.value.fullPath).toBe(FILTERED)
+      expect(query(get)).toEqual({})
+      expect(wrapper.findAll('tbody tr')).toHaveLength(2)
+      // The restored count is said (UI-FBK-8).
+      expect(document.querySelector('main > div > p[aria-live=polite]')!.textContent!.trim()).toBe(
+        '2 requirements',
+      )
+    })
+
+    it('exports the matches: its link carries the filters (S3-C14)', async () => {
+      await mountAt([READER], [ok(MATCHES)], { at: `${FILTERED}?status=draft&has_tasks=true` })
+
+      const link = [...document.querySelectorAll('a')].find((a) => a.textContent === 'Export CSV')!
+      expect(link.getAttribute('href')).toBe(
+        '/api/projects/ERP/requirements/export.csv?status=draft&has_tasks=true',
+      )
+      expect(link.hasAttribute('download')).toBe(true)
+    })
+
+    it('says the cap was reached among the matches', async () => {
+      const { wrapper } = await mountAt([READER], [ok({ ...MATCHES, truncated: true })], {
+        at: `${FILTERED}?status=draft`,
+      })
+
+      expect(wrapper.text()).toContain(
+        'More than 2,000 requirements match. The tree shows the first 2,000: narrow it with a filter.',
+      )
+    })
+
+    it('offers the workstream filter to those who may read workstreams, naming each', async () => {
+      const reader = project({
+        allowed_actions: ['project.view', 'requirement.view', 'workstream.view'],
+      })
+      const { get } = await mountAt([reader], [ok(MATCHES)], {
+        at: `${FILTERED}?workstream=${id(9)}`,
+        workstreams: [workstream(9, 'Finance', true)],
+      })
+
+      expect(query(get)).toEqual({ workstream: [id(9)] })
+      expect(chips()).toEqual(['Workstream: Finance (archived)'])
+    })
+
+    it('names the reporter a link filters by, looked up among the members', async () => {
+      const { get } = await mountAt([READER], [ok(MATCHES)], {
+        at: `${FILTERED}?reporter__not=${id(8)}`,
+        members: [{ user_id: id(8), name: 'Dana Diaz' }],
+      })
+
+      expect(query(get)).toEqual({ reporter__not: [id(8)] })
+      expect(chips()).toEqual(['Reporter: not Dana Diaz'])
+    })
+
+    it("drops a workstream filter for someone who can't read workstreams, with no chip", async () => {
+      const { get } = await mountAt([READER], [ok(MATCHES)], {
+        at: `${FILTERED}?workstream=${id(9)}`,
+      })
+
+      expect(query(get)).toEqual({})
+      expect(chips()).toEqual([])
+      expect(get.mock.calls.some((call) => call[0] === '/api/projects/{key}/workstreams')).toBe(
+        false,
+      )
+    })
+
+    it('New requirement on a filtered tree offers every requirement as a parent, not only the matches', async () => {
+      const whole: Tree = {
+        items: [item(1, 'Invoicing'), item(2, 'Payments'), item(3, 'Reporting')],
+        truncated: false,
+      }
+      const { get } = await mountAt([CREATOR], [ok(MATCHES), ok(whole)], {
+        at: `${FILTERED}?status=draft`,
+      })
+
+      ;[...document.querySelectorAll<HTMLButtonElement>('main button')]
+        .find((b) => b.textContent!.trim() === 'New requirement')!
+        .click()
+      await flushPromises()
+
+      expect(query(get)).toBeUndefined()
+      const options = [...document.querySelectorAll('dialog[open] select option')].map(
+        (o) => o.textContent,
+      )
+      expect(options).toContain('ERP-RQ-3 Reporting')
+    })
+
+    it("says so when a filtered tree's parents can't load, and opens no dialog", async () => {
+      await mountAt(
+        [CREATOR],
+        [ok(MATCHES), failed(500, { code: 'internal', message: '', details: {} })],
+        { at: `${FILTERED}?status=draft` },
+      )
+
+      ;[...document.querySelectorAll<HTMLButtonElement>('main button')]
+        .find((b) => b.textContent!.trim() === 'New requirement')!
+        .click()
+      await flushPromises()
+
+      expect(document.querySelector('dialog[open]')).toBeNull()
+      expect(document.body.textContent).toContain('the requirements to choose a parent from')
+    })
+
+    it("drops the parents' failure once the tree isn't filtered, so filtering again doesn't bring it back", async () => {
+      const { router } = await mountAt(
+        [CREATOR],
+        [
+          ok(MATCHES),
+          failed(500, { code: 'internal', message: '', details: {} }),
+          ok(TREE),
+          ok(MATCHES),
+        ],
+        { at: `${FILTERED}?status=draft` },
+      )
+      ;[...document.querySelectorAll<HTMLButtonElement>('main button')]
+        .find((b) => b.textContent!.trim() === 'New requirement')!
+        .click()
+      await flushPromises()
+      expect(document.body.textContent).toContain('the requirements to choose a parent from')
+
+      await router.replace(FILTERED)
+      await flushPromises()
+      expect(document.body.textContent).not.toContain('the requirements to choose a parent from')
+
+      await router.replace(`${FILTERED}?priority=high`)
+      await flushPromises()
+      expect(document.body.textContent).not.toContain('the requirements to choose a parent from')
+    })
+
+    it('after a Try again that loads the parents, the closed dialog returns focus to New requirement', async () => {
+      const whole: Tree = { items: [item(1, 'Invoicing')], truncated: false }
+      await mountAt(
+        [CREATOR],
+        [ok(MATCHES), failed(500, { code: 'internal', message: '', details: {} }), ok(whole)],
+        { at: `${FILTERED}?status=draft` },
+      )
+      ;[...document.querySelectorAll<HTMLButtonElement>('main button')]
+        .find((b) => b.textContent!.trim() === 'New requirement')!
+        .click()
+      await flushPromises()
+
+      ;[...document.querySelectorAll<HTMLButtonElement>('main button')]
+        .find((b) => b.textContent!.trim() === 'Try again')!
+        .click()
+      await flushPromises()
+      expect(document.querySelector('dialog[open]')).not.toBeNull()
+      ;[...document.querySelectorAll<HTMLButtonElement>('dialog[open] button')]
+        .find((b) => b.textContent!.trim() === 'Cancel')!
+        .click()
+      await flushPromises()
+
+      expect(document.activeElement!.textContent!.trim()).toBe('New requirement')
+    })
+
+    it('filters by Has tasks picked in the bar: the request, the chip, and the address', async () => {
+      const { get, router } = await mountAt([READER], [ok(MATCHES)])
+
+      ;[...document.querySelectorAll<HTMLButtonElement>('main button')]
+        .find((b) => b.textContent!.trim() === 'Add filter')!
+        .click()
+      await flushPromises()
+      ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
+        .find((li) => li.textContent!.trim() === 'Has tasks')!
+        .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
+        .click()
+      await flushPromises()
+      await new Promise((resolve) => setTimeout(resolve))
+      await flushPromises()
+      ;[...document.querySelectorAll('[role=dialog] label')]
+        .find((l) => l.textContent!.trim() === 'No')!
+        .querySelector('input')!
+        .click()
+      await flushPromises()
+
+      expect(router.currentRoute.value.fullPath).toBe(`${FILTERED}?has_tasks=false`)
+      expect(query(get)).toEqual({ has_tasks: false })
+      expect(chips()).toEqual(['Has tasks: No'])
+    })
+
+    it('keeps Move off after Clear until the whole tree has loaded (DL-351)', async () => {
+      let answer: (value: unknown) => void = () => {}
+      const whole = new Promise((resolve) => (answer = resolve))
+      const { router } = await mountAt([MOVER], [ok(MATCHES), whole], {
+        at: `${FILTERED}?status=draft`,
+      })
+
+      await router.replace(FILTERED)
+      await flushPromises()
+      expect(moveButton()).toBeUndefined()
+
+      answer(ok(TREE))
+      await flushPromises()
+      expect(moveButton()).toBeDefined()
+    })
+
+    it('sends "is empty" for a workstream as the API\'s true, leaving out the values beside it', async () => {
+      const reader = project({
+        allowed_actions: ['project.view', 'requirement.view', 'workstream.view'],
+      })
+      const { get } = await mountAt([reader], [ok(MATCHES)], {
+        at: `${FILTERED}?workstream=${id(9)}&workstream__is_null=true`,
+      })
+
+      expect(query(get)).toEqual({ workstream__is_null: true })
+      expect(chips()).toEqual(['Workstream: is empty'])
+    })
+
+    it('exports the whole tree with no filter set', async () => {
+      await mountAt([READER])
+
+      const link = [...document.querySelectorAll('a')].find((a) => a.textContent === 'Export CSV')!
+      expect(link.getAttribute('href')).toBe('/api/projects/ERP/requirements/export.csv')
+    })
   })
 })

@@ -28,9 +28,10 @@ import {
   useRouter,
 } from 'vue-router'
 
-import { api, ApiError, client } from '@/api/client'
+import { api, client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { PRIORITY, TASK_STATUS, taskTypeLabel } from '@/app/labels'
+import { exportLink } from '@/app/exportLink'
 import { focusHeading } from '@/app/routeFocus'
 import Alert from '@/components/Alert.vue'
 import Badge from '@/components/Badge.vue'
@@ -39,7 +40,6 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import FilterBar, { type EnumFilter, type FilterChanges } from '@/components/FilterBar.vue'
-import { PERSON_PAGE, remaining } from '@/components/PersonPicker.vue'
 import ItemPanel from '@/components/ItemPanel.vue'
 import SelectField from '@/components/SelectField.vue'
 import Skeleton from '@/components/Skeleton.vue'
@@ -47,6 +47,7 @@ import TaskBacklog from '@/components/TaskBacklog.vue'
 import TaskBoard from '@/components/TaskBoard.vue'
 import { type Action, allows } from '@/composables/allowedActions'
 import { useListQuery } from '@/composables/useListQuery'
+import { useMemberNames, UUID } from '@/composables/useMemberNames'
 import { useLoad } from '@/composables/useLoad'
 import { useSplitWidth } from '@/composables/useSplitWidth'
 import ForbiddenView from '@/views/errors/ForbiddenView.vue'
@@ -77,7 +78,6 @@ const SHOW_CLOSED = 'closed'
 const PEOPLE = ['assignee', 'reviewer'] as const
 const REFERENCES = ['workstream', 'phase', 'requirement'] as const
 const PICKED = [...PEOPLE, ...REFERENCES] as const
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const route = useRoute()
 const router = useRouter()
@@ -215,26 +215,6 @@ const options = useLoad(async () => {
 })
 watch(allowed, (may) => may && void options.run(), { immediate: true })
 
-// The people a person filter's picker offers: the project members (`project.view`, DL-428).
-async function searchMembers(q: string, offset: number) {
-  const page = await api(
-    client.GET('/api/projects/{key}/members', {
-      params: {
-        path: { key: loaded.value!.key },
-        query: { limit: PERSON_PAGE, offset, ...(q ? { q } : {}) },
-      },
-    }),
-  )
-  return { items: page.items, more: remaining(page, offset) }
-}
-
-// The people the URL names, by id: looked up whenever it names someone new (a reload, a shared
-// link, a person picked). Someone the members list doesn't return (removed, deactivated) stays
-// "Unknown person".
-const names = ref<Record<string, string>>({})
-const looking = ref(false)
-// Ids already looked up, found or not, so a miss isn't asked for again.
-const asked = new Set<string>()
 // The people the loaded tasks name: someone the members list leaves out (deactivated, removed)
 // still has a name on the tasks they hold.
 const taskNames = computed(
@@ -246,44 +226,19 @@ const taskNames = computed(
       ]),
     ) as Record<string, string>,
 )
-const named = computed(() =>
-  [
-    ...new Set(
-      PEOPLE.flatMap((name) => [
-        ...(list.values.value[name] ?? []),
-        ...(list.values.value[`${name}__not`] ?? []),
-      ]),
-    ),
-  ].filter((id) => UUID.test(id) && !asked.has(id)),
-)
-watch(
-  () => (allowed.value ? named.value.join() : ''),
-  async (ids) => {
-    if (!ids) return
-    const wanted = ids.split(',')
-    looking.value = true
-    try {
-      const page = await api(
-        client.GET('/api/projects/{key}/members', {
-          params: {
-            path: { key: loaded.value!.key },
-            query: { user_id: wanted, limit: wanted.length },
-          },
-        }),
-      )
-      names.value = {
-        ...names.value,
-        ...Object.fromEntries(page.items.map((m) => [m.user_id, m.name])),
-      }
-    } catch (error) {
-      // The chip says "Unknown person" unless a task names them: the filter still applies.
-      if (!(error instanceof ApiError)) throw error
-    } finally {
-      wanted.forEach((id) => asked.add(id))
-      looking.value = false
-    }
-  },
-  { immediate: true },
+const {
+  names,
+  looking,
+  search: searchMembers,
+} = useMemberNames(
+  () => loaded.value!.key,
+  () =>
+    allowed.value
+      ? PEOPLE.flatMap((name) => [
+          ...(list.values.value[name] ?? []),
+          ...(list.values.value[`${name}__not`] ?? []),
+        ])
+      : [],
 )
 // The filters in use: an old link's unknown value is dropped, not sent (it would be the list's
 // 422).
@@ -361,13 +316,9 @@ watch([allowed, () => JSON.stringify(query.value)], () => allowed.value && void 
 })
 
 // What the list shows, as a file (S3-C14): the same query, every column.
-const exportHref = computed(() => {
-  const params = new URLSearchParams()
-  for (const [name, value] of Object.entries(query.value))
-    for (const one of Array.isArray(value) ? value : [value]) params.append(name, one)
-  const search = params.toString()
-  return `/api/projects/${loaded.value!.key}/tasks/export.csv${search ? `?${search}` : ''}`
-})
+const exportHref = computed(() =>
+  exportLink(`/api/projects/${loaded.value!.key}/tasks/export.csv`, query.value),
+)
 
 // What the user may do, again: the project gone, or its content closed to them, replaces the
 // page (UI-SHL-9, UI-FRM-7), as the requirements'.

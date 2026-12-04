@@ -4,7 +4,9 @@
 // It has no drag: `MoveToMenu`, outside the widget, moves the selected row, and the server
 // decides each move before the screen changes, so a refused one leaves the tree as the data is
 // (UI-SVR-5, UI-SVR-6, DL-243). A refusal tells the page (TD-85): `stale` (the tree is out of
-// date: reload it) or `refused` (a 403: reload what the user may do).
+// date: reload it) or `refused` (a 403: reload what the user may do). A filtered tree (`filtered`,
+// DL-351, DL-441) shows every branch open, its context ancestors muted, and no move menu: a
+// match's siblings may be hidden, so a polite note says why it's off.
 import Column from 'primevue/column'
 import TreeTable from 'primevue/treetable'
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
@@ -32,7 +34,10 @@ const props = defineProps<{
   items: Item[]
   movable: boolean
   openNumber?: number | null
+  filtered?: boolean
 }>()
+// The move menu, unless the tree is filtered.
+const canMove = computed(() => props.movable && !props.filtered)
 const emit = defineEmits<{ stale: []; refused: [] }>()
 
 const displayId = (item: Item) => `${props.projectKey}-RQ-${item.number}`
@@ -60,6 +65,7 @@ const picker = ref<InstanceType<typeof MovePickerDialog>>()
 const failureAlert = ref<InstanceType<typeof Alert>>()
 const root = ref<HTMLElement>()
 const expandedKeys = ref<Record<string, boolean>>({})
+let wasFiltered = false
 const selectionKeys = ref<Record<string, boolean>>({})
 // The row focus is on: only its ID link is in the Tab order, so Tab leaves the tree after one
 // link, not one per row (DL-266).
@@ -71,11 +77,21 @@ function onFocusin(event: FocusEvent) {
   if (link) focusedKey.value = link.dataset.requirementRow!
 }
 // A reload keeps the failure that caused it: the message says what happened.
+// Filtered, every branch shows open, so each match is visible under its ancestors; back to
+// unfiltered, every branch is closed again (DL-441). A reload of the same view keeps them as they are.
 watch(
   () => props.items,
   (items) => {
     nodes.value = nest(items)
     selectionKeys.value = {}
+    if (props.filtered)
+      expandedKeys.value = Object.fromEntries(
+        everyNode(nodes.value)
+          .filter((node) => node.children.length)
+          .map((node) => [node.key, true]),
+      )
+    else if (wasFiltered) expandedKeys.value = {}
+    wasFiltered = !!props.filtered
   },
   { immediate: true },
 )
@@ -300,7 +316,7 @@ const actions = computed<MoveAction[]>(() => {
 watch(
   () => props.movable,
   async (movable) => {
-    if (movable) return
+    if (movable || props.filtered) return
     await nextTick()
     if (document.activeElement === document.body) failureAlert.value?.focus()
   },
@@ -308,7 +324,7 @@ watch(
 
 function dismiss() {
   failure.value = ''
-  if (props.movable) moveMenu.value?.focus()
+  if (canMove.value) moveMenu.value?.focus()
   else void focusHeading()
 }
 
@@ -334,7 +350,7 @@ watch(selectionKeys, clearNote)
 const expandBlocked = computed(() => {
   // With nothing selected, the one hint for both buttons (the Move menu's reason too).
   if (!selected.value) {
-    return props.movable
+    return canMove.value
       ? 'Select a requirement to expand or move it.'
       : 'Select a requirement to expand it.'
   }
@@ -418,11 +434,13 @@ const columnPt = { nodeToggleButton: { 'aria-hidden': 'true', class: 'shrink-0' 
 // table's borders are separate, where a `tr`'s border isn't drawn. Only the selected row has one,
 // since forced colors would draw a transparent border. The row open in the side panel has the
 // selected background, its title bold and an "Open" label by its ID (DL-324), so not color alone.
+// A context ancestor's text is muted, and its title says "not a match" to a screen reader (DL-441).
 const rowPt = {
   row: ({ context, props: row }: { context: { selected: boolean }; props: { node: Node } }) => ({
     class: [
       ...(context.selected ? ['*:first:border-l-3', '*:first:border-accent'] : []),
       ...(row.node.data.number === props.openNumber ? ['bg-selected'] : []),
+      ...(row.node.data.context ? ['text-text-muted'] : []),
     ],
   }),
 }
@@ -436,6 +454,9 @@ const headerPt = { headerCell: { scope: 'col' } }
       <span v-if="expandBlocked" :id="expandReasonId" class="text-sm text-text-muted">{{
         expandBlocked
       }}</span>
+      <p v-if="movable && filtered" class="m-0 text-sm text-text-muted" role="status">
+        Moving is off while the tree is filtered: clear the filters to move requirements.
+      </p>
       <!-- In the controls row: an empty item here adds no gap above the tree. -->
       <p class="m-0 text-sm" aria-live="polite">{{ expandNote }}</p>
       <!-- Together, so a narrow tree wraps the hint first; they part only below their own width
@@ -451,7 +472,7 @@ const headerPt = { headerCell: { scope: 'col' } }
           >Expand requirement</Button
         >
         <MoveToMenu
-          v-if="movable"
+          v-if="canMove"
           ref="moveMenu"
           :name="selected ? displayId(selected[0][selected[1]]!.data) : null"
           :actions="actions"
@@ -480,9 +501,12 @@ const headerPt = { headerCell: { scope: 'col' } }
       <Column field="title" header="Title" expander :pt="{ ...columnPt, ...headerPt }">
         <template #body="{ node }">
           <span
-            v-memo="[node.data.title, node.data.number === openNumber]"
+            v-memo="[node.data.title, node.data.number === openNumber, node.data.context]"
             :class="{ 'font-semibold': node.data.number === openNumber }"
-            >{{ node.data.title }}</span
+            >{{ node.data.title
+            }}<span v-if="node.data.context" :id="`context-${node.key}`" class="sr-only">
+              (not a match)</span
+            ></span
           >
         </template>
       </Column>
@@ -494,13 +518,19 @@ const headerPt = { headerCell: { scope: 'col' } }
                cells are memoized: TreeTable redraws every row on each expand frame, and a
                component with slot content would re-render each time (DL-253's pass mark). -->
           <span
-            v-memo="[node.data.number, focusedKey === node.key, node.data.number === openNumber]"
+            v-memo="[
+              node.data.number,
+              focusedKey === node.key,
+              node.data.number === openNumber,
+              node.data.context,
+            ]"
             class="inline-flex flex-wrap items-center gap-x-2"
           >
             <RouterLink
               :to="{ query: { open: `RQ-${node.data.number}` } }"
               :data-requirement-row="node.key"
               :aria-current="node.data.number === openNumber ? 'true' : undefined"
+              :aria-describedby="node.data.context ? `context-${node.key}` : undefined"
               :tabindex="focusedKey === node.key ? undefined : -1"
               class="inline-flex min-h-(--target-min) items-center font-mono whitespace-nowrap"
               >{{ displayId(node.data) }}</RouterLink

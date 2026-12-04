@@ -688,7 +688,7 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 
 | Screen | Type | Route | Slice | Status |
 |---|---|---|---|---|
-| Requirement tree with coverage columns; filter bar (matches with their ancestors, DL-351) | page | `…/:key/requirements` | 2 (coverage 3, 5; filters 3) | Built (S2-C17; tasks coverage S3-C25; tests coverage and filters to come) |
+| Requirement tree with coverage columns; filter bar (matches with their ancestors, DL-351) | page | `…/:key/requirements` | 2 (coverage 3, 5; filters 3) | Built (S2-C17; tasks coverage S3-C25; filters S3-C26; tests coverage to come) |
 | Requirement detail (History, Revisions, Tasks tabs; approval) | side panel / full page | `…/:key/requirements/:number` | 2 (Tasks tab 3, S3-C25, DL-440) | Built (S2-C18 to S2-C20a; the Tasks tab S3-C25) |
 | Create requirement | dialog, expandable to full page | `…/:key/requirements/new` | 2 | Built (S2-C17a, S2-C18a) |
 | Revision compare | inline in the Revisions tab | — | 2 | Built (S2-C19a) |

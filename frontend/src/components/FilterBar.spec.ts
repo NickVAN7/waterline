@@ -505,4 +505,86 @@ describe('FilterBar', () => {
       await expectNoA11yViolations(document.body)
     })
   })
+
+  describe('no search, yes or no, any of only (DL-441)', () => {
+    const HAS_TASKS: EnumFilter = {
+      name: 'has_tasks',
+      label: 'Has tasks',
+      options: [
+        { value: 'true', label: 'Yes' },
+        { value: 'false', label: 'No' },
+      ],
+      boolean: true,
+    }
+    const APPROVAL: EnumFilter = {
+      name: 'approval',
+      label: 'Approval',
+      options: [
+        { value: 'awaiting', label: 'Awaiting approval' },
+        { value: 'approved', label: 'Approved' },
+      ],
+      anyOnly: true,
+    }
+    const bare = (props: Partial<InstanceType<typeof FilterBar>['$props']> = {}) =>
+      mountBar({ searchLabel: undefined, search: undefined, ...props })
+
+    it('has no search field without a search label', async () => {
+      const wrapper = bare()
+
+      expect(wrapper.find('input[type=search]').exists()).toBe(false)
+      expect(button(wrapper, 'Add filter')).toBeDefined()
+      await expectNoA11yViolations(wrapper)
+    })
+
+    it('clears without a search field, focus moving to Add filter', async () => {
+      const wrapper = bare({ values: { role: ['admin'] } })
+
+      await button(wrapper, 'Clear')!.trigger('click')
+      await wrapper.setProps({ values: {} })
+      await flushPromises()
+
+      expect(changes(wrapper)).toEqual([{ q: '', role: [], role__not: [] }])
+      expect(document.activeElement).toBe(button(wrapper, 'Add filter')!.element)
+    })
+
+    it('names a yes-or-no chip by its value', () => {
+      const wrapper = bare({ filters: [HAS_TASKS], values: { has_tasks: ['false'] } })
+
+      expect(wrapper.text()).toContain('Has tasks: No')
+    })
+
+    it('picks yes or no with radio buttons and no operator, focus on the first', async () => {
+      const wrapper = bare({ filters: [HAS_TASKS] })
+      await addFilter(wrapper, 'Has tasks')
+
+      expect(popover()!.textContent).not.toContain('Is any of')
+      expect(inPopover('Yes').type).toBe('radio')
+      expect(document.activeElement).toBe(inPopover('Yes'))
+      inPopover('No').click()
+
+      expect(changes(wrapper)).toEqual([{ has_tasks: ['false'], has_tasks__not: [] }])
+      await expectNoA11yViolations(document.body)
+    })
+
+    it('removes a yes-or-no filter without a none-of parameter', async () => {
+      const wrapper = bare({ filters: [HAS_TASKS], values: { has_tasks: ['true'] } })
+
+      await button(wrapper, 'Remove Has tasks filter')!.trigger('click')
+
+      expect(changes(wrapper)).toEqual([{ has_tasks: [] }])
+    })
+
+    it('offers an any-of-only filter its values with no operator, focus on the first', async () => {
+      const wrapper = bare({ filters: [APPROVAL] })
+      await addFilter(wrapper, 'Approval')
+
+      expect(popover()!.textContent).not.toContain('Is none of')
+      expect(popover()!.querySelector('legend')!.textContent).toBe('Approval')
+      expect(document.activeElement).toBe(inPopover('Awaiting approval'))
+      inPopover('Awaiting approval').click()
+
+      expect(changes(wrapper)).toEqual([{ approval: ['awaiting'], approval__not: [] }])
+      await expectNoA11yViolations(document.body)
+    })
+  })
 })

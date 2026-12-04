@@ -1080,4 +1080,67 @@ describe('RequirementsTree', () => {
       await expectNoA11yViolations(document.body)
     })
   })
+
+  describe('filtered (DL-351, DL-441)', () => {
+    // RQ-5 matches; RQ-2 is shown as its ancestor, for context.
+    const MATCHES = [{ ...item(2, 'Payments'), context: true }, item(5, 'Bank transfers', 2)]
+    const mountFiltered = (items: Item[] = MATCHES, movable = true) =>
+      mount(RequirementsTree, {
+        props: { projectKey: 'PMT', items, movable, filtered: true },
+        global: { plugins: [PrimeVue, router], stubs: { transition: false } },
+        attachTo: document.body,
+      })
+
+    it('shows every branch open, so each match is visible under its ancestors', async () => {
+      mountFiltered()
+      await flushPromises()
+
+      expect(shown()).toEqual(['Payments (not a match)', 'Bank transfers'])
+    })
+
+    it('mutes a context ancestor and tells a screen reader it is not a match', async () => {
+      mountFiltered()
+      await flushPromises()
+
+      expect(row('Payments').className).toContain('text-text-muted')
+      expect(row('Bank transfers').className).not.toContain('text-text-muted')
+      expect(row('Payments').querySelector('.sr-only')!.textContent!.trim()).toBe('(not a match)')
+      // Said with its ID link too, the row's one Tab stop (DL-266).
+      const link = row('Payments').querySelector('a')!
+      expect(
+        document.getElementById(link.getAttribute('aria-describedby')!)!.textContent!.trim(),
+      ).toBe('(not a match)')
+      expect(row('Bank transfers').querySelector('a')!.hasAttribute('aria-describedby')).toBe(false)
+      await expectNoA11yViolations(document.body)
+    })
+
+    it('has no move menu, and says why, for someone who may move', async () => {
+      mountFiltered()
+      await flushPromises()
+
+      expect(document.querySelector('button[aria-haspopup=menu]')).toBeNull()
+      expect(document.querySelector('[role=status]')!.textContent!.trim()).toBe(
+        'Moving is off while the tree is filtered: clear the filters to move requirements.',
+      )
+      expect(document.body.textContent).toContain('Select a requirement to expand it.')
+    })
+
+    it('says nothing about moving to someone who may not move', async () => {
+      mountFiltered(MATCHES, false)
+      await flushPromises()
+
+      expect(document.body.textContent).not.toContain('Moving is off')
+    })
+
+    it('closes every branch again once the filters are cleared', async () => {
+      const wrapper = mountFiltered()
+      await flushPromises()
+
+      await wrapper.setProps({ items: TREE, filtered: false })
+      await flushPromises()
+
+      expect(shown()).toEqual(['Invoicing', 'Payments', 'Reporting'])
+      expect(moveButton()).not.toBeNull()
+    })
+  })
 })

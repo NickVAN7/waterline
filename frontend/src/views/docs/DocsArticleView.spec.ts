@@ -153,7 +153,12 @@ describe('DocsArticleView', () => {
       'move-or-delete-a-requirement': 7000,
       'who-can-do-this': 8000,
     }
-    placeHeadings({ 'browse-the-tree': 900, 'create-a-requirement': 1800, ...below })
+    placeHeadings({
+      'browse-the-tree': 900,
+      'filter-and-export-the-tree': 1400,
+      'create-a-requirement': 1800,
+      ...below,
+    })
     window.dispatchEvent(new Event('scroll'))
     await flushPromises()
     // Nothing past the top third yet: the first section.
@@ -161,7 +166,12 @@ describe('DocsArticleView', () => {
 
     // A heading exactly on the line, a third of the window down, counts as reached.
     const line = window.innerHeight / 3
-    placeHeadings({ 'browse-the-tree': -400, 'create-a-requirement': line, ...below })
+    placeHeadings({
+      'browse-the-tree': -400,
+      'filter-and-export-the-tree': -200,
+      'create-a-requirement': line,
+      ...below,
+    })
     window.dispatchEvent(new Event('scroll'))
     await flushPromises()
     expect(current()).toEqual(['Create a requirement'])

@@ -1017,17 +1017,20 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   `archived_offset`) and each `Pagination` after its list (`label`). Put the polite live region outside the `aria-busy` region:
   screen readers hold back changes inside a busy one. See `src/views/project/OrgProjectsView.vue`.
 - **A list's filter bar** (`FilterBar`, UI-TBL-10, DL-419): declare the single-valued
-  parameters in `useListQuery`'s `filters` (`q`, a toggle) and the repeated ones in `multi`
-  (an enum filter's `role` and `role__not`), read as `filter` and `values`; `filtered()` takes a
-  string or a list ('' or [] clears one). Pass the bar the current values (only ones the list
+  parameters in `useListQuery`'s `filters` (`q`, a toggle, a yes-or-no filter) and the repeated
+  ones in `multi` (an enum filter's `role` and `role__not`), read as `filter` and `values`;
+  `filtered()` takes a string or a list ('' or [] clears one; a single-valued one given a list
+  keeps its first value). Pass the bar the current values (only ones the list
   knows: drop the rest before the request too), apply its `change` with
   `router.replace(query.filtered(changes))`, and give the no-results state (UI-FBK-8) a Clear
   filters that calls the bar's `clear()` through a template ref. The bar holds no state but the
   typing. A filter whose value may be unset sets `empty` (its `<name>__is_null`, in `multi` too,
   `['true']` to the bar; send the API `true`); a person filter passes `search` (the people the
   list may name) and names the ids in the URL itself, as the backlog's do from the members list's
-  `user_id` (DL-428). A filter type other than these joins with the list that first declares one
-  (DL-419). See `src/views/roster/RosterPage.vue`, and `src/views/task/TasksView.vue` for the
+  `user_id` (DL-428), through `useMemberNames`. A yes-or-no filter sets `boolean` (its options
+  `true` and `false`, named Yes and No), and one the API takes only as any of sets `anyOnly`; a
+  list without `q` leaves out `searchLabel`, and the bar has no search (DL-441). A filter type
+  other than these joins with the list that first declares one (DL-419). See `src/views/roster/RosterPage.vue`, and `src/views/task/TasksView.vue` for the
   person and reference filters.
 - **A success with no other visible trace** (a saved profile) shows `SuccessStatus` under the
   form's buttons, which is visible and polite.

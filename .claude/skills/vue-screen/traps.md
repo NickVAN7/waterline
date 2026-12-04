@@ -160,6 +160,9 @@ overflow-y-auto`): axe's `scrollable-region-focusable` excuses only that, not Pr
 - A control that rewrites another control's value, or its own, after the user's input (the
   compare's From and To swap) says the new values in a polite live region: the user heard the
   value they picked, not the one it became (S2-C19a review).
+- A `live` `ErrorState` shows on its error alone: to hide it, clear the error. A second condition
+  in its `v-if` mounts it again later, and mounting a live one moves focus to Try again and is
+  announced, unasked (`RequirementsView`'s parents; S3-C26 review).
 - A polite live region sits outside the `aria-busy` region it reports on: screen readers hold
   back changes inside a busy one. A success with no other visible trace shows `SuccessStatus`,
   never only hidden text.

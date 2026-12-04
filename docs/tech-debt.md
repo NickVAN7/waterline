@@ -274,7 +274,8 @@ Entry format:
   cap pauses: "Expand all" took about 5.5 s to show 2,000 rows, with single pauses of up to about
   0.8 s. Since DL-271 and DL-272, "Expand requirement" opens no more than 500 rows under a
   requirement beyond its first level (TD-93), but opening branches by hand can still reach the
-  cap.
+  cap, and so can a filtered tree, which shows every branch open at once (DL-441): a filter
+  matching close to 2,000 requirements draws them all in one go.
 - **Why:** v1 projects are far below the cap; a fix (virtual scrolling, or a widget that draws
   only the rows in view) is a widget change.
 - **Fix by:** Slice 8 (the end of v1), or sooner if a project nears 1,000 requirements:

@@ -19,6 +19,16 @@ request shows **Awaiting approval** beside its status, in the tree and on the re
 > [!TIP]
 > ++→++ opens a selected row's branch and ++←++ closes it.
 
+## Filter and export the tree
+
+Choose **Add filter** to narrow the tree by **Status**, **Priority**, **Workstream**,
+**Reporter**, **Approval** (for example, **Awaiting approval**), or **Has tasks**. The tree then
+shows every matching requirement, with its parents above it in grey so you can see where it sits.
+Moving is off while the tree is filtered; **Clear** brings back the whole tree.
+
+**Export CSV** saves the requirements the tree shows, as filtered, as a file you can open in a
+spreadsheet. Parents shown only for context are left out.
+
 ## Create a requirement
 
 1. Select **New requirement** at the top of the page.

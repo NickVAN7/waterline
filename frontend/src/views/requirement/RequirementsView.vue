@@ -15,7 +15,9 @@
 // `useProjectPage`'s. A requirement deleted in the panel, or on its page (which comes here with
 // `history.state.deleted`), is said once the page is there, with a link to Trash, and focus is
 // on the `h1` (DL-287). Trash is a link in the header, under the same check as the page, opening
-// Trash filtered to requirements (DL-350).
+// Trash filtered to requirements (DL-350). The filter bar (DL-351, DL-441) narrows the tree to its
+// matches, with their ancestors as context, in the URL (UI-TBL-2); it has no search, since the
+// tree takes no `q`. Export CSV downloads the matches (S3-C14).
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import {
   onBeforeRouteLeave,
@@ -27,7 +29,14 @@ import {
 
 import { api, client } from '@/api/client'
 import type { components } from '@/api/schema'
-import { AWAITING_APPROVAL, requirementStatusBadge } from '@/app/labels'
+import { exportLink } from '@/app/exportLink'
+import {
+  APPROVAL_STATE as APPROVAL,
+  AWAITING_APPROVAL,
+  PRIORITY,
+  REQUIREMENT_STATUS,
+  requirementStatusBadge,
+} from '@/app/labels'
 import { focusHeading } from '@/app/routeFocus'
 import Alert from '@/components/Alert.vue'
 import Badge from '@/components/Badge.vue'
@@ -35,13 +44,16 @@ import Button from '@/components/Button.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
+import FilterBar, { type EnumFilter, type FilterChanges } from '@/components/FilterBar.vue'
 import ItemPanel from '@/components/ItemPanel.vue'
 import RequirementsTree from '@/components/RequirementsTree.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import { allows } from '@/composables/allowedActions'
 import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useListQuery } from '@/composables/useListQuery'
 import { useLoad } from '@/composables/useLoad'
+import { useMemberNames, UUID } from '@/composables/useMemberNames'
 import ForbiddenView from '@/views/errors/ForbiddenView.vue'
 import NotFoundView from '@/views/errors/NotFoundView.vue'
 import ProjectHeader from '@/views/project/ProjectHeader.vue'
@@ -52,6 +64,9 @@ import CreateRequirementDialog from './CreateRequirementDialog.vue'
 import RequirementDetail from './RequirementDetail.vue'
 
 type Requirement = components['schemas']['RequirementRead']
+type ApprovalState = components['schemas']['ApprovalState']
+type Priority = components['schemas']['Priority']
+type RequirementStatus = components['schemas']['RequirementStatus']
 
 const WHO_TO_ASK = "Ask one of the project's admins if you need its requirements."
 
@@ -59,14 +74,202 @@ const { key, project, notFound, retry, reload, whoToAsk } = useProjectPage('proj
 const loaded = computed(() => project.data.value)
 const allowed = computed(() => allows(loaded.value, 'requirement.view'))
 
-const tree = useLoad(() =>
+const list = useListQuery({
+  limit: 0,
+  filters: ['has_tasks'] as const,
+  multi: [
+    'status',
+    'status__not',
+    'priority',
+    'priority__not',
+    'workstream',
+    'workstream__not',
+    'workstream__is_null',
+    'reporter',
+    'reporter__not',
+    'approval',
+  ] as const,
+})
+const bar = ref<InstanceType<typeof FilterBar>>()
+const onFilter = (changes: FilterChanges) => void router.replace(list.filtered(changes))
+
+const enumOptions = <T extends string>(labels: Record<T, string>) =>
+  (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }))
+const STATUS_LABELS = Object.fromEntries(
+  Object.entries(REQUIREMENT_STATUS).map(([value, badge]) => [value, badge.label]),
+) as Record<RequirementStatus, string>
+
+const filters = computed<EnumFilter[]>(() => [
+  { name: 'status', label: 'Status', options: enumOptions(STATUS_LABELS) },
+  { name: 'priority', label: 'Priority', options: enumOptions(PRIORITY) },
+  // Declared by what the user may read, not by the load: a chip from the URL stays while its
+  // options load (or fail, which says so below the bar).
+  ...(allows(loaded.value, 'workstream.view')
+    ? [
+        {
+          name: 'workstream',
+          label: 'Workstream',
+          options: workstreams.data.value ?? [],
+          empty: true,
+          unknown: workstreams.loading.value && !workstreams.data.value ? '…' : undefined,
+        },
+      ]
+    : []),
+  {
+    name: 'reporter',
+    label: 'Reporter',
+    options: [
+      { value: 'me', label: 'Me' },
+      ...[...(list.values.value.reporter ?? []), ...(list.values.value.reporter__not ?? [])]
+        .filter((id) => UUID.test(id))
+        .flatMap((value) => (names.value[value] ? [{ value, label: names.value[value] }] : [])),
+    ],
+    unknown: looking.value ? '…' : 'Unknown person',
+    search: searchMembers,
+  },
+  { name: 'approval', label: 'Approval', options: enumOptions(APPROVAL), anyOnly: true },
+  {
+    name: 'has_tasks',
+    label: 'Has tasks',
+    options: [
+      { value: 'true', label: 'Yes' },
+      { value: 'false', label: 'No' },
+    ],
+    boolean: true,
+  },
+])
+
+// The workstreams to filter by, archived ones too, named so.
+const workstreams = useLoad(async () => {
+  const page = await api(
+    client.GET('/api/projects/{key}/workstreams', {
+      params: { path: { key: loaded.value!.key }, query: { include_archived: true } },
+    }),
+  )
+  return page.items.map((w) => ({
+    value: w.id,
+    label: w.archived ? `${w.name} (archived)` : w.name,
+  }))
+})
+watch(
+  () => allowed.value && allows(loaded.value, 'workstream.view'),
+  (may) => may && void workstreams.run(),
+  { immediate: true },
+)
+
+const {
+  names,
+  looking,
+  search: searchMembers,
+} = useMemberNames(
+  () => loaded.value!.key,
+  () =>
+    allowed.value
+      ? [...(list.values.value.reporter ?? []), ...(list.values.value.reporter__not ?? [])]
+      : [],
+)
+
+// The filters in use, with the values each may take: an old link's unknown value is dropped, not
+// sent (it would be the tree's 422), and so is a workstream filter the user can't see (it would
+// have no chip to remove).
+const chosen = computed(() => {
+  const valid: Record<string, (v: string) => boolean> = {
+    status: (v) => v in REQUIREMENT_STATUS,
+    priority: (v) => v in PRIORITY,
+    reporter: (v) => UUID.test(v) || v === 'me',
+    approval: (v) => v in APPROVAL,
+    ...(allows(loaded.value, 'workstream.view') ? { workstream: (v: string) => UUID.test(v) } : {}),
+  }
+  const picked: Record<string, string[]> = {}
+  for (const [name, values] of Object.entries<string[]>(list.values.value)) {
+    const check = valid[name.replace(/__(not|is_null)$/, '')]
+    if (!check) continue
+    const kept = values.filter(name.endsWith('__is_null') ? (v) => v === 'true' : check)
+    if (kept.length) picked[name] = kept
+  }
+  // "Is empty" and values never go together (DL-428): a link with both is "is empty".
+  if (picked.workstream__is_null) {
+    delete picked.workstream
+    delete picked.workstream__not
+  }
+  const hasTasks = list.filter.value.has_tasks
+  if (hasTasks === 'true' || hasTasks === 'false') picked.has_tasks = [hasTasks]
+  return picked
+})
+const filtering = computed(() => Object.keys(chosen.value).length > 0)
+
+// The request: the filters as chosen; the bar's `['true']` for a yes-or-no is the API's boolean.
+const query = computed(() => {
+  const { has_tasks, workstream__is_null, ...rest } = chosen.value
+  return {
+    ...(rest as {
+      status?: RequirementStatus[]
+      status__not?: RequirementStatus[]
+      priority?: Priority[]
+      priority__not?: Priority[]
+      approval?: ApprovalState[]
+    } & Record<string, string[]>),
+    ...(workstream__is_null ? { workstream__is_null: true } : {}),
+    ...(has_tasks ? { has_tasks: has_tasks[0] === 'true' } : {}),
+  }
+})
+
+// Whether the rows on screen are a filtered tree's, from the load that brought them: after Clear,
+// the filtered rows stay until the whole tree arrives, and Move must stay off over them (DL-351).
+const tree = useLoad(async () => {
+  const filtered = filtering.value
+  const loadedTree = await api(
+    client.GET('/api/projects/{key}/requirements', {
+      params: { path: { key: loaded.value!.key }, query: query.value },
+    }),
+  )
+  return { ...loadedTree, filtered }
+})
+// By value: any URL change (the open requirement, `?open=`) builds the query afresh, and only a
+// changed request reloads the tree.
+watch([allowed, () => JSON.stringify(query.value)], () => allowed.value && void tree.run(), {
+  immediate: true,
+})
+
+// What the tree shows, as a file (S3-C14): its matches, every column.
+const exportHref = computed(() =>
+  exportLink(`/api/projects/${loaded.value!.key}/requirements/export.csv`, query.value),
+)
+
+// The create dialog's parents: the whole tree, not a filtered one's matches, loaded as it opens.
+const parents = useLoad(() =>
   api(
     client.GET('/api/projects/{key}/requirements', {
       params: { path: { key: loaded.value!.key } },
     }),
   ),
 )
-watch(allowed, (may) => may && void tree.run(), { immediate: true })
+// Unfiltered, New requirement uses the tree's own rows: a failure to load the parents no longer
+// applies, and kept it would come back, live, taking focus, when a filter is set again.
+watch(filtering, (on) => {
+  if (!on) parents.error.value = undefined
+})
+const newButton = ref<InstanceType<typeof Button>>()
+async function startCreate() {
+  if (filtering.value) {
+    await parents.run()
+    if (parents.error.value) return
+    // A Try again that loaded them has gone: the dialog returns focus to New requirement.
+    newButton.value?.focus()
+  }
+  creating.value?.open()
+}
+
+// Said on every load, a filter change's and a Clear's too (UI-TBL-3, UI-FBK-8): the matches,
+// not their context.
+const announcement = computed(() => {
+  if (project.loading.value && !loaded.value) return 'Loading the project…'
+  if (tree.loading.value) return 'Loading the requirements…'
+  if (!tree.data.value) return ''
+  const count = tree.data.value.items.filter((item) => !item.context).length
+  if (!filtering.value) return count === 1 ? '1 requirement' : `${count} requirements`
+  return count === 1 ? '1 requirement matches' : `${count} requirements match`
+})
 
 // What the user may do, again: the project gone (404) or its content closed to them (the
 // export-control gate answers content with 404 too) replaces this page. The user acted here, so
@@ -208,6 +411,13 @@ async function panelDeleted(id: string) {
     />
     <template v-else>
       <ProjectHeader :trail="[{ label: 'Requirements' }]" :project="loaded" page="requirements">
+        <!-- A download, not a page: the browser saves the file the server names. -->
+        <a
+          :href="exportHref"
+          download
+          class="flex min-h-(--control-height) items-center px-2 font-medium"
+          >Export CSV</a
+        >
         <RouterLink
           :to="{
             name: 'project-trash',
@@ -217,13 +427,37 @@ async function panelDeleted(id: string) {
           class="flex min-h-(--control-height) items-center px-2 font-medium"
           >Trash</RouterLink
         >
-        <Button v-if="allows(loaded, 'requirement.create')" @click="creating?.open()"
+        <Button
+          v-if="allows(loaded, 'requirement.create')"
+          ref="newButton"
+          :pending="parents.loading.value"
+          pending-label="Loading…"
+          @click="startCreate"
           >New requirement</Button
         >
       </ProjectHeader>
       <!-- One gap under the header, not two: the success line adds its own only when it shows
            (S3-C0l: the space between the title and the tree). -->
       <div class="flex flex-col">
+        <ErrorState
+          v-if="parents.error.value"
+          :key="parents.failures.value"
+          live
+          thing="the requirements to choose a parent from"
+          :pending="parents.loading.value"
+          class="mb-3"
+          @retry="startCreate"
+        />
+        <FilterBar ref="bar" class="mb-3" :filters="filters" :values="chosen" @change="onFilter" />
+        <ErrorState
+          v-if="workstreams.error.value"
+          :key="workstreams.failures.value"
+          :live="workstreams.failures.value > 1"
+          thing="the workstreams to filter by"
+          :pending="workstreams.loading.value"
+          class="mb-3"
+          @retry="workstreams.retry"
+        />
         <SuccessStatus :message="done" class="not-empty:mb-3">
           <RouterLink
             :to="{ name: 'project-trash', params: { key: loaded.key } }"
@@ -249,6 +483,16 @@ async function panelDeleted(id: string) {
             />
             <Skeleton v-else-if="!tree.data.value" />
             <EmptyState
+              v-else-if="!tree.data.value.items.length && filtering"
+              heading="No requirements match these filters"
+              :level="3"
+            >
+              Try other filters, or clear them.
+              <template #action>
+                <Button variant="secondary" @click="bar?.clear()">Clear filters</Button>
+              </template>
+            </EmptyState>
+            <EmptyState
               v-else-if="!tree.data.value.items.length"
               heading="No requirements yet"
               :level="3"
@@ -261,7 +505,11 @@ async function panelDeleted(id: string) {
             </EmptyState>
             <template v-else>
               <Alert v-if="tree.data.value.truncated" tone="info">
-                This project has more than 2,000 requirements. The tree shows the first 2,000.
+                {{
+                  filtering
+                    ? 'More than 2,000 requirements match. The tree shows the first 2,000: narrow it with a filter.'
+                    : 'This project has more than 2,000 requirements. The tree shows the first 2,000.'
+                }}
               </Alert>
               <RequirementsTree
                 ref="treeView"
@@ -269,6 +517,7 @@ async function panelDeleted(id: string) {
                 :items="tree.data.value.items"
                 :movable="allows(loaded, 'requirement.update')"
                 :open-number="panelNumber"
+                :filtered="tree.data.value.filtered"
                 @stale="tree.run"
                 @refused="reloadProject"
               />
@@ -330,21 +579,13 @@ async function panelDeleted(id: string) {
         ref="creating"
         :project-key="loaded.key"
         :project-type="loaded.type"
-        :items="tree.data.value?.items ?? []"
+        :items="(filtering ? parents.data.value?.items : tree.data.value?.items) ?? []"
         :fallback-focus="focusHeading"
         @refused="reloadProject"
         @stale="tree.run"
       />
     </template>
     <!-- Outside the busy regions, where a screen reader holds changes back until they're done. -->
-    <p class="sr-only" aria-live="polite">
-      {{
-        project.loading.value && !loaded
-          ? 'Loading the project…'
-          : tree.loading.value
-            ? 'Loading the requirements…'
-            : ''
-      }}
-    </p>
+    <p class="sr-only" aria-live="polite">{{ announcement }}</p>
   </div>
 </template>

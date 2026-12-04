@@ -66,11 +66,16 @@ export function useListQuery<F extends string = never, M extends string = never>
     return { query: { ...route.query, [offsetKey]: next > 0 ? String(next) : undefined } }
   }
 
-  /** The list with these filters changed ('' or [] clears one), from its first page. */
+  /** The list with these filters changed ('' or [] clears one), from its first page. A
+   * single-valued filter given a list (the filter bar's yes-or-no, DL-441) takes its first value:
+   * kept as a list, the URL would hold it but `filter` would read nothing. */
   function filtered(changes: Partial<Record<F | M, string | string[]>>): RouteLocationRaw {
     const query: Record<string, unknown> = { ...route.query, [offsetKey]: undefined }
-    for (const [name, value] of Object.entries(changes) as [string, string | string[]][])
+    const single = new Set<string>(filters)
+    for (const [name, given] of Object.entries(changes) as [string, string | string[]][]) {
+      const value = single.has(name) && Array.isArray(given) ? (given[0] ?? '') : given
       query[name] = value.length ? value : undefined
+    }
     return { query } as RouteLocationRaw
   }
 

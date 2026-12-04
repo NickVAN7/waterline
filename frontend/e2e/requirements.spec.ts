@@ -12,10 +12,16 @@ function runFor(testInfo: TestInfo) {
     : { user: 'ben', key: 'ERP', name: 'ERP Rollout' }
 }
 
-async function createRequirement(page: Page, key: string, title: string, parentId?: string) {
+async function createRequirement(
+  page: Page,
+  key: string,
+  title: string,
+  parentId?: string,
+  priority = 'medium',
+) {
   const response = await page.request.post(`/api/projects/${key}/requirements`, {
     headers: { Origin: new URL(page.url()).origin },
-    data: { title, parent_id: parentId ?? null },
+    data: { title, parent_id: parentId ?? null, priority },
   })
   expect(response.status()).toBe(201)
   return (await response.json()) as { id: string; number: number }
@@ -118,6 +124,54 @@ function treeAtCap() {
   items.pop()
   return { items, truncated: false }
 }
+
+test('the tree filtered: a match under its ancestor, and the CSV holds the matches only (DL-351)', async ({
+  page,
+}, testInfo) => {
+  const { user, key } = runFor(testInfo)
+  await signIn(page, user)
+  const stamp = `filter-${Date.now()}`
+  const parent = await createRequirement(page, key, `Ledger ${stamp}`, undefined, 'low')
+  const middle = await createRequirement(page, key, `Accounts ${stamp}`, parent.id, 'low')
+  await createRequirement(page, key, `Closing ${stamp}`, middle.id, 'critical')
+  await page.goto(`/acme/projects/${key}/requirements`)
+  await expect(page.getByRole('row', { name: new RegExp(`Ledger ${stamp}`) })).toBeVisible()
+
+  // Add filter → Priority → Critical, by mouse (traps.md).
+  await page.getByRole('button', { name: 'Add filter' }).click()
+  await page.getByRole('menuitem', { name: 'Priority' }).click()
+  const popover = page.getByRole('dialog', { name: 'Priority filter' })
+  await popover.getByRole('checkbox', { name: 'Critical' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Priority: Critical' })).toBeFocused()
+
+  // Two levels down, shown open under its ancestors, each marked as context.
+  await expect(page.getByRole('row', { name: new RegExp(`Closing ${stamp}`) })).toBeVisible()
+  await expect(
+    page.getByRole('row', { name: new RegExp(`Ledger ${stamp} \\(not a match\\)`) }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('row', { name: new RegExp(`Accounts ${stamp} \\(not a match\\)`) }),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Move/ })).toHaveCount(0)
+  await expect(page.getByText('Moving is off while the tree is filtered')).toBeVisible()
+  await expectNoA11yViolations(page)
+
+  // The export holds the match, not its context ancestors.
+  const href = await page.getByRole('link', { name: 'Export CSV' }).getAttribute('href')
+  expect(href).toContain('priority=critical')
+  const file = await page.request.get(href!)
+  expect(file.status()).toBe(200)
+  const text = await file.text()
+  expect(text).toContain(`Closing ${stamp}`)
+  expect(text).not.toContain(`Ledger ${stamp}`)
+
+  // Clear: the whole tree, every branch closed, and Move back.
+  await page.getByRole('button', { name: 'Clear', exact: true }).click()
+  await expect(page.getByRole('row', { name: new RegExp(`Closing ${stamp}`) })).toHaveCount(0)
+  await expect(page.getByRole('row', { name: new RegExp(`Ledger ${stamp}`) })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add filter' })).toBeFocused()
+})
 
 // Tagged @timing: outside `wl e2e` and the gate, in CI's own `timing` job (DL-403).
 test('Expand requirement stops at 500 rows without freezing the page @timing', async ({

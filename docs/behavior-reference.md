@@ -130,7 +130,22 @@ under the requirement, level by level, and says how many it opened; past that it
 deeper rows stay closed, and you open them with their arrows or the Right arrow key. A project with more than 2,000
 requirements shows the first 2,000 (and any of their parents past them, so each still sits
 under its parent), with a note saying so; there, a requirement you move to the
-bottom of its level can fall past the first 2,000 and leave the tree the next time it loads. Anyone who can read the project's
+bottom of its level can fall past the first 2,000 and leave the tree the next time it loads.
+The filter bar above the tree has no search: **Add filter** narrows it by **Status**,
+**Priority**, **Workstream** (only for those who can read workstreams; archived ones too, and
+**Is empty**), **Reporter** (Me, or the project's members), **Approval** (Awaiting approval,
+Approved, Not approved; any of them, with no "none of"), and **Has tasks** (Yes or No, picked with
+two radio buttons). Filtered, the tree shows the matches with their ancestors, every branch open;
+an ancestor that isn't a match itself is grey, and a screen reader hears "not a match" after its
+title, but it opens in the panel like any row. The number of matches is announced, ancestors not
+counted (unfiltered, and after a Clear, the number of requirements). While filtered, **Move** is gone, and those who could move see "Moving is off while the
+tree is filtered: clear the filters to move requirements."; clearing the filters closes every
+branch again. With no match, the page says "No requirements match these filters", with **Clear
+filters**. **New requirement** on a filtered tree first loads the whole tree, so the parent list
+offers every requirement, not only the matches; if that fails, the page says so with **Try
+again**, and no dialog opens. **Export CSV**, in the header, saves the tree's matches (without
+their ancestors) as filtered, in the tree's order. The filters are in the address, so a link or a
+reload shows the same tree; a value the tree doesn't know is dropped. Anyone who can read the project's
 content can open it; on an export-controlled project, that's only its members.
 
 **New requirement** (members and admins), at the top of the page, opens a form: a **Title**

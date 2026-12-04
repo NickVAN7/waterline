@@ -277,6 +277,13 @@ export const AWAITING_APPROVAL: BadgeLabel = {
   icon: 'circle',
 }
 
+/** The requirement tree's approval filter's values (DL-441). */
+export const APPROVAL_STATE: Record<components['schemas']['ApprovalState'], string> = {
+  awaiting: AWAITING_APPROVAL.label,
+  approved: 'Approved',
+  not_approved: 'Not approved',
+}
+
 /** An approval request's status (design-doc §6.2) as a badge; a pending one reads as the
  * requirement does while it waits (DL-386). */
 export const APPROVAL_REQUEST_STATUS: Record<

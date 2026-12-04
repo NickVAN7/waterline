@@ -88,6 +88,16 @@ describe('useListQuery', () => {
     expect(router.currentRoute.value.fullPath).toBe('/acme/projects?view=all')
   })
 
+  it("sets a single-valued filter given as a list to its first value, so it's read back (DL-441)", async () => {
+    const { router, list } = await setUp('/acme/projects')
+
+    await router.push(list.filtered({ type: ['erp'] }))
+    expect(list.filter.value.type).toBe('erp')
+
+    await router.push(list.filtered({ type: [] }))
+    expect(router.currentRoute.value.fullPath).toBe('/acme/projects')
+  })
+
   it('reads a repeated filter as its values, one or several, and sends only those set', async () => {
     const { list } = await setUp('/acme/projects?role=admin&role=member&role__not=owner&role__not=')
 
