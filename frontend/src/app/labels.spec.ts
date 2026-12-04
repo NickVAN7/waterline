@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { deviceLabel } from './labels'
+import { deviceLabel, taskTypeLabel } from './labels'
 
 describe('deviceLabel', () => {
   it.each([
@@ -55,5 +55,17 @@ describe('deviceLabel', () => {
     expect(deviceLabel('Firefox/132.0')).toBe('Firefox')
     expect(deviceLabel(null)).toBe('Unknown device')
     expect(deviceLabel('')).toBe('Unknown device')
+  })
+})
+
+describe('taskTypeLabel (design-doc §1.1)', () => {
+  it.each([
+    ['bug', 'erp', 'Defect'],
+    ['bug', 'software', 'Bug'],
+    ['bug', 'general', 'Bug'],
+    ['config', 'erp', 'Configuration'],
+    ['feature', 'software', 'Feature'],
+  ] as const)('reads a %s task on a %s project as %s', (type, projectType, label) => {
+    expect(taskTypeLabel(type, projectType)).toBe(label)
   })
 })

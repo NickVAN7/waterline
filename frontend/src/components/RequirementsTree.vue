@@ -4,20 +4,23 @@
 // It has no drag: `MoveToMenu`, outside the widget, moves the selected row, and the server
 // decides each move before the screen changes, so a refused one leaves the tree as the data is
 // (UI-SVR-5, UI-SVR-6, DL-243). A refusal tells the page (TD-85): `stale` (the tree is out of
-// date: reload it) or `refused` (a 403: reload what the user may do).
+// date: reload it) or `refused` (a 403: reload what the user may do). A filtered tree (`filtered`,
+// DL-351, DL-441) shows every branch open, its context ancestors muted, and no move menu: a
+// match's siblings may be hidden, so a polite note says why it's off.
 import Column from 'primevue/column'
 import TreeTable from 'primevue/treetable'
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
 import { ApiError, NETWORK_ERROR, api, client } from '@/api/client'
 import type { components } from '@/api/schema'
-import { requirementStatusBadge } from '@/app/labels'
+import { AWAITING_APPROVAL, requirementStatusBadge } from '@/app/labels'
 import { focusHeading } from '@/app/routeFocus'
 import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 
 import Alert from './Alert.vue'
 import Badge from './Badge.vue'
 import Button from './Button.vue'
+import Icon from './Icon.vue'
 import MovePickerDialog from './MovePickerDialog.vue'
 import MoveToMenu, { type MoveAction } from './MoveToMenu.vue'
 
@@ -25,7 +28,16 @@ type Item = components['schemas']['RequirementItem']
 type Node = { key: string; data: Item; children: Node[] }
 type Placement = components['schemas']['RequirementMove']
 
-const props = defineProps<{ projectKey: string; items: Item[]; movable: boolean }>()
+// `openNumber`: the requirement open in the side panel, whose row is marked (DL-324).
+const props = defineProps<{
+  projectKey: string
+  items: Item[]
+  movable: boolean
+  openNumber?: number | null
+  filtered?: boolean
+}>()
+// The move menu, unless the tree is filtered.
+const canMove = computed(() => props.movable && !props.filtered)
 const emit = defineEmits<{ stale: []; refused: [] }>()
 
 const displayId = (item: Item) => `${props.projectKey}-RQ-${item.number}`
@@ -53,6 +65,7 @@ const picker = ref<InstanceType<typeof MovePickerDialog>>()
 const failureAlert = ref<InstanceType<typeof Alert>>()
 const root = ref<HTMLElement>()
 const expandedKeys = ref<Record<string, boolean>>({})
+let wasFiltered = false
 const selectionKeys = ref<Record<string, boolean>>({})
 // The row focus is on: only its ID link is in the Tab order, so Tab leaves the tree after one
 // link, not one per row (DL-266).
@@ -64,11 +77,21 @@ function onFocusin(event: FocusEvent) {
   if (link) focusedKey.value = link.dataset.requirementRow!
 }
 // A reload keeps the failure that caused it: the message says what happened.
+// Filtered, every branch shows open, so each match is visible under its ancestors; back to
+// unfiltered, every branch is closed again (DL-441). A reload of the same view keeps them as they are.
 watch(
   () => props.items,
   (items) => {
     nodes.value = nest(items)
     selectionKeys.value = {}
+    if (props.filtered)
+      expandedKeys.value = Object.fromEntries(
+        everyNode(nodes.value)
+          .filter((node) => node.children.length)
+          .map((node) => [node.key, true]),
+      )
+    else if (wasFiltered) expandedKeys.value = {}
+    wasFiltered = !!props.filtered
   },
   { immediate: true },
 )
@@ -293,7 +316,7 @@ const actions = computed<MoveAction[]>(() => {
 watch(
   () => props.movable,
   async (movable) => {
-    if (movable) return
+    if (movable || props.filtered) return
     await nextTick()
     if (document.activeElement === document.body) failureAlert.value?.focus()
   },
@@ -301,7 +324,7 @@ watch(
 
 function dismiss() {
   failure.value = ''
-  if (props.movable) moveMenu.value?.focus()
+  if (canMove.value) moveMenu.value?.focus()
   else void focusHeading()
 }
 
@@ -325,7 +348,12 @@ onBeforeUnmount(() => clearTimeout(announcing))
 watch(selectionKeys, clearNote)
 
 const expandBlocked = computed(() => {
-  if (!selected.value) return 'Select a requirement to expand it.'
+  // With nothing selected, the one hint for both buttons (the Move menu's reason too).
+  if (!selected.value) {
+    return canMove.value
+      ? 'Select a requirement to expand or move it.'
+      : 'Select a requirement to expand it.'
+  }
   const node = selected.value[0][selected.value[1]]!
   return node.children.length ? '' : `${displayId(node.data)} has no requirements under it.`
 })
@@ -392,14 +420,28 @@ function onKeydown(event: KeyboardEvent) {
 
 // The table's name lands on the outer `div` unless set on the table itself, and the expand
 // button (`tabindex="-1"`; the row carries `aria-expanded`) leaves the accessibility tree.
-const tablePt = { table: { 'aria-label': 'Requirements' } }
-const columnPt = { nodeToggleButton: { 'aria-hidden': 'true' } }
+// TreeTable's own container scrolls a tree wider than its room (beside the split pane, its
+// badges kept whole): a named region in the Tab order, so the keyboard can scroll it, and
+// `relative` as every table's scroll region is (UI-TBL-1, UI-SHL-7).
+const tablePt = {
+  table: { 'aria-label': 'Requirements' },
+  tableContainer: { role: 'region', 'aria-label': 'Requirements', tabindex: 0, class: 'relative' },
+}
+// It keeps its 24px (UI-TOK-6): a long title in a narrow cell would otherwise shrink it, and
+// shift that row's title out of line with the rest.
+const columnPt = { nodeToggleButton: { 'aria-hidden': 'true', class: 'shrink-0' } }
 // A selected row also gets the leading bar, not color alone (UI-TOK-9), on its first cell: the
 // table's borders are separate, where a `tr`'s border isn't drawn. Only the selected row has one,
-// since forced colors would draw a transparent border.
+// since forced colors would draw a transparent border. The row open in the side panel has the
+// selected background, its title bold and an "Open" label by its ID (DL-324), so not color alone.
+// A context ancestor's text is muted, and its title says "not a match" to a screen reader (DL-441).
 const rowPt = {
-  row: ({ context }: { context: { selected: boolean } }) => ({
-    class: context.selected ? ['*:first:border-l-3', '*:first:border-accent'] : undefined,
+  row: ({ context, props: row }: { context: { selected: boolean }; props: { node: Node } }) => ({
+    class: [
+      ...(context.selected ? ['*:first:border-l-3', '*:first:border-accent'] : []),
+      ...(row.node.data.number === props.openNumber ? ['bg-selected'] : []),
+      ...(row.node.data.context ? ['text-text-muted'] : []),
+    ],
   }),
 }
 const headerPt = { headerCell: { scope: 'col' } }
@@ -407,29 +449,37 @@ const headerPt = { headerCell: { scope: 'col' } }
 
 <template>
   <div ref="root" class="flex flex-col gap-3">
-    <div class="flex flex-wrap items-center gap-3">
-      <Button
-        variant="secondary"
-        :pending="expanding"
-        pending-label="Expanding…"
-        :blocked="Boolean(expandBlocked)"
-        :aria-describedby="expandBlocked ? expandReasonId : undefined"
-        @click="expandRequirement"
-        >Expand requirement</Button
-      >
+    <!-- Right-aligned over the table, with one hint for both buttons before them (S3-C0l). -->
+    <div class="flex flex-wrap items-center justify-end gap-3">
       <span v-if="expandBlocked" :id="expandReasonId" class="text-sm text-text-muted">{{
         expandBlocked
       }}</span>
-      <MoveToMenu
-        v-if="movable"
-        ref="moveMenu"
-        :name="selected ? displayId(selected[0][selected[1]]!.data) : null"
-        :actions="actions"
-        blocked-reason="Select a requirement to move it."
-        :pending="pending"
-      />
+      <p v-if="movable && filtered" class="m-0 text-sm text-text-muted" role="status">
+        Moving is off while the tree is filtered: clear the filters to move requirements.
+      </p>
       <!-- In the controls row: an empty item here adds no gap above the tree. -->
       <p class="m-0 text-sm" aria-live="polite">{{ expandNote }}</p>
+      <!-- Together, so a narrow tree wraps the hint first; they part only below their own width
+           (320px, UI-SHL-7). -->
+      <div class="flex flex-wrap items-center justify-end gap-3">
+        <Button
+          variant="secondary"
+          :pending="expanding"
+          pending-label="Expanding…"
+          :blocked="Boolean(expandBlocked)"
+          :aria-describedby="expandBlocked ? expandReasonId : undefined"
+          @click="expandRequirement"
+          >Expand requirement</Button
+        >
+        <MoveToMenu
+          v-if="canMove"
+          ref="moveMenu"
+          :name="selected ? displayId(selected[0][selected[1]]!.data) : null"
+          :actions="actions"
+          :reason-shown-at="expandReasonId"
+          :pending="pending"
+        />
+      </div>
     </div>
     <Alert v-if="failure" ref="failureAlert" :key="failures" live dismissible @dismiss="dismiss">{{
       failure
@@ -448,7 +498,18 @@ const headerPt = { headerCell: { scope: 'col' } }
       @keydown.capture="onKeydown"
       @focusin="onFocusin"
     >
-      <Column field="title" header="Title" expander :pt="{ ...columnPt, ...headerPt }" />
+      <Column field="title" header="Title" expander :pt="{ ...columnPt, ...headerPt }">
+        <template #body="{ node }">
+          <span
+            v-memo="[node.data.title, node.data.number === openNumber, node.data.context]"
+            :class="{ 'font-semibold': node.data.number === openNumber }"
+            >{{ node.data.title
+            }}<span v-if="node.data.context" :id="`context-${node.key}`" class="sr-only">
+              (not a match)</span
+            ></span
+          >
+        </template>
+      </Column>
       <Column header="ID" :pt="headerPt">
         <template #body="{ node }">
           <!-- The ID opens the requirement, in the list's side panel (`?open=RQ-7`, UI-SHL-11); a
@@ -456,29 +517,76 @@ const headerPt = { headerCell: { scope: 'col' } }
                Tab stop (DL-266). The
                cells are memoized: TreeTable redraws every row on each expand frame, and a
                component with slot content would re-render each time (DL-253's pass mark). -->
-          <RouterLink
-            v-memo="[node.data.number, focusedKey === node.key]"
-            :to="{ query: { open: `RQ-${node.data.number}` } }"
-            :data-requirement-row="node.key"
-            :tabindex="focusedKey === node.key ? undefined : -1"
-            class="font-mono"
-            >{{ displayId(node.data) }}</RouterLink
+          <span
+            v-memo="[
+              node.data.number,
+              focusedKey === node.key,
+              node.data.number === openNumber,
+              node.data.context,
+            ]"
+            class="inline-flex flex-wrap items-center gap-x-2"
           >
+            <RouterLink
+              :to="{ query: { open: `RQ-${node.data.number}` } }"
+              :data-requirement-row="node.key"
+              :aria-current="node.data.number === openNumber ? 'true' : undefined"
+              :aria-describedby="node.data.context ? `context-${node.key}` : undefined"
+              :tabindex="focusedKey === node.key ? undefined : -1"
+              class="inline-flex min-h-(--target-min) items-center font-mono whitespace-nowrap"
+              >{{ displayId(node.data) }}</RouterLink
+            >
+            <span
+              v-if="node.data.number === openNumber"
+              class="inline-flex items-center gap-1 text-sm text-text-muted"
+              ><Icon name="panel" />Open</span
+            >
+          </span>
         </template>
       </Column>
       <Column header="Status" :pt="headerPt">
         <template #body="{ node }">
-          <!-- The status badge (DL-148, DL-252), memoized as the ID cell is. -->
-          <Badge
+          <!-- The status badge (DL-148, DL-252), and "Awaiting approval" beside it while a request
+               is pending (Q12b), memoized as the ID cell is. Each badge stays whole, never broken
+               over lines beside the pane: the tree scrolls instead. Only here: a badge elsewhere
+               (a long restriction) has to wrap to fit 320px. -->
+          <span
             v-memo="[
               node.data.status,
               node.data.approved_revision_id,
               node.data.current_revision_id,
+              node.data.awaiting_approval,
             ]"
-            :tone="requirementStatusBadge(node.data).tone"
-            :icon="requirementStatusBadge(node.data).icon"
-            >{{ requirementStatusBadge(node.data).label }}</Badge
+            class="inline-flex flex-wrap items-center gap-2"
           >
+            <Badge
+              class="whitespace-nowrap"
+              :tone="requirementStatusBadge(node.data).tone"
+              :icon="requirementStatusBadge(node.data).icon"
+              >{{ requirementStatusBadge(node.data).label }}</Badge
+            >
+            <Badge
+              v-if="node.data.awaiting_approval"
+              class="whitespace-nowrap"
+              :tone="AWAITING_APPROVAL.tone"
+              :icon="AWAITING_APPROVAL.icon"
+              >{{ AWAITING_APPROVAL.label }}</Badge
+            >
+          </span>
+        </template>
+      </Column>
+      <Column header="Tasks" :pt="headerPt">
+        <template #body="{ node }">
+          <!-- Coverage (design-doc §6, DL-440): done of its live tasks, cancelled ones left out;
+               a dash, read as "None", when it has none. Text only. -->
+          <span v-memo="[node.data.task_count, node.data.tasks_done]" class="whitespace-nowrap">
+            <template v-if="node.data.task_count"
+              >{{ node.data.tasks_done }} of {{ node.data.task_count
+              }}<span class="sr-only"> done</span></template
+            >
+            <template v-else
+              ><span aria-hidden="true">–</span><span class="sr-only">None</span></template
+            >
+          </span>
         </template>
       </Column>
     </TreeTable>

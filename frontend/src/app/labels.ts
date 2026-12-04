@@ -5,6 +5,9 @@ import type { IconName } from '@/components/Icon.vue'
 type ProjectStatus = components['schemas']['ProjectStatus']
 type ProjectType = components['schemas']['ProjectType']
 type Priority = components['schemas']['Priority']
+type Severity = components['schemas']['Severity']
+type TaskStatus = components['schemas']['TaskStatus']
+type TaskType = components['schemas']['TaskType']
 type RequirementStatus = components['schemas']['RequirementStatus']
 type RestrictionLevel = components['schemas']['RestrictionLevel']
 type RestrictionCategory = components['schemas']['RestrictionCategory']
@@ -22,6 +25,9 @@ export const PROJECT_STATUS: Record<ProjectStatus, BadgeLabel> = {
   cancelled: { label: 'Cancelled', tone: 'neutral', icon: 'x' },
 }
 
+/** An archived project's badge, beside its status on My work's lists (DL-330). */
+export const PROJECT_ARCHIVED: BadgeLabel = { label: 'Archived', tone: 'neutral', icon: 'pause' }
+
 /** Project types (design-doc §1.1): the type seeds the modules and picks the labels. */
 export const PROJECT_TYPE: Record<ProjectType, string> = {
   software: 'Software',
@@ -35,6 +41,50 @@ export const PRIORITY: Record<Priority, string> = {
   high: 'High',
   medium: 'Medium',
   low: 'Low',
+}
+
+/** Task types (design-doc §6, DL-352). */
+export const TASK_TYPE: Record<TaskType, string> = {
+  feature: 'Feature',
+  bug: 'Bug',
+  chore: 'Chore',
+  spike: 'Spike',
+  config: 'Configuration',
+  data: 'Data',
+  training: 'Training',
+}
+
+/** A task type's label in a project of this type: a bug is a Defect on an ERP project (design-doc
+ * §1.1). */
+export function taskTypeLabel(type: TaskType, projectType: ProjectType): string {
+  return type === 'bug' && projectType === 'erp' ? 'Defect' : TASK_TYPE[type]
+}
+
+/** Task statuses (design-doc §7) as badges, never color alone (UI-FBK-5; the owner's tones, S3-C18). */
+export const TASK_STATUS: Record<TaskStatus, BadgeLabel> = {
+  todo: { label: 'To do', tone: 'neutral', icon: 'circle' },
+  in_progress: { label: 'In progress', tone: 'info', icon: 'info' },
+  blocked: { label: 'Blocked', tone: 'danger', icon: 'alert' },
+  in_review: { label: 'In review', tone: 'info', icon: 'eye' },
+  done: { label: 'Done', tone: 'success', icon: 'check' },
+  cancelled: { label: 'Cancelled', tone: 'neutral', icon: 'x' },
+}
+
+/** The board's columns before sprints, in order: Cancelled left off (DL-346). */
+export const BOARD_STATUSES: TaskStatus[] = ['todo', 'in_progress', 'blocked', 'in_review', 'done']
+
+/** The priorities a task card marks with a badge; Medium and Low stay plain text (S3-C18). */
+export const PRIORITY_BADGE: Partial<Record<Priority, BadgeLabel>> = {
+  critical: { label: 'Critical', tone: 'danger', icon: 'alert' },
+  high: { label: 'High', tone: 'warning', icon: 'warning' },
+}
+
+/** A bug's severity (design-doc §7), S1 the most severe, read as "Severity S1" (S3-C18). */
+export const SEVERITY: Record<Severity, BadgeLabel> = {
+  s1: { label: 'S1', tone: 'danger', icon: 'alert' },
+  s2: { label: 'S2', tone: 'warning', icon: 'warning' },
+  s3: { label: 'S3', tone: 'neutral', icon: 'circle' },
+  s4: { label: 'S4', tone: 'neutral', icon: 'circle' },
 }
 
 /** Requirement statuses (design-doc §7) as badges, never color alone (UI-FBK-5; DL-148's tones). */
@@ -196,6 +246,11 @@ export const ACCESS_KIND: Record<AccessKind, string> = {
 export const ACTIVE = 'Active'
 export const USER = 'User'
 export const NO_ROLE = 'None'
+/** An access review's project role for someone with none who administers the project through a
+ * role above it (Q12h, S3-C0k). */
+export const INHERITED_ADMIN_ROLE = 'Admin (inherited)'
+/** An org with no active owner, on the workspace's org list (S3-C0k). */
+export const NO_OWNERS = 'None'
 
 /** A per-person access review's Access cell on a project that isn't export-controlled, read by
  * screen readers only (DL-184). */
@@ -204,15 +259,38 @@ export const NOT_EXPORT_CONTROLLED = 'Not export-controlled'
 /** The badge after a deactivated user's name, everywhere it appears (UI-FBK-6). */
 export const DEACTIVATED: BadgeLabel = { label: 'Deactivated', tone: 'neutral', icon: 'x' }
 
+/** A task that delivers no requirement: flagged, not blocked (design-doc §6, "Task"). */
+export const NO_REQUIREMENT: BadgeLabel = {
+  label: 'No requirement',
+  tone: 'warning',
+  icon: 'alert',
+}
+
 /** A requirement named in another's history while it's in the trash (DL-276). */
 export const DELETED: BadgeLabel = { label: 'Deleted', tone: 'neutral', icon: 'x' }
 
-/** An approval request's status (design-doc §6.2) as a badge. */
+/** A requirement with a pending approval request, beside its status on the tree and in its
+ * header (Q12b, DL-386; the S3-C26 filter uses the same words). */
+export const AWAITING_APPROVAL: BadgeLabel = {
+  label: 'Awaiting approval',
+  tone: 'info',
+  icon: 'circle',
+}
+
+/** The requirement tree's approval filter's values (DL-441). */
+export const APPROVAL_STATE: Record<components['schemas']['ApprovalState'], string> = {
+  awaiting: AWAITING_APPROVAL.label,
+  approved: 'Approved',
+  not_approved: 'Not approved',
+}
+
+/** An approval request's status (design-doc §6.2) as a badge; a pending one reads as the
+ * requirement does while it waits (DL-386). */
 export const APPROVAL_REQUEST_STATUS: Record<
   components['schemas']['ApprovalRequestStatus'],
   BadgeLabel
 > = {
-  pending: { label: 'Pending', tone: 'info', icon: 'circle' },
+  pending: AWAITING_APPROVAL,
   approved: { label: 'Approved', tone: 'success', icon: 'check' },
   rejected: { label: 'Rejected', tone: 'danger', icon: 'x' },
   cancelled: { label: 'Cancelled', tone: 'neutral', icon: 'x' },
@@ -227,9 +305,10 @@ export const APPROVAL_DECISION: Record<components['schemas']['ApprovalDecision']
   replaced: { label: 'Replaced', tone: 'neutral', icon: 'pause' },
 }
 
-/** A Trash row's type (design-doc §9; tasks and test cases join in Slices 3 and 5). */
+/** A Trash row's type (design-doc §9; test cases join in Slice 5). */
 export const TRASH_ITEM_TYPE: Record<components['schemas']['TrashItemType'], string> = {
   requirement: 'Requirement',
+  task: 'Task',
 }
 
 /** History's actor for a change an app command made (design-doc §10, DL-274, DL-275). */
@@ -243,6 +322,23 @@ export const HISTORY_FIELD: Partial<Record<components['schemas']['ActivityField'
   restriction_level: 'restriction level',
   restriction_categories: 'restriction categories',
   parent_requirement_id: 'parent',
+  workstream_id: 'workstream',
+  assignee_id: 'assignee',
+  reviewer_id: 'reviewer',
+  phase_id: 'phase',
+  severity: 'severity',
+  start_date: 'start date',
+  due_date: 'due date',
+  requirement_id: 'requirement',
+  time_estimate: 'estimate',
+}
+
+const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+/** A date-only value (`2026-12-02`) as its calendar day, read as local, not as UTC midnight,
+ * which shows the day before west of UTC. */
+export function calendarDay(value: string): string {
+  const [year, month, date] = value.split('-').map(Number)
+  return dayFormat.format(new Date(year!, month! - 1, date!))
 }
 
 /** A person's workspace role and system admin as text ("Owner, System admin"), or `none` with
@@ -254,6 +350,19 @@ export function workspaceRoleText(
 ): string {
   const parts = [role && WORKSPACE_ROLE[role], isSystemAdmin && ACCESS_REASON.system_admin]
   return parts.filter(Boolean).join(', ') || none
+}
+
+/** One of a user's orgs on the workspace users list (S3-C0k): "Acme · Admin · 2 projects", the
+ * role left out when they're on its projects alone. */
+export function orgMembershipText(m: {
+  org_name: string
+  role: OrgRole | null
+  project_count: number
+}): string {
+  const projects = m.project_count === 1 ? '1 project' : `${m.project_count} projects`
+  return [m.org_name, m.role && ORG_ROLE[m.role], m.project_count > 0 && projects]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 /** What a live availability check says about a slug or username (UI-FRM-9), after the field's

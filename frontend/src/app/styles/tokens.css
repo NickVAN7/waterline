@@ -81,9 +81,9 @@
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --text-xs: 0.875rem; /* 14px: badges, table meta; the smallest size allowed */
   --text-sm: 0.9375rem; /* 15px: tables, help text */
-  --text-base: 1rem; /* 16px: body, form fields */
-  --text-lg: 1.25rem; /* 20px: h3, lead text */
-  --text-xl: 1.5rem; /* 24px: h2 */
+  --text-base: 1rem; /* 16px: body, form fields; an h3 inside an item's section */
+  --text-lg: 1.25rem; /* 20px: a section h2 in an item's detail (under the panel's xl title), on Account and My work; an h3; lead text */
+  --text-xl: 1.5rem; /* 24px: a section h2 on settings, overview, access review, and Documentation pages; the side panel's title */
   --text-2xl: 2rem; /* 32px: h1 */
 
   /* Radius */
@@ -100,9 +100,12 @@
   --control-height-sm: 2rem; /* 32px: icon-only buttons, dense rows */
   --control-height: 2.25rem; /* 36px: buttons and inputs */
   --header-height: 3.5rem;
+  --split-pane-height: calc(100dvh - var(--header-height)); /* the side panel beside a list */
   --sidebar-width: 15rem;
-  --content-narrow: 40rem; /* forms, settings */
-  --content-wide: 80rem; /* lists, tables */
+  --sidebar-height: calc(100dvh - var(--header-height)); /* it stays put as the page scrolls */
+  --content-narrow: 48rem; /* forms, settings, dialogs (DL-373) */
+  --content-prose: 100ch; /* a guide article's text (DL-373) */
+  --docs-card-min: 16.25rem; /* a Documentation card's narrowest width (DL-339) */
 
   /* Focus ring */
   --focus-ring-width: 2px;

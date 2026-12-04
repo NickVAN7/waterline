@@ -140,11 +140,59 @@ export const overrides = {
   // tokens are still Aura's: map them here before using `dropdown` or `multiple` (UI-STY-6).
   components: {
     // The requirement tree (S2-C15): Aura's border is `{surface.800}` in dark, off our tokens.
-    treetable: { root: { borderColor: token('border-subtle') } },
+    // Tabs and the tree sit on the page or the side pane, never above it: Aura fills them with
+    // `content.background` (`surface-raised`, which only floating layers use, as the popup menu
+    // still does), so they'd read as raised cards in dark and as white blocks on the pane in
+    // light. They take the surface they sit on (S3-C0n trial). Neither scrolls under a sticky
+    // part, so nothing shows through.
+    treetable: {
+      root: { borderColor: token('border-subtle') },
+      header: { background: 'transparent' },
+      headerCell: { background: 'transparent' },
+      row: { background: 'transparent' },
+      footer: { background: 'transparent' },
+      footerCell: { background: 'transparent' },
+    },
+    // The backlog (S3-C19): Aura's `{surface.800}` border off our tokens in dark (S3-C0i's theme
+    // audit), its `{primary.100}` line around the selected row in light (S3-C19's), and the
+    // page's surface, where it sits. Unlike the tree, its header is sticky over the rows it
+    // scrolls, so the header is filled, not transparent.
+    datatable: {
+      root: { borderColor: token('border-subtle') },
+      bodyCell: { selectedBorderColor: token('border-subtle') },
+      headerCell: { background: token('bg') },
+      row: { background: 'transparent' },
+    },
     // MarkdownEditor's Write and Preview (S2-C16): Aura marks the selected tab with accent text
     // and a 1 px bar; 3 px makes the bar a cue of its own (base.css keeps it in forced colors).
     // The tab's focus ring stays inset, as the menu item's does: the tab list clips overflow.
-    tabs: { activeBar: { height: '3px' } },
+    tabs: {
+      tablist: { background: 'transparent' },
+      tabpanel: { background: 'transparent' },
+      activeBar: { height: '3px' },
+    },
+    // The breadcrumb trail (S3-C0e, DL-327): flush with the h1 below it, on the page's own
+    // background; its crumbs' colors are `Breadcrumbs`' (muted links, the current one in text).
+    breadcrumb: { root: { padding: '0', background: 'transparent' } },
+    // The date fields (S3-C23a, DL-438): Aura's today mark and icon button are its surface
+    // scale, its selected day the primary pair; ours are the hover fill, the outlined button's
+    // look, and the accent pair (the e2e's theme check on the open calendar).
+    datepicker: {
+      today: { background: token('hover'), color: token('text') },
+      date: { selectedBackground: token('accent'), selectedColor: token('on-accent') },
+      dropdown: {
+        background: 'transparent',
+        hoverBackground: token('hover'),
+        activeBackground: token('hover'),
+        borderColor: token('border'),
+        hoverBorderColor: token('border'),
+        activeBorderColor: token('border'),
+        color: token('text'),
+        hoverColor: token('text'),
+        activeColor: token('text'),
+        focusRing: { color: token('focus'), shadow: 'none' },
+      },
+    },
     button: {
       root: {
         primary: buttonSeverity('accent', 'accent-hover', 'on-accent'),
@@ -161,6 +209,15 @@ export const overrides = {
           hoverColor: token('text'),
           activeColor: token('text'),
           focusRing: { color: token('focus'), shadow: 'none' },
+        },
+      },
+      // PrimeVue's own icon buttons inside its widgets (the calendar's month arrows, S3-C23a):
+      // our ghost button's look, not Aura's surface grey. `Button` doesn't use PrimeVue's.
+      text: {
+        secondary: {
+          color: token('text'),
+          hoverBackground: token('hover'),
+          activeBackground: token('hover'),
         },
       },
     },

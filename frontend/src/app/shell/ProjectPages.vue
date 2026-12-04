@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // The selected project's pages in the sidebar (UI-SHL-6), in the inventory's order: Home, then
-// Requirements for those who may read its content (`requirement.view`; an export-controlled
-// project's inherited admins may not, design-doc §3.1), then Members (`project.view`: anyone who
+// Requirements and Tasks for those who may read its content (`requirement.view`, `task.view`; an
+// export-controlled project's inherited admins may not, design-doc §3.1), then Members (`project.view`: anyone who
 // sees the project reads its members), then Settings for those it offers anything
-// (`hasSettings`), and last Trash, as Requirements (DL-202, DL-291). A module's link arrives with its slice: no module can be enabled before it
-// ships (DL-136).
+// (`hasSettings`) (DL-202). Trash isn't here: each list page links it (DL-350). A module's link
+// arrives with its slice: no module can be enabled before it ships (DL-136).
 import { allows } from '@/composables/allowedActions'
 import type { Project } from '@/stores/currentOrg'
 import { hasSettings } from '@/views/project/settings'
@@ -25,6 +25,14 @@ defineProps<{ project: Project; orgSlug: string | undefined }>()
     >
       Requirements
     </SidebarLink>
+    <!-- The backlog: Tasks' first view, current on the board too (DL-425, DL-430). -->
+    <SidebarLink
+      v-if="allows(project, 'task.view')"
+      :to="{ name: 'project-backlog', params: { orgSlug, key: project.key } }"
+      :also-on="['project-board']"
+    >
+      Tasks
+    </SidebarLink>
     <SidebarLink
       v-if="allows(project, 'project.view')"
       :to="{ name: 'project-members', params: { orgSlug, key: project.key } }"
@@ -36,12 +44,6 @@ defineProps<{ project: Project; orgSlug: string | undefined }>()
       :to="{ name: 'project-settings', params: { orgSlug, key: project.key } }"
     >
       Settings
-    </SidebarLink>
-    <SidebarLink
-      v-if="allows(project, 'requirement.view')"
-      :to="{ name: 'project-trash', params: { orgSlug, key: project.key } }"
-    >
-      Trash
     </SidebarLink>
   </nav>
 </template>
