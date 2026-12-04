@@ -535,7 +535,7 @@ panel vs. dialog.
 | **Board** | tasks by status; filter by sprint, assignee, workstream | 3 |
 | **Backlog** | ranked tasks not `done` or `cancelled` (DL-346); from Slice 4, those not in a sprint | 3 |
 | **Sprints page and sprint summary** | sprints, their tasks, what finished and what rolled over | 4 |
-| **Requirement tree with coverage** | requirements, filterable (matches with their ancestors, DL-351), with **coverage columns**: task count and progress, test-case count, latest result, approval state. **This is the traceability view in v1**; a separate requirement × test case matrix is not built | 2 (tree, approval), 3 (tasks), 5 (tests) |
+| **Requirement tree with coverage** | requirements, filterable (the matches as a flat list, each with its parent path, DL-442), with **coverage columns**: task count and progress, test-case count, latest result, approval state. **This is the traceability view in v1**; a separate requirement × test case matrix is not built | 2 (tree, approval), 3 (tasks), 5 (tests) |
 | **Timeline (dated table)** | phases and milestones with baseline vs. current dates and **slippage**; the Gantt chart replaces the visual in v2 | 3 (a basic page holding phases), 4 (milestones, slippage) |
 | **Releases** | no separate page in v1: the board and task list **filter by milestone**, and each milestone shows a **progress bar** | 4 |
 | **Test run execution** | a run's cases, results, assignees, and the bugs filed from failures | 5 |
@@ -688,7 +688,7 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 
 | Screen | Type | Route | Slice | Status |
 |---|---|---|---|---|
-| Requirement tree with coverage columns; filter bar (matches with their ancestors, DL-351) | page | `…/:key/requirements` | 2 (coverage 3, 5; filters 3) | Built (S2-C17; tasks coverage S3-C25; filters S3-C26; tests coverage to come) |
+| Requirement tree with coverage columns; filter bar (matches as a flat list with their parent paths, DL-442) | page | `…/:key/requirements` | 2 (coverage 3, 5; filters 3) | Built (S2-C17; tasks coverage S3-C25; filters S3-C26; tests coverage to come) |
 | Requirement detail (History, Revisions, Tasks tabs; approval) | side panel / full page | `…/:key/requirements/:number` | 2 (Tasks tab 3, S3-C25, DL-440) | Built (S2-C18 to S2-C20a; the Tasks tab S3-C25) |
 | Create requirement | dialog, expandable to full page | `…/:key/requirements/new` | 2 | Built (S2-C17a, S2-C18a) |
 | Revision compare | inline in the Revisions tab | — | 2 | Built (S2-C19a) |

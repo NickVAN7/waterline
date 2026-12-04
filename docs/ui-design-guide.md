@@ -1028,12 +1028,11 @@ Decided in screen-inventory step 5; restated so the reviewer has one list.
   search field with its visible label ("Search people"), applied once typing settles, where the
   list takes `q` (DL-441); **Add
   filter**, a menu of the list's declared filters not yet in use (absent when there are none); a
-  chip per filter in use, whose button names its values ("Role: Admin, Member", "Role: not
-  Owner", "Assignee: is empty", "Has tasks: Yes") and opens a popover (focus moves in, on the operator: **Is any
-  of**, **Is none of**, and, where the value may be unset (a person, a reference), **Is empty**,
-  which hides the values; DL-428; a yes-or-no filter has no operator, only Yes and No radio
-  buttons, and a filter the API takes only as any of has none either, focus on its first value,
-  DL-441) where each change applies at once; past 10 values a **Find**
+  chip per filter in use, whose button names its values ("Role: Admin, Member", "Assignee:
+  None") and opens a popover of its values, with no operator: a filter is any of the values
+  ticked (focus moves in, on the first value ticked or else the first; DL-442); where the value
+  may be unset (a person, a reference), **None** comes first, and ticking it unticks the others,
+  as ticking a value unticks it; each change applies at once; past 10 values a **Find**
   field narrows the list to the chosen ones and the first 20 matches; a person filter lists Me and
   the people chosen, with **Add a person** (`PersonPicker`) for more,
   and a 32×32 **Remove <filter> filter** button; **Clear**, only while a search or a filter is

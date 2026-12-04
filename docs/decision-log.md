@@ -4391,7 +4391,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   matches only.
 - **Supersedes:** build plan, API conventions, "Ranked views" in part (ranked views returned the
   complete list, with no filters)
-- **Superseded by:** none
+- **Superseded by:** DL-442 (in part: a filtered tree is shown as a flat list of its matches, each with its parent path)
 - **Applies to:** build plan (API conventions; S3-C10, S3-C14, S3-C26); design-doc §6
   "Requirement tree"; screen inventory (Requirements)
 - **Source:** owner, Nov 10, 2026 (chat session, Slice 3 planning; `docs/reviews/s3/S3-plan.md`,
@@ -5346,7 +5346,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   people lists get search: the project members list gains `q` on name, email, and username.
 - **Supersedes:** none (the S3-C16 row's "operators per type, `me`" is narrowed; DL-393's first
   consumer rule)
-- **Superseded by:** DL-420 (in part: Clear leaves the toggle); DL-425 (in part: user and reference types in S3-C20a); DL-441 (in part: the search field only where the list takes `q`)
+- **Superseded by:** DL-420 (in part: Clear leaves the toggle); DL-425 (in part: user and reference types in S3-C20a); DL-441 (in part: the search field only where the list takes `q`); DL-442 (in part: no operator; every filter is any of its values)
 - **Applies to:** build plan (S3-C16, S3-C20, S3-C26, S3-C28); `docs/reviews/s3/S3-plan.md`
   (rows and actions)
 - **Source:** owner, Nov 26, 2026 (S3-C16's re-cut, all four as recommended)
@@ -5467,7 +5467,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   together. The requirement filter searches the project's requirements list (already complete
   up to its cap) in the browser, by ID or title; workstream and phase list their project's.
 - **Supersedes:** none (DL-419's user and reference types, given their shape)
-- **Superseded by:** none
+- **Superseded by:** DL-442 (in part: no operators; Is empty is a **None** value)
 - **Applies to:** build plan (S3-C20a); ui-design-guide UI-TBL-10 (when built)
 - **Source:** owner, Nov 30, 2026 (S3-C20a's re-cut, all four as recommended)
 
@@ -5658,7 +5658,29 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   approval filter's values are Awaiting approval, Approved, and Not approved.
 - **Supersedes:** DL-419 in part (the search field first in every bar); DL-175 in part (every
   branch closed at first, while filtered)
-- **Superseded by:** none
+- **Superseded by:** DL-442 (in part: (2), (3), and (4) replaced; Has tasks off the bar)
 - **Applies to:** build plan (S3-C26); design-doc §6 "Requirement tree"; ui-design-guide UI-TBL-10
 - **Source:** owner, Dec 4, 2026 (S3-C26's re-cut; (1) no search over the recommended `q`, the
   rest as recommended)
+
+### DL-442: Filters without operators; a filtered tree as a flat list; no Has tasks chip
+- **Date:** 2026-12-04
+- **Decision:** (1) A filtered requirement tree shows only its matches, as a flat list in the
+  tree's order, each with its parent path in small text under its title (its ancestors' IDs and
+  titles, from the ancestors the API returns as context); no branches, no Expand requirement,
+  and the move menu stays off while filtered, with its note. Unfiltered, the tree is as before.
+  (2) The filter bar has no operator: every filter is "any of" the values ticked, on every list
+  (the backlog, the four people lists, Trash, the requirement tree); "none of" is gone, and a
+  link's `…__not` is dropped. (3) A filter whose value may be unset (a person, a reference)
+  lists **None** first; ticking it unticks the others and ticking a value unticks it, so it's
+  never combined (the API's is-empty and values together match nothing); its chip reads
+  "Assignee: None". (4) The requirement tree's bar has no Has tasks filter (the API keeps
+  `has_tasks`), and the bar's yes-or-no type goes with it, until a list needs one (DL-393).
+- **Supersedes:** DL-351 in part (the tree's matches shown with their ancestors); DL-419 in part
+  (the operator); DL-428 in part (Is empty as an operator); DL-441 (2), (3), and (4)
+- **Superseded by:** none
+- **Applies to:** build plan (S3-C26a); design-doc §6 "Requirement tree"; ui-design-guide
+  UI-TBL-10; screen inventory (Requirements)
+- **Source:** owner, Dec 4, 2026 (S3-C26's report: the flat list over bold matches, shown on the
+  dev stack, and over a visible "not a match"; the operators "crowding the filter interface";
+  None alone and every list, as recommended)
