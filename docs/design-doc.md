@@ -1253,8 +1253,9 @@ requirement approval.
   among siblings with the non-drag set below (DL-243). Changing a requirement's parent uses a
   "Move to…" action, which runs the same-project and cycle checks and shows the result clearly.
   Parent changes are logged (§10). **Filtering the tree** (from Slice 3, DL-351): the tree takes
-  declared filters and returns the matches with their ancestors, marked as context; while it's
-  filtered, the move menu is off, with a polite note saying so.
+  declared filters and returns the matches with their ancestors, marked as context (shown muted,
+  still openable); while it's filtered, every branch shows open and the move menu is off, with a
+  polite note saying so (DL-441).
 - **Sprint planning** (`sprints` module): the backlog shows sprint sections; dragging a task into
   a section sets its `sprint_id` and rank in one request.
 - **Non-drag alternatives:** every draggable list offers "Move to top" / "Move to bottom",

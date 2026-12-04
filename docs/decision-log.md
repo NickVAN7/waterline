@@ -2245,7 +2245,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   the page never freezes (the data is already loaded, DL-159; the cost is drawing rows), and
   S2-C17 measures it at the 2,000-row cap.
 - **Supersedes:** none (confirms DL-174)
-- **Superseded by:** DL-253 (in part: the pass mark); DL-271 (in part: "Expand requirement" replaces "Expand all")
+- **Superseded by:** DL-253 (in part: the pass mark); DL-271 (in part: "Expand requirement" replaces "Expand all"); DL-441 (in part: every branch open while filtered)
 - **Applies to:** build plan (S2-C17); `docs/reviews/s2/S2-C0b.md`
 - **Source:** owner, Oct 22, 2026 (answers to S2-C0b's open questions)
 
@@ -5346,7 +5346,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   people lists get search: the project members list gains `q` on name, email, and username.
 - **Supersedes:** none (the S3-C16 row's "operators per type, `me`" is narrowed; DL-393's first
   consumer rule)
-- **Superseded by:** DL-420 (in part: Clear leaves the toggle); DL-425 (in part: user and reference types in S3-C20a)
+- **Superseded by:** DL-420 (in part: Clear leaves the toggle); DL-425 (in part: user and reference types in S3-C20a); DL-441 (in part: the search field only where the list takes `q`)
 - **Applies to:** build plan (S3-C16, S3-C20, S3-C26, S3-C28); `docs/reviews/s3/S3-plan.md`
   (rows and actions)
 - **Source:** owner, Nov 26, 2026 (S3-C16's re-cut, all four as recommended)
@@ -5645,3 +5645,20 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Source:** owner, Dec 2, 2026 (S3-C25's re-cut; (1) a tab over the recommended section, the rest
   as recommended; the counts' names at S3-C25's report, as recommended, over `task_count` and
   `subtree_task_count`)
+
+### DL-441: S3-C26's re-cut: the tree's filter bar without search, branches open while filtered
+- **Date:** 2026-12-04
+- **Decision:** (1) The requirement tree's filter bar has no search for now: `FilterBar`'s search
+  field shows only where the list takes `q`, and without it Clear moves focus to Add filter. (2)
+  While a filter is set, every branch of the tree shows open, so each match is visible under its
+  ancestors; with none set, the tree is back to every branch closed. (3) A context ancestor's row
+  is muted, with "not a match" for screen readers; its ID still opens it in the panel, and its
+  status, approval, and coverage still show. (4) The boolean chip names its value ("Has tasks:
+  Yes", "Has tasks: No"); its popover is two radio buttons, Yes and No, with no operator. The
+  approval filter's values are Awaiting approval, Approved, and Not approved.
+- **Supersedes:** DL-419 in part (the search field first in every bar); DL-175 in part (every
+  branch closed at first, while filtered)
+- **Superseded by:** none
+- **Applies to:** build plan (S3-C26); design-doc §6 "Requirement tree"; ui-design-guide UI-TBL-10
+- **Source:** owner, Dec 4, 2026 (S3-C26's re-cut; (1) no search over the recommended `q`, the
+  rest as recommended)

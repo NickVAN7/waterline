@@ -1025,19 +1025,21 @@ Decided in screen-inventory step 5; restated so the reviewer has one list.
   stays in the page, not the URL, and it shows no total, which a cursor feed doesn't have: UI-TBL-2's URL
   state and UI-TBL-3's pagination are for offset-paged tables (DL-273).
 - **UI-TBL-10** **The filter bar** (`FilterBar`, DL-419) sits above its list, in this order: a
-  search field with its visible label ("Search people"), applied once typing settles; **Add
+  search field with its visible label ("Search people"), applied once typing settles, where the
+  list takes `q` (DL-441); **Add
   filter**, a menu of the list's declared filters not yet in use (absent when there are none); a
   chip per filter in use, whose button names its values ("Role: Admin, Member", "Role: not
-  Owner", "Assignee: is empty") and opens a popover (focus moves in, on the operator: **Is any
+  Owner", "Assignee: is empty", "Has tasks: Yes") and opens a popover (focus moves in, on the operator: **Is any
   of**, **Is none of**, and, where the value may be unset (a person, a reference), **Is empty**,
-  which hides the values; DL-428) where each change applies at once; past 10 values a **Find**
+  which hides the values; DL-428; a yes-or-no filter has no operator, only Yes and No radio
+  buttons, DL-441) where each change applies at once; past 10 values a **Find**
   field narrows the list to the chosen ones and the first 20 matches; a person filter lists Me and
   the people chosen, with **Add a person** (`PersonPicker`) for more,
   and a 32×32 **Remove <filter> filter** button; **Clear**, only while a search or a filter is
   set, which leaves the toggle alone (DL-420); and the list's widening toggle last ("Show
   deactivated"), which is not a chip. Everything is in the URL
   (UI-TBL-2), and the count is announced (UI-TBL-3). Focus never drops when a control goes:
-  Remove moves it to Add filter, Clear to the search field, and closing a chip just added with
+  Remove moves it to Add filter, Clear to the search field (Add filter without one), and closing a chip just added with
   no value to Add filter; a chip being edited stays until its popover closes. A list narrowed to
   nothing shows UI-FBK-8's no-results state, its **Clear filters** the bar's Clear. While a
   chip's popover is open its values keep their order and stay listed when unticked, so the
