@@ -1096,9 +1096,13 @@ describe('RequirementsTree', () => {
         global: { plugins: [PrimeVue, router], stubs: { transition: false } },
         attachTo: document.body,
       })
+    // The page telling the tree that Clear ran (DL-443).
+    const clearing = (wrapper: { vm: unknown }) =>
+      (wrapper.vm as { clearing: () => void }).clearing()
     // A row's parent path as seen (no screen-reader text) and as heard (no hidden separators).
     const path = (title: string, leaveOut: string) => {
-      const cell = row(title).querySelector('td .block')?.cloneNode(true) as HTMLElement | undefined
+      const cell = row(title).querySelector('td .text-xs')?.cloneNode(true) as
+        HTMLElement | undefined
       cell?.querySelectorAll(leaveOut).forEach((el) => el.remove())
       return cell?.textContent?.trim() ?? null
     }
@@ -1119,14 +1123,16 @@ describe('RequirementsTree', () => {
       mountFiltered()
       await flushPromises()
 
-      expect(path('SEPA', '.sr-only')).toBe('PMT-RQ-2 Payments › PMT-RQ-5 Bank transfers')
+      expect(path('SEPA', '.sr-only')).toBe('Under PMT-RQ-2 Payments › PMT-RQ-5 Bank transfers')
       expect(path('SEPA', '[aria-hidden]')).toBe(
         'Under PMT-RQ-2 Payments, then PMT-RQ-5 Bank transfers',
       )
-      expect(path('Bank transfers', '.sr-only')).toBe('PMT-RQ-2 Payments')
+      expect(path('Bank transfers', '.sr-only')).toBe('Under PMT-RQ-2 Payments')
+      // Set apart from the row's own title, which is in medium weight over it (DL-443).
+      expect(row('SEPA').querySelector('td .font-medium')!.textContent).toBe('SEPA')
       // Each ID in mono, as the tree's own (UI-SHL-14).
       expect(
-        [...row('SEPA').querySelectorAll('td .block .font-mono')].map((el) => el.textContent),
+        [...row('SEPA').querySelectorAll('td .text-xs .font-mono')].map((el) => el.textContent),
       ).toEqual(['PMT-RQ-2', 'PMT-RQ-5'])
       // A top-level match has no path.
       expect(path('Reporting', '.sr-only')).toBeNull()
@@ -1163,6 +1169,66 @@ describe('RequirementsTree', () => {
 
       expect(shown()).toEqual(['Invoicing', 'Payments', 'Reporting'])
       expect(moveButton()).not.toBeNull()
+    })
+
+    it('shows the match selected when cleared in the whole tree, its branches open and focus on it (DL-443)', async () => {
+      const wrapper = mountFiltered()
+      await flushPromises()
+      await select('SEPA')
+
+      clearing(wrapper)
+      await wrapper.setProps({ items: [...TREE, item(6, 'SEPA', 5)], filtered: false })
+      await flushPromises()
+
+      expect(shown()).toEqual([
+        'Invoicing',
+        'Payments',
+        'Card payments',
+        'Bank transfers',
+        'SEPA',
+        'Reporting',
+      ])
+      expect(row('SEPA').getAttribute('aria-selected')).toBe('true')
+      expect(document.activeElement).toBe(row('SEPA'))
+      expect(moveButton()).not.toBeNull()
+    })
+
+    it('reveals the match without taking focus from where the user went while the tree loaded', async () => {
+      const wrapper = mountFiltered()
+      await flushPromises()
+      await select('SEPA')
+      const elsewhere = document.body.appendChild(document.createElement('button'))
+      elsewhere.focus()
+
+      clearing(wrapper)
+      await wrapper.setProps({ items: [...TREE, item(6, 'SEPA', 5)], filtered: false })
+      await flushPromises()
+
+      expect(row('SEPA').getAttribute('aria-selected')).toBe('true')
+      expect(document.activeElement).toBe(elsewhere)
+    })
+
+    it('reveals and selects the match on another way back to unfiltered (Remove), focus left alone', async () => {
+      const wrapper = mountFiltered()
+      await flushPromises()
+      await select('SEPA')
+      ;(document.activeElement as HTMLElement | null)?.blur()
+
+      await wrapper.setProps({ items: [...TREE, item(6, 'SEPA', 5)], filtered: false })
+      await flushPromises()
+
+      expect(row('SEPA').getAttribute('aria-selected')).toBe('true')
+      expect(document.activeElement).toBe(document.body)
+    })
+
+    it("keeps the address's filters on a match's ID, opening it over the filtered list", async () => {
+      await router.replace('/acme/projects/PMT/requirements?priority=high')
+      mountFiltered()
+      await flushPromises()
+
+      expect(row('SEPA').querySelector('a')!.getAttribute('href')).toBe(
+        '/acme/projects/PMT/requirements?priority=high&open=RQ-6',
+      )
     })
   })
 })

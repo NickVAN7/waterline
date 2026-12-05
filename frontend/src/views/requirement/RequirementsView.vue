@@ -83,6 +83,7 @@ const list = useListQuery({
     'workstream__is_null',
     'reporter',
     'approval',
+    'tasks__is_null',
   ] as const,
 })
 const bar = ref<InstanceType<typeof FilterBar>>()
@@ -123,6 +124,8 @@ const filters = computed<EnumFilter[]>(() => [
     search: searchMembers,
   },
   { name: 'approval', label: 'Approval', options: enumOptions(APPROVAL) },
+  // Coverage: None only, the requirements with no live task (DL-443).
+  { name: 'tasks', label: 'Tasks', options: [], empty: true },
 ])
 
 // The workstreams to filter by, archived ones too, named so.
@@ -161,6 +164,8 @@ const chosen = computed(() => {
     priority: (v) => v in PRIORITY,
     reporter: (v) => UUID.test(v) || v === 'me',
     approval: (v) => v in APPROVAL,
+    // None only: no value is valid, so only `tasks__is_null` is kept.
+    tasks: () => false,
     ...(allows(loaded.value, 'workstream.view') ? { workstream: (v: string) => UUID.test(v) } : {}),
   }
   const picked: Record<string, string[]> = {}
@@ -176,9 +181,10 @@ const chosen = computed(() => {
 })
 const filtering = computed(() => Object.keys(chosen.value).length > 0)
 
-// The request: the filters as chosen; the bar's `['true']` for None is the API's `true`.
+// The request: the filters as chosen; the bar's `['true']` for None is the API's `true`, and the
+// Tasks filter's None its `has_tasks=false`.
 const query = computed(() => {
-  const { workstream__is_null, ...rest } = chosen.value
+  const { workstream__is_null, tasks__is_null, ...rest } = chosen.value
   return {
     ...(rest as {
       status?: RequirementStatus[]
@@ -186,6 +192,7 @@ const query = computed(() => {
       approval?: ApprovalState[]
     } & Record<string, string[]>),
     ...(workstream__is_null ? { workstream__is_null: true } : {}),
+    ...(tasks__is_null ? { has_tasks: false } : {}),
   }
 })
 
@@ -423,7 +430,14 @@ async function panelDeleted(id: string) {
           class="mb-3"
           @retry="startCreate"
         />
-        <FilterBar ref="bar" class="mb-3" :filters="filters" :values="chosen" @change="onFilter" />
+        <FilterBar
+          ref="bar"
+          class="mb-3"
+          :filters="filters"
+          :values="chosen"
+          @change="onFilter"
+          @cleared="treeView?.clearing()"
+        />
         <ErrorState
           v-if="workstreams.error.value"
           :key="workstreams.failures.value"

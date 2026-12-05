@@ -25,6 +25,7 @@ import TabPanel from 'primevue/tabpanel'
 import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
 import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
+import { useRoute } from 'vue-router'
 
 import { api, ApiError, client } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -145,10 +146,12 @@ watch(
 const descriptionId = useId()
 const id = computed(() => `${props.project.key}-RQ-${props.number}`)
 const requirementId = (number: number) => `${props.project.key}-RQ-${number}`
-// An ancestor's ID: in the panel it swaps the panel to it (UI-SHL-11), on the page it opens its page.
+// An ancestor's ID: in the panel it swaps the panel to it (UI-SHL-11), the list's filters kept, on
+// the page it opens its page.
+const route = useRoute()
 const ancestorLink = (number: number) =>
   props.inPanel
-    ? { query: { open: `RQ-${number}` } }
+    ? { query: { ...route.query, open: `RQ-${number}` } }
     : { name: 'project-requirement', params: { key: props.project.key, number } }
 // The page's trail: the project's, Requirements, the ancestors root first, then this one (DL-327,
 // DL-328).

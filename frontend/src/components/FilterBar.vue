@@ -56,7 +56,8 @@ const props = defineProps<{
   /** The list's toggle, for those who may use it (its parameter is `'true'` when on). */
   toggle?: { name: string; label: string; checked: boolean }
 }>()
-const emit = defineEmits<{ change: [changes: FilterChanges] }>()
+// `cleared`: Clear (or the list's Clear filters) ran, for a host that acts on it (the tree, DL-443).
+const emit = defineEmits<{ change: [changes: FilterChanges]; cleared: [] }>()
 
 const id = useId()
 const searchInput = ref<HTMLInputElement>()
@@ -344,6 +345,7 @@ async function clear() {
   const changes: FilterChanges = { q: '' }
   for (const filter of filters.value) Object.assign(changes, cleared(filter))
   emit('change', changes)
+  emit('cleared')
   await nextTick()
   // Clear has gone with what it cleared: to the search field, or without one to Add filter, once
   // the host has passed the cleared values.
@@ -474,17 +476,27 @@ const menuPt = { item: () => ({ 'aria-level': undefined }) }
               class="min-h-(--control-height) w-full rounded-md border border-border bg-bg px-3 text-text"
             />
           </div>
+          <!-- None first, outside the scrolling list so it never scrolls away, set apart from the
+               values by a divider where there are any (DL-443). -->
+          <label
+            v-if="editing.empty"
+            :class="[
+              'flex shrink-0 items-center gap-2',
+              listing.shown.length || isLong(live(editing))
+                ? 'mb-1 border-b border-border-subtle pb-1'
+                : '',
+            ]"
+          >
+            <input
+              type="checkbox"
+              class="size-(--target-min) shrink-0"
+              :checked="isEmpty(editing)"
+              @change="onNone(editing, $event)"
+            />
+            <span>None</span>
+          </label>
           <!-- A long list scrolls inside the popover, never past the screen. -->
           <div class="flex max-h-72 flex-col gap-1 overflow-y-auto">
-            <label v-if="editing.empty" class="flex shrink-0 items-center gap-2">
-              <input
-                type="checkbox"
-                class="size-(--target-min) shrink-0"
-                :checked="isEmpty(editing)"
-                @change="onNone(editing, $event)"
-              />
-              <span>None</span>
-            </label>
             <label
               v-for="option in listing.shown"
               :key="option.value"

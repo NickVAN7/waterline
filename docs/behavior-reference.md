@@ -133,15 +133,20 @@ under its parent), with a note saying so; there, a requirement you move to the
 bottom of its level can fall past the first 2,000 and leave the tree the next time it loads.
 The filter bar above the tree has no search: **Add filter** narrows it by **Status**,
 **Priority**, **Workstream** (only for those who can read workstreams; archived ones too, and
-**None**), **Reporter** (Me, or the project's members), and **Approval** (Awaiting approval,
-Approved, Not approved). As on every list, a filter has no operator: it's any of the values
+**None**), **Reporter** (Me, or the project's members), **Approval** (Awaiting approval,
+Approved, Not approved), and **Tasks**, whose only value is **None**: the requirements with no
+task, cancelled ones not counted (DL-443). As on every list, a filter has no operator: it's any of the values
 ticked (DL-442). Filtered, the tree is a flat list of the matches only, in the tree's order, each
-with its parent path in small text under its title ("ERP-RQ-1 Ledger › ERP-RQ-2 Accounts"; a
-screen reader hears "Under ERP-RQ-1 Ledger, then ERP-RQ-2 Accounts"), and no branches. The number
+with its parent path under its title, in smaller muted text led by "Under", the match's own
+title in medium weight ("Under ERP-RQ-1 Ledger › ERP-RQ-2 Accounts"; a screen reader hears
+"Under ERP-RQ-1 Ledger, then ERP-RQ-2 Accounts"), and no branches. A match's ID opens it in the panel over the filtered list,
+whose filters stay in the address, as an ancestor's ID in the panel does. The number
 of matches is announced (unfiltered, and after a Clear, the number of requirements). While
 filtered, **Expand requirement** and **Move** are gone, and those who could move see "Moving is
 off while the tree is filtered: clear the filters to move requirements."; clearing the filters
-shows the tree with every branch closed. With no match, the page says "No requirements match these filters", with **Clear
+shows the tree with every branch closed, except that a match selected when you clear stays
+selected, its branches open and focus on its row, ready to move, unless you've moved focus
+elsewhere while the tree loaded (DL-443). With no match, the page says "No requirements match these filters", with **Clear
 filters**. **New requirement** on a filtered tree first loads the whole tree, so the parent list
 offers every requirement, not only the matches; if that fails, the page says so with **Try
 again**, and no dialog opens. **Export CSV**, in the header, saves the tree's matches (without

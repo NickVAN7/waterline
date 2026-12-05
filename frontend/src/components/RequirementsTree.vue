@@ -7,7 +7,9 @@
 // date: reload it) or `refused` (a 403: reload what the user may do). A filtered tree (`filtered`,
 // DL-351, DL-442) is a flat list of its matches in the tree's order, each with its parent path
 // from the ancestors the API sends as context, with no Expand requirement and no move menu: a
-// match's siblings may be hidden, so a polite note says why it's off.
+// match's siblings may be hidden, so a polite note says why it's off. Cleared with a match
+// selected, the whole tree shows it, selected and focused (DL-443).
+// A requirement's ID opens it in the panel over the list as it is: the address keeps its filters.
 import Column from 'primevue/column'
 import TreeTable from 'primevue/treetable'
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
@@ -82,6 +84,9 @@ const failureAlert = ref<InstanceType<typeof Alert>>()
 const root = ref<HTMLElement>()
 const expandedKeys = ref<Record<string, boolean>>({})
 let wasFiltered = false
+// Set by the page when Clear runs: the next unfiltered load moves focus to the match kept selected.
+// Any other way back to unfiltered (Remove, Back) reveals and selects it, focus left alone.
+let focusOnClear = false
 const selectionKeys = ref<Record<string, boolean>>({})
 // The row focus is on: only its ID link is in the Tab order, so Tab leaves the tree after one
 // link, not one per row (DL-266).
@@ -93,15 +98,32 @@ function onFocusin(event: FocusEvent) {
   if (link) focusedKey.value = link.dataset.requirementRow!
 }
 // A reload keeps the failure that caused it: the message says what happened.
-// Back to unfiltered, every branch is closed again, as the tree first loads (DL-175). A reload of the same view keeps them
-// as they are.
+// Back to unfiltered, every branch is closed again, as the tree first loads (DL-175), except the
+// way to the match that was selected, which stays selected and takes focus (DL-443). A reload of
+// the same view keeps them as they are.
 watch(
   () => props.items,
   (items) => {
+    const cleared = !props.filtered && wasFiltered
+    const kept = cleared ? Object.keys(selectionKeys.value)[0] : undefined
     nodes.value = props.filtered ? flatten(items) : nest(items)
     selectionKeys.value = {}
-    if (!props.filtered && wasFiltered) expandedKeys.value = {}
+    if (cleared) expandedKeys.value = {}
     wasFiltered = !!props.filtered
+    const focusing = cleared && focusOnClear
+    if (!props.filtered) focusOnClear = false
+    const found = kept ? locate(nodes.value, kept) : null
+    if (!found) return
+    selectionKeys.value = { [kept!]: true }
+    // Focus moves only after Clear, and only from where Clear left it (the filter bar), never from
+    // where the user went while the whole tree loaded.
+    void reveal(found[0][found[1]]!, () => {
+      const active = document.activeElement
+      return (
+        focusing &&
+        (!active || active === document.body || !!active.closest('[aria-label=Filters]'))
+      )
+    })
   },
   { immediate: true },
 )
@@ -126,7 +148,7 @@ function update(changed: Pick<Item, 'id'> & Partial<Item>) {
   const found = locate(nodes.value, changed.id)
   if (found) Object.assign(found[0][found[1]]!.data, changed)
 }
-defineExpose({ update })
+defineExpose({ update, clearing: () => (focusOnClear = true) })
 
 const selected = computed(() => {
   const key = Object.keys(selectionKeys.value)[0]
@@ -199,8 +221,8 @@ async function send(node: Node, body: Placement, place: (node: Node) => void) {
 }
 
 // Opens the moved row's branches, then puts focus on it: the menu that moved it sits outside the
-// widget.
-async function reveal(node: Node) {
+// widget. `mayFocus` says, once the row is drawn, whether focus is still the reveal's to move.
+async function reveal(node: Node, mayFocus = () => true) {
   const ancestors: Record<string, boolean> = {}
   for (let id = node.data.parent_id; id;) {
     ancestors[id] = true
@@ -209,6 +231,7 @@ async function reveal(node: Node) {
   }
   expandedKeys.value = { ...expandedKeys.value, ...ancestors }
   await nextTick()
+  if (!mayFocus()) return
   root.value
     ?.querySelector<HTMLElement>(`[data-requirement-row="${node.key}"]`)
     ?.closest('tr')
@@ -513,13 +536,18 @@ const headerPt = { headerCell: { scope: 'col' } }
       <Column field="title" header="Title" expander :pt="{ ...columnPt, ...headerPt }">
         <template #body="{ node }">
           <span v-memo="[node.data.title, node.data.number === openNumber, node.path]"
-            ><span :class="{ 'font-semibold': node.data.number === openNumber }">{{
-              node.data.title
-            }}</span
-            ><!-- A filtered match's parent path, under its title (DL-442). -->
-            <span v-if="node.path?.length" class="block text-sm text-text-muted"
-              ><span class="sr-only"> Under </span
-              ><template v-for="(ancestor, at) in node.path" :key="at"
+            ><span
+              :class="{
+                'font-semibold': node.data.number === openNumber,
+                'font-medium': node.path && node.data.number !== openNumber,
+              }"
+              >{{ node.data.title }}</span
+            ><!-- A filtered match's parent path, under its title (DL-442), set apart from the row's
+                 own ID and title (DL-443): a lead-in word, the meta size, muted, under a title in
+                 medium weight. -->
+            <span v-if="node.path?.length" class="mt-0.5 block text-xs text-text-muted"
+              >{{ ' ' }}Under
+              <template v-for="(ancestor, at) in node.path" :key="at"
                 ><span v-if="at" aria-hidden="true"> › </span
                 ><span v-if="at" class="sr-only">, then </span
                 ><span class="font-mono">{{ ancestor.id }}</span> {{ ancestor.title }}</template
@@ -540,7 +568,7 @@ const headerPt = { headerCell: { scope: 'col' } }
             class="inline-flex flex-wrap items-center gap-x-2"
           >
             <RouterLink
-              :to="{ query: { open: `RQ-${node.data.number}` } }"
+              :to="{ query: { ...$route.query, open: `RQ-${node.data.number}` } }"
               :data-requirement-row="node.key"
               :aria-current="node.data.number === openNumber ? 'true' : undefined"
               :tabindex="focusedKey === node.key ? undefined : -1"

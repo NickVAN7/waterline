@@ -579,6 +579,19 @@ describe('RequirementsView', () => {
       expect(panel()!.querySelector('h2')!.textContent!.trim()).toBe('Invoicing')
     })
 
+    it("its Parent row's ID keeps the list's filters, the panel swapping over the filtered tree", async () => {
+      const child = { ...PAYMENTS, ancestors: [{ number: 1, title: 'Invoicing' }] }
+      await mountAt([READER], [ok(TREE)], {
+        direct: true,
+        at: '/acme/projects/ERP/requirements?status=draft&open=RQ-2',
+        requirements: [ok(child)],
+      })
+
+      expect(inPanel('ERP-RQ-1')!.getAttribute('href')).toBe(
+        '/acme/projects/ERP/requirements?status=draft&open=RQ-1',
+      )
+    })
+
     it('Close on a shared link replaces it with the list, focus on its h1', async () => {
       const { router } = await mountAt([READER], [ok(TREE)], {
         direct: true,
@@ -1275,7 +1288,7 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
       expect(document.activeElement!.textContent!.trim()).toBe('New requirement')
     })
 
-    it('offers no Has tasks filter in Add filter (DL-442)', async () => {
+    it('offers Tasks, not Has tasks, in Add filter (DL-442, DL-443)', async () => {
       await mountAt([READER], [ok(MATCHES)])
 
       ;[...document.querySelectorAll<HTMLButtonElement>('main button')]
@@ -1287,7 +1300,7 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
         [...document.querySelectorAll<HTMLElement>('[role=menuitem]')].map((li) =>
           li.textContent!.trim(),
         ),
-      ).toEqual(['Status', 'Priority', 'Reporter', 'Approval'])
+      ).toEqual(['Status', 'Priority', 'Reporter', 'Approval', 'Tasks'])
     })
 
     it('keeps Move off after Clear until the whole tree has loaded (DL-351)', async () => {
@@ -1316,6 +1329,28 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
 
       expect(query(get)).toEqual({ workstream__is_null: true })
       expect(chips()).toEqual(['Workstream: None'])
+    })
+
+    it("sends the Tasks filter's None as has_tasks=false, with its chip, and exports it (DL-443)", async () => {
+      const { get } = await mountAt([READER], [ok(MATCHES)], {
+        at: `${FILTERED}?tasks__is_null=true&tasks=x`,
+      })
+
+      expect(query(get)).toEqual({ has_tasks: false })
+      expect(chips()).toEqual(['Tasks: None'])
+      const link = [...document.querySelectorAll('a')].find((a) => a.textContent === 'Export CSV')!
+      expect(link.getAttribute('href')).toBe(
+        '/api/projects/ERP/requirements/export.csv?has_tasks=false',
+      )
+    })
+
+    it('opens a match over the filtered tree: its ID keeps the filters', async () => {
+      await mountAt([READER], [ok(MATCHES)], { at: `${FILTERED}?status=draft` })
+
+      const link = [...document.querySelectorAll('tbody a')].find(
+        (a) => a.textContent === 'ERP-RQ-2',
+      )!
+      expect(link.getAttribute('href')).toBe(`${FILTERED}?status=draft&open=RQ-2`)
     })
 
     it('exports the whole tree with no filter set', async () => {

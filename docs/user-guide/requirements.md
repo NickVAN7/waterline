@@ -22,11 +22,14 @@ request shows **Awaiting approval** beside its status, in the tree and on the re
 ## Filter and export the tree
 
 Choose **Add filter** to narrow the tree by **Status**, **Priority**, **Workstream**,
-**Reporter**, or **Approval** (for example, **Awaiting approval**), ticking the values you want;
-for **Workstream**, **None** finds the requirements without one. The tree then becomes a list of
+**Reporter**, **Approval** (for example, **Awaiting approval**), or **Tasks**, ticking the values
+you want; for **Workstream**, **None** finds the requirements without one, and **Tasks: None**
+finds those no task covers yet. The tree then becomes a list of
 the matching requirements only, each with the requirements above it named in small text under its
 title, so you can see where it sits. Moving and **Expand requirement** are off while the tree is
-filtered; **Clear** brings back the whole tree.
+filtered. Select a requirement's ID to read it in the panel while the list stays filtered.
+**Clear** brings back the whole tree; a requirement you selected first stays selected, opened to
+where it sits, so you can move it.
 
 **Export CSV** saves the requirements the tree shows, as filtered, as a file you can open in a
 spreadsheet. Parents shown only for context are left out.

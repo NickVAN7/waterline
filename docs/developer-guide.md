@@ -1026,7 +1026,8 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   filters that calls the bar's `clear()` through a template ref. The bar holds no state but the
   typing. A filter whose value may be unset sets `empty`, which lists None first (its
   `<name>__is_null`, in `multi` too, `['true']` to the bar; send the API `true`; a link with
-  both None and values is None); a person filter passes `search` (the people the
+  both None and values is None; a filter of None alone, as the tree's Tasks, declares no
+  options and maps its `<name>__is_null` to the API's parameter itself); a person filter passes `search` (the people the
   list may name) and names the ids in the URL itself, as the backlog's do from the members list's
   `user_id` (DL-428), through `useMemberNames`. A
   list without `q` leaves out `searchLabel`, and the bar has no search (DL-441). A filter type

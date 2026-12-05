@@ -237,6 +237,7 @@ describe('FilterBar', () => {
     await flushPromises()
 
     expect(changes(wrapper)).toEqual([{ role: [] }])
+    expect(wrapper.emitted('cleared')).toBeUndefined()
     expect(document.activeElement).toBe(button(wrapper, 'Add filter')!.element)
   })
 
@@ -258,6 +259,7 @@ describe('FilterBar', () => {
     await flushPromises()
 
     expect(changes(wrapper)).toEqual([{ q: '', role: [] }])
+    expect(wrapper.emitted('cleared')).toHaveLength(1)
     expect(wrapper.get<HTMLInputElement>('input[type=search]').element.value).toBe('')
     expect(document.activeElement).toBe(wrapper.get('input[type=search]').element)
   })
@@ -328,6 +330,24 @@ describe('FilterBar', () => {
       await vi.runAllTimersAsync()
 
       expect(wrapper.get('p[aria-live=polite]').text()).toBe('')
+    })
+
+    it('sets None apart from the values with a divider, and lists None alone with no values (DL-443)', async () => {
+      const wrapper = mountBar({
+        filters: [ASSIGNEE, { name: 'tasks', label: 'Tasks', options: [], empty: true }],
+        values: { assignee: ['me'], tasks__is_null: ['true'] },
+      })
+      await flushPromises()
+      await button(wrapper, 'Assignee: Me')!.trigger('click')
+      await flushPromises()
+      expect(inPopover('None').closest('label')!.className).toContain('border-b')
+
+      await button(wrapper, 'Tasks: None')!.trigger('click')
+      await flushPromises()
+
+      const boxes = [...popover()!.querySelectorAll('label:has(input[type=checkbox])')]
+      expect(boxes.map((l) => l.textContent!.trim())).toEqual(['None'])
+      expect(boxes[0]!.className).not.toContain('border-b')
     })
 
     it('names a None chip, and a value ticked next unticks None', async () => {

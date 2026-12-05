@@ -133,7 +133,7 @@ test('the tree filtered: a flat list of the matches with their paths, and the CS
   const stamp = `filter-${Date.now()}`
   const parent = await createRequirement(page, key, `Ledger ${stamp}`, undefined, 'low')
   const middle = await createRequirement(page, key, `Accounts ${stamp}`, parent.id, 'low')
-  await createRequirement(page, key, `Closing ${stamp}`, middle.id, 'critical')
+  const closing = await createRequirement(page, key, `Closing ${stamp}`, middle.id, 'critical')
   await page.goto(`/acme/projects/${key}/requirements`)
   await expect(page.getByRole('row', { name: new RegExp(`Ledger ${stamp}`) })).toBeVisible()
 
@@ -169,11 +169,43 @@ test('the tree filtered: a flat list of the matches with their paths, and the CS
   expect(text).toContain(`Closing ${stamp}`)
   expect(text).not.toContain(`Ledger ${stamp}`)
 
-  // Clear: the whole tree, every branch closed, and Move back.
+  // Its ID opens it in the panel over the filtered list: the address keeps the filter (DL-443).
+  await page.getByRole('link', { name: `${key}-RQ-${closing.number}` }).click()
+  const panel = page.getByRole('complementary', { name: `Requirement ${key}-RQ-${closing.number}` })
+  await expect(panel).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`priority=critical.*open=RQ-${closing.number}`))
+  await expect(page.getByRole('row', { name: new RegExp(`^Ledger ${stamp}`) })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Priority: Critical' })).toBeVisible()
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await expect(panel).toHaveCount(0)
+
+  // Selected, then Clear: the whole tree, open down to the match, which keeps its selection and
+  // takes focus, and Move back (DL-443).
+  await page
+    .getByRole('row', { name: new RegExp(`^Closing ${stamp}`) })
+    .getByText(`Closing ${stamp}`)
+    .click()
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
-  await expect(page.getByRole('row', { name: new RegExp(`^Closing ${stamp}`) })).toHaveCount(0)
+  const match = page.getByRole('row', { name: new RegExp(`^Closing ${stamp}`) })
   await expect(page.getByRole('row', { name: new RegExp(`^Ledger ${stamp}`) })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Add filter' })).toBeFocused()
+  await expect(page.getByRole('row', { name: new RegExp(`^Accounts ${stamp}`) })).toBeVisible()
+  await expect(match).toHaveAttribute('aria-selected', 'true')
+  await expect(match).toBeFocused()
+  await expect(page.getByRole('button', { name: /^Move/ })).toBeVisible()
+  await expectNoA11yViolations(page)
+
+  // Tasks → None: the requirements with no task, as matches (DL-443); these three have none.
+  await page.getByRole('button', { name: 'Add filter' }).click()
+  await page.getByRole('menuitem', { name: 'Tasks' }).click()
+  await page
+    .getByRole('dialog', { name: 'Tasks filter' })
+    .getByRole('checkbox', { name: 'None' })
+    .click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Tasks: None' })).toBeFocused()
+  await expect(page).toHaveURL(/tasks__is_null=true/)
+  await expect(page.getByRole('row', { name: new RegExp(`^Ledger ${stamp}`) })).toBeVisible()
+  await expect(page.getByText('Moving is off while the tree is filtered')).toBeVisible()
 })
 
 // Tagged @timing: outside `wl e2e` and the gate, in CI's own `timing` job (DL-403).
