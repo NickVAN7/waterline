@@ -1031,8 +1031,9 @@ Decided in screen-inventory step 5; restated so the reviewer has one list.
   chip per filter in use, whose button names its values ("Role: Admin, Member", "Assignee:
   None") and opens a popover of its values, with no operator: a filter is any of the values
   ticked (focus moves in, on the first value ticked or else the first; DL-442); where the value
-  may be unset (a person, a reference), **None** comes first, and ticking it unticks the others,
-  as ticking a value unticks it; each change applies at once; past 10 values a **Find**
+  may be unset (a person, a reference), **None** comes first, set apart from the values by a
+  divider, and ticking it unticks the others, as ticking a value unticks it (a filter may list
+  None alone: the tree's Tasks, DL-443); each change applies at once; past 10 values a **Find**
   field narrows the list to the chosen ones and the first 20 matches; a person filter lists Me and
   the people chosen, with **Add a person** (`PersonPicker`) for more,
   and a 32×32 **Remove <filter> filter** button; **Clear**, only while a search or a filter is

@@ -1254,8 +1254,10 @@ requirement approval.
   "Move to…" action, which runs the same-project and cycle checks and shows the result clearly.
   Parent changes are logged (§10). **Filtering the tree** (from Slice 3, DL-351): the tree takes
   declared filters and returns the matches with their ancestors, marked as context; the page shows
-  the matches only, as a flat list in the tree's order, each with its parent path, and while it's
-  filtered the move menu is off, with a polite note saying so (DL-442).
+  the matches only, as a flat list in the tree's order, each with its parent path set apart from
+  its own ID and title, and while it's filtered the move menu is off, with a polite note saying
+  so (DL-442); clearing the filters with a match selected reveals it in the whole tree, selected
+  and focused, ready to move (DL-443).
 - **Sprint planning** (`sprints` module): the backlog shows sprint sections; dragging a task into
   a section sets its `sprint_id` and rank in one request.
 - **Non-drag alternatives:** every draggable list offers "Move to top" / "Move to bottom",

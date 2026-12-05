@@ -5678,9 +5678,27 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   `has_tasks`), and the bar's yes-or-no type goes with it, until a list needs one (DL-393).
 - **Supersedes:** DL-351 in part (the tree's matches shown with their ancestors); DL-419 in part
   (the operator); DL-428 in part (Is empty as an operator); DL-441 (2), (3), and (4)
-- **Superseded by:** none
+- **Superseded by:** DL-443 (in part: Clear reveals the selected match; a Tasks filter of None)
 - **Applies to:** build plan (S3-C26a); design-doc §6 "Requirement tree"; ui-design-guide
   UI-TBL-10; screen inventory (Requirements)
 - **Source:** owner, Dec 4, 2026 (S3-C26's report: the flat list over bold matches, shown on the
   dev stack, and over a visible "not a match"; the operators "crowding the filter interface";
   None alone and every list, as recommended)
+
+### DL-443: S3-C26a's answers: Clear keeps the selected match, a set-apart path, a Tasks filter
+- **Date:** 2026-12-05
+- **Decision:** (1) Clearing the filters with a match selected reveals it in the whole tree: its
+  branches open, it stays selected, and focus moves to its row. (2) The parent path stays on every
+  filtered row, set visibly apart from the row's own ID and title (its look tuned in the UI
+  guide, DL-393). (3) The requirement tree's bar gets **Tasks**, a filter whose only value is
+  **None** (the requirements with no live task, the API's `has_tasks=false`), on the None
+  machinery and with no yes-or-no type; its chip reads "Tasks: None". (4) In a filter's popover a
+  divider sets **None** apart from the values. (5) A visible match count on a filtered list is
+  for the Slice 3 retro (UI-TBL-3 announces it only).
+- **Supersedes:** DL-442 in part ((1): nothing kept on Clear; (4): no tree filter on tasks)
+- **Superseded by:** none
+- **Applies to:** build plan (S3-C26b, S3-C33's retro); design-doc §6 "Requirement tree";
+  ui-design-guide UI-TBL-10
+- **Source:** owner, Dec 5, 2026 (S3-C26a's report: Impeccable's P1 to P3 as recommended, (2)
+  kept on every row rather than shown once per run of siblings; with the owner's bug that the
+  tree's ID link drops the filters, fixed in the same row)
