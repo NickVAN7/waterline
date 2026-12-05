@@ -5702,3 +5702,20 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Source:** owner, Dec 5, 2026 (S3-C26a's report: Impeccable's P1 to P3 as recommended, (2)
   kept on every row rather than shown once per run of siblings; with the owner's bug that the
   tree's ID link drops the filters, fixed in the same row)
+
+### DL-444: S3-C27's re-cut: Timeline and Workstreams as two rows, a dialog to edit, archived behind a toggle
+- **Date:** 2026-12-05
+- **Decision:** (1) S3-C27 is the Timeline alone; the Workstreams page is a new row, S3-C27a.
+  "Compile your plan" needs no work in either: the API has computed it since S3-C15, and the
+  checklist that shows it is Project home's (S3-C30). (2) A phase is created and edited in one
+  dialog (name, description, start and end, baseline start and end, status), saved together;
+  reordered through a Move menu outside the table; deleted from its row's menu with a confirm,
+  a phase still in use saying why. (3) The Timeline's table shows Name, Status (badge), Start,
+  End, Baseline start, and Baseline end, a missing date as a dash; slippage stays Slice 4's. (4)
+  The Workstreams page lists the active workstreams, with **Show archived** (as Show
+  deactivated) mixing in the archived ones with a badge; one dialog creates and edits (name,
+  description, lead); reorder through a Move menu; Archive and Unarchive from the row's menu.
+- **Supersedes:** none (the S3-C27 row named neither)
+- **Superseded by:** none
+- **Applies to:** build plan (S3-C27, S3-C27a)
+- **Source:** owner, Dec 5, 2026 (S3-C27's re-cut, all four as recommended)
