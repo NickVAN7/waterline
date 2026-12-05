@@ -79,7 +79,7 @@ const router = useRouter()
 const query = useListQuery({
   limit: 25,
   filters: ['include_deactivated', 'q'] as const,
-  multi: ['role', 'role__not'] as const,
+  multi: ['role'] as const,
 })
 const done = ref('')
 const table = ref<HTMLTableElement>()
@@ -94,10 +94,9 @@ const roleFilter = computed<EnumFilter>(() => ({
 // An old link's unknown role is dropped, not sent (it would be the list's 422).
 const roles = (values: string[]) =>
   values.filter((v): v is R => Object.prototype.hasOwnProperty.call(props.roleLabels, v))
-const roleQuery = computed(() => {
-  const any = roles(query.values.value.role)
-  const none = roles(query.values.value.role__not)
-  return { ...(any.length ? { role: any } : {}), ...(none.length ? { role__not: none } : {}) }
+const roleQuery = computed((): { role?: R[] } => {
+  const role = roles(query.values.value.role)
+  return role.length ? { role } : {}
 })
 // The search or a filter narrows the list (the toggle only widens it).
 const narrowed = computed(() => !!query.filter.value.q || Object.keys(roleQuery.value).length > 0)

@@ -263,10 +263,10 @@ describe('TasksView: the backlog', () => {
       expect(listQueries(get)).toEqual([{ status: ['done'] }])
     })
 
-    it('keeps "none of" a status beside the left-out ones, without repeating them', async () => {
-      const { get } = await mountAt(`${BACKLOG}?status__not=blocked&status__not=done`)
+    it("drops an old link's none-of, still leaving out Done and Cancelled (DL-442)", async () => {
+      const { get } = await mountAt(`${BACKLOG}?status__not=blocked&type__not=bug&priority=high`)
 
-      expect(listQueries(get)).toEqual([{ status__not: ['blocked', 'done', 'cancelled'] }])
+      expect(listQueries(get)).toEqual([{ priority: ['high'], status__not: ['done', 'cancelled'] }])
     })
 
     it("drops an old link's unknown values, and a type the project doesn't offer", async () => {
@@ -323,10 +323,11 @@ describe('TasksView: the backlog', () => {
         .filter((call) => call[0] === '/api/projects/{key}/members')
         .map((call) => (call[1] as { params: { query: unknown } }).params.query)
 
-    it('sends Me, a person, "is empty", and references as the API takes them', async () => {
+    it('sends Me, a person, None, and references as the API takes them, dropping a none-of', async () => {
       const { get } = await mountAt(
         `${BACKLOG}?assignee=me&assignee=${PERSON}&reviewer__is_null=true` +
-          `&workstream__not=${id(21)}&phase__is_null=true&requirement=${requirementId(3)}`,
+          `&workstream__not=${id(21)}&phase__is_null=true&requirement=${requirementId(3)}` +
+          `&reviewer__not=${PERSON}`,
         [CONTENT],
         { others: { ...REFERENCE_LISTS, '/api/projects/{key}/members': members() } },
       )
@@ -334,7 +335,6 @@ describe('TasksView: the backlog', () => {
       expect(listQueries(get)).toEqual([
         {
           assignee: ['me', PERSON],
-          workstream__not: [id(21)],
           requirement: [requirementId(3)],
           reviewer__is_null: true,
           phase__is_null: true,
@@ -343,7 +343,7 @@ describe('TasksView: the backlog', () => {
       ])
     })
 
-    it('takes a link with both values and "is empty" as "is empty", as its chip says', async () => {
+    it('takes a link with both values and None as None, as its chip says', async () => {
       const { get } = await mountAt(`${BACKLOG}?assignee=me&assignee__is_null=true`, [CONTENT], {
         others: REFERENCE_LISTS,
       })
@@ -351,7 +351,7 @@ describe('TasksView: the backlog', () => {
       expect(listQueries(get)).toEqual([
         { assignee__is_null: true, status__not: ['done', 'cancelled'] },
       ])
-      expect(chip('Assignee: is empty')).toBeDefined()
+      expect(chip('Assignee: None')).toBeDefined()
     })
 
     it("drops an old link's values that aren't ids, and Me on a reference", async () => {
@@ -369,7 +369,7 @@ describe('TasksView: the backlog', () => {
     it('names the people in the URL from the members list, an unknown one "Unknown person"', async () => {
       const gone = id(52)
       const { get } = await mountAt(
-        `${BACKLOG}?assignee=me&assignee=${PERSON}&reviewer__not=${gone}`,
+        `${BACKLOG}?assignee=me&assignee=${PERSON}&reviewer=${gone}`,
         [CONTENT],
         {
           others: {
@@ -381,7 +381,7 @@ describe('TasksView: the backlog', () => {
 
       expect(memberQueries(get)).toEqual([{ user_id: [PERSON, gone], limit: 2 }])
       expect(chip('Assignee: Me, Bob Baker')).toBeDefined()
-      expect(chip('Reviewer: not Unknown person')).toBeDefined()
+      expect(chip('Reviewer: Unknown person')).toBeDefined()
     })
 
     it('names someone the members list leaves out from the tasks they hold', async () => {

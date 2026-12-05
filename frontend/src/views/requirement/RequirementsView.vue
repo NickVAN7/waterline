@@ -16,8 +16,8 @@
 // `history.state.deleted`), is said once the page is there, with a link to Trash, and focus is
 // on the `h1` (DL-287). Trash is a link in the header, under the same check as the page, opening
 // Trash filtered to requirements (DL-350). The filter bar (DL-351, DL-441) narrows the tree to its
-// matches, with their ancestors as context, in the URL (UI-TBL-2); it has no search, since the
-// tree takes no `q`. Export CSV downloads the matches (S3-C14).
+// matches, a flat list each with its parent path (DL-442), in the URL (UI-TBL-2); it has no
+// search, since the tree takes no `q`. Export CSV downloads the matches (S3-C14).
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import {
   onBeforeRouteLeave,
@@ -76,17 +76,12 @@ const allowed = computed(() => allows(loaded.value, 'requirement.view'))
 
 const list = useListQuery({
   limit: 0,
-  filters: ['has_tasks'] as const,
   multi: [
     'status',
-    'status__not',
     'priority',
-    'priority__not',
     'workstream',
-    'workstream__not',
     'workstream__is_null',
     'reporter',
-    'reporter__not',
     'approval',
   ] as const,
 })
@@ -120,23 +115,14 @@ const filters = computed<EnumFilter[]>(() => [
     label: 'Reporter',
     options: [
       { value: 'me', label: 'Me' },
-      ...[...(list.values.value.reporter ?? []), ...(list.values.value.reporter__not ?? [])]
+      ...(list.values.value.reporter ?? [])
         .filter((id) => UUID.test(id))
         .flatMap((value) => (names.value[value] ? [{ value, label: names.value[value] }] : [])),
     ],
     unknown: looking.value ? '…' : 'Unknown person',
     search: searchMembers,
   },
-  { name: 'approval', label: 'Approval', options: enumOptions(APPROVAL), anyOnly: true },
-  {
-    name: 'has_tasks',
-    label: 'Has tasks',
-    options: [
-      { value: 'true', label: 'Yes' },
-      { value: 'false', label: 'No' },
-    ],
-    boolean: true,
-  },
+  { name: 'approval', label: 'Approval', options: enumOptions(APPROVAL) },
 ])
 
 // The workstreams to filter by, archived ones too, named so.
@@ -163,10 +149,7 @@ const {
   search: searchMembers,
 } = useMemberNames(
   () => loaded.value!.key,
-  () =>
-    allowed.value
-      ? [...(list.values.value.reporter ?? []), ...(list.values.value.reporter__not ?? [])]
-      : [],
+  () => (allowed.value ? (list.values.value.reporter ?? []) : []),
 )
 
 // The filters in use, with the values each may take: an old link's unknown value is dropped, not
@@ -182,35 +165,27 @@ const chosen = computed(() => {
   }
   const picked: Record<string, string[]> = {}
   for (const [name, values] of Object.entries<string[]>(list.values.value)) {
-    const check = valid[name.replace(/__(not|is_null)$/, '')]
+    const check = valid[name.replace(/__is_null$/, '')]
     if (!check) continue
     const kept = values.filter(name.endsWith('__is_null') ? (v) => v === 'true' : check)
     if (kept.length) picked[name] = kept
   }
-  // "Is empty" and values never go together (DL-428): a link with both is "is empty".
-  if (picked.workstream__is_null) {
-    delete picked.workstream
-    delete picked.workstream__not
-  }
-  const hasTasks = list.filter.value.has_tasks
-  if (hasTasks === 'true' || hasTasks === 'false') picked.has_tasks = [hasTasks]
+  // None and values never go together (DL-442): a link with both is None.
+  if (picked.workstream__is_null) delete picked.workstream
   return picked
 })
 const filtering = computed(() => Object.keys(chosen.value).length > 0)
 
-// The request: the filters as chosen; the bar's `['true']` for a yes-or-no is the API's boolean.
+// The request: the filters as chosen; the bar's `['true']` for None is the API's `true`.
 const query = computed(() => {
-  const { has_tasks, workstream__is_null, ...rest } = chosen.value
+  const { workstream__is_null, ...rest } = chosen.value
   return {
     ...(rest as {
       status?: RequirementStatus[]
-      status__not?: RequirementStatus[]
       priority?: Priority[]
-      priority__not?: Priority[]
       approval?: ApprovalState[]
     } & Record<string, string[]>),
     ...(workstream__is_null ? { workstream__is_null: true } : {}),
-    ...(has_tasks ? { has_tasks: has_tasks[0] === 'true' } : {}),
   }
 })
 

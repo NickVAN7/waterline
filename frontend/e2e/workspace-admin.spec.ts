@@ -125,7 +125,8 @@ test('the filter bar works by keyboard, focus never dropping (UI-TBL-10, DL-419)
   await page.goto('/workspace/staff')
   await expect(page.getByRole('table', { name: 'Staff' })).toBeVisible()
 
-  // Add filter's menu, then Role: its popover opens with focus on the operator (traps.md).
+  // Add filter's menu, then Role: its popover opens with focus on its first value (traps.md,
+  // DL-442).
   await page.getByRole('button', { name: 'Add filter' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('menu', { name: 'Add filter' })).toBeFocused()
@@ -134,12 +135,11 @@ test('the filter bar works by keyboard, focus never dropping (UI-TBL-10, DL-419)
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   const popover = page.getByRole('dialog', { name: 'Role filter' })
-  await expect(popover.getByRole('radio', { name: 'Is any of' })).toBeFocused()
+  await expect(popover.getByRole('checkbox', { name: 'Owner' })).toBeFocused()
+  await expect(popover.getByRole('radio')).toHaveCount(0)
   await expectNoA11yViolations(page)
 
   // A value, by keyboard: applied at once, in the address.
-  await page.keyboard.press('Tab')
-  await expect(popover.getByRole('checkbox', { name: 'Owner' })).toBeFocused()
   await page.keyboard.press('Space')
   await expect(page).toHaveURL(/role=owner/)
 

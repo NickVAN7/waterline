@@ -11,7 +11,7 @@
 //   selected, opens with **Open** (DL-431).
 // Both: complete up to 2,000 tasks with a note above them (DL-159); the filter bar searches the
 // title and filters type and priority (DL-419), assignee and reviewer (the project members, and
-// Me), and workstream, phase, and requirement, each of those five also "is empty" (DL-428), in the
+// Me), and workstream, phase, and requirement, each of those five also None (DL-442), in the
 // same URL parameters, which the tabs carry across (DL-430). The people chosen are named from the
 // members list (`user_id`); the references from their project lists, loaded with the page. Moves
 // are for those who may update tasks (`task.update`). The open task is read-only in the side panel
@@ -73,8 +73,8 @@ const TABS = [
 const CLOSED: TaskStatus[] = ['done', 'cancelled']
 const SHOW_CLOSED = 'closed'
 
-// The filters on a person or a reference: values are ids ('me' too for a person), and each may be
-// "is empty" (DL-428).
+// The filters on a person or a reference: values are ids ('me' too for a person), or None
+// (DL-442).
 const PEOPLE = ['assignee', 'reviewer'] as const
 const REFERENCES = ['workstream', 'phase', 'requirement'] as const
 const PICKED = [...PEOPLE, ...REFERENCES] as const
@@ -95,12 +95,9 @@ const list = useListQuery({
   filters: ['q', 'sort', SHOW_CLOSED] as const,
   multi: [
     'status',
-    'status__not',
     'type',
-    'type__not',
     'priority',
-    'priority__not',
-    ...PICKED.flatMap((name) => [name, `${name}__not`, `${name}__is_null`] as const),
+    ...PICKED.flatMap((name) => [name, `${name}__is_null`] as const),
   ] as const,
 })
 const bar = ref<InstanceType<typeof FilterBar>>()
@@ -160,7 +157,6 @@ const filters = computed<EnumFilter[]>(() => [
     options: [
       { value: 'me', label: 'Me' },
       ...(list.values.value[name] ?? [])
-        .concat(list.values.value[`${name}__not`] ?? [])
         .filter((id) => UUID.test(id))
         .flatMap((value) => {
           const label = names.value[value] ?? taskNames.value[value]
@@ -232,13 +228,7 @@ const {
   search: searchMembers,
 } = useMemberNames(
   () => loaded.value!.key,
-  () =>
-    allowed.value
-      ? PEOPLE.flatMap((name) => [
-          ...(list.values.value[name] ?? []),
-          ...(list.values.value[`${name}__not`] ?? []),
-        ])
-      : [],
+  () => (allowed.value ? PEOPLE.flatMap((name) => list.values.value[name] ?? []) : []),
 )
 // The filters in use: an old link's unknown value is dropped, not sent (it would be the list's
 // 422).
@@ -261,19 +251,15 @@ const chosen = computed(() => {
     string[]
   > = {}
   for (const [name, values] of Object.entries<string[]>(list.values.value)) {
-    const check = allowed[name.replace(/__(not|is_null)$/, '')]
+    const check = allowed[name.replace(/__is_null$/, '')]
     if (!check) continue
-    // "Is empty" is `['true']`; anything else there is dropped.
+    // None is `['true']`; anything else there is dropped.
     const kept = values.filter(name.endsWith('__is_null') ? (v) => v === 'true' : check)
     if (kept.length) picked[name] = kept
   }
-  // "Is empty" and values never go together (DL-428): a link that has both is "is empty", as its
-  // chip says, not the API's nothing.
-  for (const name of PICKED)
-    if (picked[`${name}__is_null`]) {
-      delete picked[name]
-      delete picked[`${name}__not`]
-    }
+  // None and values never go together (DL-442): a link that has both is None, as its chip says,
+  // not the API's nothing.
+  for (const name of PICKED) if (picked[`${name}__is_null`]) delete picked[name]
   return picked
 })
 // A search or a filter, for the empty state: the order and the toggle aren't filters.
@@ -282,12 +268,12 @@ const filtering = computed(() => !!list.filter.value.q || Object.keys(chosen.val
 // The request: the filters as chosen. The backlog leaves Done and Cancelled out unless the toggle
 // shows them or a Status filter names the statuses itself; the board leaves out Cancelled only.
 const query = computed(() => {
-  const status__not = onBoard
-    ? (['cancelled'] as TaskStatus[])
+  const status__not: TaskStatus[] | undefined = onBoard
+    ? ['cancelled']
     : showClosed.value || chosen.value.status
-      ? chosen.value.status__not
-      : [...new Set([...(chosen.value.status__not ?? []), ...CLOSED])]
-  // The bar's `['true']` for "is empty" is the API's `true`.
+      ? undefined
+      : CLOSED
+  // The bar's `['true']` for None is the API's `true`.
   const empty = PICKED.filter((name) => chosen.value[`${name}__is_null`]).map(
     (name) => [`${name}__is_null`, true] as const,
   )
@@ -296,7 +282,7 @@ const query = computed(() => {
       Object.entries(chosen.value).filter(([name]) => !name.endsWith('__is_null')),
     ),
     ...Object.fromEntries(empty),
-    ...(status__not ? { status__not: status__not as TaskStatus[] } : {}),
+    ...(status__not ? { status__not } : {}),
     ...(list.filter.value.q ? { q: list.filter.value.q } : {}),
     ...(order.value ? { sort: order.value } : {}),
   }
@@ -436,7 +422,7 @@ onBeforeRouteUpdate(keepEdits)
 onBeforeRouteLeave(keepEdits)
 // The other tab, with the filters the two share (DL-430): not the backlog's own (its Status filter,
 // Order, and toggle), nor the open task.
-const OWN = ['status', 'status__not', 'sort', SHOW_CLOSED, 'open']
+const OWN = ['status', 'sort', SHOW_CLOSED, 'open']
 const shared = computed(() =>
   Object.fromEntries(Object.entries(route.query).filter(([name]) => !OWN.includes(name))),
 )

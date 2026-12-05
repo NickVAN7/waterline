@@ -15,7 +15,6 @@ export type RosterListQuery<R extends string = string> = {
   offset: number
   q?: string
   role?: R[]
-  role__not?: R[]
   include_deactivated?: boolean
 }
 

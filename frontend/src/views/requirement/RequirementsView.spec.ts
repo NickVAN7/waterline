@@ -1051,7 +1051,7 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
     expect(router.currentRoute.value.query.open).toBe('RQ-2')
   })
 
-  describe('filters (DL-351, DL-441)', () => {
+  describe('filters (DL-351, DL-441, DL-442)', () => {
     const FILTERED = '/acme/projects/ERP/requirements'
     // RQ-2 matches; RQ-1 is its ancestor, shown for context.
     const MATCHES: Tree = {
@@ -1078,37 +1078,29 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
 
     it("sends the URL's filters, dropping a value the tree doesn't know, with a chip for each", async () => {
       const { get } = await mountAt([READER], [ok(MATCHES)], {
-        at: `${FILTERED}?status=draft&status=bogus&approval=awaiting&has_tasks=true&reporter=me&workstream__is_null=true`,
+        at: `${FILTERED}?status=draft&status=bogus&approval=awaiting&reporter=me&workstream__is_null=true`,
       })
 
-      expect(query(get)).toEqual({
-        status: ['draft'],
-        approval: ['awaiting'],
-        reporter: ['me'],
-        has_tasks: true,
+      expect(query(get)).toEqual({ status: ['draft'], approval: ['awaiting'], reporter: ['me'] })
+      expect(chips()).toEqual(['Status: Draft', 'Reporter: Me', 'Approval: Awaiting approval'])
+    })
+
+    it("drops an old link's none-of and Has tasks: no operator, no Has tasks filter (DL-442)", async () => {
+      const { get } = await mountAt([READER], [ok(MATCHES)], {
+        at: `${FILTERED}?priority=high&status__not=draft&reporter__not=me&has_tasks=true`,
       })
-      expect(chips()).toEqual([
-        'Status: Draft',
-        'Reporter: Me',
-        'Approval: Awaiting approval',
-        'Has tasks: Yes',
-      ])
+
+      expect(query(get)).toEqual({ priority: ['high'] })
+      expect(chips()).toEqual(['Priority: High'])
     })
 
-    it('sends "has no tasks" as false', async () => {
-      const { get } = await mountAt([READER], [ok(MATCHES)], { at: `${FILTERED}?has_tasks=false` })
-
-      expect(query(get)).toEqual({ has_tasks: false })
-    })
-
-    it('shows the matches under their ancestors, no move menu, and says how many match', async () => {
+    it('shows the matches as a flat list with their parent paths, no move menu, and says how many match', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       const { wrapper } = await mountAt([MOVER], [ok(MATCHES)], { at: `${FILTERED}?status=draft` })
 
-      expect(wrapper.findAll('tbody tr').map((r) => r.find('td').text().trim())).toEqual([
-        'Invoicing (not a match)',
-        'Payments',
-      ])
+      const rowsShown = wrapper.findAll('tbody tr')
+      expect(rowsShown).toHaveLength(1)
+      expect(rowsShown[0]!.find('td').text()).toBe('Payments Under ERP-RQ-1 Invoicing')
       expect(moveButton()).toBeUndefined()
       expect(document.body.textContent).toContain('Moving is off while the tree is filtered')
       expect(document.querySelector('main > div > p[aria-live=polite]')!.textContent!.trim()).toBe(
@@ -1141,11 +1133,11 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
     })
 
     it('exports the matches: its link carries the filters (S3-C14)', async () => {
-      await mountAt([READER], [ok(MATCHES)], { at: `${FILTERED}?status=draft&has_tasks=true` })
+      await mountAt([READER], [ok(MATCHES)], { at: `${FILTERED}?status=draft&priority=high` })
 
       const link = [...document.querySelectorAll('a')].find((a) => a.textContent === 'Export CSV')!
       expect(link.getAttribute('href')).toBe(
-        '/api/projects/ERP/requirements/export.csv?status=draft&has_tasks=true',
+        '/api/projects/ERP/requirements/export.csv?status=draft&priority=high',
       )
       expect(link.hasAttribute('download')).toBe(true)
     })
@@ -1175,12 +1167,12 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
 
     it('names the reporter a link filters by, looked up among the members', async () => {
       const { get } = await mountAt([READER], [ok(MATCHES)], {
-        at: `${FILTERED}?reporter__not=${id(8)}`,
+        at: `${FILTERED}?reporter=${id(8)}`,
         members: [{ user_id: id(8), name: 'Dana Diaz' }],
       })
 
-      expect(query(get)).toEqual({ reporter__not: [id(8)] })
-      expect(chips()).toEqual(['Reporter: not Dana Diaz'])
+      expect(query(get)).toEqual({ reporter: [id(8)] })
+      expect(chips()).toEqual(['Reporter: Dana Diaz'])
     })
 
     it("drops a workstream filter for someone who can't read workstreams, with no chip", async () => {
@@ -1283,29 +1275,19 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
       expect(document.activeElement!.textContent!.trim()).toBe('New requirement')
     })
 
-    it('filters by Has tasks picked in the bar: the request, the chip, and the address', async () => {
-      const { get, router } = await mountAt([READER], [ok(MATCHES)])
+    it('offers no Has tasks filter in Add filter (DL-442)', async () => {
+      await mountAt([READER], [ok(MATCHES)])
 
       ;[...document.querySelectorAll<HTMLButtonElement>('main button')]
         .find((b) => b.textContent!.trim() === 'Add filter')!
         .click()
       await flushPromises()
-      ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
-        .find((li) => li.textContent!.trim() === 'Has tasks')!
-        .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
-        .click()
-      await flushPromises()
-      await new Promise((resolve) => setTimeout(resolve))
-      await flushPromises()
-      ;[...document.querySelectorAll('[role=dialog] label')]
-        .find((l) => l.textContent!.trim() === 'No')!
-        .querySelector('input')!
-        .click()
-      await flushPromises()
 
-      expect(router.currentRoute.value.fullPath).toBe(`${FILTERED}?has_tasks=false`)
-      expect(query(get)).toEqual({ has_tasks: false })
-      expect(chips()).toEqual(['Has tasks: No'])
+      expect(
+        [...document.querySelectorAll<HTMLElement>('[role=menuitem]')].map((li) =>
+          li.textContent!.trim(),
+        ),
+      ).toEqual(['Status', 'Priority', 'Reporter', 'Approval'])
     })
 
     it('keeps Move off after Clear until the whole tree has loaded (DL-351)', async () => {
@@ -1324,7 +1306,7 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
       expect(moveButton()).toBeDefined()
     })
 
-    it('sends "is empty" for a workstream as the API\'s true, leaving out the values beside it', async () => {
+    it("sends None for a workstream as the API's true, leaving out the values beside it", async () => {
       const reader = project({
         allowed_actions: ['project.view', 'requirement.view', 'workstream.view'],
       })
@@ -1333,7 +1315,7 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
       })
 
       expect(query(get)).toEqual({ workstream__is_null: true })
-      expect(chips()).toEqual(['Workstream: is empty'])
+      expect(chips()).toEqual(['Workstream: None'])
     })
 
     it('exports the whole tree with no filter set', async () => {

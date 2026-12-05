@@ -133,19 +133,21 @@ under its parent), with a note saying so; there, a requirement you move to the
 bottom of its level can fall past the first 2,000 and leave the tree the next time it loads.
 The filter bar above the tree has no search: **Add filter** narrows it by **Status**,
 **Priority**, **Workstream** (only for those who can read workstreams; archived ones too, and
-**Is empty**), **Reporter** (Me, or the project's members), **Approval** (Awaiting approval,
-Approved, Not approved; any of them, with no "none of"), and **Has tasks** (Yes or No, picked with
-two radio buttons). Filtered, the tree shows the matches with their ancestors, every branch open;
-an ancestor that isn't a match itself is grey, and a screen reader hears "not a match" after its
-title, but it opens in the panel like any row. The number of matches is announced, ancestors not
-counted (unfiltered, and after a Clear, the number of requirements). While filtered, **Move** is gone, and those who could move see "Moving is off while the
-tree is filtered: clear the filters to move requirements."; clearing the filters closes every
-branch again. With no match, the page says "No requirements match these filters", with **Clear
+**None**), **Reporter** (Me, or the project's members), and **Approval** (Awaiting approval,
+Approved, Not approved). As on every list, a filter has no operator: it's any of the values
+ticked (DL-442). Filtered, the tree is a flat list of the matches only, in the tree's order, each
+with its parent path in small text under its title ("ERP-RQ-1 Ledger › ERP-RQ-2 Accounts"; a
+screen reader hears "Under ERP-RQ-1 Ledger, then ERP-RQ-2 Accounts"), and no branches. The number
+of matches is announced (unfiltered, and after a Clear, the number of requirements). While
+filtered, **Expand requirement** and **Move** are gone, and those who could move see "Moving is
+off while the tree is filtered: clear the filters to move requirements."; clearing the filters
+shows the tree with every branch closed. With no match, the page says "No requirements match these filters", with **Clear
 filters**. **New requirement** on a filtered tree first loads the whole tree, so the parent list
 offers every requirement, not only the matches; if that fails, the page says so with **Try
 again**, and no dialog opens. **Export CSV**, in the header, saves the tree's matches (without
 their ancestors) as filtered, in the tree's order. The filters are in the address, so a link or a
-reload shows the same tree; a value the tree doesn't know is dropped. Anyone who can read the project's
+reload shows the same tree; a value the tree doesn't know is dropped, and so are an old link's
+"none of" and **Has tasks**. Anyone who can read the project's
 content can open it; on an export-controlled project, that's only its members.
 
 **New requirement** (members and admins), at the top of the page, opens a form: a **Title**
@@ -348,8 +350,10 @@ searches titles and filters by **Status**, **Type** (a bug is "Defect" on an ERP
 isn't a member can't be picked except as Me, and a removed or deactivated person in an old link is
 named from the tasks they hold, else "Unknown person", and stays applied; a chip reads "…" until
 its names load), and **Workstream** (archived ones too), **Phase**, and
-**Requirement** (found by ID or title); those five also take **Is empty**, which leaves out the
-people or values chosen, since the two can't be combined (DL-428). While a task is open in the
+**Requirement** (found by ID or title); those five also list **None** first, for tasks with no
+one (or nothing) set: ticking it unticks the people or values chosen, and ticking one of them
+unticks **None**, since the two can't be combined (DL-442). A filter is any of the values ticked,
+with no operator; an old link's "none of" is dropped. While a task is open in the
 panel, titles end in an ellipsis so Priority and Assignee stay in view; **Order** is **Manual** (the project's order) or a sort by priority, due date, ID,
 or last update, for viewing only. In Manual order, members who may change tasks select a row and
 move it with **Move** (top, up, down, bottom, or after another task), or drag it by its handle;
@@ -540,7 +544,7 @@ its **Actions for …** menu, which lists only what you may do to that person; a
 may do nothing to anyone has no actions column. Above each list is its filter bar (DL-419):
 **Search people** (or **Search users**) finds people by name, email, or username as you type;
 **Add filter** offers **Role** (not on **Users**), which becomes a chip ("Role: Admin, Member")
-whose button opens **Is any of** or **Is none of** and the roles, each applied as you tick it,
+whose button opens the roles, each applied as you tick it (someone with any of them is listed),
 and whose **Remove Role filter** button takes it away; **Clear** undoes the search and the
 filters, leaving **Show deactivated** as it is (DL-420). All of it is in the address, so a link or a reload opens the same
 list. A search or filter that matches no one says so ("No people match “zed”", or "No people

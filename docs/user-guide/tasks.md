@@ -16,8 +16,9 @@ cancelled, in the project's order. To see those too, turn on **Show done and can
 
 Search by title, or choose **Add filter** to narrow the list by **Status**, **Type**,
 **Priority**, **Assignee**, **Reviewer**, **Workstream**, **Phase**, or **Requirement**. For a
-person, choose **Me** or add anyone on the project with **Add a person**; **Is empty** finds the
-tasks with no one (or nothing) set, such as the unassigned ones, and **Is none of** keeps them. **Order** sorts the list by priority, due date, ID, or last update; choose
+person, choose **Me** or add anyone on the project with **Add a person**. A filter shows the tasks
+that match any of the values you tick. **None**, first in the list, finds the tasks with no one
+(or nothing) set, such as the unassigned ones. **Order** sorts the list by priority, due date, ID, or last update; choose
 **Manual** to go back to the project's order.
 
 Select a task to read it in a side panel beside the list. On a smaller screen, where the panel

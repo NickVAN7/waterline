@@ -41,8 +41,8 @@ themselves are `docs/ui-design-guide.md`'s, by ID.
   overlay sees that click reach the document as an outside click and closes at once. jsdom's
   scripted `.click()` and a keyboard Enter don't show it; an e2e clicks with the mouse
   (`FilterBar`'s Add filter; owner, S3-C16).
-- Overlays: a popover moves focus into itself when it opens (the filter, the current link, or the
-  first, once loaded content has rendered): it sits at the end of `<body>`, so Tab from its
+- Overlays: a popover moves focus into itself when it opens (a filter's first value ticked, the
+  current link, or the first, once loaded content has rendered): it sits at the end of `<body>`, so Tab from its
   button never reaches it. A PrimeVue menu's active item (`.p-focus`) gets the focus ring
   (`base.css`). Their e2e tests open them with the keyboard and assert which element has focus.
 - A form alert's Retry never calls the submit directly: it goes through `retryFromSubmit`

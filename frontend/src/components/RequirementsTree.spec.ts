@@ -1081,48 +1081,70 @@ describe('RequirementsTree', () => {
     })
   })
 
-  describe('filtered (DL-351, DL-441)', () => {
-    // RQ-5 matches; RQ-2 is shown as its ancestor, for context.
-    const MATCHES = [{ ...item(2, 'Payments'), context: true }, item(5, 'Bank transfers', 2)]
+  describe('filtered (DL-351, DL-442)', () => {
+    // RQ-5, RQ-6 (under RQ-5), and RQ-3 match; RQ-2 comes as context, RQ-5's parent. The API's
+    // order isn't the tree's: RQ-3 comes before RQ-6.
+    const MATCHES = [
+      { ...item(2, 'Payments'), context: true },
+      item(5, 'Bank transfers', 2),
+      item(3, 'Reporting'),
+      item(6, 'SEPA', 5),
+    ]
     const mountFiltered = (items: Item[] = MATCHES, movable = true) =>
       mount(RequirementsTree, {
         props: { projectKey: 'PMT', items, movable, filtered: true },
         global: { plugins: [PrimeVue, router], stubs: { transition: false } },
         attachTo: document.body,
       })
+    // A row's parent path as seen (no screen-reader text) and as heard (no hidden separators).
+    const path = (title: string, leaveOut: string) => {
+      const cell = row(title).querySelector('td .block')?.cloneNode(true) as HTMLElement | undefined
+      cell?.querySelectorAll(leaveOut).forEach((el) => el.remove())
+      return cell?.textContent?.trim() ?? null
+    }
 
-    it('shows every branch open, so each match is visible under its ancestors', async () => {
+    it('lists only the matches, flat, in the tree order, without branches', async () => {
       mountFiltered()
       await flushPromises()
 
-      expect(shown()).toEqual(['Payments (not a match)', 'Bank transfers'])
+      expect(rows().map((r) => r.querySelector('a')!.textContent)).toEqual([
+        'PMT-RQ-5',
+        'PMT-RQ-6',
+        'PMT-RQ-3',
+      ])
+      expect(document.querySelector('tr[aria-expanded]')).toBeNull()
     })
 
-    it('mutes a context ancestor and tells a screen reader it is not a match', async () => {
+    it('shows each match its parent path, top first, under its title', async () => {
       mountFiltered()
       await flushPromises()
 
-      expect(row('Payments').className).toContain('text-text-muted')
-      expect(row('Bank transfers').className).not.toContain('text-text-muted')
-      expect(row('Payments').querySelector('.sr-only')!.textContent!.trim()).toBe('(not a match)')
-      // Said with its ID link too, the row's one Tab stop (DL-266).
-      const link = row('Payments').querySelector('a')!
+      expect(path('SEPA', '.sr-only')).toBe('PMT-RQ-2 Payments › PMT-RQ-5 Bank transfers')
+      expect(path('SEPA', '[aria-hidden]')).toBe(
+        'Under PMT-RQ-2 Payments, then PMT-RQ-5 Bank transfers',
+      )
+      expect(path('Bank transfers', '.sr-only')).toBe('PMT-RQ-2 Payments')
+      // Each ID in mono, as the tree's own (UI-SHL-14).
       expect(
-        document.getElementById(link.getAttribute('aria-describedby')!)!.textContent!.trim(),
-      ).toBe('(not a match)')
-      expect(row('Bank transfers').querySelector('a')!.hasAttribute('aria-describedby')).toBe(false)
+        [...row('SEPA').querySelectorAll('td .block .font-mono')].map((el) => el.textContent),
+      ).toEqual(['PMT-RQ-2', 'PMT-RQ-5'])
+      // A top-level match has no path.
+      expect(path('Reporting', '.sr-only')).toBeNull()
       await expectNoA11yViolations(document.body)
     })
 
-    it('has no move menu, and says why, for someone who may move', async () => {
+    it('has no Expand requirement nor move menu, and says why moving is off', async () => {
       mountFiltered()
       await flushPromises()
 
       expect(document.querySelector('button[aria-haspopup=menu]')).toBeNull()
+      expect(
+        [...document.querySelectorAll('button')].some((b) => b.textContent!.includes('Expand')),
+      ).toBe(false)
+      expect(document.body.textContent).not.toContain('Select a requirement')
       expect(document.querySelector('[role=status]')!.textContent!.trim()).toBe(
         'Moving is off while the tree is filtered: clear the filters to move requirements.',
       )
-      expect(document.body.textContent).toContain('Select a requirement to expand it.')
     })
 
     it('says nothing about moving to someone who may not move', async () => {

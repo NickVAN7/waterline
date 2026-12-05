@@ -5,7 +5,8 @@
 // decides each move before the screen changes, so a refused one leaves the tree as the data is
 // (UI-SVR-5, UI-SVR-6, DL-243). A refusal tells the page (TD-85): `stale` (the tree is out of
 // date: reload it) or `refused` (a 403: reload what the user may do). A filtered tree (`filtered`,
-// DL-351, DL-441) shows every branch open, its context ancestors muted, and no move menu: a
+// DL-351, DL-442) is a flat list of its matches in the tree's order, each with its parent path
+// from the ancestors the API sends as context, with no Expand requirement and no move menu: a
 // match's siblings may be hidden, so a polite note says why it's off.
 import Column from 'primevue/column'
 import TreeTable from 'primevue/treetable'
@@ -25,7 +26,8 @@ import MovePickerDialog from './MovePickerDialog.vue'
 import MoveToMenu, { type MoveAction } from './MoveToMenu.vue'
 
 type Item = components['schemas']['RequirementItem']
-type Node = { key: string; data: Item; children: Node[] }
+// `path`: a filtered match's ancestors, top first, each its ID and title.
+type Node = { key: string; data: Item; children: Node[]; path?: { id: string; title: string }[] }
 type Placement = components['schemas']['RequirementMove']
 
 // `openNumber`: the requirement open in the side panel, whose row is marked (DL-324).
@@ -54,6 +56,20 @@ function nest(items: Item[]): Node[] {
   return top
 }
 
+// The matches only, in the tree's order, each with its parent path (DL-442). An ancestor renamed in
+// the side panel shows in the paths on the next load.
+function flatten(items: Item[]): Node[] {
+  const byId = new Map(items.map((item) => [item.id, item]))
+  return everyNode(nest(items))
+    .filter((node) => !node.data.context)
+    .map((node) => {
+      const path: { id: string; title: string }[] = []
+      for (let up = byId.get(node.data.parent_id ?? ''); up; up = byId.get(up.parent_id ?? ''))
+        path.unshift({ id: displayId(up), title: up.title })
+      return { ...node, children: [], path }
+    })
+}
+
 // Built once per load; a move splices these same node objects, so only the moved rows redraw
 // (the spike: 0.06 s at the cap, against 0.92 s rebuilding every node).
 const nodes = ref<Node[]>([])
@@ -77,20 +93,14 @@ function onFocusin(event: FocusEvent) {
   if (link) focusedKey.value = link.dataset.requirementRow!
 }
 // A reload keeps the failure that caused it: the message says what happened.
-// Filtered, every branch shows open, so each match is visible under its ancestors; back to
-// unfiltered, every branch is closed again (DL-441). A reload of the same view keeps them as they are.
+// Back to unfiltered, every branch is closed again, as the tree first loads (DL-175). A reload of the same view keeps them
+// as they are.
 watch(
   () => props.items,
   (items) => {
-    nodes.value = nest(items)
+    nodes.value = props.filtered ? flatten(items) : nest(items)
     selectionKeys.value = {}
-    if (props.filtered)
-      expandedKeys.value = Object.fromEntries(
-        everyNode(nodes.value)
-          .filter((node) => node.children.length)
-          .map((node) => [node.key, true]),
-      )
-    else if (wasFiltered) expandedKeys.value = {}
+    if (!props.filtered && wasFiltered) expandedKeys.value = {}
     wasFiltered = !!props.filtered
   },
   { immediate: true },
@@ -434,13 +444,11 @@ const columnPt = { nodeToggleButton: { 'aria-hidden': 'true', class: 'shrink-0' 
 // table's borders are separate, where a `tr`'s border isn't drawn. Only the selected row has one,
 // since forced colors would draw a transparent border. The row open in the side panel has the
 // selected background, its title bold and an "Open" label by its ID (DL-324), so not color alone.
-// A context ancestor's text is muted, and its title says "not a match" to a screen reader (DL-441).
 const rowPt = {
   row: ({ context, props: row }: { context: { selected: boolean }; props: { node: Node } }) => ({
     class: [
       ...(context.selected ? ['*:first:border-l-3', '*:first:border-accent'] : []),
       ...(row.node.data.number === props.openNumber ? ['bg-selected'] : []),
-      ...(row.node.data.context ? ['text-text-muted'] : []),
     ],
   }),
 }
@@ -451,9 +459,12 @@ const headerPt = { headerCell: { scope: 'col' } }
   <div ref="root" class="flex flex-col gap-3">
     <!-- Right-aligned over the table, with one hint for both buttons before them (S3-C0l). -->
     <div class="flex flex-wrap items-center justify-end gap-3">
-      <span v-if="expandBlocked" :id="expandReasonId" class="text-sm text-text-muted">{{
-        expandBlocked
-      }}</span>
+      <span
+        v-if="expandBlocked && !filtered"
+        :id="expandReasonId"
+        class="text-sm text-text-muted"
+        >{{ expandBlocked }}</span
+      >
       <p v-if="movable && filtered" class="m-0 text-sm text-text-muted" role="status">
         Moving is off while the tree is filtered: clear the filters to move requirements.
       </p>
@@ -463,6 +474,7 @@ const headerPt = { headerCell: { scope: 'col' } }
            (320px, UI-SHL-7). -->
       <div class="flex flex-wrap items-center justify-end gap-3">
         <Button
+          v-if="!filtered"
           variant="secondary"
           :pending="expanding"
           pending-label="Expanding…"
@@ -500,12 +512,18 @@ const headerPt = { headerCell: { scope: 'col' } }
     >
       <Column field="title" header="Title" expander :pt="{ ...columnPt, ...headerPt }">
         <template #body="{ node }">
-          <span
-            v-memo="[node.data.title, node.data.number === openNumber, node.data.context]"
-            :class="{ 'font-semibold': node.data.number === openNumber }"
-            >{{ node.data.title
-            }}<span v-if="node.data.context" :id="`context-${node.key}`" class="sr-only">
-              (not a match)</span
+          <span v-memo="[node.data.title, node.data.number === openNumber, node.path]"
+            ><span :class="{ 'font-semibold': node.data.number === openNumber }">{{
+              node.data.title
+            }}</span
+            ><!-- A filtered match's parent path, under its title (DL-442). -->
+            <span v-if="node.path?.length" class="block text-sm text-text-muted"
+              ><span class="sr-only"> Under </span
+              ><template v-for="(ancestor, at) in node.path" :key="at"
+                ><span v-if="at" aria-hidden="true"> › </span
+                ><span v-if="at" class="sr-only">, then </span
+                ><span class="font-mono">{{ ancestor.id }}</span> {{ ancestor.title }}</template
+              ></span
             ></span
           >
         </template>
@@ -518,19 +536,13 @@ const headerPt = { headerCell: { scope: 'col' } }
                cells are memoized: TreeTable redraws every row on each expand frame, and a
                component with slot content would re-render each time (DL-253's pass mark). -->
           <span
-            v-memo="[
-              node.data.number,
-              focusedKey === node.key,
-              node.data.number === openNumber,
-              node.data.context,
-            ]"
+            v-memo="[node.data.number, focusedKey === node.key, node.data.number === openNumber]"
             class="inline-flex flex-wrap items-center gap-x-2"
           >
             <RouterLink
               :to="{ query: { open: `RQ-${node.data.number}` } }"
               :data-requirement-row="node.key"
               :aria-current="node.data.number === openNumber ? 'true' : undefined"
-              :aria-describedby="node.data.context ? `context-${node.key}` : undefined"
               :tabindex="focusedKey === node.key ? undefined : -1"
               class="inline-flex min-h-(--target-min) items-center font-mono whitespace-nowrap"
               >{{ displayId(node.data) }}</RouterLink

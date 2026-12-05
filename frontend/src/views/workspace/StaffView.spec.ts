@@ -162,22 +162,22 @@ describe('StaffView', () => {
     expect(wrapper.text()).toContain('Role: Owner')
   })
 
-  it('sends Is none of from the URL, dropping a role no list has, even an object built-in (DL-419)', async () => {
+  it("sends the URL's roles, dropping one no list has, even an object built-in, and a none-of (DL-419, DL-442)", async () => {
     const get = staffAnswers([OLGA])
 
     const { wrapper } = await mountWorkspaceView(
       StaffView,
-      '/workspace/staff?role__not=admin&role__not=toString&role__not=boss',
+      '/workspace/staff?role=admin&role=toString&role=boss&role__not=owner',
       ['workspace.view'],
     )
 
     expect(get).toHaveBeenCalledWith('/api/workspaces/{workspace_id}/staff', {
       params: {
         path: { workspace_id: WORKSPACE_ID },
-        query: { limit: 25, offset: 0, role__not: ['admin'] },
+        query: { limit: 25, offset: 0, role: ['admin'] },
       },
     })
-    expect(wrapper.text()).toContain('Role: not Admin')
+    expect(wrapper.text()).toContain('Role: Admin')
   })
 
   it('names a search that matches no one, and Clear filters puts the search back (UI-FBK-8)', async () => {

@@ -125,7 +125,7 @@ function treeAtCap() {
   return { items, truncated: false }
 }
 
-test('the tree filtered: a match under its ancestor, and the CSV holds the matches only (DL-351)', async ({
+test('the tree filtered: a flat list of the matches with their paths, and the CSV holds the matches only (DL-351, DL-442)', async ({
   page,
 }, testInfo) => {
   const { user, key } = runFor(testInfo)
@@ -145,15 +145,18 @@ test('the tree filtered: a match under its ancestor, and the CSV holds the match
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Priority: Critical' })).toBeFocused()
 
-  // Two levels down, shown open under its ancestors, each marked as context.
-  await expect(page.getByRole('row', { name: new RegExp(`Closing ${stamp}`) })).toBeVisible()
+  // Two levels down, the match alone, its parent path under its title; its ancestors no rows.
   await expect(
-    page.getByRole('row', { name: new RegExp(`Ledger ${stamp} \\(not a match\\)`) }),
+    page.getByRole('row', {
+      name: new RegExp(
+        `^Closing ${stamp} Under ${key}-RQ-\\d+ Ledger ${stamp} ?, then ${key}-RQ-\\d+ Accounts ${stamp} `,
+      ),
+    }),
   ).toBeVisible()
-  await expect(
-    page.getByRole('row', { name: new RegExp(`Accounts ${stamp} \\(not a match\\)`) }),
-  ).toBeVisible()
+  await expect(page.getByRole('row', { name: new RegExp(`^Ledger ${stamp}`) })).toHaveCount(0)
+  await expect(page.getByRole('row', { name: new RegExp(`^Accounts ${stamp}`) })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Move/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Expand requirement' })).toHaveCount(0)
   await expect(page.getByText('Moving is off while the tree is filtered')).toBeVisible()
   await expectNoA11yViolations(page)
 
@@ -168,8 +171,8 @@ test('the tree filtered: a match under its ancestor, and the CSV holds the match
 
   // Clear: the whole tree, every branch closed, and Move back.
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
-  await expect(page.getByRole('row', { name: new RegExp(`Closing ${stamp}`) })).toHaveCount(0)
-  await expect(page.getByRole('row', { name: new RegExp(`Ledger ${stamp}`) })).toBeVisible()
+  await expect(page.getByRole('row', { name: new RegExp(`^Closing ${stamp}`) })).toHaveCount(0)
+  await expect(page.getByRole('row', { name: new RegExp(`^Ledger ${stamp}`) })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Add filter' })).toBeFocused()
 })
 

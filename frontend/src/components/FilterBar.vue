@@ -10,19 +10,17 @@ export const FIND_SHOWN = 20
 <script setup lang="ts">
 // A list's filter bar (DL-419, UI-TBL-10): a search field (`q`, where the list takes one, DL-441),
 // an Add filter menu of the list's
-// declared filters, a chip per filter in use (its button opens a popover with the operator and
-// the values; a named remove button), Clear while a search or a filter is set, and the list's
+// declared filters, a chip per filter in use (its button opens a popover of its values; a named
+// remove button), Clear while a search or a filter is set, and the list's
 // toggle last ("Show deactivated"; not a chip, since it widens the list; Clear leaves it alone,
 // DL-420). One type size throughout, the form fields' (`--text-base`). It holds no state of its
 // own beyond the typing and a filter just added: the URL does (`useListQuery`), so the host passes the
-// current values and applies the `change` it emits (`query.filtered`). A filter is "any of"
-// (`name`) or "none of" (`name__not`) its options; one whose value may be unset (a person, a
-// reference) is also "is empty" (`name__is_null`), since the API applies an any-of and an
-// is-empty together (DL-428). A person filter lists Me and the people chosen, and adds more
-// through `PersonPicker` (its `search`); a long list of options gets a find field. A yes-or-no
-// filter (`boolean`) picks one of its two options with no operator, and a filter the API takes
-// only as "any of" (`anyOnly`) has none either (DL-441). Other types join with their first lists
-// (DL-419).
+// current values and applies the `change` it emits (`query.filtered`). A filter has no operator:
+// it is any of the values ticked (`name`, DL-442). One whose value may be unset (a person, a
+// reference) lists None first (`name__is_null`), never ticked with a value, since the API's
+// is-empty and values together match nothing. A person filter lists Me and the people chosen, and
+// adds more through `PersonPicker` (its `search`); a long list of options gets a find field. Other
+// types join with their first lists (DL-419).
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import Popover from 'primevue/popover'
@@ -34,21 +32,17 @@ import Icon from './Icon.vue'
 import PersonPicker, { type Person, type PersonPage } from './PersonPicker.vue'
 
 export type EnumFilter = {
-  /** The parameter's name; "none of" is `<name>__not`, "is empty" `<name>__is_null`. */
+  /** The parameter's name; None is `<name>__is_null`. */
   name: string
   label: string
   /** Every value, or for a person filter Me and the people chosen, named. */
   options: { value: string; label: string }[]
-  /** Offers "Is empty" (DL-428). */
+  /** Lists None first (DL-442). */
   empty?: boolean
   /** What a value no option names reads as: "Unknown" unless the host is still loading them. */
   unknown?: string
   /** A person filter's search, for its picker (the people the list may name). */
   search?: (q: string, offset: number) => Promise<PersonPage>
-  /** Yes or no: its two options as radio buttons, one value, no operator. */
-  boolean?: boolean
-  /** "Any of" only: no operator. */
-  anyOnly?: boolean
 }
 export type FilterChanges = Record<string, string | string[]>
 
@@ -57,8 +51,7 @@ const props = defineProps<{
   searchLabel?: string
   search?: string
   filters?: EnumFilter[]
-  /** The repeated filters' values, by parameter (`role`, `role__not`; `['true']` for
-   * `<name>__is_null`). */
+  /** The repeated filters' values, by parameter (`role`; `['true']` for `<name>__is_null`). */
   values?: Record<string, string[]>
   /** The list's toggle, for those who may use it (its parameter is `'true'` when on). */
   toggle?: { name: string; label: string; checked: boolean }
@@ -102,17 +95,14 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 const values = computed(() => props.values ?? {})
 const filters = computed(() => props.filters ?? [])
-const anyOf = (filter: EnumFilter) => values.value[filter.name] ?? []
-const noneOf = (filter: EnumFilter) => values.value[`${filter.name}__not`] ?? []
+const chosen = (filter: EnumFilter) => values.value[filter.name] ?? []
 const isEmpty = (filter: EnumFilter) =>
   !!filter.empty && (values.value[`${filter.name}__is_null`] ?? []).includes('true')
-const inUse = (filter: EnumFilter) =>
-  isEmpty(filter) || anyOf(filter).length + noneOf(filter).length > 0
+const inUse = (filter: EnumFilter) => isEmpty(filter) || chosen(filter).length > 0
 // A filter's parameters all cleared, for remove and Clear.
 function cleared(filter: EnumFilter): FilterChanges {
   return {
     [filter.name]: [],
-    ...(filter.boolean || filter.anyOnly ? {} : { [`${filter.name}__not`]: [] }),
     ...(filter.empty ? { [`${filter.name}__is_null`]: '' } : {}),
   }
 }
@@ -137,12 +127,9 @@ const labelOf = (filter: EnumFilter, value: string) =>
   'Unknown'
 
 function chipText(filter: EnumFilter) {
-  if (isEmpty(filter)) return `${filter.label}: is empty`
-  const none = noneOf(filter).length > 0
-  const chosen = none ? noneOf(filter) : anyOf(filter)
-  const labels = chosen.map((v) => labelOf(filter, v))
-  if (!labels.length) return filter.label
-  return `${filter.label}: ${none ? 'not ' : ''}${labels.join(', ')}`
+  if (isEmpty(filter)) return `${filter.label}: None`
+  const labels = chosen(filter).map((v) => labelOf(filter, v))
+  return labels.length ? `${filter.label}: ${labels.join(', ')}` : filter.label
 }
 
 const addItems = computed<MenuItem[]>(() =>
@@ -164,32 +151,24 @@ async function startFilter(filter: EnumFilter) {
   open(filter)
 }
 
-// --- The popover: operator and values -------------------------------------------------------
+// --- The popover: its values ----------------------------------------------------------------
 
-const operator = ref<'any' | 'none' | 'empty'>('any')
 const popoverId = `${id}-filter`
 
 function open(filter: EnumFilter, event?: Event) {
   found.value = ''
   editing.value = filter
-  operator.value = isEmpty(filter) ? 'empty' : noneOf(filter).length ? 'none' : 'any'
   pin(filter)
   const target = chipButtons.value[filter.name]
   if (!target) return
   popover.value?.show(event ?? new Event('click'), target)
 }
 
-function chosen(filter: EnumFilter) {
-  return operator.value === 'none' ? noneOf(filter) : anyOf(filter)
-}
-
+// A value ticked unticks None, as None ticked unticks the values (DL-442). The boxes unticked
+// aren't the one focused, so the polite region says which (traps.md).
 function apply(filter: EnumFilter, list: string[]) {
-  const none = operator.value === 'none'
-  emit('change', {
-    ...cleared(filter),
-    [filter.name]: none ? [] : list,
-    [`${filter.name}__not`]: none ? list : [],
-  })
+  if (list.length && isEmpty(filter)) say('None unticked.')
+  emit('change', { ...cleared(filter), [filter.name]: list })
 }
 
 function onValue(filter: EnumFilter, value: string, event: Event) {
@@ -198,12 +177,11 @@ function onValue(filter: EnumFilter, value: string, event: Event) {
   apply(filter, checked ? [...list, value] : list)
 }
 
-function onOperator(filter: EnumFilter, next: 'any' | 'none' | 'empty') {
-  const list = operator.value === 'empty' ? [] : chosen(filter)
-  const wasEmpty = isEmpty(filter)
-  operator.value = next
-  if (next === 'empty') emit('change', { ...cleared(filter), [`${filter.name}__is_null`]: 'true' })
-  else if (list.length || wasEmpty) apply(filter, list)
+function onNone(filter: EnumFilter, event: Event) {
+  const checked = (event.target as HTMLInputElement).checked
+  const unticked = checked ? chosen(filter).map((v) => labelOf(filter, v)) : []
+  if (unticked.length) say(`${unticked.join(', ')} unticked.`)
+  emit('change', { ...cleared(filter), [`${filter.name}__is_null`]: checked ? 'true' : '' })
 }
 
 // --- A long list's find field, and a person filter's picker ---------------------------------
@@ -263,25 +241,32 @@ const listing = computed(() => {
   }
 })
 
-// The find field's result, said once typing settles (UI-TBL-3's count, for the popover's list).
-const findMessage = ref('')
-let finding: ReturnType<typeof setTimeout> | undefined
+// What the popover says: the find field's result once typing settles (UI-TBL-3's count, for the
+// popover's list), and the boxes a tick unticked.
+const said = ref('')
+let saying: ReturnType<typeof setTimeout> | undefined
 watch(found, () => {
   if (!editing.value || !isLong(live(editing.value))) return
   pin(editing.value)
-  clearTimeout(finding)
-  findMessage.value = ''
+  clearTimeout(saying)
+  said.value = ''
   // Only for text typed: emptied (by the user, or by opening a filter) the full list is back.
   if (!found.value.trim()) return
-  finding = setTimeout(() => {
+  saying = setTimeout(() => {
     const { matched, none } = listing.value
     const label = editing.value?.label.toLowerCase() ?? ''
-    findMessage.value = none
+    said.value = none
       ? `No ${label} matches.`
       : `${matched} ${matched === 1 ? 'match' : 'matches'}.`
   }, SEARCH_DELAY_MS + ANNOUNCE_DELAY_MS)
 })
-onBeforeUnmount(() => clearTimeout(finding))
+onBeforeUnmount(() => clearTimeout(saying))
+// Set after a pause, so the same words again are said again (UI-FRM-6).
+function say(text: string) {
+  clearTimeout(saying)
+  said.value = ''
+  saying = setTimeout(() => (said.value = text), ANNOUNCE_DELAY_MS)
+}
 
 const person = ref<Person | null>(null)
 function onPerson(filter: EnumFilter, next: Person | null) {
@@ -296,12 +281,12 @@ function onPerson(filter: EnumFilter, next: Person | null) {
 
 async function onShow() {
   await nextTick()
-  // The popover sits at the end of `<body>`: focus goes in, on the operator chosen (traps.md), or
-  // where there's none, the value chosen or the first.
+  // The popover sits at the end of `<body>`: focus goes in, on the first value ticked or else the
+  // first (traps.md).
   const inside = document.getElementById(popoverId)
   ;(
     inside?.querySelector<HTMLElement>('input:checked') ??
-    inside?.querySelector<HTMLElement>('input')
+    inside?.querySelector<HTMLElement>('input[type="checkbox"]')
   )?.focus()
 }
 
@@ -309,7 +294,7 @@ async function onHide() {
   const filter = editing.value
   editing.value = undefined
   // A find result typed just before closing isn't said after the popover has gone.
-  clearTimeout(finding)
+  clearTimeout(saying)
   // Focus in the popover, dropped, or back on the chip (PrimeVue's Escape): it's ours to place.
   const active = document.activeElement
   const focusWasInside =
@@ -465,7 +450,7 @@ const menuPt = { item: () => ({ 'aria-level': undefined }) }
       <span>{{ toggle.label }}</span>
     </label>
     <!-- Outside the popover, so it's there before the find field's first result. -->
-    <p class="sr-only" aria-live="polite">{{ findMessage }}</p>
+    <p class="sr-only" aria-live="polite">{{ said }}</p>
     <Popover
       :id="popoverId"
       ref="popover"
@@ -474,69 +459,8 @@ const menuPt = { item: () => ({ 'aria-level': undefined }) }
       @hide="onHide"
     >
       <div v-if="editing" class="flex w-64 max-w-full flex-col gap-3">
-        <!-- Yes or no: the value is the choice, so no operator (DL-441). -->
-        <fieldset v-if="editing.boolean" class="m-0 flex flex-col gap-1 border-0 p-0">
+        <fieldset class="m-0 flex flex-col gap-1 border-0 p-0">
           <legend class="mb-1 font-medium">{{ editing.label }}</legend>
-          <label
-            v-for="option in editing.options"
-            :key="option.value"
-            class="flex items-center gap-2"
-          >
-            <input
-              type="radio"
-              :name="`${id}-boolean`"
-              class="size-(--target-min) shrink-0"
-              :checked="anyOf(editing).includes(option.value)"
-              @change="apply(editing, [option.value])"
-            />
-            <span>{{ option.label }}</span>
-          </label>
-        </fieldset>
-        <fieldset v-else-if="!editing.anyOnly" class="m-0 flex flex-col gap-1 border-0 p-0">
-          <legend class="mb-1 font-medium">{{ editing.label }}</legend>
-          <label class="flex items-center gap-2">
-            <input
-              type="radio"
-              :name="`${id}-operator`"
-              class="size-(--target-min) shrink-0"
-              :checked="operator === 'any'"
-              @change="onOperator(editing, 'any')"
-            />
-            <span>Is any of</span>
-          </label>
-          <label class="flex items-center gap-2">
-            <input
-              type="radio"
-              :name="`${id}-operator`"
-              class="size-(--target-min) shrink-0"
-              :checked="operator === 'none'"
-              @change="onOperator(editing, 'none')"
-            />
-            <span>Is none of</span>
-          </label>
-          <label v-if="editing.empty" class="flex items-center gap-2">
-            <input
-              type="radio"
-              :name="`${id}-operator`"
-              class="size-(--target-min) shrink-0"
-              :checked="operator === 'empty'"
-              @change="onOperator(editing, 'empty')"
-            />
-            <span>Is empty</span>
-          </label>
-        </fieldset>
-        <!-- A rule between the operator and the values (owner, S3-C16's report). -->
-        <fieldset
-          v-if="!editing.boolean && operator !== 'empty'"
-          :class="[
-            'm-0 flex flex-col gap-1 p-0',
-            editing.anyOnly
-              ? 'border-0'
-              : 'border-x-0 border-t border-b-0 border-border-subtle pt-3',
-          ]"
-        >
-          <legend v-if="editing.anyOnly" class="mb-1 font-medium">{{ editing.label }}</legend>
-          <legend v-else class="sr-only">{{ editing.label }} values</legend>
           <div v-if="isLong(live(editing))" class="mb-2 flex flex-col gap-1">
             <label :for="`${id}-find`" class="font-medium"
               >Find {{ editing.label.toLowerCase() }}</label
@@ -552,6 +476,15 @@ const menuPt = { item: () => ({ 'aria-level': undefined }) }
           </div>
           <!-- A long list scrolls inside the popover, never past the screen. -->
           <div class="flex max-h-72 flex-col gap-1 overflow-y-auto">
+            <label v-if="editing.empty" class="flex shrink-0 items-center gap-2">
+              <input
+                type="checkbox"
+                class="size-(--target-min) shrink-0"
+                :checked="isEmpty(editing)"
+                @change="onNone(editing, $event)"
+              />
+              <span>None</span>
+            </label>
             <label
               v-for="option in listing.shown"
               :key="option.value"

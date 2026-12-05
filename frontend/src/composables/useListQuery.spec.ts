@@ -11,14 +11,14 @@ async function setUp(path: string, offsetKey?: string) {
     routes: [{ path: '/acme/projects', component: { template: '<p />' } }],
   })
   await router.push(path)
-  let list!: ReturnType<typeof useListQuery<'status' | 'type', 'role' | 'role__not'>>
+  let list!: ReturnType<typeof useListQuery<'status' | 'type', 'role' | 'team'>>
   mount(
     {
       setup() {
         list = useListQuery({
           limit: 25,
           filters: ['status', 'type'],
-          multi: ['role', 'role__not'],
+          multi: ['role', 'team'],
           offsetKey,
         })
         return () => null
@@ -88,25 +88,15 @@ describe('useListQuery', () => {
     expect(router.currentRoute.value.fullPath).toBe('/acme/projects?view=all')
   })
 
-  it("sets a single-valued filter given as a list to its first value, so it's read back (DL-441)", async () => {
-    const { router, list } = await setUp('/acme/projects')
-
-    await router.push(list.filtered({ type: ['erp'] }))
-    expect(list.filter.value.type).toBe('erp')
-
-    await router.push(list.filtered({ type: [] }))
-    expect(router.currentRoute.value.fullPath).toBe('/acme/projects')
-  })
-
   it('reads a repeated filter as its values, one or several, and sends only those set', async () => {
-    const { list } = await setUp('/acme/projects?role=admin&role=member&role__not=owner&role__not=')
+    const { list } = await setUp('/acme/projects?role=admin&role=member&team=ops&team=')
 
-    expect(list.values.value).toEqual({ role: ['admin', 'member'], role__not: ['owner'] })
+    expect(list.values.value).toEqual({ role: ['admin', 'member'], team: ['ops'] })
     expect(list.params.value).toEqual({
       limit: 25,
       offset: 0,
       role: ['admin', 'member'],
-      role__not: ['owner'],
+      team: ['ops'],
     })
     expect(list.filtering.value).toBe(true)
   })
@@ -119,7 +109,7 @@ describe('useListQuery', () => {
 
     await router.push(list.filtered({ role: [] }))
     expect(router.currentRoute.value.fullPath).toBe('/acme/projects')
-    expect(list.values.value).toEqual({ role: [], role__not: [] })
+    expect(list.values.value).toEqual({ role: [], team: [] })
   })
 
   it('reads and links its page under its own name, leaving the other list alone', async () => {

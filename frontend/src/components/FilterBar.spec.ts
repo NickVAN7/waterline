@@ -17,7 +17,7 @@ const ROLE: EnumFilter = {
     { value: 'member', label: 'Member' },
   ],
 }
-// A person filter (DL-428): Me and the people chosen, a picker for more, and "is empty".
+// A person filter (DL-428): Me and the people chosen, a picker for more, and None (DL-442).
 const BOB = { user_id: 'u-bob', name: 'Bob Baker', email: 'bob@acme.example' }
 const ASSIGNEE: EnumFilter = {
   name: 'assignee',
@@ -121,28 +121,39 @@ describe('FilterBar', () => {
     expect(mountBar().get('input[type=search]').attributes('maxlength')).toBe('200')
   })
 
-  it('names each filter in use as a chip, with its operator and values', () => {
-    const anyOf = mountBar({ values: { role: ['admin', 'member'] } })
-    const noneOf = mountBar({ values: { role__not: ['owner'] } })
+  it('names each filter in use as a chip, with its values', () => {
+    const wrapper = mountBar({ values: { role: ['admin', 'member'] } })
 
-    expect(button(anyOf, 'Role: Admin, Member')?.attributes('aria-haspopup')).toBe('dialog')
-    expect(button(noneOf, 'Role: not Owner')).toBeDefined()
-    expect(button(anyOf, 'Remove Role filter')?.attributes('title')).toBe('Remove')
+    expect(button(wrapper, 'Role: Admin, Member')?.attributes('aria-haspopup')).toBe('dialog')
+    expect(button(wrapper, 'Remove Role filter')?.attributes('title')).toBe('Remove')
     // Every declared filter is in use: nothing left to add.
-    expect(button(anyOf, 'Add filter')).toBeUndefined()
+    expect(button(wrapper, 'Add filter')).toBeUndefined()
   })
 
-  it('adds a filter from the menu, opening its popover on the operator', async () => {
+  it('adds a filter from the menu, its popover only its values, focus on the first (DL-442)', async () => {
     const wrapper = mountBar()
 
     await addFilter(wrapper, 'Role')
 
     expect(popover()?.getAttribute('aria-label')).toBe('Role filter')
-    expect(document.activeElement).toBe(inPopover('Is any of'))
+    expect(popover()!.querySelector('legend')!.textContent).toBe('Role')
+    expect(popover()!.querySelector('input[type=radio]')).toBeNull()
+    expect(popover()!.textContent).not.toContain('None')
+    expect(document.activeElement).toBe(inPopover('Owner'))
     await expectNoA11yViolations(document.body)
   })
 
-  it('applies each value as it is ticked, any of by default', async () => {
+  it('opens a filter in use with focus on its first value ticked', async () => {
+    const wrapper = mountBar({ values: { role: ['member', 'admin'] } })
+    await flushPromises()
+
+    await button(wrapper, 'Role: Member, Admin')!.trigger('click')
+    await flushPromises()
+
+    expect(document.activeElement).toBe(inPopover('Admin'))
+  })
+
+  it('applies each value as it is ticked: any of them', async () => {
     const wrapper = mountBar()
     await addFilter(wrapper, 'Role')
 
@@ -150,30 +161,7 @@ describe('FilterBar', () => {
     await wrapper.setProps({ values: { role: ['admin'] } })
     inPopover('Member').click()
 
-    expect(changes(wrapper)).toEqual([
-      { role: ['admin'], role__not: [] },
-      { role: ['admin', 'member'], role__not: [] },
-    ])
-  })
-
-  it('switches the values chosen to none of', async () => {
-    const wrapper = mountBar({ values: { role: ['admin'] } })
-    await flushPromises()
-    await button(wrapper, 'Role: Admin')!.trigger('click')
-    await flushPromises()
-
-    inPopover('Is none of').click()
-
-    expect(changes(wrapper)).toEqual([{ role: [], role__not: ['admin'] }])
-  })
-
-  it('changes nothing when the operator changes before any value is chosen', async () => {
-    const wrapper = mountBar()
-    await addFilter(wrapper, 'Role')
-
-    inPopover('Is none of').click()
-
-    expect(changes(wrapper)).toEqual([])
+    expect(changes(wrapper)).toEqual([{ role: ['admin'] }, { role: ['admin', 'member'] }])
   })
 
   it('drops a filter just added and left without a value, focus back on Add filter', async () => {
@@ -198,7 +186,7 @@ describe('FilterBar', () => {
     inPopover('Admin').click()
     await wrapper.setProps({ values: {} })
     await flushPromises()
-    expect(changes(wrapper)).toEqual([{ role: [], role__not: [] }])
+    expect(changes(wrapper)).toEqual([{ role: [] }])
     expect(button(wrapper, 'Role')).toBeDefined()
     expect(popover()).not.toBeNull()
 
@@ -242,13 +230,13 @@ describe('FilterBar', () => {
   })
 
   it('removes a filter, focus moving to Add filter', async () => {
-    const wrapper = mountBar({ values: { role__not: ['owner'] } })
+    const wrapper = mountBar({ values: { role: ['owner'] } })
 
     await button(wrapper, 'Remove Role filter')!.trigger('click')
     await wrapper.setProps({ values: {} })
     await flushPromises()
 
-    expect(changes(wrapper)).toEqual([{ role: [], role__not: [] }])
+    expect(changes(wrapper)).toEqual([{ role: [] }])
     expect(document.activeElement).toBe(button(wrapper, 'Add filter')!.element)
   })
 
@@ -269,7 +257,7 @@ describe('FilterBar', () => {
     await button(wrapper, 'Clear')!.trigger('click')
     await flushPromises()
 
-    expect(changes(wrapper)).toEqual([{ q: '', role: [], role__not: [] }])
+    expect(changes(wrapper)).toEqual([{ q: '', role: [] }])
     expect(wrapper.get<HTMLInputElement>('input[type=search]').element.value).toBe('')
     expect(document.activeElement).toBe(wrapper.get('input[type=search]').element)
   })
@@ -298,43 +286,75 @@ describe('FilterBar', () => {
     expect(wrapper.findAll('input')).toHaveLength(1)
   })
 
-  describe('is empty, a person, a long list (DL-428)', () => {
-    it('offers "Is empty" only where declared, applying it alone and hiding the values', async () => {
-      const wrapper = mountBar({ filters: [ROLE, ASSIGNEE] })
-      await addFilter(wrapper, 'Role')
-      expect(popover()!.textContent).not.toContain('Is empty')
-      await button(wrapper, 'Remove Role filter')!.trigger('click')
-      await addFilter(wrapper, 'Assignee')
-
-      inPopover('Is empty').click()
+  describe('None, a person, a long list (DL-428, DL-442)', () => {
+    it('lists None first only where declared, and ticking it unticks the values', async () => {
+      const wrapper = mountBar({ filters: [ASSIGNEE], values: { assignee: ['me'] } })
       await flushPromises()
+      await button(wrapper, 'Assignee: Me')!.trigger('click')
+      await flushPromises()
+      const first = popover()!.querySelector('label:has(input[type=checkbox])')!
+      expect(first.textContent!.trim()).toBe('None')
 
-      expect(changes(wrapper).at(-1)).toEqual({
-        assignee: [],
-        assignee__not: [],
-        assignee__is_null: 'true',
-      })
-      expect(popover()!.querySelector('input[type=checkbox]')).toBeNull()
+      inPopover('None').click()
+
+      expect(changes(wrapper)).toEqual([{ assignee: [], assignee__is_null: 'true' }])
     })
 
-    it('names an "is empty" chip, and leaves it for the values chosen next', async () => {
+    it('says the values None unticked, and None a value unticked, outside the popover', async () => {
+      const wrapper = mountBar({ filters: [ASSIGNEE], values: { assignee: ['me'] } })
+      await flushPromises()
+      await button(wrapper, 'Assignee: Me')!.trigger('click')
+      await flushPromises()
+      const said = () => wrapper.get('p[aria-live=polite]').text()
+      vi.useFakeTimers()
+
+      inPopover('None').click()
+      await vi.runAllTimersAsync()
+      expect(said()).toBe('Me unticked.')
+      await wrapper.setProps({ values: { assignee__is_null: ['true'] } })
+      inPopover('Me').click()
+      await vi.runAllTimersAsync()
+
+      expect(said()).toBe('None unticked.')
+      expect(popover()!.contains(wrapper.get('p[aria-live=polite]').element)).toBe(false)
+    })
+
+    it('says nothing when a tick unticks nothing else', async () => {
+      const wrapper = mountBar({ filters: [ASSIGNEE] })
+      await addFilter(wrapper, 'Assignee')
+      vi.useFakeTimers()
+
+      inPopover('None').click()
+      await vi.runAllTimersAsync()
+
+      expect(wrapper.get('p[aria-live=polite]').text()).toBe('')
+    })
+
+    it('names a None chip, and a value ticked next unticks None', async () => {
       const wrapper = mountBar({ filters: [ASSIGNEE], values: { assignee__is_null: ['true'] } })
       await flushPromises()
-      await button(wrapper, 'Assignee: is empty')!.trigger('click')
+      await button(wrapper, 'Assignee: None')!.trigger('click')
       await flushPromises()
-      expect(inPopover('Is empty').checked).toBe(true)
+      expect(inPopover('None').checked).toBe(true)
+      expect(document.activeElement).toBe(inPopover('None'))
 
-      inPopover('Is any of').click()
-      await flushPromises()
       inPopover('Me').click()
 
-      expect(changes(wrapper)).toEqual([
-        { assignee: [], assignee__not: [], assignee__is_null: '' },
-        { assignee: ['me'], assignee__not: [], assignee__is_null: '' },
-      ])
+      expect(changes(wrapper)).toEqual([{ assignee: ['me'], assignee__is_null: '' }])
     })
 
-    it('removes and clears "is empty" with the rest', async () => {
+    it('unticks None alone, leaving no filter', async () => {
+      const wrapper = mountBar({ filters: [ASSIGNEE], values: { assignee__is_null: ['true'] } })
+      await flushPromises()
+      await button(wrapper, 'Assignee: None')!.trigger('click')
+      await flushPromises()
+
+      inPopover('None').click()
+
+      expect(changes(wrapper)).toEqual([{ assignee: [], assignee__is_null: '' }])
+    })
+
+    it('removes and clears None with the rest', async () => {
       const values = { assignee__is_null: ['true'] }
       const removed = mountBar({ filters: [ASSIGNEE], values })
       const cleared = mountBar({ filters: [ASSIGNEE], values })
@@ -342,7 +362,7 @@ describe('FilterBar', () => {
       await button(removed, 'Remove Assignee filter')!.trigger('click')
       await button(cleared, 'Clear')!.trigger('click')
 
-      const none = { assignee: [], assignee__not: [], assignee__is_null: '' }
+      const none = { assignee: [], assignee__is_null: '' }
       expect(changes(removed)).toEqual([none])
       expect(changes(cleared)).toEqual([{ q: '', ...none }])
     })
@@ -360,9 +380,7 @@ describe('FilterBar', () => {
       await choosePerson(picker.id, 'bob')
       await wrapper.setProps({ values: { assignee: ['me', 'u-bob'] } })
 
-      expect(changes(wrapper)).toEqual([
-        { assignee: ['me', 'u-bob'], assignee__not: [], assignee__is_null: '' },
-      ])
+      expect(changes(wrapper)).toEqual([{ assignee: ['me', 'u-bob'], assignee__is_null: '' }])
       expect(button(wrapper, 'Assignee: Me, Bob Baker')).toBeDefined()
       expect(inPopover('Bob Baker').checked).toBe(true)
       await expectNoA11yViolations(document.body)
@@ -483,8 +501,8 @@ describe('FilterBar', () => {
         [...popover()!.querySelectorAll('label:has(input[type=checkbox])')].map((l) =>
           l.textContent!.trim(),
         )
-      expect(boxes()).toHaveLength(1 + FIND_SHOWN)
-      expect(boxes()[0]).toBe('RQ-30 Ledger')
+      expect(boxes()).toHaveLength(2 + FIND_SHOWN)
+      expect(boxes().slice(0, 2)).toEqual(['None', 'RQ-30 Ledger'])
       expect(popover()!.textContent).toContain(`${FIND_AT - 1} more: type to find them.`)
 
       const find = popover()!.querySelector<HTMLInputElement>('input[type=search]')!
@@ -495,36 +513,18 @@ describe('FilterBar', () => {
       find.dispatchEvent(new Event('input'))
       await flushPromises()
 
-      expect(boxes()).toEqual(['RQ-30 Ledger', 'RQ-25 Vendor master'])
+      expect(boxes()).toEqual(['None', 'RQ-30 Ledger', 'RQ-25 Vendor master'])
       expect(popover()!.textContent).not.toContain('more: type')
       find.value = 'payroll'
       find.dispatchEvent(new Event('input'))
       await flushPromises()
-      expect(boxes()).toEqual(['RQ-30 Ledger'])
+      expect(boxes()).toEqual(['None', 'RQ-30 Ledger'])
       expect(popover()!.textContent).toContain('No requirement matches.')
       await expectNoA11yViolations(document.body)
     })
   })
 
-  describe('no search, yes or no, any of only (DL-441)', () => {
-    const HAS_TASKS: EnumFilter = {
-      name: 'has_tasks',
-      label: 'Has tasks',
-      options: [
-        { value: 'true', label: 'Yes' },
-        { value: 'false', label: 'No' },
-      ],
-      boolean: true,
-    }
-    const APPROVAL: EnumFilter = {
-      name: 'approval',
-      label: 'Approval',
-      options: [
-        { value: 'awaiting', label: 'Awaiting approval' },
-        { value: 'approved', label: 'Approved' },
-      ],
-      anyOnly: true,
-    }
+  describe('no search (DL-441)', () => {
     const bare = (props: Partial<InstanceType<typeof FilterBar>['$props']> = {}) =>
       mountBar({ searchLabel: undefined, search: undefined, ...props })
 
@@ -543,48 +543,8 @@ describe('FilterBar', () => {
       await wrapper.setProps({ values: {} })
       await flushPromises()
 
-      expect(changes(wrapper)).toEqual([{ q: '', role: [], role__not: [] }])
+      expect(changes(wrapper)).toEqual([{ q: '', role: [] }])
       expect(document.activeElement).toBe(button(wrapper, 'Add filter')!.element)
-    })
-
-    it('names a yes-or-no chip by its value', () => {
-      const wrapper = bare({ filters: [HAS_TASKS], values: { has_tasks: ['false'] } })
-
-      expect(wrapper.text()).toContain('Has tasks: No')
-    })
-
-    it('picks yes or no with radio buttons and no operator, focus on the first', async () => {
-      const wrapper = bare({ filters: [HAS_TASKS] })
-      await addFilter(wrapper, 'Has tasks')
-
-      expect(popover()!.textContent).not.toContain('Is any of')
-      expect(inPopover('Yes').type).toBe('radio')
-      expect(document.activeElement).toBe(inPopover('Yes'))
-      inPopover('No').click()
-
-      expect(changes(wrapper)).toEqual([{ has_tasks: ['false'], has_tasks__not: [] }])
-      await expectNoA11yViolations(document.body)
-    })
-
-    it('removes a yes-or-no filter without a none-of parameter', async () => {
-      const wrapper = bare({ filters: [HAS_TASKS], values: { has_tasks: ['true'] } })
-
-      await button(wrapper, 'Remove Has tasks filter')!.trigger('click')
-
-      expect(changes(wrapper)).toEqual([{ has_tasks: [] }])
-    })
-
-    it('offers an any-of-only filter its values with no operator, focus on the first', async () => {
-      const wrapper = bare({ filters: [APPROVAL] })
-      await addFilter(wrapper, 'Approval')
-
-      expect(popover()!.textContent).not.toContain('Is none of')
-      expect(popover()!.querySelector('legend')!.textContent).toBe('Approval')
-      expect(document.activeElement).toBe(inPopover('Awaiting approval'))
-      inPopover('Awaiting approval').click()
-
-      expect(changes(wrapper)).toEqual([{ approval: ['awaiting'], approval__not: [] }])
-      await expectNoA11yViolations(document.body)
     })
   })
 })

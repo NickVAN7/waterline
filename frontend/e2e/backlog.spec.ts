@@ -107,7 +107,7 @@ test('the backlog: a long list moved by the menu, a task in the panel, in our co
   expect((await file.text()).match(new RegExp(stamp, 'g'))).toHaveLength(COUNT)
 })
 
-test('the backlog filtered by a person picked in the filter, then by "is empty" (DL-428)', async ({
+test('the backlog filtered by a person picked in the filter, then by None (DL-428, DL-442)', async ({
   page,
 }, testInfo) => {
   await signIn(page, 'liam')
@@ -134,11 +134,12 @@ test('the backlog filtered by a person picked in the filter, then by "is empty" 
   await page.getByRole('searchbox', { name: 'Search tasks' }).fill(stamp)
   await expect(page.getByText('2 tasks', { exact: true })).toBeAttached()
 
-  // Add filter → Assignee, by mouse (traps.md): its popover opens on the operator.
+  // Add filter → Assignee, by mouse (traps.md): its popover opens on its first value, None.
   await page.getByRole('button', { name: 'Add filter' }).click()
   await page.getByRole('menuitem', { name: 'Assignee' }).click()
   const popover = page.getByRole('dialog', { name: 'Assignee filter' })
-  await expect(popover.getByRole('radio', { name: 'Is any of' })).toBeFocused()
+  await expect(popover.getByRole('checkbox', { name: 'None' })).toBeFocused()
+  await expect(popover.getByRole('radio')).toHaveCount(0)
 
   // A person chosen by mouse from the picker's list, inside the popover: the popover stays.
   const picker = popover.getByRole('combobox', { name: 'Add a person' })
@@ -169,13 +170,17 @@ test('the backlog filtered by a person picked in the filter, then by "is empty" 
   await page.keyboard.press('Space')
   await expect(page.getByText('1 task', { exact: true })).toBeAttached()
 
-  // "Is empty": the values go, the unassigned task is the one left; the URL keeps it.
-  await popover.getByRole('radio', { name: 'Is empty' }).click()
+  // None: it unticks the person, the unassigned task is the one left; the URL keeps it.
+  const none = popover.getByRole('checkbox', { name: 'None' })
+  await none.focus()
+  await page.keyboard.press('Space')
   await expect(rows(page)).toHaveText([new RegExp(`Nobody's ${stamp}`)])
+  await expect(popover.getByRole('checkbox', { name: 'Liam Lewis' })).not.toBeChecked()
+  await expect(none).toBeFocused()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Assignee: is empty' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Assignee: None' })).toBeFocused()
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Assignee: is empty' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Assignee: None' })).toBeVisible()
   await expect(rows(page)).toHaveText([new RegExp(`Nobody's ${stamp}`)])
 })
 
