@@ -226,6 +226,10 @@ base`: PrimeVue's layer comes later and wins over `base`, and `!important` isn't
 - A PrimeVue control's built-in icon button (a date field's calendar button) is named for its
   field through `pt` (`Choose the due date`), never left on PrimeVue's locale default: two on one
   form never share a name (S3-C23a review).
+- Text a user wrote (a description) is never cut off without a way to read the rest: no
+  `line-clamp`, `truncate`, or `overflow: hidden` on stored text unless the whole of it is one
+  action away on the same screen for every role (a disclosure, the item's detail); a `title`
+  isn't one. A reader with no Edit would never see it (S3-C27 review).
 - A field whose text can differ from its model (a date typed that doesn't parse) keeps that text
   through every re-render (the widget's own too, as on focus) and through an Enter that submits
   the form without a blur, since the widget writes the model back; its spec types it over a value

@@ -52,11 +52,12 @@ describe('ProjectPages', () => {
     expect(wrapper.findAll('a').map((a) => a.text())).toEqual(['Home'])
   })
 
-  it('links Requirements and Tasks, after Home, for whoever may read them, and no Trash (DL-350)', async () => {
+  it('links Requirements, Tasks, and Timeline, after Home, for whoever may read them, and no Trash (DL-350)', async () => {
     const wrapper = await mountWith([
       'project.view',
       'requirement.view',
       'task.view',
+      'phase.view',
       'project.update',
     ])
 
@@ -64,6 +65,7 @@ describe('ProjectPages', () => {
       ['Home', '/acme/projects/ERP'],
       ['Requirements', '/acme/projects/ERP/requirements'],
       ['Tasks', '/acme/projects/ERP/tasks/backlog'],
+      ['Timeline', '/acme/projects/ERP/timeline'],
       ['Members', '/acme/projects/ERP/members'],
       ['Settings', '/acme/projects/ERP/settings'],
     ])

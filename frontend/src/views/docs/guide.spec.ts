@@ -63,6 +63,7 @@ describe('the guide', () => {
       ['Using Waterline', 'Projects'],
       ['Using Waterline', 'Requirements'],
       ['Using Waterline', 'Tasks'],
+      ['Using Waterline', 'Timeline'],
       ['Using Waterline', 'Approvals'],
       ['Using Waterline', 'Members and roles'],
       ['Using Waterline', 'Trash'],

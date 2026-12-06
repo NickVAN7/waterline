@@ -414,6 +414,17 @@ same dialog with that requirement chosen and named under its title, and the task
 backlog. A requirement deleted
 meanwhile says so on the Requirement field, which goes back to none.
 
+**Timeline**, in the sidebar under the project after Tasks (`/<organization>/projects/<KEY>/timeline`),
+lists its phases in the project's order, for anyone who may read its content (DL-199, DL-444).
+Members and admins get **New phase** and each phase's **⋯ More actions** (none in an archived
+project). Phases may overlap, so several can be Active at once; their dates and baselines are
+each optional, and only an end before its start is refused. Moving a phase changes its place for
+everyone; there is no undo, but it can be moved back. A phase that any task is in, one in the
+Trash included, can't be deleted: move those tasks to another phase (or none) from each task's
+Edit first; a task in the Trash has to be restored to change it. Giving a phase a start or an end
+date ticks the project's **Compile your plan** step (DL-354), which Project home's checklist will
+show.
+
 **Members**, in the sidebar under the project (`/<organization>/projects/<KEY>/members`), lists
 its active members and their roles (Admin, Member, Viewer); anyone on the project can see it. The
 project's admins (and organization owners and admins, workspace owners and admins, and system

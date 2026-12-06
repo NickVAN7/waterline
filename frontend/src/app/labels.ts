@@ -25,6 +25,14 @@ export const PROJECT_STATUS: Record<ProjectStatus, BadgeLabel> = {
   cancelled: { label: 'Cancelled', tone: 'neutral', icon: 'x' },
 }
 
+/** A phase's status on the Timeline, toned as a project's (DL-445): phases may overlap, so
+ * several can be active. */
+export const PHASE_STATUS: Record<components['schemas']['PhaseStatus'], BadgeLabel> = {
+  planned: { label: 'Planned', tone: 'neutral', icon: 'circle' },
+  active: { label: 'Active', tone: 'success', icon: 'check' },
+  completed: { label: 'Completed', tone: 'info', icon: 'check' },
+}
+
 /** An archived project's badge, beside its status on My work's lists (DL-330). */
 export const PROJECT_ARCHIVED: BadgeLabel = { label: 'Archived', tone: 'neutral', icon: 'pause' }
 

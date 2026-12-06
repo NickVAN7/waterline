@@ -679,7 +679,7 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 | Project access review | page | `…/:key/access` | 1 | Built |
 | Project settings (details, modules, restriction, archive) | page | `…/:key/settings` | 1 | Built |
 | Workstreams | page, after Timeline in the project nav (DL-348) | `…/:key/workstreams` | 3 | — |
-| Phases; milestones, gates, releases | section of Timeline | `…/:key/timeline` | 3 (phases), 4 | — |
+| Phases; milestones, gates, releases | section of Timeline | `…/:key/timeline` | 3 (phases), 4 | Built (phases S3-C27) |
 | Repositories (connect, webhook health, disconnect) | section of Settings | `…/:key/settings` | 8 | — |
 | Activity feed | page | `…/:key/activity` | 3 | — |
 | Trash | page (linked from each list page's header, filtered to its type, DL-350) | `…/:key/trash` | 2 (tasks 3) | Built (S2-C21; the header link S3-C0l) |
@@ -708,7 +708,7 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 | Send back from review (optional comment) | dialog | — | 3 (prompt 6) | — |
 | Sprints page and sprint summary | page | `…/:key/sprints`, `…/:key/sprints/:id` | 4 | — |
 | Create / edit sprint; complete sprint (where unfinished tasks go) | dialogs | — | 4 | — |
-| Timeline (phases and milestones, baseline vs. current, slippage) | page | `…/:key/timeline` | 3 (basic, phases), 4 (milestones, slippage) | — |
+| Timeline (phases and milestones, baseline vs. current, slippage) | page | `…/:key/timeline` | 3 (basic, phases), 4 (milestones, slippage) | Built (S3-C27, phases) |
 
 ### Testing
 

@@ -7,7 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S3-C26b (Filter fixes and a Tasks filter) done; next: S3-C27 (Timeline), approved by the owner.
+S3-C27 (Timeline) done; next: S3-C27a (Workstreams), awaiting the owner's approval.
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)

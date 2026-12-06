@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // The selected project's pages in the sidebar (UI-SHL-6), in the inventory's order: Home, then
-// Requirements and Tasks for those who may read its content (`requirement.view`, `task.view`; an
-// export-controlled project's inherited admins may not, design-doc §3.1), then Members (`project.view`: anyone who
-// sees the project reads its members), then Settings for those it offers anything
+// Requirements, Tasks, and Timeline for those who may read its content (`requirement.view`,
+// `task.view`, `phase.view`; an export-controlled project's inherited admins may not, design-doc
+// §3.1), then Members (`project.view`: anyone who sees the project reads its members), then Settings for those it offers anything
 // (`hasSettings`) (DL-202). Trash isn't here: each list page links it (DL-350). A module's link
 // arrives with its slice: no module can be enabled before it ships (DL-136).
 import { allows } from '@/composables/allowedActions'
@@ -32,6 +32,12 @@ defineProps<{ project: Project; orgSlug: string | undefined }>()
       :also-on="['project-board']"
     >
       Tasks
+    </SidebarLink>
+    <SidebarLink
+      v-if="allows(project, 'phase.view')"
+      :to="{ name: 'project-timeline', params: { orgSlug, key: project.key } }"
+    >
+      Timeline
     </SidebarLink>
     <SidebarLink
       v-if="allows(project, 'project.view')"
