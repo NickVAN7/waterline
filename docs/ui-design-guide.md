@@ -886,6 +886,14 @@ render inside the full shell when signed in.
   | severity `s3`, `s4` | neutral | S3, S4 |
   | no requirement (a task's detail, S3-C23) | warning, with an alert icon | No requirement |
 
+  A phase's status on the Timeline, as the project's (DL-445, S3-C27):
+
+  | Value | Tone | Label |
+  |---|---|---|
+  | `planned` | neutral | Planned |
+  | `active` | success, with a check icon | Active |
+  | `completed` | info, with a check icon | Completed |
+
 - **UI-FBK-6** **Persistent banners** sit at the top of `main` and are text plus icon plus
   tone: the archived project (info tone, "This project is archived. It is read-only."). **They
   are not dismissible**: they state what the page is, not that something happened. A project's
@@ -1335,9 +1343,9 @@ Shared components live in `src/components/`; each has a spec that calls the axe 
    workspace's, and the section nav in the sidebar; DL-137.)
 7. **Theme override** (UI-TOK-2): done in S1-C14a, in the user menu (DL-85); moved to account
    settings in S2-C0g (DL-137, DL-164).
-8. **Enum mappings:** the requirement, approval, and task statuses, priority, and severity are
-   decided (UI-FBK-5, DL-148; the task's three at S3-C18); tone and icon for test statuses are
-   decided as each first appears.
+8. **Enum mappings:** the requirement, approval, task, and phase statuses, priority, and severity
+   are decided (UI-FBK-5, DL-148; the task's three at S3-C18; the phase's at S3-C27, DL-445); tone
+   and icon for test statuses are decided as each first appears.
 9. **Custom error page:** a more distinctive 404/403 design is planned (UI-FBK-14); content
    only.
 10. **Reconcile with S0-C7:** done in S1-C14 and S1-C14a (DL-84).

@@ -5716,6 +5716,19 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   deactivated) mixing in the archived ones with a badge; one dialog creates and edits (name,
   description, lead); reorder through a Move menu; Archive and Unarchive from the row's menu.
 - **Supersedes:** none (the S3-C27 row named neither)
-- **Superseded by:** none
+- **Superseded by:** DL-445 (in part: (2) and (4)'s Move menu)
 - **Applies to:** build plan (S3-C27, S3-C27a)
 - **Source:** owner, Dec 5, 2026 (S3-C27's re-cut, all four as recommended)
+
+### DL-445: A phase's and a workstream's moves in the row's ⋯ menu; phase status tones as the project's
+- **Date:** 2026-12-05
+- **Decision:** (1) On the Timeline and the Workstreams page, a row's moves (Move to top, Move up,
+  Move down, Move to bottom) are in its ⋯ More actions menu beside Edit… and Delete… (Archive and
+  Unarchive for a workstream), as a subtask's (UI-SVR-6): a move its place rules out is listed with
+  its reason; there is no separate Move menu and no row selection. (2) A phase's status badge
+  matches a project's: Planned neutral, Active success with a check, Completed info with a check.
+- **Supersedes:** DL-444 in part ((2) and (4): "a Move menu outside the table")
+- **Superseded by:** none
+- **Applies to:** build plan (S3-C27, S3-C27a); ui-design-guide UI-FBK-5
+- **Source:** owner, Dec 5, 2026 (S3-C27's review: checkpoint-reviewer's finding on DL-444 and
+  its question on the tones, both as recommended)
