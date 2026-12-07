@@ -5678,7 +5678,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   `has_tasks`), and the bar's yes-or-no type goes with it, until a list needs one (DL-393).
 - **Supersedes:** DL-351 in part (the tree's matches shown with their ancestors); DL-419 in part
   (the operator); DL-428 in part (Is empty as an operator); DL-441 (2), (3), and (4)
-- **Superseded by:** DL-443 (in part: Clear reveals the selected match; a Tasks filter of None)
+- **Superseded by:** DL-443 (in part: Clear reveals the selected match; a Tasks filter of None); DL-446 (in part: a date filter is a range, not values ticked)
 - **Applies to:** build plan (S3-C26a); design-doc §6 "Requirement tree"; ui-design-guide
   UI-TBL-10; screen inventory (Requirements)
 - **Source:** owner, Dec 4, 2026 (S3-C26's report: the flat list over bold matches, shown on the
@@ -5732,3 +5732,16 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Applies to:** build plan (S3-C27, S3-C27a); ui-design-guide UI-FBK-5
 - **Source:** owner, Dec 5, 2026 (S3-C27's review: checkpoint-reviewer's finding on DL-444 and
   its question on the tones, both as recommended)
+
+### DL-446: The filter bar's date type is a From–To range; an Activity entry's item links to its page
+- **Date:** 2026-12-07
+- **Decision:** (1) A date filter's chip opens a popover with two optional date fields, **From**
+  and **To**, both inclusive; the chip names the range ("Date: Dec 1 – Dec 7", "Date: from
+  Dec 1", "Date: until Dec 7"), and the popover says the days are UTC (the server compares the
+  change's UTC day, DL-416). No presets. (2) On the Activity page, an entry's requirement or task
+  ID (an approval request's, its requirement's) links to the item's own page; a phase or the
+  project is named, not linked.
+- **Supersedes:** DL-442 in part (a filter is any of its values ticked: a date filter is a range)
+- **Superseded by:** none
+- **Applies to:** ui-design-guide UI-TBL-10; build plan (S3-C28)
+- **Source:** owner, Dec 7, 2026 (S3-C28's start, both as recommended)

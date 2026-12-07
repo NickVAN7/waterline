@@ -1044,8 +1044,10 @@ Decided in screen-inventory step 5; restated so the reviewer has one list.
   divider, and ticking it unticks the others, as ticking a value unticks it (a filter may list
   None alone: the tree's Tasks, DL-443); each change applies at once; past 10 values a **Find**
   field narrows the list to the chosen ones and the first 20 matches; a person filter lists Me and
-  the people chosen, with **Add a person** (`PersonPicker`) for more,
-  and a 32×32 **Remove <filter> filter** button; **Clear**, only while a search or a filter is
+  the people chosen, with **Add a person** (`PersonPicker`) for more; a date filter is a range,
+  not values: its popover holds **From** and **To** date fields, each optional and inclusive, and
+  says the days are UTC, its chip naming the range ("Date: Dec 1 – Dec 7", "Date: from Dec 1";
+  DL-446); and a 32×32 **Remove <filter> filter** button; **Clear**, only while a search or a filter is
   set, which leaves the toggle alone (DL-420); and the list's widening toggle last ("Show
   deactivated"), which is not a chip. Everything is in the URL
   (UI-TBL-2), and the count is announced (UI-TBL-3). Focus never drops when a control goes:
