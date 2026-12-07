@@ -168,6 +168,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { settlesItself: true },
   },
   {
+    path: '/:orgSlug/projects/:key/activity',
+    name: 'project-activity',
+    component: () => import('@/views/activity/ActivityView.vue'),
+    meta: { settlesItself: true },
+  },
+  {
     path: '/:orgSlug/projects/:key/trash',
     name: 'project-trash',
     component: () => import('@/views/project/TrashView.vue'),

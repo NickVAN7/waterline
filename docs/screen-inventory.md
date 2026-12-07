@@ -681,7 +681,7 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 | Workstreams | page, after Timeline in the project nav (DL-348) | `…/:key/workstreams` | 3 | Built (S3-C27a) |
 | Phases; milestones, gates, releases | section of Timeline | `…/:key/timeline` | 3 (phases), 4 | Built (phases S3-C27) |
 | Repositories (connect, webhook health, disconnect) | section of Settings | `…/:key/settings` | 8 | — |
-| Activity feed | page | `…/:key/activity` | 3 | — |
+| Activity feed | page | `…/:key/activity` | 3 | Built (S3-C28) |
 | Trash | page (linked from each list page's header, filtered to its type, DL-350) | `…/:key/trash` | 2 (tasks 3) | Built (S2-C21; the header link S3-C0l) |
 
 ### Requirements and approvals

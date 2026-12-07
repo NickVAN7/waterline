@@ -1,6 +1,6 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 
 import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 import { expectNoA11yViolations } from '@/test/a11y'
@@ -11,10 +11,11 @@ import CursorFeed from './CursorFeed.vue'
 type Row = { id: string; name: string }
 type Feed = { items: Row[]; next_cursor: string | null }
 
-function mountFeed(...pages: Feed[]) {
+function mountFeed(...pages: (Feed | Promise<Feed>)[]) {
   const fetchPage = vi.fn<(before?: string) => Promise<Feed>>()
-  for (const page of pages) fetchPage.mockResolvedValueOnce(page)
+  for (const page of pages) fetchPage.mockImplementationOnce(() => Promise.resolve(page))
   const loaded = vi.fn()
+  const stamp = ref('1')
   const Host = defineComponent(
     () => () =>
       h('div', [
@@ -23,7 +24,7 @@ function mountFeed(...pages: Feed[]) {
           CursorFeed<Row>,
           {
             fetchPage,
-            stamp: '1',
+            stamp: stamp.value,
             focusHeading: vi.fn(),
             thing: 'the things',
             noun: ['thing', 'things'],
@@ -37,7 +38,7 @@ function mountFeed(...pages: Feed[]) {
       ]),
   )
   const wrapper = mount(Host, { attachTo: document.body })
-  return { wrapper, fetchPage, loaded }
+  return { wrapper, fetchPage, loaded, stamp }
 }
 const live = () => document.querySelector('p[aria-live=polite]')!.textContent!.trim()
 
@@ -94,5 +95,25 @@ describe('CursorFeed (UI-TBL-9)', () => {
 
     expect(wrapper.get('h3').text()).toBe('No things yet')
     expect(wrapper.text()).toContain('Things show here.')
+  })
+
+  it('is busy while it reloads for a new stamp, the old entries shown until it answers', async () => {
+    let answer!: (feed: Feed) => void
+    const { wrapper, stamp } = mountFeed(
+      { items: [{ id: 'a', name: 'Alpha' }], next_cursor: null },
+      new Promise<Feed>((resolve) => (answer = resolve)),
+    )
+    await flushPromises()
+    expect(document.querySelector('[aria-busy=true]')).toBeNull()
+
+    stamp.value = '2'
+    await flushPromises()
+    expect(document.querySelector('[aria-busy=true]')).not.toBeNull()
+    expect(wrapper.findAll('ol > li').map((li) => li.text())).toEqual(['Alpha'])
+
+    answer({ items: [{ id: 'b', name: 'Beta' }], next_cursor: null })
+    await flushPromises()
+    expect(document.querySelector('[aria-busy=true]')).toBeNull()
+    expect(wrapper.findAll('ol > li').map((li) => li.text())).toEqual(['Beta'])
   })
 })

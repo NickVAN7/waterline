@@ -5,6 +5,13 @@ export const SEARCH_DELAY_MS = 300
 export const FIND_AT = 10
 /** The matches a find field lists, besides the values chosen. */
 export const FIND_SHOWN = 20
+
+/** A real day as `YYYY-MM-DD` (not `2026-02-30`): what a date filter's bounds must be. */
+export function isDay(text: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false
+  const [year, month, day] = text.split('-').map(Number)
+  return new Date(Date.UTC(year!, month! - 1, day!)).toISOString().slice(0, 10) === text
+}
 </script>
 
 <script setup lang="ts">
@@ -19,15 +26,19 @@ export const FIND_SHOWN = 20
 // it is any of the values ticked (`name`, DL-442). One whose value may be unset (a person, a
 // reference) lists None first (`name__is_null`), never ticked with a value, since the API's
 // is-empty and values together match nothing. A person filter lists Me and the people chosen, and
-// adds more through `PersonPicker` (its `search`); a long list of options gets a find field. Other
-// types join with their first lists (DL-419).
+// adds more through `PersonPicker` (its `search`); a long list of options gets a find field. A
+// date filter (`date`) is a range, not values (DL-446): From and To, each optional and inclusive,
+// sent as the API's exclusive `<name>__gt` and `<name>__lt` (the day before From, the day after
+// To), its days the server's UTC days (DL-416). Other types join with their first lists (DL-419).
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import Popover from 'primevue/popover'
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
+import { calendarDay } from '@/app/labels'
 import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 
+import DateField from './DateField.vue'
 import Icon from './Icon.vue'
 import PersonPicker, { type Person, type PersonPage } from './PersonPicker.vue'
 
@@ -39,6 +50,10 @@ export type EnumFilter = {
   options: { value: string; label: string }[]
   /** Lists None first (DL-442). */
   empty?: boolean
+  /** What None reads as ("System" for the changes no person made). */
+  emptyLabel?: string
+  /** A range of days, not values: `options` is empty (DL-446). */
+  date?: boolean
   /** What a value no option names reads as: "Unknown" unless the host is still loading them. */
   unknown?: string
   /** A person filter's search, for its picker (the people the list may name). */
@@ -99,9 +114,29 @@ const filters = computed(() => props.filters ?? [])
 const chosen = (filter: EnumFilter) => values.value[filter.name] ?? []
 const isEmpty = (filter: EnumFilter) =>
   !!filter.empty && (values.value[`${filter.name}__is_null`] ?? []).includes('true')
-const inUse = (filter: EnumFilter) => isEmpty(filter) || chosen(filter).length > 0
+const noneLabel = (filter: EnumFilter) => filter.emptyLabel ?? 'None'
+
+// A date filter's bounds: the API's exclusive days, shown as the inclusive From and To. The days
+// are counted in UTC, so no clock change moves one.
+function shiftDay(text: string, days: number) {
+  const [year, month, day] = text.split('-').map(Number)
+  return new Date(Date.UTC(year!, month! - 1, day! + days)).toISOString().slice(0, 10)
+}
+const bound = (filter: EnumFilter, end: 'gt' | 'lt') => {
+  const value = values.value[`${filter.name}__${end}`]?.[0]
+  return value && isDay(value) ? value : ''
+}
+const fromDay = (filter: EnumFilter) =>
+  bound(filter, 'gt') ? shiftDay(bound(filter, 'gt'), 1) : ''
+const toDay = (filter: EnumFilter) => (bound(filter, 'lt') ? shiftDay(bound(filter, 'lt'), -1) : '')
+
+const inUse = (filter: EnumFilter) =>
+  filter.date
+    ? !!bound(filter, 'gt') || !!bound(filter, 'lt')
+    : isEmpty(filter) || chosen(filter).length > 0
 // A filter's parameters all cleared, for remove and Clear.
 function cleared(filter: EnumFilter): FilterChanges {
+  if (filter.date) return { [`${filter.name}__gt`]: '', [`${filter.name}__lt`]: '' }
   return {
     [filter.name]: [],
     ...(filter.empty ? { [`${filter.name}__is_null`]: '' } : {}),
@@ -128,7 +163,13 @@ const labelOf = (filter: EnumFilter, value: string) =>
   'Unknown'
 
 function chipText(filter: EnumFilter) {
-  if (isEmpty(filter)) return `${filter.label}: None`
+  if (filter.date) {
+    const [from, to] = [fromDay(filter), toDay(filter)]
+    if (from && to) return `${filter.label}: ${calendarDay(from)} – ${calendarDay(to)}`
+    if (from) return `${filter.label}: from ${calendarDay(from)}`
+    return to ? `${filter.label}: until ${calendarDay(to)}` : filter.label
+  }
+  if (isEmpty(filter)) return `${filter.label}: ${noneLabel(filter)}`
   const labels = chosen(filter).map((v) => labelOf(filter, v))
   return labels.length ? `${filter.label}: ${labels.join(', ')}` : filter.label
 }
@@ -159,6 +200,10 @@ const popoverId = `${id}-filter`
 function open(filter: EnumFilter, event?: Event) {
   found.value = ''
   editing.value = filter
+  if (filter.date) {
+    typedDays.value = { from: fromDay(filter) || null, to: toDay(filter) || null }
+    dayErrors.value = { from: '', to: '' }
+  }
   pin(filter)
   const target = chipButtons.value[filter.name]
   if (!target) return
@@ -168,7 +213,7 @@ function open(filter: EnumFilter, event?: Event) {
 // A value ticked unticks None, as None ticked unticks the values (DL-442). The boxes unticked
 // aren't the one focused, so the polite region says which (traps.md).
 function apply(filter: EnumFilter, list: string[]) {
-  if (list.length && isEmpty(filter)) say('None unticked.')
+  if (list.length && isEmpty(filter)) say(`${noneLabel(filter)} unticked.`)
   emit('change', { ...cleared(filter), [filter.name]: list })
 }
 
@@ -183,6 +228,44 @@ function onNone(filter: EnumFilter, event: Event) {
   const unticked = checked ? chosen(filter).map((v) => labelOf(filter, v)) : []
   if (unticked.length) say(`${unticked.join(', ')} unticked.`)
   emit('change', { ...cleared(filter), [`${filter.name}__is_null`]: checked ? 'true' : '' })
+}
+
+// --- A date filter's From and To -------------------------------------------------------------
+
+// What the fields hold, as typed: a day that isn't one stays in its field with its error, and the
+// list keeps its last good range.
+const typedDays = ref<{ from: string | null; to: string | null }>({ from: null, to: null })
+const dayErrors = ref({ from: '', to: '' })
+const AS_DAY = 'Enter a date as YYYY-MM-DD, or pick it.'
+const OUT_OF_ORDER = {
+  from: 'The first day is after the last.',
+  to: 'The last day is before the first.',
+}
+function onDay(filter: EnumFilter, end: 'from' | 'to', value: string | null) {
+  typedDays.value[end] = value
+  // A refused day is said too: its error shows on blur, after focus has moved on.
+  if (value && !isDay(value)) {
+    dayErrors.value[end] = AS_DAY
+    say(AS_DAY)
+    return
+  }
+  const other = end === 'from' ? 'to' : 'from'
+  const { from, to } = typedDays.value
+  // A range that ends before it starts is said at its field, not sent as one that lists nothing.
+  if (from && to && isDay(from) && isDay(to) && from > to) {
+    dayErrors.value[end] = OUT_OF_ORDER[end]
+    say(OUT_OF_ORDER[end])
+    return
+  }
+  dayErrors.value[end] = ''
+  const bound = (side: 'from' | 'to', day: string | null) =>
+    side === 'from'
+      ? { [`${filter.name}__gt`]: day ? shiftDay(day, -1) : '' }
+      : { [`${filter.name}__lt`]: day ? shiftDay(day, 1) : '' }
+  // The other end, held back while the two were out of order, goes now too.
+  const held = dayErrors.value[other] === OUT_OF_ORDER[other]
+  if (held) dayErrors.value[other] = ''
+  emit('change', { ...(held ? bound(other, typedDays.value[other]) : {}), ...bound(end, value) })
 }
 
 // --- A long list's find field, and a person filter's picker ---------------------------------
@@ -287,7 +370,9 @@ async function onShow() {
   const inside = document.getElementById(popoverId)
   ;(
     inside?.querySelector<HTMLElement>('input:checked') ??
-    inside?.querySelector<HTMLElement>('input[type="checkbox"]')
+    inside?.querySelector<HTMLElement>('input[type="checkbox"]') ??
+    // A date filter: its From field.
+    inside?.querySelector<HTMLElement>('input')
   )?.focus()
 }
 
@@ -460,7 +545,30 @@ const menuPt = { item: () => ({ 'aria-level': undefined }) }
       @show="onShow"
       @hide="onHide"
     >
-      <div v-if="editing" class="flex w-64 max-w-full flex-col gap-3">
+      <div v-if="editing?.date" class="flex w-64 max-w-full flex-col gap-3">
+        <fieldset class="m-0 flex flex-col gap-3 border-0 p-0">
+          <legend class="mb-1 font-medium">{{ editing.label }}</legend>
+          <DateField
+            :id="`${id}-from`"
+            :model-value="typedDays.from"
+            label="From"
+            pick="Choose the first day"
+            help="The first day, YYYY-MM-DD, in UTC."
+            :error="dayErrors.from"
+            @update:model-value="(value) => onDay(editing!, 'from', value)"
+          />
+          <DateField
+            :id="`${id}-to`"
+            :model-value="typedDays.to"
+            label="To"
+            pick="Choose the last day"
+            help="The last day, YYYY-MM-DD, in UTC."
+            :error="dayErrors.to"
+            @update:model-value="(value) => onDay(editing!, 'to', value)"
+          />
+        </fieldset>
+      </div>
+      <div v-else-if="editing" class="flex w-64 max-w-full flex-col gap-3">
         <fieldset class="m-0 flex flex-col gap-1 border-0 p-0">
           <legend class="mb-1 font-medium">{{ editing.label }}</legend>
           <div v-if="isLong(live(editing))" class="mb-2 flex flex-col gap-1">
@@ -493,7 +601,7 @@ const menuPt = { item: () => ({ 'aria-level': undefined }) }
               :checked="isEmpty(editing)"
               @change="onNone(editing, $event)"
             />
-            <span>None</span>
+            <span>{{ noneLabel(editing) }}</span>
           </label>
           <!-- A long list scrolls inside the popover, never past the screen. -->
           <div class="flex max-h-72 flex-col gap-1 overflow-y-auto">

@@ -29,6 +29,7 @@ export function useProjectPage(
     | 'project-trash'
     | 'project-timeline'
     | 'project-workstreams'
+    | 'project-activity'
     | 'project-access'
     | 'project-settings',
 ) {

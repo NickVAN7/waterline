@@ -14,8 +14,9 @@ import { computed, nextTick, ref, watch } from 'vue'
 import FormField from './FormField.vue'
 
 const props = withDefaults(
-  defineProps<{ id: string; label: string; help?: string; error?: string }>(),
-  { help: undefined, error: undefined },
+  /** `pick` names the calendar button when "Choose the <label>" doesn't read (From, To). */
+  defineProps<{ id: string; label: string; help?: string; error?: string; pick?: string }>(),
+  { help: undefined, error: undefined, pick: undefined },
 )
 const model = defineModel<string | null>({ required: true })
 
@@ -95,7 +96,7 @@ defineExpose({ focus: () => document.getElementById(props.id)?.focus() })
             dayCell: { role: 'presentation', 'aria-label': undefined },
             day: { role: 'gridcell' },
             // Named for its field: two dates on a form never share one name.
-            dropdown: { 'aria-label': `Choose the ${label.toLowerCase()}` },
+            dropdown: { 'aria-label': pick ?? `Choose the ${label.toLowerCase()}` },
             pcInputText: {
               root: {
                 'aria-invalid': invalid ? 'true' : undefined,

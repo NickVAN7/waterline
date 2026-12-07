@@ -1,9 +1,9 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { expectNoA11yViolations } from '@/test/a11y'
-import { stubResizeObserver } from '@/test/overlay'
+import { stubResizeObserver, stubWidth } from '@/test/overlay'
 import { choosePerson } from '@/test/picker'
 
 import FilterBar, { type EnumFilter, FIND_AT, FIND_SHOWN, SEARCH_DELAY_MS } from './FilterBar.vue'
@@ -36,6 +36,8 @@ const REQUIREMENT: EnumFilter = {
   })),
   empty: true,
 }
+// A date filter (DL-446): From and To, inclusive, sent as the API's exclusive bounds.
+const DATE: EnumFilter = { name: 'changed_at', label: 'Date', date: true, options: [] }
 const TOGGLE = { name: 'include_deactivated', label: 'Show deactivated', checked: false }
 
 function mountBar(props: Partial<InstanceType<typeof FilterBar>['$props']> = {}) {
@@ -566,5 +568,146 @@ describe('FilterBar', () => {
       expect(changes(wrapper)).toEqual([{ q: '', role: [] }])
       expect(document.activeElement).toBe(button(wrapper, 'Add filter')!.element)
     })
+  })
+
+  // The days are counted in UTC whatever the browser's zone: run east and west of it (traps.md).
+  describe.each(['Asia/Tokyo', 'America/Los_Angeles'])('a date filter (DL-446), in %s', (zone) => {
+    let was: string | undefined
+    beforeAll(() => {
+      was = process.env.TZ
+      process.env.TZ = zone
+    })
+    afterAll(() => {
+      process.env.TZ = was
+    })
+    // PrimeVue's DatePicker asks `matchMedia` as it mounts; jsdom has none.
+    beforeEach(() => stubWidth(false))
+
+    const day = (id: 'from' | 'to') =>
+      document.querySelector<HTMLInputElement>(`[role=dialog] input[id$="-${id}"]`)!
+    async function type(id: 'from' | 'to', value: string) {
+      const input = day(id)
+      input.value = value
+      input.dispatchEvent(new Event('input'))
+      input.dispatchEvent(new Event('blur'))
+      await flushPromises()
+    }
+
+    it.each([
+      [
+        { changed_at__gt: ['2026-11-30'], changed_at__lt: ['2026-12-08'] },
+        'Date: Dec 1, 2026 – Dec 7, 2026',
+      ],
+      [{ changed_at__gt: ['2026-11-30'] }, 'Date: from Dec 1, 2026'],
+      [{ changed_at__lt: ['2026-12-08'] }, 'Date: until Dec 7, 2026'],
+      [{ changed_at__gt: ['2025-12-31'] }, 'Date: from Jan 1, 2026'],
+    ])('names the inclusive range from the exclusive bounds: %j', (values, chip) => {
+      const wrapper = mountBar({ filters: [DATE], values })
+
+      expect(button(wrapper, chip)).toBeDefined()
+    })
+
+    it('adds a date filter: From and To, focus on From, the days said to be UTC', async () => {
+      const wrapper = mountBar({ filters: [DATE] })
+
+      await addFilter(wrapper, 'Date')
+
+      expect(document.activeElement).toBe(day('from'))
+      expect(popover()!.textContent).toContain('The first day, YYYY-MM-DD, in UTC.')
+      expect(popover()!.textContent).toContain('The last day, YYYY-MM-DD, in UTC.')
+      expect(
+        [...popover()!.querySelectorAll('button[aria-label]')].map((b) =>
+          b.getAttribute('aria-label'),
+        ),
+      ).toEqual(['Choose the first day', 'Choose the last day'])
+      await expectNoA11yViolations(document.body)
+    })
+
+    it('sends From as the day before and To as the day after, across a month and a year', async () => {
+      const wrapper = mountBar({ filters: [DATE] })
+      await addFilter(wrapper, 'Date')
+
+      await type('from', '2026-01-01')
+      await type('to', '2026-02-28')
+
+      expect(changes(wrapper)).toEqual([
+        { changed_at__gt: '2025-12-31' },
+        { changed_at__lt: '2026-03-01' },
+      ])
+    })
+
+    it('opens with the range in use, and clears a bound emptied', async () => {
+      const wrapper = mountBar({
+        filters: [DATE],
+        values: { changed_at__gt: ['2026-11-30'], changed_at__lt: ['2026-12-08'] },
+      })
+      await flushPromises()
+      await button(wrapper, 'Date: Dec 1, 2026 – Dec 7, 2026')!.trigger('click')
+      await flushPromises()
+      expect(day('from').value).toBe('2026-12-01')
+      expect(day('to').value).toBe('2026-12-07')
+
+      await type('to', '')
+
+      expect(changes(wrapper)).toEqual([{ changed_at__lt: '' }])
+    })
+
+    it('keeps a day that is not one at its field, with why, and sends nothing', async () => {
+      const wrapper = mountBar({ filters: [DATE] })
+      await addFilter(wrapper, 'Date')
+
+      await type('from', '2026-02-30')
+
+      expect(changes(wrapper)).toEqual([])
+      expect(day('from').value).toBe('2026-02-30')
+      expect(day('from').getAttribute('aria-invalid')).toBe('true')
+      expect(popover()!.textContent).toContain('Enter a date as YYYY-MM-DD, or pick it.')
+      // Said too: the field's error shows on blur, once focus has moved on.
+      const said = () => wrapper.get('p[aria-live=polite]').text()
+      await vi.waitFor(() => expect(said()).toBe('Enter a date as YYYY-MM-DD, or pick it.'))
+    })
+
+    it('says a range that ends before it starts at its field, and sends both ends once mended', async () => {
+      const wrapper = mountBar({ filters: [DATE] })
+      await addFilter(wrapper, 'Date')
+
+      await type('from', '2026-12-08')
+      await type('to', '2026-12-01')
+
+      expect(changes(wrapper)).toEqual([{ changed_at__gt: '2026-12-07' }])
+      expect(day('to').getAttribute('aria-invalid')).toBe('true')
+      expect(popover()!.textContent).toContain('The last day is before the first.')
+      const said = () => wrapper.get('p[aria-live=polite]').text()
+      await vi.waitFor(() => expect(said()).toBe('The last day is before the first.'))
+
+      await type('from', '2026-11-30')
+
+      expect(changes(wrapper)).toEqual([
+        { changed_at__gt: '2026-12-07' },
+        { changed_at__lt: '2026-12-02', changed_at__gt: '2026-11-29' },
+      ])
+      expect(day('to').getAttribute('aria-invalid')).toBeNull()
+      expect(day('to').value).toBe('2026-12-01')
+    })
+
+    it('removes and clears both bounds', async () => {
+      const values = { changed_at__gt: ['2026-11-30'], changed_at__lt: ['2026-12-08'] }
+      const wrapper = mountBar({ filters: [DATE], values })
+
+      await button(wrapper, 'Remove Date filter')!.trigger('click')
+
+      expect(changes(wrapper)).toEqual([{ changed_at__gt: '', changed_at__lt: '' }])
+    })
+  })
+
+  it('names None as the filter says ("System" for the changes no person made)', async () => {
+    const SYSTEM = { ...ASSIGNEE, name: 'actor', label: 'Person', emptyLabel: 'System' }
+    const wrapper = mountBar({ filters: [SYSTEM], values: { actor__is_null: ['true'] } })
+    await flushPromises()
+
+    await button(wrapper, 'Person: System')!.trigger('click')
+    await flushPromises()
+
+    expect(inPopover('System').checked).toBe(true)
   })
 })

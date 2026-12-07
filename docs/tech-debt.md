@@ -578,6 +578,28 @@ Entry format:
 - **Fix by:** S3-C33 (the slice's tech-debt review: the owner picks the row)
 - **Status:** open
 
+### TD-146: The tasks and requirements lists check a link's filter values with `in`
+- **Added:** S3-C28
+- **What:** `TasksView.vue` (status, priority) and `RequirementsView.vue` (status, priority,
+  approval) keep a URL value when `v in LABELS`, which also matches an object's own built-ins: a
+  link with `?priority=constructor` is sent, the API answers 422, and the list shows its error
+  instead of the unfiltered list. Activity checks own keys (S3-C28's review, finding 2)
+- **Why:** found as a sibling of S3-C28's finding, in earlier checkpoints' code; only a
+  hand-edited link reaches it
+- **Fix by:** S3-C33 (the slice's tech-debt review)
+- **Status:** open
+
+### TD-147: A refused day typed just before Esc may go unsaid
+- **Added:** S3-C28
+- **What:** the filter bar says a refused day (not a day, or To before From) in its polite
+  region; typed and then closed with Esc, without Tab, the popover's close may cancel that
+  announcement (`onHide` clears a pending `say`), or it may be said after the fields have gone.
+  The chip keeps the range in use either way; which happens is unverified
+- **Why:** ui-reviewer's second-pass note on S3-C28; low impact, and settling it needs an e2e and
+  a choice of wording ("Date unchanged.")
+- **Fix by:** S3-C33 (the slice's tech-debt review)
+- **Status:** open
+
 ## Resolved
 
 ### TD-1: pre-commit has no frontend or generated-file hooks

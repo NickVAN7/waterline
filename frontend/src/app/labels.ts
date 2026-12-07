@@ -324,6 +324,16 @@ export const TRASH_ITEM_TYPE: Record<components['schemas']['TrashItemType'], str
 /** History's actor for a change an app command made (design-doc §10, DL-274, DL-275). */
 export const SYSTEM_ACTOR = 'System'
 
+/** The items the project's Activity feed names, for its Item filter (DL-416). Test cases,
+ * milestones, and test results join with their slices. */
+export const ACTIVITY_ITEM: Partial<Record<components['schemas']['ActivityEntityType'], string>> = {
+  requirement: 'Requirement',
+  task: 'Task',
+  approval_request: 'Approval request',
+  phase: 'Phase',
+  project: 'Project',
+}
+
 /** The requirement fields its History names (design-doc §10, "Logged fields"). */
 export const HISTORY_FIELD: Partial<Record<components['schemas']['ActivityField'], string>> = {
   status: 'status',
@@ -341,14 +351,23 @@ export const HISTORY_FIELD: Partial<Record<components['schemas']['ActivityField'
   due_date: 'due date',
   requirement_id: 'requirement',
   time_estimate: 'estimate',
+  // A phase's and the project's (the Activity feed, S3-C28).
+  end_date: 'end date',
+  baseline_start: 'baseline start',
+  baseline_end: 'baseline end',
+  lead_id: 'lead',
+  // An approval's, named in the Activity feed's Field filter; their sentences are their own.
+  approved_revision_id: 'approved revision',
+  approver_id: 'approver',
 }
 
-const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
-/** A date-only value (`2026-12-02`) as its calendar day, read as local, not as UTC midnight,
- * which shows the day before west of UTC. */
+// A day is a day in every zone: built and formatted in UTC, so neither the browser's zone nor a
+// formatter made in another one moves it.
+const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' })
+/** A date-only value (`2026-12-02`) as its calendar day, never the day before or after. */
 export function calendarDay(value: string): string {
   const [year, month, date] = value.split('-').map(Number)
-  return dayFormat.format(new Date(year!, month! - 1, date!))
+  return dayFormat.format(new Date(Date.UTC(year!, month! - 1, date!)))
 }
 
 /** A person's workspace role and system admin as text ("Owner, System admin"), or `none` with

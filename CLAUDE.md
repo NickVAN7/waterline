@@ -7,7 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S3-C27a (Workstreams) done; next: S3-C28 (Activity page), awaiting the owner's approval.
+S3-C28 (Activity page) done; next: S3-C29 (My work: tasks and summary), awaiting the owner's approval.
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // The selected project's pages in the sidebar (UI-SHL-6), in the inventory's order: Home, then
-// Requirements, Tasks, Timeline, and Workstreams for those who may read its content
-// (`requirement.view`, `task.view`, `phase.view`, `workstream.view`; an export-controlled
-// project's inherited admins may not, design-doc §3.1), then Members (`project.view`: anyone who
-// sees the project reads its members), then Settings for those it offers anything
-// (`hasSettings`) (DL-202). Trash isn't here: each list page links it (DL-350). A module's link
-// arrives with its slice: no module can be enabled before it ships (DL-136).
+// Requirements, Tasks, Timeline, Workstreams, and Activity for those who may read its content
+// (`requirement.view`, `task.view`, `phase.view`, `workstream.view`, `project.view_activity`; an
+// export-controlled project's inherited admins may not, design-doc §3.1), then Members
+// (`project.view`: anyone who sees the project reads its members), then Settings for those it
+// offers anything (`hasSettings`) (DL-202). Trash isn't here: each list page links it (DL-350). A
+// module's link arrives with its slice: no module can be enabled before it ships (DL-136).
 import { allows } from '@/composables/allowedActions'
 import type { Project } from '@/stores/currentOrg'
 import { hasSettings } from '@/views/project/settings'
@@ -45,6 +45,12 @@ defineProps<{ project: Project; orgSlug: string | undefined }>()
       :to="{ name: 'project-workstreams', params: { orgSlug, key: project.key } }"
     >
       Workstreams
+    </SidebarLink>
+    <SidebarLink
+      v-if="allows(project, 'project.view_activity')"
+      :to="{ name: 'project-activity', params: { orgSlug, key: project.key } }"
+    >
+      Activity
     </SidebarLink>
     <SidebarLink
       v-if="allows(project, 'project.view')"

@@ -436,6 +436,20 @@ stays on the tasks that have it but isn't offered in a task's Workstream field. 
 hidden, a move places the workstream beside the neighbor shown, so an archived one may sit between
 them in the full order.
 
+**Activity**, in the sidebar under the project after Workstreams
+(`/<organization>/projects/<KEY>/activity`), lists every change logged in the project, newest
+first, for anyone who may read its content (an export-controlled project's inherited admins may
+not; design-doc §10, DL-416). An entry's names are read when the page loads, so a person removed
+from the project, or deactivated, is still named. A requirement's or task's ID opens its page; a
+deleted one isn't linked until it's restored from the Trash. An approval request's entries name
+its requirement. Not everything is logged: a task's title, description, type, time taken, and
+subtasks, a requirement's content (its revisions are on the requirement), workstreams, and
+membership changes leave no entry, except that removing the project's lead from it logs the
+project's lead cleared. The Date filter compares the change's day in UTC (DL-446): its
+From and To are inclusive, so From and To on the same day show that day's changes, and a change
+made on a Monday evening west of UTC may count as Tuesday. Person's System is the changes an app
+command made, with no person behind them.
+
 **Members**, in the sidebar under the project (`/<organization>/projects/<KEY>/members`), lists
 its active members and their roles (Admin, Member, Viewer); anyone on the project can see it. The
 project's admins (and organization owners and admins, workspace owners and admins, and system

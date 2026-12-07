@@ -1030,9 +1030,14 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   options and maps its `<name>__is_null` to the API's parameter itself); a person filter passes `search` (the people the
   list may name) and names the ids in the URL itself, as the backlog's do from the members list's
   `user_id` (DL-428), through `useMemberNames`. A
-  list without `q` leaves out `searchLabel`, and the bar has no search (DL-441). A filter type
-  other than these joins with the list that first declares one (DL-419). See `src/views/roster/RosterPage.vue`, and `src/views/task/TasksView.vue` for the
-  person and reference filters.
+  list without `q` leaves out `searchLabel`, and the bar has no search (DL-441). `emptyLabel`
+  renames None for a list ("System" on Activity). A date filter sets `date` (and no options): the
+  bar shows From and To, inclusive UTC days, and writes the API's exclusive `<name>__gt` and
+  `<name>__lt`, both in `multi` and checked with the bar's exported `isDay` before the request
+  (DL-446). A cursor feed's no-results state goes in `CursorFeed`'s `empty` slot. A filter type
+  other than these joins with the list that first declares one (DL-419). See `src/views/roster/RosterPage.vue`, `src/views/task/TasksView.vue` for the
+  person and reference filters, and `src/views/activity/ActivityView.vue` for the date filter on
+  a feed.
 - **A success with no other visible trace** (a saved profile) shows `SuccessStatus` under the
   form's buttons, which is visible and polite.
 - **Allowed actions:** `allows(entity, 'project.create')` (`@/composables/allowedActions`)
