@@ -50,6 +50,7 @@ export async function testRouter(path = '/') {
       { path: '/:orgSlug/projects/:key/settings', name: 'project-settings', component: Page },
       { path: '/:orgSlug/projects/:key/trash', name: 'project-trash', component: Page },
       { path: '/:orgSlug/projects/:key/timeline', name: 'project-timeline', component: Page },
+      { path: '/:orgSlug/projects/:key/workstreams', name: 'project-workstreams', component: Page },
     ],
   })
   await router.push(path)

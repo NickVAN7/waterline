@@ -24,6 +24,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import MoreActionsMenu, { type MoreAction } from '@/components/MoreActionsMenu.vue'
 import ErrorState from '@/components/ErrorState.vue'
+import { listMoves } from '@/components/listMoves'
 import Skeleton from '@/components/Skeleton.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import { allows } from '@/composables/allowedActions'
@@ -188,37 +189,15 @@ async function remove(phase: Phase, index: number) {
 }
 
 function actionsFor(phase: Phase, index: number): MoreAction[] {
-  const list = rows.value
-  const first = index === 0 ? 'already first' : undefined
-  const last = index === list.length - 1 ? 'already last' : undefined
   return [
     { label: 'Edit…', run: () => void dialog.value?.open(phase) },
-    {
-      label: 'Move to top',
-      run: () => void move(phase, { before_id: list[0]!.id }, 'to the top'),
-      blockedReason: first,
-    },
-    {
-      label: 'Move up',
-      run: () => void move(phase, { before_id: list[index - 1]!.id }, 'up'),
-      blockedReason: first,
-    },
-    {
-      label: 'Move down',
-      run: () => void move(phase, { after_id: list[index + 1]!.id }, 'down'),
-      blockedReason: last,
-    },
-    // No neighbor: the server puts it last.
-    {
-      label: 'Move to bottom',
-      run: () => void move(phase, {}, 'to the bottom'),
-      blockedReason: last,
-    },
+    ...listMoves(rows.value, index, (body, words) => void move(phase, body, words)),
     { label: 'Delete…', run: () => void remove(phase, index), danger: true },
   ]
 }
 
 async function saved(phase: { name: string }, created: boolean) {
+  said.value = ''
   say(created ? `${phase.name} created.` : `${phase.name} saved.`)
   await phases.run()
 }

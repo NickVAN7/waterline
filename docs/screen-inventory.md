@@ -678,7 +678,7 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 | Members (add, role, remove; "Show deactivated" for admins) | page + dialogs | `…/:key/members` | 1 | Built (deactivated filter in S2-C21a, DL-238, DL-293 to DL-295) |
 | Project access review | page | `…/:key/access` | 1 | Built |
 | Project settings (details, modules, restriction, archive) | page | `…/:key/settings` | 1 | Built |
-| Workstreams | page, after Timeline in the project nav (DL-348) | `…/:key/workstreams` | 3 | — |
+| Workstreams | page, after Timeline in the project nav (DL-348) | `…/:key/workstreams` | 3 | Built (S3-C27a) |
 | Phases; milestones, gates, releases | section of Timeline | `…/:key/timeline` | 3 (phases), 4 | Built (phases S3-C27) |
 | Repositories (connect, webhook health, disconnect) | section of Settings | `…/:key/settings` | 8 | — |
 | Activity feed | page | `…/:key/activity` | 3 | — |

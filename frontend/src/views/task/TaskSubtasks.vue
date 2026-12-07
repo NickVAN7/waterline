@@ -29,6 +29,7 @@ import {
   useFormErrors,
 } from '@/composables/useFormErrors'
 import { useLoad } from '@/composables/useLoad'
+import { listMoves } from '@/components/listMoves'
 
 type Subtask = components['schemas']['SubtaskItem']
 type Task = components['schemas']['TaskRead']
@@ -339,28 +340,9 @@ defineExpose({
 })
 
 function actions(subtask: Subtask, at: number): MoreAction[] {
-  const first = at === 0 ? 'already first' : undefined
-  const last = at === items.value.length - 1 ? 'already last' : undefined
-  const list = items.value
   return [
     { label: 'Rename', run: () => void startRename(subtask) },
-    {
-      label: 'Move to top',
-      run: () => move(subtask, { before_id: list[0]!.id }),
-      blockedReason: first,
-    },
-    {
-      label: 'Move up',
-      run: () => move(subtask, { before_id: list[at - 1]!.id }),
-      blockedReason: first,
-    },
-    {
-      label: 'Move down',
-      run: () => move(subtask, { after_id: list[at + 1]!.id }),
-      blockedReason: last,
-    },
-    // No neighbor: the server puts it last.
-    { label: 'Move to bottom', run: () => move(subtask, {}), blockedReason: last },
+    ...listMoves(items.value, at, (body) => move(subtask, body)),
     { label: 'Delete…', run: () => void remove(subtask), danger: true },
   ]
 }

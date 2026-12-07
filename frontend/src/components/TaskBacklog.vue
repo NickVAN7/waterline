@@ -23,6 +23,7 @@ import Badge from './Badge.vue'
 import Icon from './Icon.vue'
 import MovePickerDialog from './MovePickerDialog.vue'
 import MoveToMenu, { type MoveAction } from './MoveToMenu.vue'
+import { listMoves } from './listMoves'
 
 type TaskItem = components['schemas']['TaskItem']
 type Placement = components['schemas']['TaskMove']
@@ -193,26 +194,8 @@ const moveActions = computed<MoveAction[]>(() => {
   const task = selection.value
   const at = selectedIndex.value
   const list = rows.value
-  const first = at <= 0 ? 'already first' : undefined
-  const last = at === list.length - 1 ? 'already last' : undefined
   return [
-    {
-      label: 'Move to top',
-      run: () => place(task!, { before_id: list[0]!.id }, 'menu'),
-      blockedReason: first,
-    },
-    {
-      label: 'Move up',
-      run: () => place(task!, { before_id: list[at - 1]!.id }, 'menu'),
-      blockedReason: first,
-    },
-    {
-      label: 'Move down',
-      run: () => place(task!, { after_id: list[at + 1]!.id }, 'menu'),
-      blockedReason: last,
-    },
-    // No neighbor: the server puts it last.
-    { label: 'Move to bottom', run: () => place(task!, {}, 'menu'), blockedReason: last },
+    ...listMoves(list, at, (body) => place(task!, body, 'menu')),
     {
       label: 'Move after…',
       run: moveAfter,

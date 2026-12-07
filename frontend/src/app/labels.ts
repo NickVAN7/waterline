@@ -35,6 +35,8 @@ export const PHASE_STATUS: Record<components['schemas']['PhaseStatus'], BadgeLab
 
 /** An archived project's badge, beside its status on My work's lists (DL-330). */
 export const PROJECT_ARCHIVED: BadgeLabel = { label: 'Archived', tone: 'neutral', icon: 'pause' }
+/** An archived workstream's badge on the Workstreams page, as a project's (DL-444). */
+export const WORKSTREAM_ARCHIVED: BadgeLabel = PROJECT_ARCHIVED
 
 /** Project types (design-doc §1.1): the type seeds the modules and picks the labels. */
 export const PROJECT_TYPE: Record<ProjectType, string> = {

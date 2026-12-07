@@ -425,6 +425,17 @@ Edit first; a task in the Trash has to be restored to change it. Giving a phase 
 date ticks the project's **Compile your plan** step (DL-354), which Project home's checklist will
 show.
 
+**Workstreams**, in the sidebar under the project after Timeline
+(`/<organization>/projects/<KEY>/workstreams`), lists its active workstreams in the project's
+order, for anyone who may read its content (DL-348, DL-444); **Show archived** adds the archived
+ones and stays in the page's address. Members and admins get **New workstream** and each row's
+**⋯ More actions** (none in an archived project). The lead picker offers the project's active
+members; removing someone from the project clears them as lead of each workstream they led.
+Archiving takes effect at once, with no confirm, since Unarchive undoes it; an archived workstream
+stays on the tasks that have it but isn't offered in a task's Workstream field. With the archived
+hidden, a move places the workstream beside the neighbor shown, so an archived one may sit between
+them in the full order.
+
 **Members**, in the sidebar under the project (`/<organization>/projects/<KEY>/members`), lists
 its active members and their roles (Admin, Member, Viewer); anyone on the project can see it. The
 project's admins (and organization owners and admins, workspace owners and admins, and system

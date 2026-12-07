@@ -162,6 +162,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { settlesItself: true },
   },
   {
+    path: '/:orgSlug/projects/:key/workstreams',
+    name: 'project-workstreams',
+    component: () => import('@/views/workstream/WorkstreamsView.vue'),
+    meta: { settlesItself: true },
+  },
+  {
     path: '/:orgSlug/projects/:key/trash',
     name: 'project-trash',
     component: () => import('@/views/project/TrashView.vue'),

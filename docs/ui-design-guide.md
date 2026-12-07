@@ -839,7 +839,8 @@ render inside the full shell when signed in.
   | `cancelled` | neutral | Cancelled |
 
   An archived project on My work's lists carries **Archived** (neutral, the pause icon) beside
-  its status (DL-330, S3-C0f).
+  its status (DL-330, S3-C0f). An archived workstream, listed with **Show archived** on the
+  Workstreams page, carries the same badge beside its name (DL-444, S3-C27a).
 
   The requirement status (DL-148), with "Approved · modified" for an approved requirement
   edited since (design-doc §6.1):

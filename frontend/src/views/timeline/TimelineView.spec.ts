@@ -304,6 +304,33 @@ describe('TimelineView', () => {
     })
   })
 
+  it('says the count after a save, not "Alert dismissed" again', async () => {
+    vi.spyOn(client, 'POST').mockResolvedValue(
+      failed(404, { code: 'not_found', message: '', details: {} }),
+    )
+    vi.spyOn(client, 'PATCH').mockResolvedValue(read({ ...DESIGN, name: 'Discovery' }))
+    await mountAt(
+      [MANAGER],
+      [
+        list([DESIGN, TEST]),
+        list([DESIGN, TEST]),
+        list([{ ...DESIGN, name: 'Discovery' }, TEST, BUILD]),
+      ],
+    )
+    await choose('Test', 'Move up')
+    document
+      .querySelector<HTMLButtonElement>('[role=alert] button[aria-label="Dismiss alert"]')!
+      .click()
+    await vi.waitFor(() => expect(live()).toContain('Alert dismissed'))
+
+    await choose('Design', 'Edit…')
+    await type('name', 'Discovery')
+    await submit()
+
+    await vi.waitFor(() => expect(live()).toContain('3 phases'))
+    expect(live()).not.toContain('Alert dismissed')
+  })
+
   describe('Edit', () => {
     it('opens filled in, and sends only what changed, a cleared date as null', async () => {
       const patch = vi
