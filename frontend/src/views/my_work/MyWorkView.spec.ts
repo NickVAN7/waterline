@@ -15,8 +15,11 @@ type Schemas = components['schemas']
 type Section<T> = { available: boolean; items: T[]; total: number }
 type Projects = Section<Schemas['MyProjectItem']>
 type Approvals = Section<Schemas['ApprovalWorkItem']>
+type Tasks = Section<Schemas['TaskWorkItem']>
+type Extra = { tasks?: Tasks; reviews?: Tasks; summary?: Schemas['WorkSummary'] }
 const none = <T>(): Section<T> => ({ available: true, items: [], total: 0 })
 const UNAVAILABLE = { available: false, items: [], total: 0 }
+const NO_DUE = { available: true, due_soon: 0, overdue: 0 }
 type Org = Schemas['OrgWork']
 /** An org's section: these open projects, with no hidden ones unless given (DL-359). */
 const orgWork = (projects: Projects, overrides: Partial<Org> = {}): Org => ({
@@ -35,8 +38,9 @@ const work = (
   projects: Projects | Section<Org>,
   approvals: Approvals = none(),
   favorites: Projects = none(),
+  { tasks = none(), reviews = none(), summary = NO_DUE }: Extra = {},
 ) => {
-  const organizations =
+  const organizations: Section<Org> =
     'items' in projects && projects.items.length && 'slug' in projects.items[0]!
       ? (projects as Section<Org>)
       : !projects.available
@@ -44,7 +48,11 @@ const work = (
         : projects.total
           ? { available: true, items: [orgWork(projects as Projects)], total: 1 }
           : none()
-  return ok({ sections: { favorites, organizations, approvals } })
+  // Typed as the API's answer, so a field it gains fails here until the fixture has it (TD-136).
+  return ok({
+    sections: { favorites, organizations, approvals, tasks, reviews },
+    summary,
+  } satisfies Schemas['MyWork'])
 }
 const NETWORK = failed(503, { code: 'network_error', message: '', details: {} })
 
@@ -76,14 +84,22 @@ async function mountView() {
 
 const section = (wrapper: Awaited<ReturnType<typeof mountView>>, id: string) =>
   wrapper.get(`section[aria-labelledby="${id}-heading"]`)
+/** A section's own polite region: the element after it, outside its busy region. */
+const said = (wrapper: Awaited<ReturnType<typeof mountView>>, id: string) =>
+  wrapper.get(`section[aria-labelledby="${id}-heading"] + p[data-said]`)
 const tryAgain = (wrapper: Awaited<ReturnType<typeof mountView>>) =>
   wrapper.findAll('button').find((b) => b.text() === 'Try again')!
 
+// The browser's day (DL-415): noon, so no zone moves it. Only `Date` is faked.
+const TODAY = '2026-12-07'
 beforeEach(() => {
   setActivePinia(createPinia())
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 7, 12))
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   document.body.innerHTML = ''
 })
 
@@ -102,7 +118,7 @@ describe('MyWorkView', () => {
 
     const wrapper = await mountView()
 
-    expect(get).toHaveBeenCalledWith('/api/me/work')
+    expect(get).toHaveBeenCalledWith('/api/me/work', { params: { query: { today: TODAY } } })
     expect(wrapper.get('h1').text()).toBe('My work')
     const projects = section(wrapper, 'projects')
     expect(projects.get('h2').text()).toBe('Projects')
@@ -111,8 +127,8 @@ describe('MyWorkView', () => {
       ['PORTAL project', '/acme/projects/PORTAL'],
     ])
     expect(projects.findAll('li')[1]!.text()).toContain('On hold')
-    expect(wrapper.get('p.sr-only[aria-live=polite]').text()).toBe(
-      '2 projects, 0 approvals waiting for you',
+    expect(wrapper.get('p[data-announcement]').text()).toBe(
+      '2 projects, 0 approvals waiting for you, 0 tasks assigned to you, 0 tasks waiting for your review',
     )
     expect(projects.attributes('aria-busy')).toBe('false')
     await expectNoA11yViolations(wrapper)
@@ -206,7 +222,7 @@ describe('MyWorkView', () => {
     [
       'both counts',
       work(ONE_PROJECT, { available: true, items: [approval()], total: 1 }),
-      '1 project, 1 approval waiting for you',
+      '1 project, 1 approval waiting for you, 0 tasks assigned to you, 0 tasks waiting for your review',
     ],
     [
       'the approvals when the projects are unavailable',
@@ -215,14 +231,14 @@ describe('MyWorkView', () => {
         items: [approval(), approval({ request_id: 'x2' })],
         total: 2,
       }),
-      '2 approvals waiting for you',
+      '2 approvals waiting for you, 0 tasks assigned to you, 0 tasks waiting for your review',
     ],
   ])('announces %s once loaded (UI-FBK-11)', async (_, answer, text) => {
     vi.spyOn(client, 'GET').mockResolvedValue(answer)
 
     const wrapper = await mountView()
 
-    expect(wrapper.get('p.sr-only[aria-live=polite]').text()).toBe(text)
+    expect(wrapper.get('p[data-announcement]').text()).toBe(text)
   })
 
   it('is busy, saying so, while the page loads', async () => {
@@ -230,12 +246,16 @@ describe('MyWorkView', () => {
 
     const wrapper = await mountView()
 
-    expect(wrapper.findAll('section').map((s) => s.attributes('aria-busy'))).toEqual([
+    // The summary, Favorites, Projects, Approvals, Assigned to you, Waiting for your review.
+    expect(wrapper.findAll('section[aria-busy]').map((s) => s.attributes('aria-busy'))).toEqual([
+      'true',
+      'true',
+      'true',
       'true',
       'true',
       'true',
     ])
-    expect(wrapper.get('p.sr-only[aria-live=polite]').text()).toBe('Loading your work…')
+    expect(wrapper.get('p[data-announcement]').text()).toBe('Loading your work…')
   })
 
   it.each([
@@ -259,7 +279,7 @@ describe('MyWorkView', () => {
     [
       'approvals',
       work(ONE_PROJECT, { available: true, items: [approval()], total: 14 }),
-      'Showing the 1 oldest of 14 approvals.',
+      'Showing 1 of 14 approvals.',
     ],
   ])(
     'says how many %s it shows when there are more than the first items',
@@ -400,7 +420,8 @@ describe('MyWorkView', () => {
 
       const wrapper = await mountView()
 
-      expect(wrapper.findAll('h2').map((h) => h.text())[0]).toBe('Favorite projects')
+      // After the summary tiles' own heading.
+      expect(wrapper.findAll('h2').map((h) => h.text())[1]).toBe('Favorite projects')
       expect(star(wrapper, 'favorites', 'ERP rollout').attributes('aria-pressed')).toBe('true')
       expect(star(wrapper, 'projects', 'ERP rollout').attributes('aria-pressed')).toBe('true')
       expect(star(wrapper, 'projects', 'Customer portal').attributes('aria-pressed')).toBe('false')
@@ -440,7 +461,7 @@ describe('MyWorkView', () => {
       expect(wrapper.text()).toContain('Added Customer portal to your favorites.')
       expect(section(wrapper, 'favorites').findAll('li')).toHaveLength(2)
       // Said once: the reload after a star announces no count line (UI-TBL-3).
-      expect(wrapper.get('p.sr-only[aria-live=polite]').text()).toBe('')
+      expect(wrapper.get('p[data-announcement]').text()).toBe('')
     })
 
     it('unstars from the favorites, and focus goes to the star now in its place, or the h1', async () => {
@@ -607,8 +628,8 @@ describe('MyWorkView', () => {
       expect(section(wrapper, 'org-bolt').text()).toContain('1 project')
       expect(wrapper.find('section[aria-labelledby="projects-heading"]').exists()).toBe(false)
       // Every project of every org, the hidden ones included.
-      expect(wrapper.get('p.sr-only[aria-live=polite]').text()).toBe(
-        '4 projects, 0 approvals waiting for you',
+      expect(wrapper.get('p[data-announcement]').text()).toBe(
+        '4 projects, 0 approvals waiting for you, 0 tasks assigned to you, 0 tasks waiting for your review',
       )
       await expectNoA11yViolations(wrapper)
     })
@@ -764,6 +785,309 @@ describe('MyWorkView', () => {
 
       expect(star().attributes('aria-pressed')).toBe('true')
       expect(document.activeElement).toBe(star().element)
+    })
+  })
+
+  describe('summary tiles, tasks, and "Show all" (DL-349, DL-415, TD-37)', () => {
+    const task = (number: number, overrides: Partial<Schemas['TaskWorkItem']> = {}) => ({
+      id: `0190f0a0-0000-7000-8000-00000000c${String(number).padStart(3, '0')}`,
+      number,
+      title: `Task ${number}`,
+      type: 'feature' as const,
+      status: 'todo' as const,
+      priority: 'medium' as const,
+      due_date: null,
+      project_key: 'ERP',
+      project_name: 'ERP rollout',
+      organization_slug: 'acme',
+      ...overrides,
+    })
+    const tasks = (items: Schemas['TaskWorkItem'][], total = items.length): Tasks => ({
+      available: true,
+      items,
+      total,
+    })
+    // Each element's own words, spaced as read: `text()` runs siblings together.
+    const words = (elements: Element[]) =>
+      elements.map((e) => e.textContent!.replace(/\s+/g, ' ').trim()).join(' ')
+    const tiles = (wrapper: Awaited<ReturnType<typeof mountView>>) =>
+      section(wrapper, 'summary')
+        .findAll('li a')
+        .map((a) => [words([...a.element.children]), a.attributes('href')])
+    // A task row: the link, ID, and project, then each badge and the due date.
+    const row = (li: Element) =>
+      words([...li.querySelectorAll(':scope > :not(:last-child), :scope > :last-child > *')])
+
+    it('opens with a tile per count, each in full words, a zero shown as such', async () => {
+      vi.spyOn(client, 'GET').mockResolvedValue(
+        work(ONE_PROJECT, { available: true, items: [approval()], total: 1 }, none(), {
+          tasks: tasks([task(1)], 3),
+          reviews: none(),
+          summary: { available: true, due_soon: 2, overdue: 1 },
+        }),
+      )
+
+      const wrapper = await mountView()
+
+      expect(tiles(wrapper)).toEqual([
+        ['1 approval waiting', '#approvals-heading'],
+        ['3 tasks assigned to you', '#tasks-heading'],
+        ['0 tasks waiting for your review', '#reviews-heading'],
+        ['2 overdue or due this week 1 overdue', '#tasks-heading'],
+      ])
+      await expectNoA11yViolations(wrapper)
+    })
+
+    it("says which counts it couldn't load, leaving the others", async () => {
+      vi.spyOn(client, 'GET').mockResolvedValue(
+        work(ONE_PROJECT, { available: true, items: [approval(), approval()], total: 2 }, none(), {
+          tasks: UNAVAILABLE,
+          summary: { available: false, due_soon: 0, overdue: 0 },
+        }),
+      )
+
+      const wrapper = await mountView()
+
+      expect(tiles(wrapper).map(([text]) => text)).toEqual([
+        '2 approvals waiting',
+        "Couldn't load your tasks",
+        '0 tasks waiting for your review',
+      ])
+      const due = section(wrapper, 'summary').findAll('li')[3]!
+      expect(due.get('strong').text()).toBe("Couldn't load your due dates")
+      expect(due.get('button').text()).toBe('Try again')
+      await expectNoA11yViolations(wrapper)
+    })
+
+    it("keeps focus on the due counts' Try again, announced, when it fails again (UI-FBK-15)", async () => {
+      vi.spyOn(client, 'GET').mockResolvedValue(
+        work(ONE_PROJECT, none(), none(), {
+          summary: { available: false, due_soon: 0, overdue: 0 },
+        }),
+      )
+      const wrapper = await mountView()
+
+      await section(wrapper, 'summary').get('li:last-child button').trigger('click')
+      await flushPromises()
+
+      const due = section(wrapper, 'summary').get('li:last-child')
+      expect(due.find('[role=alert]').exists()).toBe(true)
+      expect(document.activeElement).toBe(due.get('button').element)
+    })
+
+    it('tries the due counts again from their own tile: they have no section', async () => {
+      const get = vi
+        .spyOn(client, 'GET')
+        .mockResolvedValueOnce(
+          work(ONE_PROJECT, none(), none(), {
+            summary: { available: false, due_soon: 0, overdue: 0 },
+          }),
+        )
+        .mockResolvedValue(
+          work(ONE_PROJECT, none(), none(), {
+            summary: { available: true, due_soon: 4, overdue: 0 },
+          }),
+        )
+      const wrapper = await mountView()
+
+      await section(wrapper, 'summary').get('li:last-child button').trigger('click')
+      await flushPromises()
+
+      expect(get).toHaveBeenCalledTimes(2)
+      expect(tiles(wrapper)[3]).toEqual(['4 overdue or due this week', '#tasks-heading'])
+    })
+
+    it("moves focus to a tile's section", async () => {
+      vi.spyOn(client, 'GET').mockResolvedValue(work(ONE_PROJECT))
+      const wrapper = await mountView()
+
+      await section(wrapper, 'summary').findAll('a')[2]!.trigger('click')
+
+      expect(document.activeElement).toBe(section(wrapper, 'reviews').get('h2').element)
+    })
+
+    it('lists the tasks assigned to the user and those waiting for their review, each opening the task', async () => {
+      vi.spyOn(client, 'GET').mockResolvedValue(
+        work(ONE_PROJECT, none(), none(), {
+          tasks: tasks([
+            task(5, { title: 'Sign-in throttling', status: 'in_progress', priority: 'critical' }),
+            task(6, { priority: 'high', due_date: '2026-12-06' }),
+            task(7, { priority: 'low', due_date: TODAY }),
+          ]),
+          reviews: tasks([task(9, { status: 'in_review', project_key: 'PORTAL' })]),
+        }),
+      )
+
+      const wrapper = await mountView()
+
+      const assigned = section(wrapper, 'tasks')
+      expect(assigned.get('h2').text()).toBe('Assigned to you')
+      expect(assigned.findAll('li a').map((a) => [a.text(), a.attributes('href')])).toEqual([
+        ['Sign-in throttling', '/acme/projects/ERP/tasks/5'],
+        ['Task 6', '/acme/projects/ERP/tasks/6'],
+        ['Task 7', '/acme/projects/ERP/tasks/7'],
+      ])
+      const rows = assigned.findAll('li').map((li) => row(li.element))
+      expect(rows[0]).toBe(
+        'Sign-in throttling ERP-TA-5 Project: ERP rollout Priority: Critical Status: In progress',
+      )
+      // Due yesterday is overdue; due today isn't yet. Medium and Low get no badge.
+      expect(rows[1]).toBe(
+        'Task 6 ERP-TA-6 Project: ERP rollout Due Dec 6, 2026 Overdue Priority: High Status: To do',
+      )
+      expect(rows[2]).toBe('Task 7 ERP-TA-7 Project: ERP rollout Due Dec 7, 2026 Status: To do')
+      const reviews = section(wrapper, 'reviews')
+      expect(reviews.get('h2').text()).toBe('Waiting for your review')
+      expect(reviews.findAll('li a').map((a) => a.attributes('href'))).toEqual([
+        '/acme/projects/PORTAL/tasks/9',
+      ])
+      expect(wrapper.get('p[data-announcement]').text()).toBe(
+        '1 project, 0 approvals waiting for you, 3 tasks assigned to you, 1 task waiting for your review',
+      )
+      await expectNoA11yViolations(wrapper)
+    })
+
+    it.each([
+      ['tasks', 'No tasks assigned to you'],
+      ['reviews', 'Nothing to review'],
+    ])('has an empty state for %s', async (id, heading) => {
+      vi.spyOn(client, 'GET').mockResolvedValue(work(ONE_PROJECT))
+
+      const wrapper = await mountView()
+
+      expect(section(wrapper, id).get('h3').text()).toBe(heading)
+    })
+
+    it('shows every task in place on "Show all", focus on the first one new to the list', async () => {
+      const first = Array.from({ length: 10 }, (_, i) => task(i + 1))
+      const get = vi
+        .spyOn(client, 'GET')
+        .mockImplementation(((path: string) =>
+          Promise.resolve(
+            path === '/api/me/work/tasks'
+              ? ok({ items: [...first, task(11), task(12)], total: 12, limit: 200, offset: 0 })
+              : work(ONE_PROJECT, none(), none(), { tasks: tasks(first, 12) }),
+          )) as never)
+      const wrapper = await mountView()
+      const assigned = section(wrapper, 'tasks')
+      expect(assigned.text()).toContain('Showing 10 of 12 tasks.')
+
+      await assigned.get('button[data-more]').trigger('click')
+      await flushPromises()
+
+      expect(get).toHaveBeenCalledWith('/api/me/work/tasks', {
+        params: { query: { limit: 200, offset: 0 } },
+      })
+      expect(assigned.findAll('li a').map((a) => a.text())).toHaveLength(12)
+      expect(assigned.find('button[data-more]').exists()).toBe(false)
+      expect(assigned.text()).not.toContain('Showing')
+      expect(document.activeElement?.textContent).toBe('Task 11')
+      // Said outside the section's busy region (UI-TBL-9).
+      expect(assigned.find('[data-said]').exists()).toBe(false)
+      await vi.waitFor(() => expect(said(wrapper, 'tasks').text()).toBe('Showing all 12 tasks.'))
+    })
+
+    it('puts focus on the last row when the list has shrunk since the page loaded', async () => {
+      const first = Array.from({ length: 10 }, (_, i) => task(i + 1))
+      vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+        Promise.resolve(
+          path === '/api/me/work/tasks'
+            ? ok({ items: first.slice(0, 9), total: 9, limit: 200, offset: 0 })
+            : work(ONE_PROJECT, none(), none(), { tasks: tasks(first, 11) }),
+        )) as never)
+      const wrapper = await mountView()
+      const assigned = section(wrapper, 'tasks')
+
+      await assigned.get('button[data-more]').trigger('click')
+      await flushPromises()
+
+      expect(assigned.find('button[data-more]').exists()).toBe(false)
+      expect(document.activeElement?.textContent).toBe('Task 9')
+      await vi.waitFor(() => expect(said(wrapper, 'tasks').text()).toBe('Showing all 9 tasks.'))
+    })
+
+    it('loads past the 200 a page holds with "Show more", from where it stopped', async () => {
+      const page = (offset: number, count: number) =>
+        Array.from({ length: count }, (_, i) =>
+          approval({ request_id: `r${offset + i}`, title: `Approval ${offset + i}` }),
+        )
+      const get = vi.spyOn(client, 'GET').mockImplementation(((
+        path: string,
+        init?: { params: { query: { offset: number } } },
+      ) =>
+        Promise.resolve(
+          path === '/api/me/work/approvals'
+            ? ok({
+                items: page(init!.params.query.offset, init!.params.query.offset ? 1 : 200),
+                total: 201,
+                limit: 200,
+                offset: init!.params.query.offset,
+              })
+            : work(ONE_PROJECT, { available: true, items: page(0, 10), total: 201 }),
+        )) as never)
+      const wrapper = await mountView()
+      const approvals = section(wrapper, 'approvals')
+
+      await approvals.get('button[data-more]').trigger('click')
+      await flushPromises()
+      expect(approvals.text()).toContain('Showing 200 of 201 approvals.')
+      await vi.waitFor(() =>
+        expect(said(wrapper, 'approvals').text()).toBe('Showing 200 of 201 approvals.'),
+      )
+      expect(approvals.get('button[data-more]').text()).toBe('Show more approvals')
+      await approvals.get('button[data-more]').trigger('click')
+      await flushPromises()
+
+      expect(get).toHaveBeenLastCalledWith('/api/me/work/approvals', {
+        params: { query: { limit: 200, offset: 200 } },
+      })
+      expect(approvals.findAll('li')).toHaveLength(201)
+      expect(document.activeElement?.textContent?.trim()).toBe('Approval 200')
+    })
+
+    it('keeps a section shown in full through the reload after a star', async () => {
+      const first = Array.from({ length: 10 }, (_, i) => task(i + 1))
+      const portal = projectItem('PORTAL', { allowed_actions: ['project.favorite'] })
+      vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+        Promise.resolve(
+          path === '/api/me/work/tasks'
+            ? ok({ items: [...first, task(11)], total: 11, limit: 200, offset: 0 })
+            : work({ available: true, items: [portal], total: 1 }, none(), none(), {
+                tasks: tasks(first, 11),
+              }),
+        )) as never)
+      vi.spyOn(client, 'PUT').mockResolvedValue(noContent())
+      const wrapper = await mountView()
+      await section(wrapper, 'tasks').get('button[data-more]').trigger('click')
+      await flushPromises()
+
+      await section(wrapper, 'projects').get('button[aria-label^="Favorite"]').trigger('click')
+      await flushPromises()
+
+      expect(section(wrapper, 'tasks').findAll('li')).toHaveLength(11)
+    })
+
+    it('says when "Show all" fails, and dismissing it returns focus to the button', async () => {
+      vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+        Promise.resolve(
+          path === '/api/me/work/reviews'
+            ? NETWORK
+            : work(ONE_PROJECT, none(), none(), { reviews: tasks([task(1)], 4) }),
+        )) as never)
+      const wrapper = await mountView()
+      const reviews = section(wrapper, 'reviews')
+
+      await reviews.get('button[data-more]').trigger('click')
+      await flushPromises()
+
+      const alert = reviews.get('[role=alert]')
+      expect(alert.text()).toContain("Couldn't load your reviews.")
+      expect(reviews.findAll('li')).toHaveLength(1)
+      await alert.get('button').trigger('click')
+      expect(reviews.find('[role=alert]').exists()).toBe(false)
+      expect(document.activeElement).toBe(reviews.get('button[data-more]').element)
+      expect(reviews.find('[data-said]').exists()).toBe(false)
+      await vi.waitFor(() => expect(said(wrapper, 'reviews').text()).toBe('Alert dismissed'))
     })
   })
 })

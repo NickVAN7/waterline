@@ -1607,11 +1607,14 @@ of the rest (Completed, Cancelled, each by name, then the archived by name alone
 the org's own list shows (all but the archived; no link when that's none); the heading's count is every project of it you
 can open. Archived projects are on these lists (no star: starring is a mutation), their items
 still left out. Then the approvals waiting for you; the past-decisions section is removed
-(DL-333). From
-S3-C11 and S3-C29 (DL-349), summary tiles open the page (Approvals waiting, Assigned to you,
-Waiting for your review, Overdue or due this week: the user's open assigned tasks due before
-today plus 7 days), each a link to its section, and the two task sections follow Approvals. This
-section is rewritten then.
+(DL-333). Summary tiles open the page (DL-349): Approvals waiting, Assigned to you, Waiting for
+your review, and Overdue or due this week (the user's open assigned tasks due before today plus 7
+days, with how many are overdue), each a link to its section in full words ("2 approvals
+waiting"), a zero shown as such. The two task sections follow Approvals: **Assigned to you** and
+**Waiting for your review**, priority first, then the earliest due (DL-415), each row opening the
+task, a task due before today marked **Overdue**. Approvals and the two task sections show their
+first 10, and past that say how many and offer **Show all**, which shows the rest in place
+(DL-447).
 My work is the cross-project view in v1; a portfolio view comes when it outgrows the page
 (§16). It lives at the root route (`/`), so it adds nothing to the reserved-slug
 list (§3); a top-level route of its own would have to join it. Each section arrives with its
@@ -1629,8 +1632,8 @@ through the other areas' repositories and calls no service (build plan, "Feature
   user's open assigned tasks due before today plus 7 days, overdue included, and the overdue
   part, as of `?today=`, the browser's date (the server's UTC date without one; DL-415).
 - `GET /api/me/work/{section}`: one section as an ordinary offset-paged list (build plan,
-  "API conventions"), for "see all": approvals, tasks, and reviews, since favorites are shown in
-  full (DL-371) and each organization links to its own list. Tasks and reviews come priority
+  "API conventions"), for "see all" (shown in place, DL-447): approvals, tasks, and reviews,
+  since favorites are shown in full (DL-371) and each organization links to its own list. Tasks and reviews come priority
   first, then the earliest due, undated last (DL-415).
 
 ### Project home: Get started checklist

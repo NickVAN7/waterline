@@ -2,13 +2,19 @@
 title: My work
 group: Using Waterline
 order: 1
-description: Your favorite projects, your projects in each organization, and the approvals waiting for you.
+description: Your counts at a glance, your favorite projects, your projects in each organization, and the approvals and tasks waiting for you.
 ---
 
 My work is the page you land on after signing in. It brings together what's yours across every
 organization you belong to.
 
-![My work, with no favorite projects yet, one project with its role and status, and an approval waiting, named with its requirement, revision, and who asked.](images/my-work.webp)
+![My work: four tiles counting one approval waiting and no tasks, then no favorite projects yet, one project with its role and status, an approval waiting, named with its requirement, revision, and who asked, and no tasks assigned yet.](images/my-work.webp)
+
+## See what's waiting at a glance
+
+Four tiles at the top count the approvals waiting for you, the tasks assigned to you, the tasks
+waiting for your review, and your tasks that are overdue or due this week. Select a tile to go to
+its section.
 
 ## Keep your favorite projects at hand
 
@@ -27,6 +33,15 @@ project in an organization, follow the link at the end of its section.
 **Approvals waiting for you** lists the requirements you've been asked to approve and haven't
 decided on yet, the longest-waiting first. Each shows who asked, when, and their note. Open one
 to review it and give your decision; see [Approvals](/docs/approvals#approve-or-reject).
+
+## Work on your tasks
+
+**Assigned to you** lists your open tasks, and **Waiting for your review** the tasks in review
+that name you as reviewer, the most urgent first, then the soonest due. A task due before today
+is marked **Overdue**. Open one to work on it.
+
+Each of these sections, and the approvals, shows its first few items. When there are more,
+select **Show all** under it to see the rest right there.
 
 > [!TIP]
 > If a section can't load, select **Try again** in it. The rest of the page still works.

@@ -5745,3 +5745,15 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Superseded by:** none
 - **Applies to:** ui-design-guide UI-TBL-10; build plan (S3-C28)
 - **Source:** owner, Dec 7, 2026 (S3-C28's start, both as recommended)
+
+### DL-447: My work's "see all" shows a section's rest in place
+- **Date:** 2026-12-07
+- **Decision:** Past its first 10, each of My work's Approvals waiting for you, Assigned to you,
+  and Waiting for your review says how many it shows ("Showing 10 of 14 tasks.") and has **Show
+  all 14 …**, which loads the section from its own endpoint (`GET /api/me/work/{section}`, from
+  the top, 200 at a time) and shows every row in the same section; past 200, **Show more …**
+  loads the next 200. Focus goes to the first row the press brought. No page or route of its own.
+- **Supersedes:** none (the S3-C29 row and TD-37 said "see all" without its form)
+- **Superseded by:** none
+- **Applies to:** design-doc §11 "My work"; build plan (S3-C29); TD-37
+- **Source:** owner, Dec 7, 2026 (S3-C29's start, as recommended)

@@ -58,6 +58,12 @@ themselves are `docs/ui-design-guide.md`'s, by ID.
   (`GroupError`: the icon, an id in the group's `aria-describedby`, `aria-invalid`), and every
   field named in `useFormErrors`' labels renders its error somewhere (S1-C16 review).
 - `Button`'s `blocked` draws the disabled tokens (UI-TOK-10); `pending` keeps its own look.
+- Anything on a page with its own Try again (a tile's count with no section) is a part of the
+  page's failure tracking (My work's `PARTS`): otherwise a repeat failure counts as success, and
+  focus jumps to the `h1` with nothing said (UI-FBK-15; S3-C29 review).
+- A "Show all" or "Show more" that adds rows in place says how many it added in a polite region
+  outside the list's busy region, and dismissing its failure says "Alert dismissed"; focus goes to
+  the first new row, or the last when the list has shrunk (UI-TBL-9, UI-FBK-13; S3-C29 review).
 - A form alert's dismiss returns focus to the form's submit button (`dismissToSubmit`, or
   `useSettingsSave`'s `dismissed`), never `dismissAlert()` alone: the alert held focus (UI-FBK-13;
   S1-C16a review).

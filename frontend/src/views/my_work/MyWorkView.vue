@@ -2,13 +2,16 @@
 // My work, the home page after sign-in (design-doc §11): one request for every section
 // (`GET /api/me/work`): the favorite projects (DL-302, DL-332), each organization's projects
 // (DL-329, DL-330, DL-349, DL-359; its heading "Projects" when the user has one org), then the
-// approvals waiting for the user (DL-236), in compact rows (DL-334).
+// approvals waiting for the user (DL-236), the tasks assigned to them, and the tasks waiting for
+// their review (DL-415), in compact rows (DL-334), under the summary tiles (DL-349). Each of the
+// last three shows all of itself on request (TD-37, S3-C29).
 // A project row's star (DL-305) stars or unstars it, then the page reloads; focus stays on the
 // star pressed, or, when its row left the list, goes to the star now in its place or the `h1`.
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 
 import { api, ApiError, client, NETWORK_ERROR } from '@/api/client'
 import type { components } from '@/api/schema'
+import { localDay } from '@/app/labels'
 import { focusHeading } from '@/app/routeFocus'
 import Alert from '@/components/Alert.vue'
 import ErrorState from '@/components/ErrorState.vue'
@@ -20,6 +23,8 @@ import { useLoad } from '@/composables/useLoad'
 import MyProjectRows from './MyProjectRows.vue'
 import MyWorkSection from './MyWorkSection.vue'
 import OrgProjects from './OrgProjects.vue'
+import SummaryTiles from './SummaryTiles.vue'
+import TaskWorkRows from './TaskWorkRows.vue'
 import WorkItemHeading from './WorkItemHeading.vue'
 
 // A failed request is one error state for the page; a section the server couldn't read comes
@@ -27,10 +32,32 @@ import WorkItemHeading from './WorkItemHeading.vue'
 // row, of either kind, key those states, so a failed Try again is a new alert. Only one of them
 // announces itself and takes focus: the one whose Try again was pressed, if it failed again,
 // otherwise the first (UI-FBK-15).
-type Section = 'favorites' | 'organizations' | 'approvals'
-type Part = 'page' | Section
-const PARTS: Part[] = ['page', 'favorites', 'organizations', 'approvals']
-const work = useLoad(() => api(client.GET('/api/me/work')))
+type Section = 'favorites' | 'organizations' | 'approvals' | 'tasks' | 'reviews'
+// The due counts (`summary`) have no section: their tile is their part (UI-FBK-15).
+type Part = 'page' | 'summary' | Section
+const PARTS: Part[] = [
+  'page',
+  'summary',
+  'favorites',
+  'organizations',
+  'approvals',
+  'tasks',
+  'reviews',
+]
+// The due counts and the Overdue badges are as of the user's day (DL-415), taken at each load.
+const today = ref(localDay())
+const work = useLoad(() => {
+  today.value = localDay()
+  return api(client.GET('/api/me/work', { params: { query: { today: today.value } } }))
+})
+// "Show all" for a section: its own list, from `offset`, 200 at a time (the API's most).
+const page = { limit: 200 } as const
+const moreApprovals = (offset: number) =>
+  api(client.GET('/api/me/work/approvals', { params: { query: { ...page, offset } } }))
+const moreTasks = (offset: number) =>
+  api(client.GET('/api/me/work/tasks', { params: { query: { ...page, offset } } }))
+const moreReviews = (offset: number) =>
+  api(client.GET('/api/me/work/reviews', { params: { query: { ...page, offset } } }))
 const sections = computed(() => work.data.value?.sections)
 const orgs = computed(() =>
   sections.value?.organizations.available ? sections.value.organizations.items : [],
@@ -38,7 +65,10 @@ const orgs = computed(() =>
 const failedPart = (part: Part) =>
   part === 'page'
     ? Boolean(work.error.value)
-    : !work.error.value && sections.value?.[part].available === false
+    : !work.error.value &&
+      (part === 'summary'
+        ? work.data.value?.summary.available === false
+        : sections.value?.[part].available === false)
 const failed = computed(() => PARTS.some(failedPart))
 const failures = ref(0)
 const alerting = ref<Part>()
@@ -140,7 +170,7 @@ const count = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : 
 const announcement = computed(() => {
   if (afterStar.value) return ''
   if (work.loading.value) return 'Loading your work…'
-  const { favorites, organizations, approvals } = sections.value ?? {}
+  const { favorites, organizations, approvals, tasks, reviews } = sections.value ?? {}
   const projects = organizations?.items.reduce((n, org) => n + org.total + org.hidden_total, 0)
   return [
     // Said only when there are some: "0 favorite projects" on every load would be noise.
@@ -150,6 +180,9 @@ const announcement = computed(() => {
     organizations?.available && count(projects ?? 0, 'project', 'projects'),
     approvals?.available &&
       count(approvals.total, 'approval waiting for you', 'approvals waiting for you'),
+    tasks?.available && count(tasks.total, 'task assigned to you', 'tasks assigned to you'),
+    reviews?.available &&
+      count(reviews.total, 'task waiting for your review', 'tasks waiting for your review'),
   ]
     .filter(Boolean)
     .join(', ')
@@ -169,6 +202,13 @@ const announcement = computed(() => {
     />
     <template v-else>
       <SuccessStatus :message="starred" />
+      <SummaryTiles
+        :work="work.data.value"
+        :loading="work.loading.value"
+        :failures="failures"
+        :live="live('summary')"
+        @retry="retry('summary')"
+      />
       <Alert
         v-if="starFailure"
         ref="starAlert"
@@ -239,10 +279,12 @@ const announcement = computed(() => {
         :loading="work.loading.value"
         :failures="failures"
         :live="live('approvals')"
+        :more="moreApprovals"
+        noun="approvals"
         @retry="retry('approvals')"
       >
         <template #empty>Approval requests that name you will appear here.</template>
-        <template #default="{ items, total }">
+        <template #default="{ items }">
           <ul class="m-0 flex list-none flex-col gap-2 p-0">
             <li
               v-for="item in items"
@@ -258,15 +300,45 @@ const announcement = computed(() => {
               </p>
             </li>
           </ul>
-          <!-- shortcut: no "see all" list yet (TD-37). -->
-          <p v-if="total > items.length" class="m-0 text-sm text-text-muted">
-            Showing the {{ items.length }} oldest of {{ total }} approvals.
-          </p>
         </template>
+      </MyWorkSection>
+
+      <MyWorkSection
+        id="tasks"
+        heading="Assigned to you"
+        thing="your tasks"
+        empty-heading="No tasks assigned to you"
+        :section="sections?.tasks"
+        :loading="work.loading.value"
+        :failures="failures"
+        :live="live('tasks')"
+        :more="moreTasks"
+        noun="tasks"
+        @retry="retry('tasks')"
+      >
+        <template #empty>Open tasks assigned to you will appear here.</template>
+        <template #default="{ items }"><TaskWorkRows :tasks="items" :today="today" /></template>
+      </MyWorkSection>
+
+      <MyWorkSection
+        id="reviews"
+        heading="Waiting for your review"
+        thing="your reviews"
+        empty-heading="Nothing to review"
+        :section="sections?.reviews"
+        :loading="work.loading.value"
+        :failures="failures"
+        :live="live('reviews')"
+        :more="moreReviews"
+        noun="tasks"
+        @retry="retry('reviews')"
+      >
+        <template #empty>Tasks in review that name you as reviewer will appear here.</template>
+        <template #default="{ items }"><TaskWorkRows :tasks="items" :today="today" /></template>
       </MyWorkSection>
     </template>
     <!-- Outside the busy regions, where a screen reader holds changes back until it's done. -->
-    <p class="sr-only" aria-live="polite">{{ announcement }}</p>
+    <p class="sr-only" aria-live="polite" data-announcement>{{ announcement }}</p>
     <p class="sr-only" aria-live="polite">{{ said }}</p>
   </div>
 </template>

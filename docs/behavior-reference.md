@@ -59,7 +59,15 @@ Every page after sign-in has the same frame:
 
 ## My work
 
-My work is your home page (`/`). **Favorite projects**, first, lists the projects you've
+My work is your home page (`/`). Four summary tiles open it: how many approvals are waiting for
+you, how many open tasks are assigned to you, how many tasks are waiting for your review, and how
+many of your assigned tasks are overdue or due within the next 7 days (with how many of those are
+overdue), each counted by your own browser's date. Each tile is a link: it moves you, and the
+focus, to its section (the overdue tile to **Assigned to you**); the address doesn't change. A
+count that can't be loaded says so in its tile; its section has the **Try again**, except the due
+counts', which have no section: their tile has its own **Try again**.
+
+**Favorite projects**, first, lists the projects you've
 starred, by name, each with its organization; archived ones, and any you can no longer open, are
 left out. A project row has a star, **Favorite <project>**: select it to add the project to your
 favorites, and again to take it off. Only you see your favorites. An archived project has no star.
@@ -82,7 +90,18 @@ when, and their note. Open one to review it and decide (see "Deciding", under
 Requirements). A request on a project whose content you can no longer see isn't listed. A
 decision you've made shows on its requirement's Approval section.
 
-Favorites shows every favorite. Approvals show their first 10; if there are more, they say how many. If one section can't be
+After the approvals, **Assigned to you** lists your tasks in any status but Done or Cancelled,
+and **Waiting for your review** the tasks in review that name you as reviewer, both across your
+projects, archived projects left out, the most urgent priority first, then the earliest due date
+(undated last). Each row shows the title (opening the task's page), its ID, its project, its due
+date, **Overdue** when that's before today, a **Critical** or **High** badge (Medium and Low have
+none), and its status.
+
+Favorites shows every favorite. Approvals and the two task sections show their first 10; past
+that, they say how many ("Showing 10 of 14 tasks.") and **Show all 14 tasks** shows every one in
+the same section, focus on the first one it added, and a screen reader is told how many it now shows
+(past 200, **Show more tasks** adds the next 200). If that fails, an alert says so; dismissing it returns you to the button. Starring a
+project keeps what you've shown; reloading the page shows the first 10 again. If one section can't be
 loaded, it shows **Try again** and the others still show; if the whole page can't be loaded, one
 **Try again** loads it again.
 

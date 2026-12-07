@@ -115,20 +115,6 @@ Entry format:
   sensitive actions")
 - **Status:** open
 
-### TD-37: My work has no "see all" for its sections
-- **Added:** S1-C14a
-- **What:** My work's projects section shows the first 10 projects (`GET /api/me/work`) and says
-  how many there are, but has no "see all" list over `GET /api/me/work/{section}` (design-doc
-  §11); a user on more than 10 projects finds the rest on each org's project list. From S2-C20b,
-  the approvals section too (`/approvals`): past 10, the page says how many there are; an
-  approval past the first 10 shows once an older one is decided. From S3-C0f each org's section
-  links to its list (DL-359); from S3-C0j favorites are shown in full (DL-369), so approvals
-  alone need one.
-- **Why:** smallest complete change: no demo user is on more than two projects, and the org list
-  already shows them all; no demo user has more than a few approvals. The "see all" list belongs with the sections that need one most.
-- **Fix by:** S3-C29 (My work's "see all" for approvals; its route exists, so frontend only)
-- **Status:** open
-
 ### TD-42: The own-row reset is hidden by a client-side check
 - **Added:** S1-C15
 - **What:** the server refuses an admin's reset of their own password (403, S1-C4 security
@@ -491,17 +477,6 @@ Entry format:
 
 ---
 
-### TD-136: My work's spec fixture isn't typed by the API's, and the page sends no `today`
-- **Added:** S3-C11 (ui-reviewer notes)
-- **What:** `MyWorkView.spec.ts`'s `work()` fixture goes through `ok<T>()` (`src/test/api.ts`),
-  which infers its type and casts `as never`, so it still type-checks without S3-C11's `tasks`,
-  `reviews`, and `summary`; and `MyWorkView.vue` doesn't send `?today=` yet (DL-415), so the due
-  counts use the server's UTC date.
-- **Why:** S3-C11 changed the API only; the page shows the sections and tiles in S3-C29.
-- **Fix by:** S3-C29: the fixture typed as `Schemas['MyWork']` (`satisfies`), and `today` the
-  browser's local date (not `toISOString()`'s UTC one)
-- **Status:** open
-
 ### TD-137: No end-to-end test of the project selector's search or the replacement-owner picker
 - **Added:** S3-C17 (ui-reviewer gaps)
 - **What:** the selector's server search ("Showing 50 of 312", typing, focus) and the
@@ -760,6 +735,10 @@ Entry format:
 - **Added:** S1-C14
 - **Status:** resolved in S1-C14a: a query-only navigation moves neither focus nor the title; the list
   announces its count instead
+
+### TD-37: My work has no "see all" for its sections
+- **Added:** S1-C14a
+- **Status:** resolved in S3-C29 (Approvals, Assigned to you, and Waiting for your review show the rest in place, DL-447)
 
 ### TD-38: The project selector lists an org's first 200 projects
 - **Added:** S1-C14a
@@ -1100,6 +1079,11 @@ Entry format:
 - **Status:** resolved in S3-C25: the dialog asks about the tasks a delete touches, with their
   count (the read's `linked_task_count` and `subtree_linked_task_count`, DL-440), on
   `can_delete_tasks`, with the note when deleting them isn't offered
+
+### TD-136: My work's spec fixture isn't typed by the API's, and the page sends no `today`
+- **Added:** S3-C11 (ui-reviewer notes)
+- **Status:** resolved in S3-C29: the fixture `satisfies Schemas['MyWork']`, and the page sends
+  `?today=` as the browser's local date (`localDay`)
 
 ### TD-138: The backlog's scroll to an undrawn row has no automated check
 - **Added:** S3-C19 (checkpoint-reviewer finding 4, ui-reviewer gaps)

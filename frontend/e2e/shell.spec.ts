@@ -39,9 +39,12 @@ test('My work keeps an archived project behind the toggle, starless, marked Arch
   await signIn(page, 'ben')
 
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+    'Summary',
     'Favorite projects',
     'Projects',
     'Approvals waiting for you',
+    'Assigned to you',
+    'Waiting for your review',
   ])
   const projects = page.getByRole('region', { name: 'Projects' })
   await expect(projects.getByRole('link', { name: 'Legacy Cleanup' })).toBeHidden()

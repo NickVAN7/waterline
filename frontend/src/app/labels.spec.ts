@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { deviceLabel, taskTypeLabel } from './labels'
+import { deviceLabel, localDay, taskTypeLabel } from './labels'
 
 describe('deviceLabel', () => {
   it.each([
@@ -67,5 +67,26 @@ describe('taskTypeLabel (design-doc §1.1)', () => {
     ['feature', 'software', 'Feature'],
   ] as const)('reads a %s task on a %s project as %s', (type, projectType, label) => {
     expect(taskTypeLabel(type, projectType)).toBe(label)
+  })
+})
+
+// East and west of UTC: the user's own day, never the UTC one (DL-415). Node reads `TZ` as it
+// changes.
+describe.each([
+  ['Asia/Tokyo', '2026-03-06'],
+  ['America/Los_Angeles', '2026-03-05'],
+])('localDay, in %s', (zone, day) => {
+  let was: string | undefined
+  beforeAll(() => {
+    was = process.env.TZ
+    process.env.TZ = zone
+  })
+  afterAll(() => {
+    process.env.TZ = was
+  })
+
+  it("is the browser's date, padded as the API's YYYY-MM-DD", () => {
+    // 2026-03-06 01:00 in Tokyo, 2026-03-05 08:00 in Los Angeles.
+    expect(localDay(new Date('2026-03-05T16:00:00Z'))).toBe(day)
   })
 })

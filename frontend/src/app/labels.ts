@@ -89,6 +89,9 @@ export const PRIORITY_BADGE: Partial<Record<Priority, BadgeLabel>> = {
   high: { label: 'High', tone: 'warning', icon: 'warning' },
 }
 
+/** A task due before today, on My work (S3-C29), never color alone (UI-FBK-5). */
+export const OVERDUE: BadgeLabel = { label: 'Overdue', tone: 'danger', icon: 'alert' }
+
 /** A bug's severity (design-doc §7), S1 the most severe, read as "Severity S1" (S3-C18). */
 export const SEVERITY: Record<Severity, BadgeLabel> = {
   s1: { label: 'S1', tone: 'danger', icon: 'alert' },
@@ -368,6 +371,13 @@ const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', time
 export function calendarDay(value: string): string {
   const [year, month, date] = value.split('-').map(Number)
   return dayFormat.format(new Date(Date.UTC(year!, month! - 1, date!)))
+}
+
+/** The browser's local date as `2026-12-02`: My work's due counts are as of the user's day
+ * (DL-415). */
+export function localDay(at = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`
 }
 
 /** A person's workspace role and system admin as text ("Owner, System admin"), or `none` with
