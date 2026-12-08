@@ -5014,7 +5014,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   the wording in S3-C0q's row. The status menu marks the current status with a check icon,
   `aria-disabled`, and "(current)", above the line "Approved is set by an approval."
 - **Supersedes:** DL-390 and DL-394 in part (the Package rows from S3-C0q now start at S3-C0r)
-- **Superseded by:** DL-396, in part (the panel's title size)
+- **Superseded by:** DL-396, in part (the panel's title size); DL-448, in part (F17's one grid)
 - **Applies to:** build plan (Slice 3's overview, checkpoints S3-C0p and S3-C0q, groups, the
   security-reviewer list); root `CLAUDE.md` Status; TD-120
 - **Source:** owner, Nov 19, 2026 (S3-C0p's definition reviewed before it started)
@@ -5757,3 +5757,24 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Superseded by:** none
 - **Applies to:** design-doc §11 "My work"; build plan (S3-C29); TD-37
 - **Source:** owner, Dec 7, 2026 (S3-C29's start, as recommended)
+
+### DL-448: S3-C29's and earlier review answers: a review-answers row, two proposals deferred
+- **Date:** 2026-12-07
+- **Decision:** A new row, S3-C32a, before slice verification, builds four answers: (1) the
+  task's and the requirement's details grouped under labelled headings (classification, people,
+  planning) in view and edit mode, in place of F17's one grid; (2) Archive's success message on
+  Workstreams with an **Undo** button that unarchives the workstream; (3) `assignee_name` on
+  My work's task item, shown on Waiting for your review's rows; (4) `dismiss(returnTo)` in
+  `useActionFailure`, saying "Alert dismissed", with a unit test, and the views that hand-roll it
+  moved onto it. A task count per workstream is deferred to a later slice, placed at that
+  slice's planning. What a rejected re-open round does to a completed test run's exit sign-off
+  (DL-195) is decided at Slice 5's planning. Kept as they are: a status move judged on the
+  people stored before the request (S3-C6), and the Overdue tile leading to Assigned to you,
+  sorted priority first (DL-415).
+- **Supersedes:** DL-395 in part (F17: the details keep view mode's grid)
+- **Superseded by:** none
+- **Applies to:** build plan (S3-C32a, the security-reviewer list, "Later slices"); at S3-C32a,
+  ui-design-guide (the panel's view and edit modes), design-doc §11 "My work", the developer
+  guide's `useActionFailure`, the user guide
+- **Source:** owner, Dec 7, 2026 (the open items of S3-C6, S3-C23a, S3-C27a, and S3-C29, each as
+  recommended but the workstream count, deferred, and Undo, chosen over Show archived)

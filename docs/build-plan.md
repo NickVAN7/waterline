@@ -1762,6 +1762,7 @@ screen inventory, user guide) when it's built.
 | 30 | Project home *(provisional)* | The Get started checklist (ticks, links, hide); the current phase (screen inventory, "Project home"); the headline numbers per Q11; the status control per Q12f |
 | 31 | Item-ID auto-links *(provisional)* | `{KEY}-RQ-n`, `{KEY}-TA-n(.m)` (and `TC` from Slice 5) linked in `MarkdownView` (DL-144), routed by key; never inside code spans or existing links; XSS-corpus cases added |
 | 32 | Saved filters *(nice-to-have; last feature row; the web half provisional)* | Backend: the `saved_filter` table (Q8: per list, per project; `UNIQUE(user_id, project_id, list, name)`), its migration and constraint tests; `GET/POST /api/me/saved-filters`, `PATCH/DELETE …/{id}` (the user's own only); a saved query validated against its list's spec when applied, not when saved. Web: the filter bar's saved-filter menu (save, apply, rename, delete) and Account settings' Saved filters section; saved filters only on project lists (the menu isn't shown on the org and workspace people lists). If the slice runs long, it moves to a later slice through `design-change` rather than being split |
+| 32a | Review answers *(provisional)* | DL-448: the task's and the requirement's details grouped under labelled headings (classification, people, planning) in view and edit mode, in place of F17's one grid; Workstreams' Archive success message with **Undo** (unarchives, the message saying so); `assignee_name` on My work's task item (`wl gen-client`) and on Waiting for your review's rows; `dismiss(returnTo)` in `useActionFailure` saying "Alert dismissed" (unit test), each view that hand-rolls it moved onto it; the specs, ui-design-guide, design-doc §11, the developer guide, and the user guide |
 | 33 | Slice verification | As S2-C22, with the `slice-end` skill's reviewers (`fresh-clone-verifier`, `user-guide-verifier` in both parts, DL-336, `docs-consistency`, `repo-auditor`, then `simplicity-auditor`); `wl docs-screenshots` (DL-343); "Done when" walked through; the owner's manual pass on the DL-320 sheet; the tech-debt review (TD-19, TD-42, TD-64, TD-68, TD-86, TD-100); every `S2-ui-feedback.md` item done or logged; the behavior reference pruned to what no test asserts (DL-393); the retro, including S3-C20's deferred Impeccable proposals (b) a display sort's value as a column, (c) a note that a filtered list's moves place tasks among the shown ones (`docs/reviews/s3/S3-C20.md`; its (d), opening a task selects its row, decided by DL-432), and a visible match count on a filtered list (DL-443 (5); UI-TBL-3 announces it only) |
 
 **Groups** ("Pull requests"), on `s3` with one PR:
@@ -1781,7 +1782,7 @@ starts.
 **`security-reviewer`:** every row from S3-C1 to S3-C15 (routers, authorization, scoping), S3-C0e (the
 requirement read's `ancestors`), S3-C0f (My work's cross-project read), S3-C0g (rendered
 markdown's docs mode and the CSP's `img-src`), S3-C0j (docs mode's new attributes, DL-363 and DL-366; My work's limit, DL-368; the build's asset inlining, DL-370; the favorites endpoint removed, DL-371), S3-C0k
-and S3-C0l (new backend fields), S3-C0m (membership adds), S3-C0o (a third-party plugin and its settings, DL-381), S3-C0q (History's read takes the approval requests' rows, DL-388, DL-395), S3-C0r (the approver's email on the approval read, DL-399), S3-C0s (the error handlers' new 503, DL-400), S3-C0v and S3-C0w (the reporter and approver checks, and the membership code, moved, DL-406), S3-C31 (rendered markdown), S3-C32 (saved filters' backend),
+and S3-C0l (new backend fields), S3-C0m (membership adds), S3-C0o (a third-party plugin and its settings, DL-381), S3-C0q (History's read takes the approval requests' rows, DL-388, DL-395), S3-C0r (the approver's email on the approval read, DL-399), S3-C0s (the error handlers' new 503, DL-400), S3-C0v and S3-C0w (the reporter and approver checks, and the membership code, moved, DL-406), S3-C31 (rendered markdown), S3-C32 (saved filters' backend), S3-C32a (a new field on My work's read, DL-448),
 and each web row that adds a route. **`ui-reviewer`:** whenever the diff touches `frontend/` (DL-62).
 
 **Slice verification, from Slice 3:** runs `wl docs-screenshots` (DL-343), and
@@ -1861,6 +1862,8 @@ notes for each slice's planning, not plans.
 - **Slice 5** (DL-199): the requirement tree's test coverage columns (test-case count, latest
   result).
 - **Slice 5** (DL-350): the Test cases page gets the Trash link in its header.
+- **Slice 5** (DL-195, DL-448): its planning decides what a rejected re-open round does to a
+  completed test run's exit sign-off.
 - **Slice 6** (`docs/reviews/s3/S3-plan.md`, F1): builds `task_dependency` (schema-doc).
 - **Slice 6:** sending a task back from review prompts for an optional comment (design-doc §5,
   "Targeted rules — Task status transitions").
@@ -1874,3 +1877,5 @@ notes for each slice's planning, not plans.
   failed jobs and webhook deliveries, failed jobs read through a wrapped helper in
   `app/jobs/`, and a `wl admin` command to retry a failed job (design-doc §13, "Operations
   screen").
+- **Not yet placed** (DL-448): a Tasks count per workstream on the Workstreams page (a field on
+  the workstream read), placed at a later slice's planning.
