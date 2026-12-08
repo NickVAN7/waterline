@@ -174,6 +174,8 @@ class TaskWorkItem(BaseModel):
     status: TaskStatus
     priority: Priority
     due_date: date | None
+    assignee_name: str | None
+    assignee_is_active: bool | None
     project_key: str
     project_name: str
     organization_slug: str

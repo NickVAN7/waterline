@@ -7,12 +7,13 @@
 // Its header (DL-325, DL-326): Edit, the status menu (`requirement.update`), Add task (`task.create`,
 // the create-task dialog with this requirement chosen, DL-434), and ⋯ More actions
 // (Change restriction… for `requirement.raise_restriction` or `.lower_restriction`, DL-251;
-// Delete…), then Priority, Reporter, Parent, and Restriction as a definition list; on the page the
+// Delete…), then Priority, Parent, and Restriction under Classification and Reporter under
+// People (`DetailsGroup`s of term and value, DL-448, DL-451); on the page the
 // ID and status (with Awaiting approval while a request is pending, DL-386) go under the `h1`, in
 // the panel in its top row. The server decides each change. Edit (`requirement.update`) turns the
 // title, description, and priority into a form in place (DL-263): the actions go, the heading
-// reads "Editing <ID>", and the Priority field takes its value's place in the details grid (F17,
-// DL-395); the status menu waits while it's open, since its change would make the form's save a
+// reads "Editing <ID>", and the Priority field takes its value's place in Classification (F17,
+// DL-395, DL-451); the status menu waits while it's open, since its change would make the form's save a
 // 409. What it shows is told to its host (`changed`), so the list's row follows a change made in
 // the panel. A refused change asks the host to reload what the user may do (`reloadProject`,
 // false when the user may no longer read it); `focusHeading` is where focus goes when the control
@@ -42,6 +43,8 @@ import { replacedPage, settlePage, syncTitle } from '@/app/routeFocus'
 import Alert from '@/components/Alert.vue'
 import Badge from '@/components/Badge.vue'
 import Button from '@/components/Button.vue'
+import DetailsGroup from '@/components/DetailsGroup.vue'
+import ItemDetails from '@/components/ItemDetails.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import MarkdownView from '@/components/MarkdownView.vue'
 import CreateTaskDialog from '@/views/task/CreateTaskDialog.vue'
@@ -188,7 +191,10 @@ const {
   message: failure,
   count: failures,
   alert: failureAlert,
+  said: failureSaid,
   show: showFailure,
+  dismiss: dismissAlert,
+  quiet: quietFailure,
 } = useActionFailure()
 const changing = ref(false)
 const statusMenu = ref<InstanceType<typeof StatusMenu>>()
@@ -200,6 +206,7 @@ let announcing: ReturnType<typeof setTimeout> | undefined
 function announce(text: string) {
   clearTimeout(announcing)
   said.value = ''
+  quietFailure()
   announcing = setTimeout(() => (said.value = text), ANNOUNCE_DELAY_MS)
 }
 onUnmounted(() => clearTimeout(announcing))
@@ -250,11 +257,12 @@ async function changeStatus(status: Status) {
   }
 }
 
-function dismiss() {
-  failure.value = ''
-  if (allows(requirement.value, 'requirement.update')) statusMenu.value?.focus()
-  else void props.focusHeading()
-}
+const dismiss = () =>
+  dismissAlert(() =>
+    allows(requirement.value, 'requirement.update')
+      ? statusMenu.value?.focus()
+      : props.focusHeading(),
+  )
 
 const editing = ref(false)
 // Edit mode's heading, in place of the title the form holds (F17, DL-395).
@@ -455,28 +463,51 @@ async function saveRestriction(number: number, body: RestrictionBody) {
         @gone="editGone"
       >
         <template #details>
-          <!-- Its groups join the form's grid, beside the Priority field (F17). -->
+          <!-- Its facts join the form's Classification, beside the Priority field (F17). -->
           <dl class="contents">
             <RequirementFacts
               :project-key="project.key"
               :requirement="requirement"
               :ancestor-link="ancestorLink"
+              part="classification"
             />
           </dl>
         </template>
+        <template #groups>
+          <DetailsGroup heading="People" list>
+            <RequirementFacts
+              :project-key="project.key"
+              :requirement="requirement"
+              :ancestor-link="ancestorLink"
+              part="people"
+            />
+          </DetailsGroup>
+        </template>
       </EditRequirementForm>
-      <!-- Two columns of term and value (DL-325, DL-326). -->
-      <dl v-else class="m-0 grid gap-x-6 gap-y-3 @sm:grid-cols-2">
-        <div class="flex flex-col gap-1">
-          <dt class="text-sm font-medium text-text-muted">Priority</dt>
-          <dd class="m-0">{{ PRIORITY[requirement.priority] }}</dd>
-        </div>
-        <RequirementFacts
-          :project-key="project.key"
-          :requirement="requirement"
-          :ancestor-link="ancestorLink"
-        />
-      </dl>
+      <!-- Labelled groups of two columns of term and value (DL-325, DL-326, DL-451); no Planning,
+           a requirement having none of its facts. -->
+      <ItemDetails v-else>
+        <DetailsGroup heading="Classification" list>
+          <div class="flex flex-col gap-1">
+            <dt class="text-sm font-medium text-text-muted">Priority</dt>
+            <dd class="m-0">{{ PRIORITY[requirement.priority] }}</dd>
+          </div>
+          <RequirementFacts
+            :project-key="project.key"
+            :requirement="requirement"
+            :ancestor-link="ancestorLink"
+            part="classification"
+          />
+        </DetailsGroup>
+        <DetailsGroup heading="People" list>
+          <RequirementFacts
+            :project-key="project.key"
+            :requirement="requirement"
+            :ancestor-link="ancestorLink"
+            part="people"
+          />
+        </DetailsGroup>
+      </ItemDetails>
       <!-- Each part below the details starts at a rule, with room above it, so the page doesn't
            read as one block of text (S3-C0l). -->
       <section
@@ -587,7 +618,7 @@ async function saveRestriction(number: number, body: RestrictionBody) {
     </template>
     <!-- Outside the busy region, where a screen reader holds changes back until they're done. -->
     <p class="sr-only" aria-live="polite">
-      {{ item.loading.value && !requirement ? 'Loading the requirement…' : said }}
+      {{ item.loading.value && !requirement ? 'Loading the requirement…' : failureSaid || said }}
     </p>
   </div>
 </template>

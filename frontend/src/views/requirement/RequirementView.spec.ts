@@ -715,6 +715,22 @@ describe('RequirementView', () => {
       await new Promise((resolve) => setTimeout(resolve, ANNOUNCE_DELAY_MS * 2))
       expect(live()).toBe('')
     })
+
+    // Bug: the dismissal unsaid, or focus left where the alert was (UI-FBK-13, DL-448).
+    it('dismissing the failure says so and returns focus to the status menu', async () => {
+      vi.spyOn(client, 'PATCH').mockResolvedValue(
+        failed(500, { code: 'internal_error', message: '', details: {} }),
+      )
+      const { wrapper } = await mountAt([READER], [ok(withActions('requirement.update'))])
+      await choose('Deferred')
+
+      await wrapper.get('[role=alert] button[aria-label="Dismiss alert"]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('[role=alert]').exists()).toBe(false)
+      expect(document.activeElement).toBe(menuButton())
+      await vi.waitFor(() => expect(live()).toBe('Alert dismissed'))
+    })
   })
 
   describe('the restriction (DL-251)', () => {
@@ -885,10 +901,10 @@ describe('RequirementView', () => {
 
     // F17 (DL-395). Bug: the actions left in edit mode, the heading repeating the title field,
     // or the details reshuffled below the form.
-    it('hides the actions, heads the page "Editing <ID>", and keeps the details grid in place', async () => {
+    it('hides the actions, heads the page "Editing <ID>", and keeps the details groups in place', async () => {
       await mountAt([READER], [ok(withActions('requirement.update', 'requirement.delete'))])
       const order = () =>
-        [...document.querySelectorAll('main dt, main legend')].map((t) =>
+        [...document.querySelectorAll('main section > h3, main dt, main legend')].map((t) =>
           t.textContent!.replace(/\s+/g, ' ').replace('*', '').trim(),
         )
       const before = order()
@@ -902,12 +918,14 @@ describe('RequirementView', () => {
       expect(button('Edit')).toBeUndefined()
       expect(moreButton()).toBeNull()
       expect(statusMenu()).toBeNull()
-      // Priority, now a field, in its cell, then the same values in the same order.
-      expect(before.slice(0, 4)).toEqual(['Priority', 'Reporter', 'Parent', 'Restriction'])
-      expect(order().slice(0, 4)).toEqual(['Priority', 'Reporter', 'Parent', 'Restriction'])
+      // Priority, now a field, in its cell, then the same values in the same groups (DL-451); a
+      // requirement has no Planning.
+      const groups = ['Classification', 'Priority', 'Parent', 'Restriction', 'People', 'Reporter']
+      expect(before.slice(0, 6)).toEqual(groups)
+      expect(order().slice(0, 6)).toEqual(groups)
       const grid = document.querySelector('form fieldset')!.parentElement!
       expect(grid.className).toContain('grid')
-      expect(grid.querySelector('dl')!.textContent).toContain('Ben Ortiz')
+      expect(grid.parentElement!.querySelector('h3')!.textContent).toBe('Classification')
       expect(definition('Reporter')).toBe('Ben Ortiz')
     })
 

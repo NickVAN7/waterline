@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { effectScope } from 'vue'
 
 import type Alert from '@/components/Alert.vue'
 
 import { messageFor, useActionFailure } from './useActionFailure'
+import { ANNOUNCE_DELAY_MS } from './useFormErrors'
 
 type AlertRef = InstanceType<typeof Alert>
 
@@ -67,5 +69,68 @@ describe('useActionFailure', () => {
     await failure.show('Try again.')
 
     expect(failure.count.value).toBe(2)
+  })
+
+  describe('dismiss (UI-FBK-13, DL-448)', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    // Bug: the alert stays, nothing is said, or focus is left on the body where the alert was.
+    it('clears the message, says "Alert dismissed" after a pause, and returns focus', async () => {
+      vi.useFakeTimers()
+      const failure = useActionFailure()
+      await failure.show('Try again.')
+      const returnTo = vi.fn()
+
+      await failure.dismiss(returnTo)
+
+      expect([failure.message.value, failure.said.value]).toEqual(['', ''])
+      expect(returnTo).toHaveBeenCalledOnce()
+      vi.advanceTimersByTime(ANNOUNCE_DELAY_MS)
+      expect(failure.said.value).toBe('Alert dismissed')
+    })
+
+    // Bug: a second dismissal leaves the words in place, so the live region doesn't read them.
+    it('clears what it said before saying it again', async () => {
+      vi.useFakeTimers()
+      const failure = useActionFailure()
+      await failure.dismiss(() => {})
+      vi.advanceTimersByTime(ANNOUNCE_DELAY_MS)
+
+      await failure.dismiss(() => {})
+
+      expect(failure.said.value).toBe('')
+      vi.advanceTimersByTime(ANNOUNCE_DELAY_MS)
+      expect(failure.said.value).toBe('Alert dismissed')
+    })
+
+    // Bug: "Alert dismissed" said late, over the next failure, or again after a reload.
+    it.each([
+      ['a new failure', (failure: ReturnType<typeof useActionFailure>) => failure.show('Gone.')],
+      ['quiet', (failure: ReturnType<typeof useActionFailure>) => failure.quiet()],
+    ])('says nothing once %s follows', async (_case, next) => {
+      vi.useFakeTimers()
+      const failure = useActionFailure()
+      await failure.dismiss(() => {})
+
+      await next(failure)
+      vi.advanceTimersByTime(ANNOUNCE_DELAY_MS)
+
+      expect(failure.said.value).toBe('')
+    })
+
+    // Bug: the timer outlives the view and writes to a region that's gone.
+    it('says nothing once its scope has ended', async () => {
+      vi.useFakeTimers()
+      const scope = effectScope()
+      const failure = scope.run(() => useActionFailure())!
+      await failure.dismiss(() => {})
+
+      scope.stop()
+      vi.advanceTimersByTime(ANNOUNCE_DELAY_MS)
+
+      expect(failure.said.value).toBe('')
+    })
   })
 })

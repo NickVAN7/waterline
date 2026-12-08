@@ -1620,7 +1620,8 @@ your review, and Overdue or due this week (the user's open assigned tasks due be
 days, with how many are overdue), each a link to its section in full words ("2 approvals
 waiting"), a zero shown as such. The two task sections follow Approvals: **Assigned to you** and
 **Waiting for your review**, priority first, then the earliest due (DL-415), each row opening the
-task, a task due before today marked **Overdue**. Approvals and the two task sections show their
+task, a task due before today marked **Overdue**; a review row also names the task's assignee, or
+says Unassigned (DL-448). Approvals and the two task sections show their
 first 10, and past that say how many and offer **Show all**, which shows the rest in place
 (DL-447).
 My work is the cross-project view in v1; a portfolio view comes when it outgrows the page

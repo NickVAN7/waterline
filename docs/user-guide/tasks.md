@@ -44,14 +44,17 @@ smaller screen, choose **Open**.
 ## Read and change a task
 
 Select a task to read it beside the list, or choose **Open full page** to give it a page of its
-own. You see everything about it: its type, priority, who it's assigned to and who reviews it,
-the requirement it delivers (or **No requirement**; one in the trash is marked **Deleted**), its
-dates, its estimate and the time taken, and its description. A requirement's or task's ID in a
+own. You see everything about it, in three groups: **Classification** (its type, priority, a
+defect's severity, the requirement it delivers or **No requirement**, one in the trash marked
+**Deleted**, and its restriction), **People** (who it's assigned to, who reviews it, and who
+reported it), and **Planning** (its phase, workstream, dates, estimate, and time taken); then its
+description. A requirement's or task's ID in a
 description links to it.
 
 Select **Edit** to change its **Title**, **Type**, **Priority**, **Assignee**, **Reviewer**,
 **Requirement**, **Phase**, **Workstream**, **Start date**, **Due date**, **Estimate**, **Time
-taken**, **Severity** (for a defect), or **Description**, then **Save**. Type a date, or pick it
+taken**, **Severity** (for a defect), or **Description**, then **Save**. Each field is in the
+group its value was in. Type a date, or pick it
 from the calendar beside it; leave a field empty to clear it. The assignee and reviewer are
 people who can change the project's tasks. The reporter stays as it is. To move it along, choose **Change status**: it lists only the
 statuses you can move it to. **Copy branch name** copies a branch name for the task to paste into

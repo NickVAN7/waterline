@@ -18502,6 +18502,28 @@
             ],
             "title": "Due Date"
           },
+          "assignee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Name"
+          },
+          "assignee_is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Is Active"
+          },
           "project_key": {
             "type": "string",
             "title": "Project Key"
@@ -18524,6 +18546,8 @@
           "status",
           "priority",
           "due_date",
+          "assignee_name",
+          "assignee_is_active",
           "project_key",
           "project_name",
           "organization_slug"

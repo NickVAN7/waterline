@@ -574,6 +574,137 @@ describe('WorkstreamsView', () => {
       await vi.waitFor(() => expect(document.body.textContent).toContain('Finance archived.'))
     })
 
+    // By its name: while pending its text reads "Undoing…".
+    const undoButton = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('main button')].find((b) =>
+        ['Undo', 'Undoing…'].includes(b.textContent!.trim()),
+      )
+
+    // Bug: no way back from an archive, or Undo archives again (DL-448, DL-451).
+    it("Archive's message offers Undo, which unarchives it, says so, and focuses its row", async () => {
+      const post = vi
+        .spyOn(client, 'POST')
+        .mockResolvedValueOnce(read({ ...FINANCE, archived: true }))
+        .mockResolvedValueOnce(read(FINANCE))
+      await mountAt([MANAGER], [list([FINANCE, DATA]), list([DATA]), list([FINANCE, DATA])])
+      await choose('Finance', 'Archive')
+      await vi.waitFor(() => expect(document.body.textContent).toContain('Finance archived.'))
+      expect(undoButton()!.getAttribute('aria-label')).toBe('Undo archiving Finance')
+      expect(undoButton()!.textContent!.trim()).toBe('Undo')
+
+      undoButton()!.click()
+      await flushPromises()
+
+      expect(post).toHaveBeenLastCalledWith(
+        '/api/projects/{key}/workstreams/{workstream_id}/unarchive',
+        { params: { path: { key: 'ERP', workstream_id: 'w-1' } } },
+      )
+      expect(names()).toEqual(['Finance', 'Data migration'])
+      expect(document.activeElement).toBe(actionsButton('Finance'))
+      await vi.waitFor(() => expect(document.body.textContent).toContain('Finance unarchived.'))
+      // An unarchive's message has no Undo of its own.
+      expect(undoButton()).toBeUndefined()
+    })
+
+    // Bug: Undo removed by its own press, focus dropped to the page while it runs (UI-FRM-8).
+    it('keeps Undo, pending and focused, until its unarchive and reload are done', async () => {
+      let answer: (value: unknown) => void = () => {}
+      let reloaded: (value: unknown) => void = () => {}
+      vi.spyOn(client, 'POST')
+        .mockResolvedValueOnce(read({ ...FINANCE, archived: true }))
+        .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)) as never)
+      await mountAt(
+        [MANAGER],
+        [
+          list([FINANCE, DATA]),
+          list([DATA]),
+          new Promise((resolve) => (reloaded = resolve)),
+          list([FINANCE, DATA]),
+        ],
+      )
+      await choose('Finance', 'Archive')
+      await vi.waitFor(() => expect(undoButton()).toBeDefined())
+      await expectNoA11yViolations(document.body)
+      undoButton()!.focus()
+
+      undoButton()!.click()
+      await flushPromises()
+
+      expect(document.activeElement).toBe(undoButton())
+      expect(undoButton()!.getAttribute('aria-disabled')).toBe('true')
+      expect(undoButton()!.textContent!.trim()).toBe('Undoing…')
+      // Named by what it shows while pending (WCAG 2.5.3).
+      expect(undoButton()!.hasAttribute('aria-label')).toBe(false)
+      answer(read(FINANCE))
+      await flushPromises()
+      // Through the list's reload too.
+      expect(document.activeElement).toBe(undoButton())
+      reloaded(list([FINANCE, DATA]))
+      await vi.waitFor(() => expect(document.activeElement).toBe(actionsButton('Finance')))
+    })
+
+    // Bug: a failed Undo leaves its message up, or focus nowhere (UI-FBK-13, UI-FBK-16).
+    it('a failed Undo is an action failure: the alert takes focus, its dismiss New workstream', async () => {
+      vi.spyOn(client, 'POST')
+        .mockResolvedValueOnce(read({ ...FINANCE, archived: true }))
+        .mockResolvedValueOnce(failed(500, { code: 'internal_error', message: '', details: {} }))
+      await mountAt([MANAGER], [list([FINANCE, DATA]), list([DATA])])
+      await choose('Finance', 'Archive')
+      await vi.waitFor(() => expect(undoButton()).toBeDefined())
+      undoButton()!.focus()
+
+      undoButton()!.click()
+      await flushPromises()
+
+      const alert = document.querySelector<HTMLElement>('[role=alert]')!
+      expect(alert.textContent).toContain("Couldn't unarchive Finance.")
+      expect(undoButton()).toBeUndefined()
+      expect(document.activeElement).toBe(alert)
+
+      alert.querySelector<HTMLButtonElement>('button[aria-label="Dismiss alert"]')!.click()
+      await flushPromises()
+      // The archived row isn't listed: focus goes on as after any action (UI-FBK-16).
+      expect(document.activeElement?.textContent?.trim()).toBe('New workstream')
+    })
+
+    // Bug: "… archived. Undo" left beside a later failure from the dialog (UI-FBK-16).
+    it("takes Undo away when the dialog's save finds its workstream gone", async () => {
+      vi.spyOn(client, 'POST').mockResolvedValue(read({ ...FINANCE, archived: true }))
+      vi.spyOn(client, 'PATCH').mockResolvedValue(
+        failed(404, { code: 'not_found', message: '', details: {} }),
+      )
+      await mountAt([MANAGER], [list([FINANCE, DATA]), list([DATA])])
+      await choose('Finance', 'Archive')
+      await vi.waitFor(() => expect(undoButton()).toBeDefined())
+
+      await choose('Data migration', 'Edit…')
+      await type('name', 'Data move')
+      await submit()
+
+      expect(document.querySelector('[role=alert]')!.textContent).toContain(
+        "That workstream isn't one of the project's any more.",
+      )
+      expect(undoButton()).toBeUndefined()
+    })
+
+    // Bug: Undo left on a message about something else, undoing what it no longer names.
+    it('takes Undo away at the next action', async () => {
+      vi.spyOn(client, 'POST')
+        .mockResolvedValueOnce(read({ ...FINANCE, archived: true }))
+        .mockResolvedValueOnce(read(DATA))
+      await mountAt(
+        [MANAGER],
+        [list([FINANCE, SUPPLY, DATA]), list([SUPPLY, DATA]), list([DATA, SUPPLY])],
+      )
+      await choose('Finance', 'Archive')
+      await vi.waitFor(() => expect(undoButton()).toBeDefined())
+
+      await choose('Data migration', 'Move up')
+
+      await vi.waitFor(() => expect(document.body.textContent).toContain('Data migration moved'))
+      expect(undoButton()).toBeUndefined()
+    })
+
     it('unarchives one shown archived, and focus stays on its row', async () => {
       const post = vi.spyOn(client, 'POST').mockResolvedValue(read(FINANCE))
       await mountAt(

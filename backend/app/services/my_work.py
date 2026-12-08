@@ -115,7 +115,7 @@ def approval_item(row: Approval) -> ApprovalWorkItem:
 
 
 def task_item(task: Task) -> TaskWorkItem:
-    """A task as My work shows it; its project and org are loaded."""
+    """A task as My work shows it; its project, org, and assignee are loaded."""
     return TaskWorkItem(
         id=task.id,
         number=task.number,
@@ -124,6 +124,8 @@ def task_item(task: Task) -> TaskWorkItem:
         status=task.status,
         priority=task.priority,
         due_date=task.due_date,
+        assignee_name=task.assignee.name if task.assignee else None,
+        assignee_is_active=task.assignee.is_active if task.assignee else None,
         project_key=task.project.key,
         project_name=task.project.name,
         organization_slug=task.project.organization.slug,

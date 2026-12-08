@@ -3,11 +3,14 @@
 // Description in the markdown editor, and Priority, each with its error from the form's
 // `useFormErrors`, and `focus(field)` for the form's 422 focus (UI-FRM-4). `edit` says which
 // field changed, so the form clears its error. With a `details` slot (the edit form's, F17), the
-// Priority field goes after the title, first in the details grid beside the slot's `dl`, where
-// view mode shows its value; otherwise it comes last.
+// Priority field goes after the title, first in the Classification group beside the slot's `dl`,
+// where view mode shows its value, and the `groups` slot's other groups follow (DL-451);
+// otherwise it comes last.
 import { ref } from 'vue'
 
 import type { components } from '@/api/schema'
+import DetailsGroup from '@/components/DetailsGroup.vue'
+import ItemDetails from '@/components/ItemDetails.vue'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import TextField from '@/components/TextField.vue'
 
@@ -44,15 +47,18 @@ defineExpose({ focus })
     :error="errors.title"
     @update:model-value="emit('edit', 'title')"
   />
-  <div v-if="$slots.details" class="grid gap-x-6 gap-y-3 @sm:grid-cols-2">
-    <PriorityField
-      v-model="priority"
-      :prefix="prefix"
-      :error="errors.priority"
-      @edit="emit('edit', 'priority')"
-    />
-    <slot name="details" />
-  </div>
+  <ItemDetails v-if="$slots.details">
+    <DetailsGroup heading="Classification">
+      <PriorityField
+        v-model="priority"
+        :prefix="prefix"
+        :error="errors.priority"
+        @edit="emit('edit', 'priority')"
+      />
+      <slot name="details" />
+    </DetailsGroup>
+    <slot name="groups" />
+  </ItemDetails>
   <MarkdownEditor
     :id="`${prefix}-description`"
     ref="descriptionField"

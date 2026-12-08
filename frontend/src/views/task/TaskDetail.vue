@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // A task itself (design-doc §6, screen inventory "Task detail"; S3-C23, DL-436), on its page or in
 // the Tasks side panel (`inPanel`, UI-SHL-11): its title, ID, and status; its type, priority, and
-// severity (a bug's); then `TaskFacts` (people, planning, the requirement or the "No requirement"
-// flag, restriction); then its description through `MarkdownView` (UI-MD-1); then its subtasks
+// severity (a bug's), the requirement or the "No requirement" flag, and the restriction under
+// Classification; the people under People; the phase, workstream, dates, and times under Planning
+// (`DetailsGroup`s, DL-448, DL-451, each with `TaskFacts`); then its description through `MarkdownView` (UI-MD-1); then its subtasks
 // (`TaskSubtasks`) and a tab strip with History alone (S3-C24, DL-439; Comments joins it in
 // Slice 6). Its header, as the
 // requirement's (DL-325, DL-326): **Edit** (`task.update`), turning title, type, priority,
@@ -28,6 +29,8 @@ import { replacedPage, settlePage, syncTitle } from '@/app/routeFocus'
 import Alert from '@/components/Alert.vue'
 import Badge from '@/components/Badge.vue'
 import Button from '@/components/Button.vue'
+import DetailsGroup from '@/components/DetailsGroup.vue'
+import ItemDetails from '@/components/ItemDetails.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import ItemHistory from '@/components/ItemHistory.vue'
 import MarkdownView from '@/components/MarkdownView.vue'
@@ -125,7 +128,10 @@ const {
   message: failure,
   count: failures,
   alert: failureAlert,
+  said: failureSaid,
   show: showFailure,
+  dismiss: dismissAlert,
+  quiet: quietFailure,
 } = useActionFailure()
 const changing = ref(false)
 const statusMenu = ref<InstanceType<typeof StatusMenu>>()
@@ -137,6 +143,7 @@ let announcing: ReturnType<typeof setTimeout> | undefined
 function announce(text: string) {
   clearTimeout(announcing)
   said.value = ''
+  quietFailure()
   announcing = setTimeout(() => (said.value = text), ANNOUNCE_DELAY_MS)
 }
 onUnmounted(() => clearTimeout(announcing))
@@ -185,11 +192,10 @@ async function changeStatus(next: Status) {
   }
 }
 
-function dismiss() {
-  failure.value = ''
-  if (allows(task.value, 'task.update')) statusMenu.value?.focus()
-  else void props.focusHeading()
-}
+const dismiss = () =>
+  dismissAlert(() =>
+    allows(task.value, 'task.update') ? statusMenu.value?.focus() : props.focusHeading(),
+  )
 
 // Copy branch name (design-doc §6, DL-408): said beside the button, seen and heard, never a false
 // success; a blocked clipboard shows the name to copy by hand, as the panel's Copy link does.
@@ -388,7 +394,7 @@ defineExpose({
         @refused="editRefused"
         @gone="editGone"
       >
-        <!-- The facts the form doesn't change join its grid in their places (F17). -->
+        <!-- The facts the form doesn't change stay in their places in its groups (F17, DL-451). -->
         <template #reporter
           ><dl class="contents">
             <TaskFacts :project-key="project.key" :task="task" part="reporter" /></dl
@@ -407,24 +413,32 @@ defineExpose({
             /></dl
         ></template>
       </EditTaskForm>
-      <!-- Two columns of term and value (DL-325, DL-326). -->
-      <dl v-else class="m-0 grid gap-x-6 gap-y-3 @sm:grid-cols-2">
-        <div class="flex flex-col gap-1">
-          <dt class="text-sm font-medium text-text-muted">Type</dt>
-          <dd class="m-0">{{ taskTypeLabel(task.type, project.type) }}</dd>
-        </div>
-        <div class="flex flex-col gap-1">
-          <dt class="text-sm font-medium text-text-muted">Priority</dt>
-          <dd class="m-0">{{ PRIORITY[task.priority] }}</dd>
-        </div>
-        <TaskFacts :project-key="project.key" :task="task" />
-        <!-- A defect's impact, shown for a bug (design-doc §6): last, so it doesn't shift the pairs
-             before it (dates, effort) by a cell. -->
-        <div v-if="task.type === 'bug'" class="flex flex-col gap-1">
-          <dt class="text-sm font-medium text-text-muted">Severity</dt>
-          <dd class="m-0">{{ task.severity ? SEVERITY[task.severity].label : 'None' }}</dd>
-        </div>
-      </dl>
+      <!-- Labelled groups of two columns of term and value (DL-325, DL-326, DL-451). -->
+      <ItemDetails v-else>
+        <DetailsGroup heading="Classification" list>
+          <div class="flex flex-col gap-1">
+            <dt class="text-sm font-medium text-text-muted">Type</dt>
+            <dd class="m-0">{{ taskTypeLabel(task.type, project.type) }}</dd>
+          </div>
+          <div class="flex flex-col gap-1">
+            <dt class="text-sm font-medium text-text-muted">Priority</dt>
+            <dd class="m-0">{{ PRIORITY[task.priority] }}</dd>
+          </div>
+          <!-- A defect's impact, shown for a bug (design-doc §6), beside its priority. -->
+          <div v-if="task.type === 'bug'" class="flex flex-col gap-1">
+            <dt class="text-sm font-medium text-text-muted">Severity</dt>
+            <dd class="m-0">{{ task.severity ? SEVERITY[task.severity].label : 'None' }}</dd>
+          </div>
+          <TaskFacts :project-key="project.key" :task="task" part="requirement" />
+          <TaskFacts :project-key="project.key" :task="task" part="restriction" />
+        </DetailsGroup>
+        <DetailsGroup heading="People" list>
+          <TaskFacts :project-key="project.key" :task="task" part="people" />
+        </DetailsGroup>
+        <DetailsGroup heading="Planning" list>
+          <TaskFacts :project-key="project.key" :task="task" part="planning" />
+        </DetailsGroup>
+      </ItemDetails>
       <section
         v-if="!editing"
         :aria-labelledby="descriptionId"
@@ -476,7 +490,7 @@ defineExpose({
     />
     <!-- Outside the busy region, where a screen reader holds changes back until they're done. -->
     <p class="sr-only" aria-live="polite">
-      {{ item.loading.value && !task ? 'Loading the task…' : said }}
+      {{ item.loading.value && !task ? 'Loading the task…' : failureSaid || said }}
     </p>
   </div>
 </template>

@@ -1,6 +1,6 @@
 from typing import ClassVar
 
-from polyfactory import Use
+from polyfactory import Ignore, Use
 
 from app.enums import Priority, TaskStatus, TaskType
 from app.models.task import Subtask, Task
@@ -30,6 +30,8 @@ class TaskFactory(BaseFactory[Task]):
     due_date = None
     # Any key sorts; a test that orders tasks sets each rank.
     rank = "a0"
+    # Read-side relationship: `assignee_id` decides (unassigned unless a test sets it).
+    assignee = Ignore()
     time_estimate = None
     time_taken = None
     restriction_level = None

@@ -216,13 +216,13 @@ watch(
 )
 
 // Focus goes back to the control the failed move came from, or to the heading once it's gone.
-function dismiss() {
-  failure.message.value = ''
-  if (!props.movable) return void focusHeading()
-  const row = origin === 'row' ? rowElement(originId) : undefined
-  if (row) row.focus()
-  else moveMenu.value?.focus()
-}
+const dismiss = () =>
+  failure.dismiss(() => {
+    if (!props.movable) return focusHeading()
+    const row = origin === 'row' ? rowElement(originId) : undefined
+    if (row) row.focus()
+    else moveMenu.value?.focus()
+  })
 
 function onFocusin(event: FocusEvent) {
   const row = (event.target as HTMLElement).closest<HTMLElement>('tr[data-task-row]')
@@ -342,6 +342,8 @@ defineExpose({ selectOpen })
       </div>
     </Teleport>
     <p class="sr-only" aria-live="polite">{{ announcement }}</p>
+    <!-- Its own region: a selection said meanwhile doesn't hide it, nor it a selection. -->
+    <p class="sr-only" aria-live="polite">{{ failure.said.value }}</p>
     <Alert
       v-if="failure.message.value"
       ref="failureAlert"

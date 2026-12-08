@@ -93,7 +93,11 @@ themselves are `docs/ui-design-guide.md`'s, by ID.
   keeps the focus the dialog returned to its opener (UI-FRM-14; S2-C21a review).
 - A control that may hold focus isn't removed by its own action: Pagination's Previous and Next
   stay at the ends, `aria-disabled`, with the reason tied by `aria-describedby` (UI-TBL-3,
-  UI-TOK-10).
+  UI-TOK-10). An action that reloads the list keeps its control, pending, until the reload is
+  done, then moves focus (Workstreams' Undo; S3-C32a review).
+- A pending button with an `aria-label` drops it (or names the pending state) while pending:
+  the visible pending text must be in its name, and the name mustn't offer the action it's
+  already doing (WCAG 2.5.3; Workstreams' Undo; S3-C32a review).
 - A dialog that may be open while a 403 reloads `allowed_actions` isn't behind a `v-if` on those
   actions, and every dialog whose opener can vanish (a row's menu, a hidden button) passes
   `fallbackFocus` (`focusHeading`): otherwise the alert that held focus, or focus on close, drops

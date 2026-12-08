@@ -50,6 +50,7 @@ async function showMore() {
   const first = shown.value?.items.length ?? 0
   pending.value = true
   failure.message.value = ''
+  failure.quiet()
   try {
     const page = await props.more(first)
     shown.value = { items: [...(shown.value?.items ?? []), ...page.items], total: page.total }
@@ -89,11 +90,7 @@ function say(message: string) {
 }
 
 // The alert held focus: it goes back to the button that failed (UI-FBK-13).
-function dismissFailure() {
-  failure.message.value = ''
-  say('Alert dismissed')
-  moreButton()?.focus()
-}
+const dismissFailure = () => failure.dismiss(() => moreButton()?.focus())
 </script>
 
 <template>
@@ -138,5 +135,5 @@ function dismissFailure() {
     </template>
   </section>
   <!-- Outside the busy region, where a screen reader holds changes back until it's done. -->
-  <p class="sr-only" aria-live="polite" data-said>{{ said }}</p>
+  <p class="sr-only" aria-live="polite" data-said>{{ failure.said.value || said }}</p>
 </template>

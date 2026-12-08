@@ -7,7 +7,7 @@ from typing import cast
 
 from sqlalchemy import Select, case, false, func, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import contains_eager
+from sqlalchemy.orm import contains_eager, selectinload
 
 from app.authz.scoping import Scope
 from app.core.base_model import INCLUDE_DELETED
@@ -103,13 +103,16 @@ class TaskRepository:
 
     def _mine(self, scope: Scope) -> Select[Task]:
         """Tasks in the live projects of `scope` (the caller's `content_scope`: an
-        export-controlled project only to its explicit members), each with its project and org
-        loaded (My work, design-doc §11)."""
+        export-controlled project only to its explicit members), each with its project, org, and
+        assignee loaded (My work, design-doc §11)."""
         return (
             select(Task)
             .join(Project, Task.project_id == Project.id)
             .join(Organization, Project.organization_id == Organization.id)
-            .options(contains_eager(Task.project).contains_eager(Project.organization))
+            .options(
+                contains_eager(Task.project).contains_eager(Project.organization),
+                selectinload(Task.assignee),
+            )
             .where(
                 Project.archived_at.is_(None),
                 scope_clause(

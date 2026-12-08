@@ -449,8 +449,7 @@ function blockDrag(event: PointerEvent) {
 
 // Focus goes back to the control the failed move came from; once the menus have gone, to the
 // card, or to Open, which everyone keeps.
-function dismiss() {
-  failure.message.value = ''
+function returnFocus() {
   // The menus went with the right to move: the card, if it's still there, then Open.
   if (!props.movable) {
     const card = cardElement(originCard)
@@ -465,6 +464,7 @@ function dismiss() {
     else statusMenu.value?.focus()
   }
 }
+const dismiss = () => failure.dismiss(returnFocus)
 </script>
 
 <template>
@@ -506,6 +506,8 @@ function dismiss() {
     </Teleport>
     <p :id="descriptionId" class="m-0 text-sm text-text-muted">{{ description }}</p>
     <p class="sr-only" aria-live="polite">{{ announcement }}</p>
+    <!-- Its own region: a selection said meanwhile doesn't hide it, nor it a selection. -->
+    <p class="sr-only" aria-live="polite">{{ failure.said.value }}</p>
     <Alert
       v-if="failure.message.value"
       ref="failureAlert"

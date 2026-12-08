@@ -13,8 +13,9 @@
 // sent, with the `version` the edit started from, so someone else's save in between is a 409,
 // whose alert's Reload shows the latest (UI-FRM-7). Nothing changed, Save closes it as Cancel
 // does. A 403 tells the page (`refused`), which reloads what the user may do; a 404 means the task
-// is gone (`gone`). The host's facts that stay as they are go in the grid in their places
-// (`reporter`, `restriction`, and `requirement` for one who may not read requirements; F17).
+// is gone (`gone`). The fields are in the details' groups (Classification, People, Planning;
+// DL-451), and the host's facts that stay as they are in their places there (`reporter`,
+// `restriction`, and `requirement` for one who may not read requirements; F17).
 import { computed, nextTick, ref } from 'vue'
 
 import { api, ApiError, client } from '@/api/client'
@@ -22,6 +23,8 @@ import type { components } from '@/api/schema'
 import { SEVERITY, taskTypeLabel } from '@/app/labels'
 import Button from '@/components/Button.vue'
 import DateField from '@/components/DateField.vue'
+import DetailsGroup from '@/components/DetailsGroup.vue'
+import ItemDetails from '@/components/ItemDetails.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import FormAlert from '@/components/FormAlert.vue'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
@@ -77,16 +80,16 @@ const errors = useFormErrors({
   title: 'Title',
   type: 'Type',
   priority: 'Priority',
+  severity: 'Severity',
+  requirement_id: 'Requirement',
   assignee_id: 'Assignee',
   reviewer_id: 'Reviewer',
-  requirement_id: 'Requirement',
   phase_id: 'Phase',
   workstream_id: 'Workstream',
   start_date: 'Start date',
   due_date: 'Due date',
   time_estimate: 'Estimate',
   time_taken: 'Time taken',
-  severity: 'Severity',
   description_md: 'Description',
 })
 
@@ -356,129 +359,132 @@ defineExpose({ focus: () => focus('title'), dirty })
       :pending="lists.loading.value"
       @retry="retryLists"
     />
-    <!-- The fields in the details grid, each where its value is in the read view, with the facts
-         that stay as they are (the reporter, the restriction) in theirs (F17). -->
-    <div class="grid gap-x-6 gap-y-3 @sm:grid-cols-2">
-      <SelectField
-        :id="`${PREFIX}-type`"
-        ref="typeField"
-        v-model="values.type"
-        label="Type"
-        :options="types"
-        :help="isBug ? 'A bug also has a Severity, at the end of the details.' : undefined"
-        :error="errors.fieldErrors.value.type"
-        @update:model-value="errors.clearField('type')"
-      />
-      <PriorityField
-        v-model="values.priority"
-        :prefix="PREFIX"
-        :error="errors.fieldErrors.value.priority"
-        @edit="errors.clearField('priority')"
-      />
-      <PersonPicker
-        :id="`${PREFIX}-assignee_id`"
-        v-model="values.assignee"
-        label="Assignee"
-        help="Empty for unassigned."
-        :error="errors.fieldErrors.value.assignee_id"
-        :search="searchPeople"
-        @failed="searchFailed"
-        @update:model-value="errors.clearField('assignee_id')"
-      />
-      <PersonPicker
-        :id="`${PREFIX}-reviewer_id`"
-        v-model="values.reviewer"
-        label="Reviewer"
-        :error="errors.fieldErrors.value.reviewer_id"
-        :search="searchPeople"
-        @failed="searchFailed"
-        @update:model-value="errors.clearField('reviewer_id')"
-      />
-      <slot name="reporter" />
-      <SelectField
-        v-if="readsRequirements"
-        :id="`${PREFIX}-requirement_id`"
-        v-model="values.requirement_id"
-        label="Requirement"
-        :options="requirementOptions"
-        :help="listsHelp ?? 'The requirement this task delivers, if any.'"
-        :error="errors.fieldErrors.value.requirement_id"
-        @update:model-value="errors.clearField('requirement_id')"
-      />
-      <slot v-else name="requirement" />
-      <SelectField
-        :id="`${PREFIX}-phase_id`"
-        v-model="values.phase_id"
-        label="Phase"
-        :options="phaseOptions"
-        :help="
-          listsHelp ??
-          (lists.data.value?.phases.length ? undefined : 'This project has no phases yet.')
-        "
-        :error="errors.fieldErrors.value.phase_id"
-        @update:model-value="errors.clearField('phase_id')"
-      />
-      <SelectField
-        :id="`${PREFIX}-workstream_id`"
-        v-model="values.workstream_id"
-        label="Workstream"
-        :options="workstreamOptions"
-        :help="
-          listsHelp ??
-          (lists.data.value?.workstreams.length
-            ? undefined
-            : 'This project has no live workstreams.')
-        "
-        :error="errors.fieldErrors.value.workstream_id"
-        @update:model-value="errors.clearField('workstream_id')"
-      />
-      <DateField
-        :id="`${PREFIX}-start_date`"
-        v-model="values.start_date"
-        label="Start date"
-        help="YYYY-MM-DD, or pick it."
-        :error="errors.fieldErrors.value.start_date"
-        @update:model-value="errors.clearField('start_date')"
-      />
-      <DateField
-        :id="`${PREFIX}-due_date`"
-        v-model="values.due_date"
-        label="Due date"
-        help="YYYY-MM-DD, or pick it."
-        :error="errors.fieldErrors.value.due_date"
-        @update:model-value="errors.clearField('due_date')"
-      />
-      <NumberField
-        :id="`${PREFIX}-time_estimate`"
-        v-model="values.time_estimate"
-        label="Estimate"
-        help="Points or hours, as your project counts them."
-        :error="errors.fieldErrors.value.time_estimate"
-        @update:model-value="errors.clearField('time_estimate')"
-      />
-      <NumberField
-        :id="`${PREFIX}-time_taken`"
-        v-model="values.time_taken"
-        label="Time taken"
-        help="In the estimate's unit."
-        :error="errors.fieldErrors.value.time_taken"
-        @update:model-value="errors.clearField('time_taken')"
-      />
-      <slot name="restriction" />
-      <!-- Last, as in the read view, so it shifts none of the facts' pairs; Type's help says where
-           it is, a bug chosen (ui-reviewer, S3-C23). -->
-      <SelectField
-        v-if="isBug"
-        :id="`${PREFIX}-severity`"
-        ref="severityField"
-        v-model="values.severity"
-        label="Severity"
-        :options="severities"
-        help="The defect's impact; priority is the order work is done in."
-        :error="errors.fieldErrors.value.severity"
-        @update:model-value="errors.clearField('severity')"
-      />
-    </div>
+    <!-- The fields in the details' groups, each where its value is in the read view, with the
+         facts that stay as they are (the reporter, the restriction) in theirs (F17, DL-451). -->
+    <ItemDetails>
+      <DetailsGroup heading="Classification">
+        <SelectField
+          :id="`${PREFIX}-type`"
+          ref="typeField"
+          v-model="values.type"
+          label="Type"
+          :options="types"
+          :error="errors.fieldErrors.value.type"
+          @update:model-value="errors.clearField('type')"
+        />
+        <PriorityField
+          v-model="values.priority"
+          :prefix="PREFIX"
+          :error="errors.fieldErrors.value.priority"
+          @edit="errors.clearField('priority')"
+        />
+        <SelectField
+          v-if="isBug"
+          :id="`${PREFIX}-severity`"
+          ref="severityField"
+          v-model="values.severity"
+          label="Severity"
+          :options="severities"
+          help="The defect's impact; priority is the order work is done in."
+          :error="errors.fieldErrors.value.severity"
+          @update:model-value="errors.clearField('severity')"
+        />
+        <SelectField
+          v-if="readsRequirements"
+          :id="`${PREFIX}-requirement_id`"
+          v-model="values.requirement_id"
+          label="Requirement"
+          :options="requirementOptions"
+          :help="listsHelp ?? 'The requirement this task delivers, if any.'"
+          :error="errors.fieldErrors.value.requirement_id"
+          @update:model-value="errors.clearField('requirement_id')"
+        />
+        <slot v-else name="requirement" />
+        <slot name="restriction" />
+      </DetailsGroup>
+      <DetailsGroup heading="People">
+        <PersonPicker
+          :id="`${PREFIX}-assignee_id`"
+          v-model="values.assignee"
+          label="Assignee"
+          help="Empty for unassigned."
+          :error="errors.fieldErrors.value.assignee_id"
+          :search="searchPeople"
+          @failed="searchFailed"
+          @update:model-value="errors.clearField('assignee_id')"
+        />
+        <PersonPicker
+          :id="`${PREFIX}-reviewer_id`"
+          v-model="values.reviewer"
+          label="Reviewer"
+          :error="errors.fieldErrors.value.reviewer_id"
+          :search="searchPeople"
+          @failed="searchFailed"
+          @update:model-value="errors.clearField('reviewer_id')"
+        />
+        <slot name="reporter" />
+      </DetailsGroup>
+      <DetailsGroup heading="Planning">
+        <SelectField
+          :id="`${PREFIX}-phase_id`"
+          v-model="values.phase_id"
+          label="Phase"
+          :options="phaseOptions"
+          :help="
+            listsHelp ??
+            (lists.data.value?.phases.length ? undefined : 'This project has no phases yet.')
+          "
+          :error="errors.fieldErrors.value.phase_id"
+          @update:model-value="errors.clearField('phase_id')"
+        />
+        <SelectField
+          :id="`${PREFIX}-workstream_id`"
+          v-model="values.workstream_id"
+          label="Workstream"
+          :options="workstreamOptions"
+          :help="
+            listsHelp ??
+            (lists.data.value?.workstreams.length
+              ? undefined
+              : 'This project has no live workstreams.')
+          "
+          :error="errors.fieldErrors.value.workstream_id"
+          @update:model-value="errors.clearField('workstream_id')"
+        />
+        <DateField
+          :id="`${PREFIX}-start_date`"
+          v-model="values.start_date"
+          label="Start date"
+          help="YYYY-MM-DD, or pick it."
+          :error="errors.fieldErrors.value.start_date"
+          @update:model-value="errors.clearField('start_date')"
+        />
+        <DateField
+          :id="`${PREFIX}-due_date`"
+          v-model="values.due_date"
+          label="Due date"
+          help="YYYY-MM-DD, or pick it."
+          :error="errors.fieldErrors.value.due_date"
+          @update:model-value="errors.clearField('due_date')"
+        />
+        <NumberField
+          :id="`${PREFIX}-time_estimate`"
+          v-model="values.time_estimate"
+          label="Estimate"
+          help="Points or hours, as your project counts them."
+          :error="errors.fieldErrors.value.time_estimate"
+          @update:model-value="errors.clearField('time_estimate')"
+        />
+        <NumberField
+          :id="`${PREFIX}-time_taken`"
+          v-model="values.time_taken"
+          label="Time taken"
+          help="In the estimate's unit."
+          :error="errors.fieldErrors.value.time_taken"
+          @update:model-value="errors.clearField('time_taken')"
+        />
+      </DetailsGroup>
+    </ItemDetails>
     <MarkdownEditor
       :id="`${PREFIX}-description`"
       ref="descriptionField"

@@ -797,6 +797,8 @@ describe('MyWorkView', () => {
       status: 'todo' as const,
       priority: 'medium' as const,
       due_date: null,
+      assignee_name: 'Mia Member',
+      assignee_is_active: true,
       project_key: 'ERP',
       project_name: 'ERP rollout',
       organization_slug: 'acme',
@@ -914,7 +916,16 @@ describe('MyWorkView', () => {
             task(6, { priority: 'high', due_date: '2026-12-06' }),
             task(7, { priority: 'low', due_date: TODAY }),
           ]),
-          reviews: tasks([task(9, { status: 'in_review', project_key: 'PORTAL' })]),
+          reviews: tasks([
+            task(9, {
+              status: 'in_review',
+              project_key: 'PORTAL',
+              assignee_name: 'Ada Lovelace',
+              assignee_is_active: false,
+            }),
+            task(10, { status: 'in_review', assignee_name: null, assignee_is_active: null }),
+            task(11, { status: 'in_review', assignee_name: 'Bo Ray' }),
+          ]),
         }),
       )
 
@@ -940,9 +951,18 @@ describe('MyWorkView', () => {
       expect(reviews.get('h2').text()).toBe('Waiting for your review')
       expect(reviews.findAll('li a').map((a) => a.attributes('href'))).toEqual([
         '/acme/projects/PORTAL/tasks/9',
+        '/acme/projects/ERP/tasks/10',
+        '/acme/projects/ERP/tasks/11',
+      ])
+      // Whose work it is, on review rows only (DL-448); Assigned to you is the caller's own.
+      expect(reviews.findAll('li').map((li) => row(li.element))).toEqual([
+        // A deactivated assignee has the badge (UI-FBK-6); an active one doesn't.
+        'Task 9 PORTAL-TA-9 Project: ERP rollout Assignee: Ada Lovelace Deactivated Status: In review',
+        'Task 10 ERP-TA-10 Project: ERP rollout Unassigned Status: In review',
+        'Task 11 ERP-TA-11 Project: ERP rollout Assignee: Bo Ray Status: In review',
       ])
       expect(wrapper.get('p[data-announcement]').text()).toBe(
-        '1 project, 0 approvals waiting for you, 3 tasks assigned to you, 1 task waiting for your review',
+        '1 project, 0 approvals waiting for you, 3 tasks assigned to you, 3 tasks waiting for your review',
       )
       await expectNoA11yViolations(wrapper)
     })

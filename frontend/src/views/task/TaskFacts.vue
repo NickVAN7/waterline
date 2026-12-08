@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// A task's facts that its Edit form doesn't change, as term and value groups for a `dl` around
-// them (DL-436): the details grid in view mode, and beside the form's fields in edit mode, so the
-// grid keeps its place, as the requirement's (F17). Assignee and Reviewer (a deactivated one with
+// A task's facts as term and value groups for a `dl` around them (DL-436), one `part` at a time
+// for the details' groups (DL-448, DL-451): `people`, `planning`, `requirement`, `restriction`,
+// and `reporter` (the one person edit mode keeps, the form having fields for the others).
+// Assignee and Reviewer (a deactivated one with
 // the badge, UI-FBK-6), Reporter, Phase, Workstream, Start and Due dates, Estimate and Time taken
 // (unit-agnostic numbers, DL-411), the Requirement it delivers (a link; one in the trash marked
 // "Deleted", DL-438) or the "No requirement" flag (design-doc §6), and the Restriction that
-// applies (DL-265). In edit mode (S3-C23a) the form has fields for most: `part` picks the one fact
-// that stays in each place there.
+// applies (DL-265).
 import { computed } from 'vue'
 
 import type { components } from '@/api/schema'
@@ -19,13 +19,10 @@ type Task = components['schemas']['TaskRead']
 const props = defineProps<{
   projectKey: string
   task: Task
-  /** Only this fact: for edit mode, where the form's fields take the others' places. */
-  part?: 'reporter' | 'requirement' | 'restriction'
+  part: 'people' | 'reporter' | 'planning' | 'requirement' | 'restriction'
   /** In edit mode, whether the user may change the restriction (from ⋯ More actions). */
   restrictable?: boolean
 }>()
-const shows = (fact: 'people' | 'reporter' | 'requirement' | 'plain' | 'restriction') =>
-  !props.part || props.part === fact
 
 const day = (value: string | null) => (value ? calendarDay(value) : 'None')
 const amount = (value: string | null) => (value === null ? 'None' : Number(value).toLocaleString())
@@ -50,9 +47,9 @@ const people = computed(() =>
       active: props.task.reporter_is_active,
       none: 'None',
     },
-  ].filter((person) => shows(person.term === 'Reporter' ? 'reporter' : 'people')),
+  ].filter((person) => props.part === 'people' || person.term === 'Reporter'),
 )
-const plain = computed(() => [
+const planning = computed(() => [
   { term: 'Phase', value: props.task.phase_name ?? 'None' },
   { term: 'Workstream', value: props.task.workstream_name ?? 'None' },
   { term: 'Start date', value: day(props.task.start_date) },
@@ -63,19 +60,21 @@ const plain = computed(() => [
 </script>
 
 <template>
-  <div v-for="person in people" :key="person.term" class="flex flex-col gap-1">
-    <dt class="text-sm font-medium text-text-muted">{{ person.term }}</dt>
-    <dd class="m-0 flex flex-wrap items-center gap-2">
-      <template v-if="person.name"
-        >{{ person.name }}
-        <Badge v-if="person.active === false" :tone="DEACTIVATED.tone" :icon="DEACTIVATED.icon">{{
-          DEACTIVATED.label
-        }}</Badge></template
-      >
-      <template v-else>{{ person.none }}</template>
-    </dd>
-  </div>
-  <div v-if="shows('requirement')" class="flex flex-col gap-1">
+  <template v-if="part === 'people' || part === 'reporter'">
+    <div v-for="person in people" :key="person.term" class="flex flex-col gap-1">
+      <dt class="text-sm font-medium text-text-muted">{{ person.term }}</dt>
+      <dd class="m-0 flex flex-wrap items-center gap-2">
+        <template v-if="person.name"
+          >{{ person.name }}
+          <Badge v-if="person.active === false" :tone="DEACTIVATED.tone" :icon="DEACTIVATED.icon">{{
+            DEACTIVATED.label
+          }}</Badge></template
+        >
+        <template v-else>{{ person.none }}</template>
+      </dd>
+    </div>
+  </template>
+  <div v-if="part === 'requirement'" class="flex flex-col gap-1">
     <dt class="text-sm font-medium text-text-muted">Requirement</dt>
     <dd class="m-0">
       <template v-if="task.requirement"
@@ -101,11 +100,15 @@ const plain = computed(() => [
       }}</Badge>
     </dd>
   </div>
-  <div v-for="fact in shows('plain') ? plain : []" :key="fact.term" class="flex flex-col gap-1">
+  <div
+    v-for="fact in part === 'planning' ? planning : []"
+    :key="fact.term"
+    class="flex flex-col gap-1"
+  >
     <dt class="text-sm font-medium text-text-muted">{{ fact.term }}</dt>
     <dd class="m-0">{{ fact.value }}</dd>
   </div>
-  <div v-if="shows('restriction')" class="flex flex-col gap-1">
+  <div v-if="part === 'restriction'" class="flex flex-col gap-1">
     <dt class="text-sm font-medium text-text-muted">Restriction</dt>
     <!-- The restriction that applies, its own with the project's (DL-265). -->
     <dd class="m-0">

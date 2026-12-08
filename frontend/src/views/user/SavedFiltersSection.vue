@@ -3,7 +3,7 @@
 // row's ⋯ menu with Rename (a name dialog) and Delete (a confirmation; gone for good). A filter of
 // a project the user can no longer open isn't listed (the API leaves it out). Saving and applying
 // are the filter bar's (its Saved filters menu links here, to `#saved-filters`).
-import { computed, nextTick, onUnmounted, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 
 import { api, ApiError, client, NETWORK_ERROR } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -17,7 +17,7 @@ import SavedFilterNameDialog from '@/components/SavedFilterNameDialog.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import { messageFor, useActionFailure } from '@/composables/useActionFailure'
-import { ANNOUNCE_DELAY_MS, FORM_MESSAGES } from '@/composables/useFormErrors'
+import { FORM_MESSAGES } from '@/composables/useFormErrors'
 import { useLoad } from '@/composables/useLoad'
 
 type SavedFilter = components['schemas']['SavedFilterRead']
@@ -34,7 +34,14 @@ const table = ref<HTMLElement>()
 const nameDialog = ref<InstanceType<typeof SavedFilterNameDialog>>()
 const confirm = ref<InstanceType<typeof ConfirmDialog>>()
 const done = ref('')
-const { message: failure, count: failures, alert: failureAlert, show } = useActionFailure()
+const {
+  message: failure,
+  count: failures,
+  alert: failureAlert,
+  said,
+  show,
+  dismiss: dismissAlert,
+} = useActionFailure()
 // The row whose action is under way, for focus afterwards.
 let current: { id: string; index: number } | null = null
 
@@ -129,17 +136,7 @@ const actionsFor = (filter: SavedFilter, index: number): MoreAction[] => [
   { label: 'Delete', run: () => void remove(filter, index), danger: true },
 ]
 
-const said = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
-onUnmounted(() => clearTimeout(announcing))
-
-function dismiss() {
-  failure.value = ''
-  clearTimeout(announcing)
-  said.value = ''
-  announcing = setTimeout(() => (said.value = 'Alert dismissed'), ANNOUNCE_DELAY_MS)
-  refocus()
-}
+const dismiss = () => dismissAlert(refocus)
 
 /** Back on the row last acted on, or where it was. */
 function refocus() {

@@ -134,6 +134,15 @@ const facts = () =>
   [...document.querySelectorAll('main dl > div')].map((d) =>
     [...d.children].map((c) => c.textContent!.replace(/\s+/g, ' ').trim()),
   )
+// The details group a field or fact is in (DL-451).
+const groupOf = (selector: string) =>
+  document.querySelector(selector)!.closest('section')!.querySelector('h3')!.textContent
+// Each details group's heading and its terms, in order.
+const groups = () =>
+  [...document.querySelectorAll('main section:has(> dl)')].map((group) => [
+    group.querySelector('h3')!.textContent!.trim(),
+    [...group.querySelectorAll('dt')].map((dt) => dt.textContent!.trim()),
+  ])
 const live = () =>
   [...document.querySelectorAll('main p[aria-live=polite]')].map((p) => p.textContent!.trim())
 const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
@@ -180,14 +189,22 @@ describe('TaskView', () => {
       current: 'ERP-TA-7',
     })
     expect(wrapper.text()).toContain('Status: In progress')
+    // Under labelled groups (DL-448, DL-451).
+    expect(groups()).toEqual([
+      ['Classification', ['Type', 'Priority', 'Severity', 'Requirement', 'Restriction']],
+      ['People', ['Assignee', 'Reviewer', 'Reporter']],
+      ['Planning', ['Phase', 'Workstream', 'Start date', 'Due date', 'Estimate', 'Time taken']],
+    ])
     expect(facts()).toEqual([
       // A bug is a Defect on an ERP project (design-doc §1.1).
       ['Type', 'Defect'],
       ['Priority', 'High'],
+      ['Severity', 'S2'],
+      ['Requirement', 'ERP-RQ-3 Vendor master'],
+      ['Restriction', 'None'],
       ['Assignee', 'Ana Ruiz'],
       ['Reviewer', 'None'],
       ['Reporter', 'Rita Reporter'],
-      ['Requirement', 'ERP-RQ-3 Vendor master'],
       ['Phase', 'Build'],
       ['Workstream', 'Finance'],
       // The calendar day, not UTC midnight's (the day before west of UTC).
@@ -201,8 +218,6 @@ describe('TaskView', () => {
       ],
       ['Estimate', (12.5).toLocaleString()],
       ['Time taken', '3'],
-      ['Restriction', 'None'],
-      ['Severity', 'S2'],
     ])
     expect(
       wrapper
@@ -210,7 +225,7 @@ describe('TaskView', () => {
         .find((a) => a.text() === 'ERP-RQ-3')!
         .attributes('href'),
     ).toBe('/acme/projects/ERP/requirements/3')
-    expect(wrapper.get('h3').text()).toBe('Steps')
+    expect(wrapper.findAll('h3').map((h) => h.text())).toContain('Steps')
     // A reader: no Edit, no status menu; Copy branch name is for anyone.
     expect(button('Edit')).toBeUndefined()
     expect(button('Change status')).toBeUndefined()
@@ -395,6 +410,22 @@ describe('TaskView', () => {
         'Someone changed this task since you opened it.',
       )
     })
+
+    // Bug: the dismissal unsaid, or focus left where the alert was (UI-FBK-13, DL-448).
+    it('dismissing the failure says so and returns focus to Change status', async () => {
+      vi.spyOn(client, 'PATCH').mockResolvedValue(
+        failed(500, { code: 'internal_error', message: '', details: {} }),
+      )
+      const { wrapper } = await mountAt([READER], [ok(EDITABLE)])
+      await chooseStatus('Blocked')
+
+      await wrapper.get('[role=alert] button[aria-label="Dismiss alert"]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('[role=alert]').exists()).toBe(false)
+      expect(document.activeElement).toBe(button('Change status'))
+      await vi.waitFor(() => expect(live()).toContain('Alert dismissed'))
+    })
   })
 
   describe('Edit (DL-436, as the requirement, DL-263)', () => {
@@ -448,10 +479,8 @@ describe('TaskView', () => {
     it('hides Severity once the type is no longer a bug, and sends no severity change, even one made first', async () => {
       const patch = vi.spyOn(client, 'PATCH').mockResolvedValue(ok({ ...EDITABLE, type: 'chore' }))
       await startEditing()
-      // A bug's Severity is last, after the details: Type's help says so.
-      expect(document.body.textContent).toContain(
-        'A bug also has a Severity, at the end of the details.',
-      )
+      // A bug's Severity is beside its Priority, in Classification (DL-451).
+      expect(groupOf('#edit-task-severity')).toBe('Classification')
       const severity = field<HTMLSelectElement>('#edit-task-severity')
       severity.value = 's1'
       severity.dispatchEvent(new Event('change'))
@@ -460,7 +489,6 @@ describe('TaskView', () => {
       type.dispatchEvent(new Event('change'))
       await flushPromises()
       expect(document.querySelector('#edit-task-severity')).toBeNull()
-      expect(document.body.textContent).not.toContain('A bug also has a Severity')
 
       document.querySelector<HTMLFormElement>('main form')!.requestSubmit()
       await flushPromises()
@@ -589,7 +617,42 @@ describe('TaskView', () => {
       ])
       expect(field<HTMLInputElement>('edit-task-start_date').value).toBe('2026-12-01')
       expect(field<HTMLInputElement>('edit-task-time_estimate').value).toBe('12.5')
-      expect(facts().map(([term]) => term)).toEqual(['Reporter', 'Restriction'])
+      expect(facts().map(([term]) => term)).toEqual(['Restriction', 'Reporter'])
+      // Each field and fact in its value's group, as in view mode (F17, DL-451).
+      expect(
+        [
+          '#edit-task-type',
+          '#edit-task-requirement_id',
+          '#edit-task-assignee_id',
+          '#edit-task-reviewer_id',
+          '#edit-task-phase_id',
+          '#edit-task-workstream_id',
+          '#edit-task-start_date',
+          '#edit-task-due_date',
+          '#edit-task-time_estimate',
+          '#edit-task-time_taken',
+        ].map(groupOf),
+      ).toEqual([
+        'Classification',
+        'Classification',
+        'People',
+        'People',
+        'Planning',
+        'Planning',
+        'Planning',
+        'Planning',
+        'Planning',
+        'Planning',
+      ])
+      expect(
+        [...document.querySelectorAll('main form dt')].map((dt) => [
+          dt.textContent!.trim(),
+          dt.closest('section')!.querySelector('h3')!.textContent,
+        ]),
+      ).toEqual([
+        ['Restriction', 'Classification'],
+        ['Reporter', 'People'],
+      ])
       await expectNoA11yViolations(document.body)
     })
 
@@ -749,7 +812,7 @@ describe('TaskView', () => {
       ])
 
       expect(field('edit-task-requirement_id')).toBeNull()
-      expect(facts().map(([term]) => term)).toEqual(['Reporter', 'Requirement', 'Restriction'])
+      expect(facts().map(([term]) => term)).toEqual(['Requirement', 'Restriction', 'Reporter'])
       expect(get.mock.calls.some((c) => c[0] === '/api/projects/{key}/requirements')).toBe(false)
     })
   })

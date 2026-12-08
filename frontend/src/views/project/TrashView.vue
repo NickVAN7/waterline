@@ -110,12 +110,14 @@ const {
   message: failure,
   count: failures,
   alert: failureAlert,
+  said,
   show: showFailure,
+  dismiss: dismissAlert,
+  quiet,
 } = useActionFailure()
 const restoring = ref<string | null>(null)
 // The row whose Restore failed, for the alert's dismiss.
 const failedRow = ref<string | null>(null)
-const said = ref('')
 let announcing: ReturnType<typeof setTimeout> | undefined
 onUnmounted(() => clearTimeout(announcing))
 
@@ -130,7 +132,7 @@ async function restore(row: Item, index: number) {
   const id = idOf(row)
   restoring.value = row.id
   failure.value = ''
-  said.value = ''
+  quiet()
   done.value = ''
   restored.value = null
   try {
@@ -168,15 +170,11 @@ async function restore(row: Item, index: number) {
   }
 }
 
-function dismiss() {
-  failure.value = ''
-  clearTimeout(announcing)
-  said.value = ''
-  announcing = setTimeout(() => (said.value = 'Alert dismissed'), ANNOUNCE_DELAY_MS)
-  const back = document.querySelector<HTMLElement>(`[data-restore="${failedRow.value}"]`)
-  if (back) back.focus()
-  else void focusHeading()
-}
+const dismiss = () =>
+  dismissAlert(() => {
+    const back = document.querySelector<HTMLElement>(`[data-restore="${failedRow.value}"]`)
+    return back ? back.focus() : focusHeading()
+  })
 
 const announcement = computed(() => {
   // On every load, a filter change's too: the count it then says may not have changed (UI-TBL-3).

@@ -4,7 +4,7 @@
 // started checklist for its admins (DL-201, DL-354), the current phase (the first active one,
 // DL-449), and the headline numbers, each a link to its filtered list (Q11, DL-449). Loading, the
 // not-found page, and the redirect to the project's own URL are `useProjectPage`'s.
-import { computed, nextTick, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { ApiError, api, client } from '@/api/client'
@@ -35,7 +35,15 @@ const link = (name: string, query?: Record<string, string>) => ({
   query,
 })
 
-const { message: failure, count: failures, alert: failureAlert, show } = useActionFailure()
+const {
+  message: failure,
+  count: failures,
+  alert: failureAlert,
+  said: failureSaid,
+  show,
+  dismiss: dismissAlert,
+  quiet: quietFailure,
+} = useActionFailure()
 const pending = ref(false)
 const statusMenu = ref<InstanceType<typeof StatusMenu>>()
 const hideButton = ref<InstanceType<typeof Button>>()
@@ -55,6 +63,7 @@ function announce(text: string) {
 function quiet() {
   clearTimeout(announcing)
   said.value = ''
+  quietFailure()
 }
 onUnmounted(() => clearTimeout(announcing))
 
@@ -125,15 +134,12 @@ async function hideGetStarted() {
   }
 }
 
-async function dismiss() {
-  failure.value = ''
-  announce('Alert dismissed')
-  await nextTick()
-  // Back to the control that failed if it's still there (a 403 may have taken it), else the h1.
-  const control = failedOn === 'hide' ? hideButton.value : statusMenu.value
-  if (control) control.focus()
-  else await focusHeading()
-}
+// Back to the control that failed if it's still there (a 403 may have taken it), else the h1.
+const dismiss = () =>
+  dismissAlert(() => {
+    const control = failedOn === 'hide' ? hideButton.value : statusMenu.value
+    return control ? control.focus() : focusHeading()
+  })
 
 const steps = computed(() => {
   const started = current.value?.get_started
@@ -307,7 +313,9 @@ const phaseDates = computed(() => {
     <!-- Outside the busy region, where a screen reader holds changes back until it's done. -->
     <p class="sr-only" aria-live="polite">
       <!-- A reload an action makes isn't announced as loading (as Settings' `background`). -->
-      {{ project.loading.value && !pending && !hiding ? 'Loading the project…' : said }}
+      {{
+        project.loading.value && !pending && !hiding ? 'Loading the project…' : failureSaid || said
+      }}
     </p>
   </div>
 </template>

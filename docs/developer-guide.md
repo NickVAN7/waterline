@@ -994,7 +994,11 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   `count` that re-keys it so the same words are read again, its `alert` ref); the caller reloads
   what the failure changed (permissions, the list, the item), then `show(messageFor(status,
   {403, 404, 409, other}))`, which moves focus to the alert when the control that had it has gone.
-  See `src/views/project/TrashView.vue` (S3-C0x).
+  The alert's dismiss calls `dismiss(returnTo)`: the alert goes, "Alert dismissed" is said in
+  `said` (shown in the view's polite live region), and `returnTo` puts focus back on the control
+  that failed, or where it was (UI-FBK-13, DL-448); `quiet()` stops it at the view's next action,
+  so a region shown again after a reload doesn't repeat it. See `src/views/project/TrashView.vue`
+  (S3-C0x).
 - **Styles:** Tailwind v4 utilities from the tokens (`src/app/styles/tokens.css`, a copy of
   `docs/ui/tokens.css`; a new color pair goes in `docs/ui/check_contrast.py`, which `wl check`
   runs against it through a docs consistency test; by hand,

@@ -579,12 +579,18 @@ render inside the full shell when signed in.
     ID and status so they're read as it takes focus, with **Open full page**, **Copy link**, and **Close** after it
     on its row, in reading and Tab order (icon buttons, each with an accessible name and a
     tooltip; DL-387); then **Edit**, **Change status**, and **⋯ More actions** (its danger items
-    after a separator, the menu hidden when empty), and the item's fields as a two-column
-    definition list. The item's full page has the same actions beside its `h1`, the ID and
-    status under it. An empty live region takes no space (F18).
+    after a separator, the menu hidden when empty), and the item's fields under labelled
+    headings (`DetailsGroup`, an `h3` each over a two-column definition list, under a hidden
+    "Details" `h2`, `ItemDetails`, beside Description's; DL-448, DL-451):
+    **Classification** (a task's Type, Priority, a bug's Severity, Requirement, and Restriction;
+    a requirement's Priority, Parent, and Restriction), **People** (Assignee, Reviewer, and
+    Reporter; a requirement's Reporter), and **Planning** (a task's Phase, Workstream, Start and
+    Due dates, Estimate, and Time taken; a requirement has none). The item's full page has the
+    same actions beside its `h1`, the ID and status under it. An empty live region takes no space (F18).
   - **Edit mode** (F17, DL-395): the actions go; the heading (the panel's title, the page's `h1`)
-    reads **Editing <ID>**, the title being in its field; each field takes its value's place,
-    the details keeping their grid (Priority's field in its cell).
+    reads **Editing <ID>**, the title being in its field; each field takes its value's place
+    in the same group, the facts it doesn't change staying in theirs (Priority's field in its
+    cell; F17's one grid superseded by the groups, DL-448).
   - **Focus and landmarks:** opening or swapping focuses the title; at wide widths focus isn't
     trapped and the panel is a complementary region named for the item ("Requirement
     PORTAL-RQ-3"); Esc closes it when focus is inside and nothing there used the key (an edit
@@ -932,7 +938,9 @@ render inside the full shell when signed in.
   an event, meaning a failed submit or a failed row action, carry a **dismiss button at the top
   right**, named "Dismiss alert", at least 32×32. Dismissing removes the alert, announces "Alert
   dismissed", and, if focus was inside the alert, returns it to the control that caused the alert
-  (or the `h1` if that control is gone). An alert that reports a **state** is not dismissible: a
+  (or the `h1` if that control is gone); a row or menu action's alert does it through
+  `useActionFailure`'s `dismiss(returnTo)`, whose `said` the view's polite live region shows
+  (DL-448, DL-451). An alert that reports a **state** is not dismissible: a
   persistent banner (UI-FBK-6) and a region's `ErrorState` (UI-FBK-15).
 - **UI-FBK-14** **Full-page errors** render inside the shell, so the person is never stranded, with
   a small "Error 404" or "Error 403" label, an `h1`, one plain sentence, a primary link to a useful
@@ -948,6 +956,13 @@ render inside the full shell when signed in.
   when true), and a **Try again** button; no dismiss button. Try again shows a pending state on the
   button; if it fails again focus stays on it; when it succeeds focus goes to the `h1` (the button
   that had focus is gone).
+- **UI-FBK-16** **Undo** (DL-448, DL-451; Workstreams' Archive only): the success message
+  (`SuccessStatus`) carries an **Undo** button after its text, named for what it undoes ("Undo
+  archiving Finance", its visible word first; while pending, "Undoing…" alone, its control kept
+  until the list has reloaded), with no time limit (WCAG 2.2.1);
+  it goes at the next action or reload. Undo runs the opposite action, whose own message ("Finance
+  unarchived.") replaces it without an Undo, and focus goes to the row's ⋯ More actions, or as
+  after any action when the row isn't listed. A failed Undo is a row action's failure (UI-FBK-13).
 
 ### 6.2 Toasts
 

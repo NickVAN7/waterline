@@ -587,6 +587,12 @@ describe('TaskBacklog', () => {
       await dismissAlert()
 
       expect(document.activeElement).toBe(row('PMT-TA-1'))
+      // Said too (UI-FBK-13, DL-448).
+      await vi.waitFor(() =>
+        expect(
+          [...document.querySelectorAll('[aria-live=polite]')].map((p) => p.textContent!.trim()),
+        ).toContain('Alert dismissed'),
+      )
     })
 
     it('puts focus back on the Move menu after a menu move', async () => {

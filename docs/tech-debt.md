@@ -466,9 +466,10 @@ Entry format:
 - **Added:** S3-C0x (DL-406)
 - **What:** `components/RequirementsTree.vue` (the move menu), `views/requirement/ApprovalSection.vue`
   (the request, cancel, and approve-by-hand actions), and `views/user/SessionsSection.vue` (sign
-  out a session) keep their own failure message, count, alert ref, and focus-if-lost, the
-  pattern `composables/useActionFailure.ts` now holds; `TrashView.vue` and
-  `RequirementDetail.vue` use it.
+  out other sessions) keep their own failure message, count, alert ref, and focus-if-lost, the
+  pattern `composables/useActionFailure.ts` now holds, with its `dismiss(returnTo)` (S3-C32a,
+  DL-451); the other row and menu actions use it. The tree's and the Approval section's dismiss
+  also say nothing: UI-FBK-13's "Alert dismissed" comes with the move.
 - **Why:** DL-406 converts only the two reference views; each other surface changes with the
   row that next touches it.
 - **Fix by:** S3-C33 (the slice's tech-debt review), or earlier, the row that next touches each

@@ -2,14 +2,15 @@
 // My work's task rows (S3-C29, design-doc §11), for Assigned to you and Waiting for your review:
 // one bordered list of compact rows (DL-334), each the title linking to the task's page, its ID,
 // the project, the status badge, a High or Critical badge (the board's, S3-C18), and the due date,
-// marked Overdue when it's before `today` (the browser's date, DL-415).
+// marked Overdue when it's before `today` (the browser's date, DL-415). With `assignee` (Waiting
+// for your review), whose task it is ("Deactivated" beside a deactivated one), or Unassigned (DL-448).
 import type { components } from '@/api/schema'
-import { calendarDay, OVERDUE, PRIORITY_BADGE, TASK_STATUS } from '@/app/labels'
+import { calendarDay, DEACTIVATED, OVERDUE, PRIORITY_BADGE, TASK_STATUS } from '@/app/labels'
 import Badge from '@/components/Badge.vue'
 
 type TaskWorkItem = components['schemas']['TaskWorkItem']
 
-defineProps<{ tasks: TaskWorkItem[]; today: string }>()
+defineProps<{ tasks: TaskWorkItem[]; today: string; assignee?: boolean }>()
 </script>
 
 <template>
@@ -34,6 +35,18 @@ defineProps<{ tasks: TaskWorkItem[]; today: string }>()
       >
       <span class="text-sm text-text-muted"
         ><span class="sr-only">Project: </span>{{ task.project_name }}</span
+      >
+      <span v-if="assignee" class="flex flex-wrap items-center gap-2 text-sm text-text-muted"
+        ><template v-if="task.assignee_name"
+          >Assignee: {{ task.assignee_name }}
+          <!-- UI-FBK-6: the badge wherever a deactivated person is named. -->
+          <Badge
+            v-if="task.assignee_is_active === false"
+            :tone="DEACTIVATED.tone"
+            :icon="DEACTIVATED.icon"
+            >{{ DEACTIVATED.label }}</Badge
+          ></template
+        ><template v-else>Unassigned</template></span
       >
       <span class="ml-auto flex flex-wrap items-center gap-2">
         <span v-if="task.due_date" class="text-sm text-text-muted"

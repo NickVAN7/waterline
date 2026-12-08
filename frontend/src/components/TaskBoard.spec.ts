@@ -807,6 +807,12 @@ describe('TaskBoard', () => {
 
         expect(document.querySelector('[role=alert]')).toBeNull()
         expect(document.activeElement).toBe(menuButton(button))
+        // Said too (UI-FBK-13, DL-448).
+        await vi.waitFor(() =>
+          expect(
+            [...document.querySelectorAll('[aria-live=polite]')].map((p) => p.textContent!.trim()),
+          ).toContain('Alert dismissed'),
+        )
       },
     )
 

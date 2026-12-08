@@ -1072,22 +1072,22 @@ describe('TasksView: the backlog', () => {
       expect(facts).toEqual([
         ['Type', 'Defect'],
         ['Priority', 'High'],
+        ['Severity', 'S2'],
+        // Flagged, not blocked (design-doc §6).
+        ['Requirement', 'No requirement'],
+        ['Restriction', 'None'],
         // The badge, as anywhere outside a people list (UI-FBK-6).
         ['Assignee', 'Ana Ruiz Deactivated'],
         ['Reviewer', 'None'],
         ['Reporter', 'Rita Reporter'],
-        // Flagged, not blocked (design-doc §6).
-        ['Requirement', 'No requirement'],
         ['Phase', 'None'],
         ['Workstream', 'None'],
         ['Start date', 'None'],
         ['Due date', 'None'],
         ['Estimate', 'None'],
         ['Time taken', 'None'],
-        ['Restriction', 'None'],
-        ['Severity', 'S2'],
       ])
-      expect(dialog.querySelector('h3')!.textContent).toBe('Rates')
+      expect([...dialog.querySelectorAll('h3')].map((h) => h.textContent)).toContain('Rates')
       expect(dialog.querySelector('a[aria-label="Open full page"]')!.getAttribute('href')).toBe(
         '/acme/projects/ERP/tasks/2',
       )

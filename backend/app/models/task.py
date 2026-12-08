@@ -69,6 +69,7 @@ class Task(VersionMixin, SoftDeleteMixin, RestrictionMixin, BaseModel):
 
     project: Mapped[Project] = relationship(lazy="raise")
     reporter: Mapped[User] = relationship(foreign_keys=[reporter_id], lazy="raise")
+    assignee: Mapped[User | None] = relationship(foreign_keys=[assignee_id], lazy="raise")
 
 
 class Subtask(BaseModel):

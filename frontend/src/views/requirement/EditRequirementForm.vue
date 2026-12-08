@@ -6,7 +6,7 @@
 // description makes the next revision, with the note. Nothing changed, Save closes the form as
 // Cancel does. A 403 tells the page (`refused`), which reloads what the user may do; a 404 means
 // the requirement is gone (`gone`). The host's `details` (the values that stay as they are) go in
-// the details grid beside the Priority field (F17).
+// Classification beside the Priority field, and its other `groups` after it (F17, DL-451).
 import { computed, nextTick, ref } from 'vue'
 
 import { api, ApiError, client } from '@/api/client'
@@ -140,8 +140,9 @@ defineExpose({ focus: () => focus('title'), dirty })
       :errors="errors.fieldErrors.value"
       @edit="errors.clearField"
     >
-      <!-- The details grid, kept in place in edit mode (F17): the host's other values. -->
+      <!-- The details' groups, kept in place in edit mode (F17, DL-451): the host's other values. -->
       <template #details><slot name="details" /></template>
+      <template #groups><slot name="groups" /></template>
     </RequirementFields>
     <TextField
       :id="`${PREFIX}-change-note`"

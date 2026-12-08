@@ -7,7 +7,7 @@
 // last three shows all of itself on request (TD-37, S3-C29).
 // A project row's star (DL-305) stars or unstars it, then the page reloads; focus stays on the
 // star pressed, or, when its row left the list, goes to the star now in its place or the `h1`.
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 
 import { api, ApiError, client, NETWORK_ERROR } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -17,7 +17,8 @@ import Alert from '@/components/Alert.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
-import { ANNOUNCE_DELAY_MS, FORM_MESSAGES } from '@/composables/useFormErrors'
+import { useActionFailure } from '@/composables/useActionFailure'
+import { FORM_MESSAGES } from '@/composables/useFormErrors'
 import { useLoad } from '@/composables/useLoad'
 
 import MyProjectRows from './MyProjectRows.vue'
@@ -97,9 +98,14 @@ async function retry(pressed: Part) {
 type MyProject = components['schemas']['MyProjectItem']
 const starring = ref('')
 const starred = ref('')
-const starFailure = ref('')
-const starFailures = ref(0)
-const starAlert = ref<InstanceType<typeof Alert>>()
+// Shown after the reload, focus always on it: the star may have gone with the reload (DL-303).
+const {
+  message: starFailure,
+  count: starFailures,
+  alert: starAlert,
+  said,
+  dismiss,
+} = useActionFailure()
 let lastStar: { list: string; index: number; id: string } | undefined
 
 async function toggleStar(list: string, project: MyProject, index: number) {
@@ -151,17 +157,7 @@ async function refocusStar() {
   else await focusHeading()
 }
 
-const said = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
-onUnmounted(() => clearTimeout(announcing))
-
-async function dismissStarFailure() {
-  starFailure.value = ''
-  clearTimeout(announcing)
-  said.value = ''
-  announcing = setTimeout(() => (said.value = 'Alert dismissed'), ANNOUNCE_DELAY_MS)
-  await refocusStar()
-}
+const dismissStarFailure = () => dismiss(refocusStar)
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 const day = (at: string) => dateFormat.format(new Date(at))
@@ -334,7 +330,9 @@ const announcement = computed(() => {
         @retry="retry('reviews')"
       >
         <template #empty>Tasks in review that name you as reviewer will appear here.</template>
-        <template #default="{ items }"><TaskWorkRows :tasks="items" :today="today" /></template>
+        <template #default="{ items }"
+          ><TaskWorkRows :tasks="items" :today="today" assignee
+        /></template>
       </MyWorkSection>
     </template>
     <!-- Outside the busy regions, where a screen reader holds changes back until it's done. -->

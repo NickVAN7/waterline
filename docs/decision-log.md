@@ -5816,3 +5816,23 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Applies to:** design-doc §11 "Lists"; ui-design-guide (UI-TBL-10, UI-SHL-9); build plan
   (S3-C32); screen inventory ("Saved filters")
 - **Source:** owner, Dec 8, 2026 (S3-C32's re-cut; each as recommended)
+
+### DL-451: The review answers' form: the details' groups, Undo, and dismiss's announcement
+- **Date:** 2026-12-08
+- **Decision:** (1) A task's details: **Classification** (Type, Priority, a bug's Severity beside
+  it, Requirement, Restriction), **People** (Assignee, Reviewer, Reporter), **Planning** (Phase,
+  Workstream, Start and Due dates, Estimate, Time taken). A requirement's: Classification
+  (Priority, Parent, Restriction) and People (Reporter); no Planning. Each group is an `h3` over
+  its two-column grid, under a hidden "Details" `h2`, the same in view and edit mode, a field in
+  its value's group. (2)
+  Workstreams' Archive success message has **Undo**, with no time limit, until the next action
+  or reload; it unarchives, the message says so (no Undo), and focus goes to the row's ⋯ More
+  actions; a failed Undo is a row action's failure. (3) `useActionFailure` owns the
+  announcement: `dismiss(returnTo)` sets its `said`, which the view's polite live region shows,
+  and `quiet()` stops it at the view's next action. Views whose alert isn't a row or menu
+  action's (Sessions' sign out other sessions) keep their own.
+- **Supersedes:** none (DL-448 named the answers without their form)
+- **Superseded by:** none
+- **Applies to:** ui-design-guide (UI-SHL-11, UI-FBK-13, UI-FBK-16); developer guide
+  (`useActionFailure`); build plan (S3-C32a)
+- **Source:** owner, Dec 8, 2026 (S3-C32a's start; each as recommended)

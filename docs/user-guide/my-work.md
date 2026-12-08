@@ -37,8 +37,9 @@ to review it and give your decision; see [Approvals](/docs/approvals#approve-or-
 ## Work on your tasks
 
 **Assigned to you** lists your open tasks, and **Waiting for your review** the tasks in review
-that name you as reviewer, the most urgent first, then the soonest due. A task due before today
-is marked **Overdue**. Open one to work on it.
+that name you as reviewer, the most urgent first, then the soonest due; a task waiting for your
+review also says who it's assigned to. A task due before today is marked **Overdue**. Open one to
+work on it.
 
 Each of these sections, and the approvals, shows its first few items. When there are more,
 select **Show all** under it to see the rest right there.

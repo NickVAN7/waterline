@@ -4241,6 +4241,10 @@ export interface components {
             priority: components["schemas"]["Priority"];
             /** Due Date */
             due_date: string | null;
+            /** Assignee Name */
+            assignee_name: string | null;
+            /** Assignee Is Active */
+            assignee_is_active: boolean | null;
             /** Project Key */
             project_key: string;
             /** Project Name */

@@ -72,12 +72,13 @@ let announcing: ReturnType<typeof setTimeout> | undefined
 function announce(text: string) {
   clearTimeout(announcing)
   said.value = ''
+  failure.quiet()
   announcing = setTimeout(() => (said.value = text), ANNOUNCE_DELAY_MS)
 }
 onUnmounted(() => clearTimeout(announcing))
 
 const failure = useActionFailure()
-const { message: failureMessage, count: failures, alert: failureAlert } = failure
+const { message: failureMessage, count: failures, alert: failureAlert, said: failureSaid } = failure
 const RETRY = "Couldn't change the subtask. Try again in a moment."
 
 // The list again; the task itself when the list says the task is gone.
@@ -323,13 +324,11 @@ const retryRename = retryFromSubmit(renameFormEl, saveRename)
 const dismissAdd = () => dismissToSubmit(addErrors, addForm)
 const retryAdd = retryFromSubmit(addForm, add)
 
-async function dismissFailure() {
-  failureMessage.value = ''
-  await nextTick()
-  const control = failed ? row(failed.id)?.querySelector<HTMLElement>(failed.control) : null
-  if (control) control.focus()
-  else await props.focusHeading()
-}
+const dismissFailure = () =>
+  failure.dismiss(() => {
+    const control = failed ? row(failed.id)?.querySelector<HTMLElement>(failed.control) : null
+    return control ? control.focus() : props.focusHeading()
+  })
 
 // Typed and not saved (a new subtask's title, a rename): the side panel asks before it drops it
 // (DL-323).
@@ -489,7 +488,7 @@ function actions(subtask: Subtask, at: number): MoreAction[] {
     </form>
     <ConfirmDialog ref="confirming" />
     <p class="sr-only" aria-live="polite">
-      {{ list.loading.value && !list.data.value ? 'Loading the subtasks…' : said }}
+      {{ list.loading.value && !list.data.value ? 'Loading the subtasks…' : failureSaid || said }}
     </p>
     <p class="sr-only" aria-live="polite">
       {{ addErrors.announcement.value }}{{ renameErrors.announcement.value }}

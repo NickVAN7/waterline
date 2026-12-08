@@ -137,6 +137,27 @@ async def test_reviews_lists_the_tasks_in_review_with_the_caller_as_reviewer(
     assert await numbers(client, REVIEWS) == [1]
 
 
+async def test_a_review_row_names_the_tasks_assignee(
+    client: AsyncClient, t: Tenancy, mia: User
+) -> None:
+    """Bug: Waiting for your review can't say whose work it is (DL-448), or an unassigned task's
+    row is dropped by the assignee's join."""
+    ada = await UserFactory.create_async(name="Ada Assignee", is_active=False)
+    await a_task(t.project, 1, reviewer_id=mia.id, assignee_id=ada.id, status=TaskStatus.IN_REVIEW)
+    await a_task(
+        t.project, 2, reviewer_id=mia.id, status=TaskStatus.IN_REVIEW, priority=Priority.LOW
+    )
+
+    response = await client.get(REVIEWS)
+
+    rows = response.json()["items"]
+    # A deactivated one says so, for the badge (UI-FBK-6).
+    assert [(row["number"], row["assignee_name"], row["assignee_is_active"]) for row in rows] == [
+        (1, "Ada Assignee", False),
+        (2, None, None),
+    ]
+
+
 # --- Scope ----------------------------------------------------------------------------------
 
 

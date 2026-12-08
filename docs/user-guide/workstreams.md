@@ -34,5 +34,7 @@ down**, or **Move to bottom**.
 
 Select **⋯ More actions** on the workstream's row, then **Archive**. An archived workstream is
 hidden from this list and can't be given to a task any more; tasks that already have it keep it.
-To see archived workstreams, select **Show archived**: they're listed with an **Archived** badge.
-To bring one back, select **⋯ More actions** on its row, then **Unarchive**.
+Archived by mistake? Select **Undo** beside the message that says it's archived, before you do
+anything else on the page. To see archived workstreams, select **Show archived**: they're listed
+with an **Archived** badge. To bring one back later, select **⋯ More actions** on its row, then
+**Unarchive**.

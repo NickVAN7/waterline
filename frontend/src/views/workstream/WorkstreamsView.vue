@@ -7,8 +7,8 @@
 // them (`workstream.manage`, from the project's `allowed_actions`; none in an archived project)
 // get **New workstream** and each row's ⋯ More actions menu (DL-445): Edit, the moves (UI-SVR-6:
 // Move to top, up, down, to bottom among the rows shown; one the row's place rules out listed with
-// its reason, UI-TOK-10), and Archive or Unarchive, which take effect at once (an archive can be
-// undone). Every move goes to the server first; the list reloads after each action, and focus
+// its reason, UI-TOK-10), and Archive or Unarchive, which take effect at once (Archive's success
+// message offers **Undo** until the next action or reload, DL-448, DL-451). Every move goes to the server first; the list reloads after each action, and focus
 // stays on the row's actions, or goes to the row now in its place when the row has left the
 // list (UI-FRM-14). A refusal reloads what the user may do (UI-FRM-7). Loading, the not-found
 // page, and the redirect are `useProjectPage`'s.
@@ -71,8 +71,8 @@ function toggleArchived(event: Event) {
   // An action's alert described the list as it was (traps: a status note is cleared).
   failure.value = ''
   // So the new count is said, not "Alert dismissed" again (UI-TBL-3).
-  clearTimeout(announcing)
-  said.value = ''
+  quiet()
+  undoable.value = null
   void router.replace({
     query: { ...route.query, include_archived: checked ? 'true' : undefined },
   })
@@ -83,7 +83,6 @@ const newButton = ref<InstanceType<typeof Button>>()
 const table = ref<HTMLElement>()
 
 const done = ref('')
-const said = ref('')
 let announcing: ReturnType<typeof setTimeout> | undefined
 onUnmounted(() => clearTimeout(announcing))
 // A success is shown, and said again when it repeats (UI-FBK-2).
@@ -93,18 +92,20 @@ function say(text: string) {
   announcing = setTimeout(() => (done.value = text), ANNOUNCE_DELAY_MS)
 }
 
-const { message: failure, count: failures, alert: failureAlert, show } = useActionFailure()
+const {
+  message: failure,
+  count: failures,
+  alert: failureAlert,
+  said,
+  show,
+  dismiss: dismissAlert,
+  quiet,
+} = useActionFailure()
 const busy = ref<string | null>(null)
 // The row whose action failed, for the alert's dismiss (UI-FBK-13).
 const failedRow = ref<string | null>(null)
 
-function dismiss() {
-  failure.value = ''
-  clearTimeout(announcing)
-  said.value = ''
-  announcing = setTimeout(() => (said.value = 'Alert dismissed'), ANNOUNCE_DELAY_MS)
-  void focusRow(failedRow.value)
-}
+const dismiss = () => dismissAlert(() => focusRow(failedRow.value))
 
 /** Focus on the actions menu of the row with `id`, or of the row at `index` (the last row if
  * past it), or New workstream, or the `h1`, in that order. */
@@ -123,9 +124,19 @@ async function focusRow(id: string | null, index = -1) {
 /** After a 403: the project's actions read again (the 403 page may replace this one), then the
  * list. False when the page has been replaced. */
 async function refused(): Promise<boolean> {
+  // A refusal is the latest event: Undo no longer names it (UI-FBK-16).
+  clearDone()
   if (!(await reload(() => allowed.value))) return false
   await workstreams.run()
   return true
+}
+
+// The workstream just archived, while its success message offers Undo (DL-448, DL-451): until
+// the next action.
+const undoable = ref<Workstream | null>(null)
+function clearDone() {
+  done.value = ''
+  undoable.value = null
 }
 
 async function act(
@@ -133,19 +144,24 @@ async function act(
   verb: string,
   run: () => Promise<unknown>,
   success: string,
+  fromUndo = false,
 ): Promise<boolean> {
   if (busy.value) return false
   busy.value = workstream.id
   failure.value = ''
-  said.value = ''
-  done.value = ''
+  quiet()
+  // Undo keeps its message, and so its focus, pending, until the list has reloaded (UI-FRM-8).
+  if (!fromUndo) clearDone()
   try {
     await run()
+    if (fromUndo) await workstreams.run()
+    clearDone()
     say(success)
-    await workstreams.run()
+    if (!fromUndo) await workstreams.run()
     return true
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
+    clearDone()
     failedRow.value = workstream.id
     if (error.status === 403 && !(await refused())) return false
     if (error.status === 404 || error.status === 422) await workstreams.run()
@@ -186,7 +202,12 @@ async function move(workstream: Workstream, body: Move, words: string) {
   if (ok) await focusRow(workstream.id)
 }
 
-async function setArchived(workstream: Workstream, index: number, archive: boolean) {
+async function setArchived(
+  workstream: Workstream,
+  index: number,
+  archive: boolean,
+  fromUndo = false,
+) {
   const ok = await act(
     workstream,
     archive ? 'archive' : 'unarchive',
@@ -200,10 +221,15 @@ async function setArchived(workstream: Workstream, index: number, archive: boole
             ),
       ),
     `${workstream.name} ${archive ? 'archived' : 'unarchived'}.`,
+    fromUndo,
   )
-  // Still listed with Show archived; else the row now in its place.
+  if (ok && archive) undoable.value = workstream
+  // Still listed with Show archived; else the row now in its place. From Undo (no index): its
+  // row, listed again.
   if (ok) await focusRow(workstream.id, index)
 }
+
+const undo = (workstream: Workstream) => setArchived(workstream, -1, false, true)
 
 function actionsFor(workstream: Workstream, index: number): MoreAction[] {
   return [
@@ -216,12 +242,14 @@ function actionsFor(workstream: Workstream, index: number): MoreAction[] {
 }
 
 async function saved(workstream: { name: string }, created: boolean) {
-  said.value = ''
+  quiet()
+  undoable.value = null
   say(created ? `${workstream.name} created.` : `${workstream.name} saved.`)
   await workstreams.run()
 }
 
 async function gone() {
+  clearDone()
   failedRow.value = null
   await workstreams.run()
   await show("That workstream isn't one of the project's any more.")
@@ -250,7 +278,20 @@ const announcement = computed(() => {
       <ProjectHeader :project="loaded" page="workstreams" :trail="[{ label: 'Workstreams' }]">
         <Button v-if="manages" ref="newButton" @click="dialog?.open()">New workstream</Button>
       </ProjectHeader>
-      <SuccessStatus :message="done" />
+      <SuccessStatus :message="done">
+        <!-- Named for what it undoes, its visible word first (WCAG 2.5.3); while pending, by its
+             visible "Undoing…" alone, so the name never offers what it's already doing. -->
+        <Button
+          v-if="undoable"
+          variant="secondary"
+          class="ml-2"
+          :aria-label="busy === undoable.id ? undefined : `Undo archiving ${undoable.name}`"
+          :pending="busy === undoable.id"
+          pending-label="Undoing…"
+          @click="undo(undoable)"
+          >Undo</Button
+        >
+      </SuccessStatus>
       <Alert
         v-if="failure"
         ref="failureAlert"

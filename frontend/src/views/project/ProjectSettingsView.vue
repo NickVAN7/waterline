@@ -9,7 +9,7 @@
 // - archive and unarchive (`project.archive`, `project.unarchive`), archiving confirmed first.
 // Loading, the not-found page, and the redirect are `useProjectPage`'s; the saves'
 // handling is `useSettingsSave`'s.
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import { api, ApiError, client } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -26,12 +26,7 @@ import SuccessStatus from '@/components/SuccessStatus.vue'
 import TextField from '@/components/TextField.vue'
 import { allows } from '@/composables/allowedActions'
 import { messageFor, useActionFailure } from '@/composables/useActionFailure'
-import {
-  ANNOUNCE_DELAY_MS,
-  dismissToSubmit,
-  retryFromSubmit,
-  useFormErrors,
-} from '@/composables/useFormErrors'
+import { dismissToSubmit, retryFromSubmit, useFormErrors } from '@/composables/useFormErrors'
 import { useSettingsSave } from '@/composables/useSettingsSave'
 import { useCurrentOrgStore } from '@/stores/currentOrg'
 import type { Project } from '@/stores/currentOrg'
@@ -393,27 +388,21 @@ const {
   message: showFailure,
   count: showFailures,
   alert: showFailureAlert,
+  said: showDismissed,
   show: showShowFailure,
+  dismiss: dismissShow,
 } = useActionFailure()
 const showing = ref(false)
 const shownAgain = ref('')
 const getStartedHeading = ref<HTMLElement>()
 const showButton = ref<InstanceType<typeof Button>>()
-const showDismissed = ref('')
-let dismissing: ReturnType<typeof setTimeout> | undefined
-onUnmounted(() => clearTimeout(dismissing))
-
 // UI-FBK-13: said, and focus back on Show Get started, or the section's heading if it's gone.
-async function dismissShowFailure() {
-  showFailure.value = ''
-  showDismissed.value = ''
-  clearTimeout(dismissing)
-  dismissing = setTimeout(() => (showDismissed.value = 'Alert dismissed'), ANNOUNCE_DELAY_MS)
-  await nextTick()
-  if (showButton.value) showButton.value.focus()
-  else if (getStartedHeading.value) getStartedHeading.value.focus()
-  else await focusHeading()
-}
+const dismissShowFailure = () =>
+  dismissShow(() => {
+    if (showButton.value) return showButton.value.focus()
+    if (getStartedHeading.value) return getStartedHeading.value.focus()
+    return focusHeading()
+  })
 
 async function showGetStarted(): Promise<void> {
   const current = loaded.value

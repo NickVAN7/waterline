@@ -61,7 +61,6 @@ const newButton = ref<InstanceType<typeof Button>>()
 const table = ref<HTMLElement>()
 
 const done = ref('')
-const said = ref('')
 let announcing: ReturnType<typeof setTimeout> | undefined
 onUnmounted(() => clearTimeout(announcing))
 // A success is shown, and said again when it repeats (UI-FBK-2).
@@ -71,18 +70,20 @@ function say(text: string) {
   announcing = setTimeout(() => (done.value = text), ANNOUNCE_DELAY_MS)
 }
 
-const { message: failure, count: failures, alert: failureAlert, show } = useActionFailure()
+const {
+  message: failure,
+  count: failures,
+  alert: failureAlert,
+  said,
+  show,
+  dismiss: dismissAlert,
+  quiet,
+} = useActionFailure()
 const busy = ref<string | null>(null)
 // The row whose action failed, for the alert's dismiss (UI-FBK-13).
 const failedRow = ref<string | null>(null)
 
-function dismiss() {
-  failure.value = ''
-  clearTimeout(announcing)
-  said.value = ''
-  announcing = setTimeout(() => (said.value = 'Alert dismissed'), ANNOUNCE_DELAY_MS)
-  void focusRow(failedRow.value)
-}
+const dismiss = () => dismissAlert(() => focusRow(failedRow.value))
 
 /** Focus on the actions menu of the row with `id`, or of the row at `index` (the last row if
  * past it), or New phase, or the `h1`, in that order. */
@@ -116,7 +117,7 @@ async function act(
   if (busy.value) return false
   busy.value = phase.id
   failure.value = ''
-  said.value = ''
+  quiet()
   done.value = ''
   try {
     await run()
@@ -197,7 +198,7 @@ function actionsFor(phase: Phase, index: number): MoreAction[] {
 }
 
 async function saved(phase: { name: string }, created: boolean) {
-  said.value = ''
+  quiet()
   say(created ? `${phase.name} created.` : `${phase.name} saved.`)
   await phases.run()
 }

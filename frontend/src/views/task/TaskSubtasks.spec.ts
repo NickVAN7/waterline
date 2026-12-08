@@ -427,6 +427,12 @@ describe('TaskSubtasks', () => {
     expect(document.querySelector('[role=alert]')).toBeNull()
     expect(document.activeElement).toBe(box('Load the vendors'))
     expect(focusHeading).not.toHaveBeenCalled()
+    // Said too (UI-FBK-13, DL-448).
+    await vi.waitFor(() =>
+      expect(
+        [...document.querySelectorAll('[aria-live=polite]')].map((p) => p.textContent!.trim()),
+      ).toContain('Alert dismissed'),
+    )
   })
 
   it("dismissing a failed move's alert goes back to the row's menu", async () => {
