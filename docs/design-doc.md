@@ -286,7 +286,12 @@ cross-area rules are in `build-plan.md` ("Backend architecture", "Feature map").
   DOMPurify on its output, so stored XSS can't run. Supported: CommonMark plus tables, task-list
   syntax, strikethrough, and autolinks. **No remote images**: image syntax renders as a link,
   since a remote image tracks who opens the page and leaks that a Confidential item was opened
-  (uploads are v2). Links only `http`, `https`, and `mailto`, with `rel="noopener noreferrer"`.
+  (uploads are v2). Links only `http`, `https`, and `mailto`, with `rel="noopener noreferrer"`,
+  plus item-ID links: in stored content shown on an org's page, a requirement's or task's ID
+  (`WTL-RQ-12`, `WTL-TA-4`; a subtask's `WTL-TA-4.2` to its task) outside a code span or a link
+  becomes a link to `/{the page's org slug}/projects/{key}/…/{number}`, the project page swapping
+  a wrong slug for its own (the URL rule above); the sanitizer allows exactly that path and
+  nothing else of ours, and the guide's pages never get them (DL-144).
   Headings in stored content shift below the heading they sit under: the content's highest
   heading becomes the next level down and the rest keep their distance from it, capped at `h6`,
   so a description never adds a second `h1` nor skips a level under its section (DL-382; the bundled guide's pages on `/docs/<page>` are rendered at their own levels, DL-310; only they get

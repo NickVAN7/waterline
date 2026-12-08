@@ -1044,7 +1044,9 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   hides an action the user may never take; the server still checks.
 - **Markdown** (UI-MD-1, UI-MD-2): show stored markdown only with `<MarkdownView :source>`,
   the one place `v-html` is allowed (markdown-it with raw HTML off, then DOMPurify; links only
-  `http`, `https`, and `mailto`; images as links; headings one level down; `- [ ]` task lists as
+  `http`, `https`, and `mailto`, plus, inside the router on an org page, item IDs (`KEY-RQ-n`,
+  `KEY-TA-n(.m)`) as links under the route's org, opened in the app (DL-144); `new-tab` (the
+  editor's Preview) opens every link in a new tab; images as links; headings one level down; `- [ ]` task lists as
   marks drawn in tokens, named "Done" or "Not done"). A guide page's body renders at level 0 in
   docs mode (`docs`, `images`; DL-341), never stored content. Edit it with `MarkdownEditor` (`v-model`, `id`, `label`, `error`; Write
   and Preview tabs; `focus()` returns to Write). A new XSS vector goes in

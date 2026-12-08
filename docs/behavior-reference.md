@@ -181,7 +181,12 @@ project type's template: **Context** and **Acceptance Criteria** for software an
 projects; **Business Process**, **Current State**, **Future State**, and **Acceptance Criteria**
 for ERP implementations. Write the criteria as a numbered list. The description is markdown:
 **Write** is the text, **Preview** shows how it will read (raw HTML shows as text, images as
-links, and `- [ ]` and `- [x]` as "not done" and "done" marks). **Open as a full page** moves the
+links, and `- [ ]` and `- [x]` as "not done" and "done" marks). A requirement's or task's ID in
+the text (`ERP-RQ-7`, `ERP-TA-3`, a subtask's `ERP-TA-3.1` to its task) is a link that opens it,
+under this page's organization; one in another organization's project lands on that project's
+own address, and one you can't see, or that doesn't exist, on the not-found page. An ID in
+backticks, or inside a link, stays as written. In **Preview**, every link opens in a new tab, so
+following one never loses what you've typed. **Open as a full page** moves the
 form, with what you've typed, to a page of its own (`…/requirements/new`). **Create requirement**
 adds it, numbered `ERP-RQ-<n>`, and opens its page. A new requirement is a draft, at the bottom of
 its level, with the project's restriction.

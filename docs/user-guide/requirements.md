@@ -40,7 +40,9 @@ spreadsheet. Parents shown only for context are left out.
 2. Give it a **Title**, then pick its **Priority** and **Parent**.
 3. Fill in the **Description**. It starts from your project type's template, which includes an
    **Acceptance Criteria** heading: write the criteria as a numbered list. **Preview** shows how
-   it will read.
+   it will read. A requirement's or task's ID in the text, like `PORTAL-RQ-7` or `PORTAL-TA-3`,
+   becomes a link to it; to keep one as plain text, put it in backticks. Links in **Preview** open
+   in a new tab, so what you've typed stays.
 4. Select **Create requirement**.
 
 New requirements start as **Draft**, at the bottom of their level.

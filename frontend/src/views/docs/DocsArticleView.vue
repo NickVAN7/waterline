@@ -4,7 +4,7 @@
 // On this page, marking the section being read. A section's hash, on load or after a link or
 // Back, moves focus to its heading (UI-SHL-9).
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 
 import { focusHeading, settlePage, syncTitle } from '@/app/routeFocus'
 import Breadcrumbs from '@/components/Breadcrumbs.vue'
@@ -14,7 +14,6 @@ import NotFoundView from '@/views/errors/NotFoundView.vue'
 import { IMAGES, PAGES } from './guide'
 
 const route = useRoute()
-const router = useRouter()
 
 // App.vue keys the page on its path, so another slug mounts a new one.
 const index = PAGES.findIndex((p) => p.slug === route.params.slug)
@@ -70,17 +69,6 @@ watch(
 function reselect(id: string) {
   if (route.hash === `#${id}`) focusSection()
 }
-
-/** A link in the text to one of our own pages opens it in the app, not as a new page load. */
-function follow(event: MouseEvent) {
-  const link = (event.target as HTMLElement).closest('a')
-  const href = link?.getAttribute('href')
-  // A link with a target (a screenshot, opening in a new tab) is the browser's to open.
-  if (!href?.startsWith('/') || link!.hasAttribute('target') || event.button !== 0) return
-  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-  event.preventDefault()
-  void router.push(href)
-}
 </script>
 
 <template>
@@ -93,8 +81,7 @@ function follow(event: MouseEvent) {
         <h1 class="m-0 text-2xl leading-tight font-semibold">{{ page.title }}</h1>
         <p class="m-0 max-w-(--content-prose) text-lg text-text-muted">{{ page.description }}</p>
       </div>
-      <!-- Only routes a click its links already get: a link's own Enter is a click. -->
-      <div ref="body" class="max-w-(--content-prose)" @click="follow">
+      <div ref="body" class="max-w-(--content-prose)">
         <MarkdownView :source="page.body" :level="0" docs :images="IMAGES" />
       </div>
       <nav

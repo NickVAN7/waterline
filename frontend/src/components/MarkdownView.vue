@@ -2,19 +2,32 @@
 // The one markdown renderer (UI-MD-1, DL-140): markdown-it with raw HTML off, then DOMPurify on
 // its output. The CSP is the second layer behind it (design-doc §4, DL-142). Docs mode (DL-341),
 // for the bundled guide only, adds heading anchors, callouts, keys, local images, and links to
-// our own pages; stored content never gets it.
+// our own pages; stored content never gets it. Stored content links item IDs instead (DL-144).
 import DOMPurify from 'dompurify'
 import MarkdownItFn, { type MarkdownIt, type StateCore, type Token } from 'markdown-it'
 
 import { type IconName, PATHS } from './Icon.vue'
 
 const SAFE_URL = /^(?:https?:|mailto:)/i
+// What the sanitizer lets through in stored content: those, and an item ID's link, which only the
+// item-ID rule makes (an author's own link to a path is refused by `SAFE_URL` before it).
+const STORED_URL =
+  /^(?:https?:|mailto:|\/[a-z][a-z0-9-]{1,39}\/projects\/[A-Z][A-Z0-9]{2,5}\/(?:requirements|tasks)\/[1-9]\d*$)/i
+const SLUG = /^[a-z][a-z0-9-]{1,39}$/
+// `WTL-RQ-12`, `WTL-TA-4`, `WTL-TA-4.2` (a subtask, linked to its task), not inside a longer word;
+// a requirement has no sub-number, so `WTL-RQ-3.2` stays text.
+const ITEM_ID =
+  /(?<![\w-])([A-Z][A-Z0-9]{2,5})-(?:RQ-([1-9]\d*)(?!\.\d)|TA-([1-9]\d*)(?:\.[1-9]\d*)?)(?![\w-])/g
 // Docs mode also allows a path on our own origin (another guide page, a bundled image), never
 // `//host`, and a page's `images/<file>`, which the image rule swaps for its bundled URL.
 const DOCS_URL = /^(?:https?:|mailto:|\/(?!\/)|images\/)/i
 
 type RenderEnv = {
   level: number
+  // Stored content: the page's org, for item-ID links.
+  orgSlug?: string
+  // A form's Preview: every link opens in a new tab, so a click never loses what was typed.
+  newTab?: boolean
   // Docs mode: each heading id's repeats, for its `-2`, and the bundled images by their path.
   docs?: { ids: Map<string, number>; images: Record<string, string> }
 }
@@ -83,6 +96,50 @@ function keys(inline: Token, state: StateCore, md: MarkdownIt) {
   })
 }
 
+/** An item ID in text outside a link becomes a link to the item under the page's org: the key
+ * names the project, and its page swaps a wrong slug for its own (design-doc §3, DL-144). Code
+ * spans are their own tokens, so an ID in one stays text. */
+function itemLinks(inline: Token, state: StateCore, orgSlug: string) {
+  let inLink = 0
+  inline.children = (inline.children ?? []).flatMap((child) => {
+    if (child.type === 'link_open') inLink++
+    if (child.type === 'link_close') inLink--
+    if (child.type !== 'text' || inLink) return [child]
+    const out: Token[] = []
+    const text = (content: string) => {
+      const token = new state.Token('text', '', 0)
+      token.content = content
+      out.push(token)
+    }
+    let at = 0
+    for (const match of child.content.matchAll(ITEM_ID)) {
+      const [id, key, requirement, task] = match
+      text(child.content.slice(at, match.index))
+      const open = new state.Token('link_open', 'a', 1)
+      const path = requirement ? `requirements/${requirement}` : `tasks/${task}`
+      open.attrSet('href', `/${orgSlug}/projects/${key}/${path}`)
+      out.push(open)
+      text(id)
+      out.push(new state.Token('link_close', 'a', -1))
+      at = match.index + id.length
+    }
+    if (!at) return [child]
+    text(child.content.slice(at))
+    return out
+  })
+}
+
+/** Each link opens in a new tab, and says so to a screen reader. */
+function newTabLinks(inline: Token, state: StateCore) {
+  inline.children = (inline.children ?? []).flatMap((child) => {
+    if (child.type === 'link_open') child.attrSet('target', '_blank')
+    if (child.type !== 'link_close') return [child]
+    const note = new state.Token('html_inline', '', 0)
+    note.content = '<span class="sr-only"> (opens in a new tab)</span>'
+    return [note, child]
+  })
+}
+
 function create(docs: boolean): MarkdownIt {
   // CommonMark plus tables and strikethrough (markdown-it's default preset) and autolinks.
   const md = MarkdownItFn({ html: false, linkify: true })
@@ -114,7 +171,12 @@ function create(docs: boolean): MarkdownIt {
       const dark = images![src.replace(/(\.[a-z]+)$/i, '-dark$1')]
       return dark ? img(local, 'theme-light') + img(dark, 'theme-dark') : img(local)
     }
-    return `<a href="${md.utils.escapeHtml(src)}">${alt || md.utils.escapeHtml(src)}</a>`
+    const name = alt || md.utils.escapeHtml(src)
+    // In a form's Preview it opens in a new tab, as every other link there does.
+    if ((env as RenderEnv | undefined)?.newTab) {
+      return `<a href="${md.utils.escapeHtml(src)}" target="_blank">${name}<span class="sr-only"> (opens in a new tab)</span></a>`
+    }
+    return `<a href="${md.utils.escapeHtml(src)}">${name}</a>`
   }
 
   md.core.ruler.push('waterline', (state) => {
@@ -136,6 +198,8 @@ function create(docs: boolean): MarkdownIt {
       }
       if (env.docs && token.type === 'blockquote_open') callout(tokens, i, state)
       if (env.docs && token.type === 'inline') keys(token, state, md)
+      if (env.orgSlug && token.type === 'inline') itemLinks(token, state, env.orgSlug)
+      if (env.newTab && token.type === 'inline') newTabLinks(token, state)
       if (token.type === 'heading_open' || token.type === 'heading_close') {
         token.tag = `h${Math.min(6, Number(token.tag.slice(1)) + shift)}`
       }
@@ -162,12 +226,18 @@ function create(docs: boolean): MarkdownIt {
 const md = create(false)
 const docsMd = create(true)
 
-const sanitizeOptions = {
-  ALLOWED_URI_REGEXP: SAFE_URL,
+export const sanitizeOptions = {
+  ALLOWED_URI_REGEXP: STORED_URL,
   // DOMPurify checks every other attribute's value against that regex too.
   ADD_URI_SAFE_ATTR: ['start', 'scope'],
   FORBID_TAGS: ['img', 'style', 'form'],
   FORBID_ATTR: ['style'],
+}
+// A Preview's links keep their `target` (and `follow` leaves them to the browser).
+const previewSanitizeOptions = {
+  ...sanitizeOptions,
+  ADD_URI_SAFE_ATTR: [...sanitizeOptions.ADD_URI_SAFE_ATTR, 'target'],
+  ADD_ATTR: ['target'],
 }
 // Docs mode keeps `img`, which only the image rule makes, from a bundled image's URL.
 const docsSanitizeOptions = {
@@ -198,13 +268,24 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   if (node.tagName === 'A') node.setAttribute('rel', 'noopener noreferrer')
 })
 
-/** The markdown as sanitized HTML; `images` turns on docs mode. */
+/** The markdown as sanitized HTML; `images` turns on docs mode. A stored content's item IDs link
+ * only under a valid `orgSlug` (the page's). */
 function renderMarkdown(
   source: string,
   level: number,
   images: Record<string, string> | undefined,
+  orgSlug?: string,
+  newTab = false,
 ): string {
-  if (!images) return DOMPurify.sanitize(md.render(source, { level }), sanitizeOptions)
+  if (!images) {
+    const env: RenderEnv = {
+      level,
+      orgSlug: orgSlug && SLUG.test(orgSlug) ? orgSlug : undefined,
+      newTab,
+    }
+    const options = newTab ? previewSanitizeOptions : sanitizeOptions
+    return DOMPurify.sanitize(md.render(source, env), options)
+  }
   const env: RenderEnv = { level, docs: { ids: new Map(), images } }
   return DOMPurify.sanitize(docsMd.render(source, env), docsSanitizeOptions)
 }
@@ -223,27 +304,52 @@ export function sections(source: string): { id: string; text: string }[] {
 </script>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
+import { routeLocationKey, routerKey } from 'vue-router'
 
 // `level`: the heading level the content sits under. `docs`: docs mode, for the bundled guide
-// only (DL-341), with `images` its bundled images by path.
+// only (DL-341), with `images` its bundled images by path. `newTab`: a form's Preview.
 const props = withDefaults(
   defineProps<{
     source: string
     level?: number
     docs?: boolean
+    newTab?: boolean
     images?: Record<string, string>
   }>(),
-  { level: 1, docs: false, images: () => ({}) },
+  { level: 1, docs: false, newTab: false, images: () => ({}) },
 )
-const html = computed(() =>
-  renderMarkdown(props.source, props.level, props.docs ? props.images : undefined),
-)
+// Optional: content shown outside the router (a component test) renders without item links.
+const route = inject(routeLocationKey, null)
+const router = inject(routerKey, null)
+const html = computed(() => {
+  const orgSlug = route?.params.orgSlug
+  return renderMarkdown(
+    props.source,
+    props.level,
+    props.docs ? props.images : undefined,
+    typeof orgSlug === 'string' ? orgSlug : undefined,
+    props.newTab,
+  )
+})
+
+/** A link to one of our own pages (a guide page, an item) opens it in the app, not as a new page
+ * load. Only routes a click its links already get: a link's own Enter is a click. */
+function follow(event: MouseEvent) {
+  const link = (event.target as HTMLElement).closest('a')
+  const href = link?.getAttribute('href')
+  // A link with a target (a screenshot, opening in a new tab) is the browser's to open.
+  if (!router || !href?.startsWith('/') || link!.hasAttribute('target') || event.button !== 0)
+    return
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  void router.push(href)
+}
 </script>
 
 <template>
   <!-- eslint-disable-next-line vue/no-v-html -- the one sanctioned v-html: sanitized above (UI-MD-1) -->
-  <div class="markdown" v-html="html" />
+  <div class="markdown" @click="follow" v-html="html" />
 </template>
 
 <style scoped>

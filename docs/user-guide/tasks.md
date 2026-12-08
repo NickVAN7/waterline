@@ -42,7 +42,8 @@ smaller screen, choose **Open**.
 Select a task to read it beside the list, or choose **Open full page** to give it a page of its
 own. You see everything about it: its type, priority, who it's assigned to and who reviews it,
 the requirement it delivers (or **No requirement**; one in the trash is marked **Deleted**), its
-dates, its estimate and the time taken, and its description.
+dates, its estimate and the time taken, and its description. A requirement's or task's ID in a
+description links to it.
 
 Select **Edit** to change its **Title**, **Type**, **Priority**, **Assignee**, **Reviewer**,
 **Requirement**, **Phase**, **Workstream**, **Start date**, **Due date**, **Estimate**, **Time

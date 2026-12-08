@@ -1222,7 +1222,8 @@ the revision compare in S2-C19a (DL-267).
 
 - **UI-MD-1** **One renderer, `MarkdownView`:** `markdown-it` with raw HTML off, then DOMPurify
   on its output; never `v-html` on anything else. No remote images (image syntax renders as a
-  link); links only `http`, `https`, and `mailto`, with `rel="noopener noreferrer"`; headings
+  link); links only `http`, `https`, and `mailto`, with `rel="noopener noreferrer"`, and in
+  stored content an item's ID as a link to its page, opened in the app (design-doc §3, DL-144); headings
   shifted below the heading the content sits under (`level`, an `h1` by default): the content's
   highest heading becomes h(`level`+1) and deeper ones keep their distance from it, capped at
   `h6`, an author's own skips kept (DL-382), so a description never adds a second `h1` nor breaks
@@ -1249,7 +1250,9 @@ the revision compare in S2-C19a (DL-267).
   (`assetsInlineLimit: 0`, DL-370), so a bundled image is never a `data:` URI. Bundled images are served from our own origin, so the CSP's `default-src 'self'` covers them without
   an `img-src`. The XSS corpus runs in docs mode too.
 - **UI-MD-2** **The editor, `MarkdownEditor`,** is a labelled textarea with **Write** and
-  **Preview** tabs (a tablist), previewing with `MarkdownView` (DL-141). No WYSIWYG editor; a
+  **Preview** tabs (a tablist), previewing with `MarkdownView` (DL-141); every link in Preview
+  opens in a new tab, named so for a screen reader, so a click never loses what was typed (owner,
+  S3-C31 review). No WYSIWYG editor; a
   toolbar may come later if usability calls for it. Hints (such as a template's) sit beside the
   editor, never as comments in the text.
 - **UI-MD-3** **Revision compare** (design-doc §6.1, DL-145): inline, never side by side (it

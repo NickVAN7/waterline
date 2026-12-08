@@ -10,7 +10,7 @@ themselves are `docs/ui-design-guide.md`'s, by ID.
 - A form on a page sets `max-w-(--content-narrow)` on itself (or a wrapper it shares): `main`
   has no width cap, so an uncapped form's fields span the screen (UI-SHL-7, DL-360; S3-C0h
   review). Dialogs, the auth card, and the side panel's overlay cap themselves with the same token.
-- A click handler that routes a container's links in the app (the guide article's `follow`)
+- A click handler that routes a container's links in the app (`MarkdownView`'s `follow`, moved there from the guide article in S3-C31)
   leaves to the browser a link with a `target` and a modified or middle click: routing it opens
   the URL as an app page, a 404 (owner, S3-C0j). Its spec and e2e click such a link.
 - Every scroll container that isn't already positioned is also `relative`: a table's scroll

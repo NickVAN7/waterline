@@ -65,7 +65,8 @@ defineExpose({
             <!-- Rendered only while shown, so typing doesn't re-render a hidden preview; the
                  panels stay mounted, so the textarea keeps its undo history and size. -->
             <template v-if="tab === 'preview'">
-              <MarkdownView v-if="model.trim()" :source="model" />
+              <!-- Links open in a new tab: a click here never loses what was typed. -->
+              <MarkdownView v-if="model.trim()" :source="model" new-tab />
               <p v-else class="m-0 text-text-muted">Nothing to preview.</p>
             </template>
           </TabPanel>

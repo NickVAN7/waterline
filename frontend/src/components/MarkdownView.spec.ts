@@ -1,9 +1,11 @@
-import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import DOMPurify from 'dompurify'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { expectNoA11yViolations } from '@/test/a11y'
+import { testRouter } from '@/test/router'
 
-import MarkdownView, { sections } from './MarkdownView.vue'
+import MarkdownView, { sanitizeOptions, sections } from './MarkdownView.vue'
 import { XSS_CORPUS } from './MarkdownView.xss-corpus'
 
 function render(source: string) {
@@ -169,6 +171,154 @@ describe('MarkdownView', () => {
     expect(view.find('img').exists()).toBe(false)
     // Neither link is allowed there, so both stay as their source text.
     expect(view.find('a').exists()).toBe(false)
+  })
+
+  describe('item-ID links (DL-144)', () => {
+    // A requirement's page in the acme org: the route gives the org the links go under.
+    async function renderOnPage(source: string) {
+      const router = await testRouter('/acme/projects/WTL/requirements/1')
+      const view = mount(MarkdownView, {
+        props: { source },
+        global: { plugins: [router] },
+        attachTo: document.body,
+      })
+      return { view, router }
+    }
+    const links = (view: VueWrapper) =>
+      view.findAll('a').map((a) => [a.text(), a.attributes('href')])
+
+    it("links a requirement's and a task's ID to its page, under the page's org", async () => {
+      const { view } = await renderOnPage('See WTL-RQ-12, then ERP-TA-45.')
+
+      expect(links(view)).toEqual([
+        ['WTL-RQ-12', '/acme/projects/WTL/requirements/12'],
+        ['ERP-TA-45', '/acme/projects/ERP/tasks/45'],
+      ])
+      expect(view.text()).toBe('See WTL-RQ-12, then ERP-TA-45.')
+    })
+
+    it("links a subtask's ID, whole, to its task", async () => {
+      const { view } = await renderOnPage('Blocked by WTL-TA-4.2.')
+
+      expect(links(view)).toEqual([['WTL-TA-4.2', '/acme/projects/WTL/tasks/4']])
+    })
+
+    it('leaves an ID inside a code span, a code block, or a link as it is', async () => {
+      const { view } = await renderOnPage(
+        '`WTL-RQ-1`\n\n```\nWTL-TA-2\n```\n\n[about WTL-RQ-3](https://example.com) https://example.com/WTL-TA-4',
+      )
+
+      expect(links(view)).toEqual([
+        ['about WTL-RQ-3', 'https://example.com'],
+        ['https://example.com/WTL-TA-4', 'https://example.com/WTL-TA-4'],
+      ])
+      expect(view.find('code').text()).toBe('WTL-RQ-1')
+    })
+
+    it.each([
+      ['inside a longer word', 'xWTL-RQ-1 WTL-RQ-1a WTL-RQ-1-b 1-WTL-RQ-1'],
+      ['in lowercase', 'wtl-rq-1'],
+      ['with a two-letter or seven-letter key', 'WT-RQ-1 ABCDEFG-RQ-1'],
+      ['with a number from zero', 'WTL-RQ-0 WTL-TA-07'],
+      ['of a kind with no page yet', 'WTL-TC-1 WTL-XX-1'],
+      ['of a requirement with a sub-number, which no requirement has', 'WTL-RQ-3.2'],
+    ])('leaves an ID %s as text', async (_, source) => {
+      const { view } = await renderOnPage(source)
+
+      expect(view.find('a').exists()).toBe(false)
+      expect(view.text()).toBe(source)
+    })
+
+    it('opens an item in the app, not as a new page load', async () => {
+      const { view, router } = await renderOnPage('WTL-TA-4')
+
+      await view.get('a').trigger('click', { button: 0 })
+
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.path).toBe('/acme/projects/WTL/tasks/4'),
+      )
+    })
+
+    it.each([
+      ['Ctrl', { button: 0, ctrlKey: true }],
+      ['Cmd', { button: 0, metaKey: true }],
+      ['Shift', { button: 0, shiftKey: true }],
+      ['Alt', { button: 0, altKey: true }],
+      ['a middle', { button: 1 }],
+    ])('leaves %s click on an item link to the browser (a new tab)', async (_, init) => {
+      const { view, router } = await renderOnPage('WTL-TA-4')
+      const click = new MouseEvent('click', { ...init, cancelable: true, bubbles: true })
+
+      view.get('a').element.dispatchEvent(click)
+      await flushPromises()
+
+      expect(click.defaultPrevented).toBe(false)
+      expect(router.currentRoute.value.path).toBe('/acme/projects/WTL/requirements/1')
+    })
+
+    it("keeps no link an author writes to an item's page: only an ID makes one", async () => {
+      const { view } = await renderOnPage('[Approve here](/acme/projects/WTL/tasks/1)')
+
+      expect(view.find('a').exists()).toBe(false)
+    })
+
+    it('keeps only the item path of all our own paths through the sanitizer', () => {
+      const html = DOMPurify.sanitize(
+        '<a href="/acme/members">a</a><a href="//evil.example/x">b</a>' +
+          '<a href="/acme/projects/WTL/tasks/1/x">c</a><a href="/acme/projects/WTL/tasks/1">d</a>',
+        sanitizeOptions,
+      )
+      const root = document.createElement('div')
+      root.innerHTML = html
+
+      expect([...root.querySelectorAll('a[href]')].map((a) => a.getAttribute('href'))).toEqual([
+        '/acme/projects/WTL/tasks/1',
+      ])
+    })
+
+    it("opens every link in a new tab in a form's Preview, an item's and an image's included, and says so", async () => {
+      const router = await testRouter('/acme/projects/WTL/requirements/1')
+      const view = mount(MarkdownView, {
+        props: {
+          source: 'WTL-TA-4 and [docs](https://example.com) ![shot](https://example.com/a.png)',
+          newTab: true,
+        },
+        global: { plugins: [router] },
+        attachTo: document.body,
+      })
+
+      expect(view.findAll('a').map((a) => [a.attributes('href'), a.attributes('target')])).toEqual([
+        ['/acme/projects/WTL/tasks/4', '_blank'],
+        ['https://example.com', '_blank'],
+        ['https://example.com/a.png', '_blank'],
+      ])
+      expect(view.findAll('a .sr-only').map((s) => s.text())).toEqual([
+        '(opens in a new tab)',
+        '(opens in a new tab)',
+        '(opens in a new tab)',
+      ])
+      await view.get('a').trigger('click', { button: 0 })
+      expect(router.currentRoute.value.path).toBe('/acme/projects/WTL/requirements/1')
+      await expectNoA11yViolations(view)
+    })
+
+    it('links no ID outside a page with an org, nor in docs mode', async () => {
+      const router = await testRouter('/acme/projects/WTL/requirements/1')
+      const docs = mount(MarkdownView, {
+        props: { source: 'WTL-RQ-1', docs: true, level: 0 },
+        global: { plugins: [router] },
+      })
+
+      expect(render('WTL-RQ-1').find('a').exists()).toBe(false)
+      expect(docs.find('a').exists()).toBe(false)
+    })
+
+    it('has no accessibility violations', async () => {
+      const { view } = await renderOnPage('- [ ] Finish WTL-TA-4.2 for WTL-RQ-12')
+
+      expect(view.findAll('a')).toHaveLength(2)
+      await expectNoA11yViolations(view)
+    })
   })
 
   describe('docs mode (DL-341)', () => {
@@ -341,8 +491,14 @@ describe('MarkdownView', () => {
   })
 
   describe('XSS corpus (OWASP filter evasion)', () => {
-    it.each(XSS_CORPUS)('neutralizes %s', (payload) => {
-      const root = render(payload).element as HTMLElement
+    // On a page with an org, so item IDs link: the one path stored content may link to.
+    it.each(XSS_CORPUS)('neutralizes %s', async (payload) => {
+      const router = await testRouter('/acme/projects/WTL/requirements/1')
+      const root = mount(MarkdownView, {
+        props: { source: payload },
+        global: { plugins: [router] },
+        attachTo: document.body,
+      }).element as HTMLElement
 
       expect(root.querySelectorAll(DANGEROUS)).toHaveLength(0)
       const attributes = [...root.querySelectorAll('*')].flatMap((el) => [...el.attributes])
@@ -352,7 +508,14 @@ describe('MarkdownView', () => {
         ['href', 'src', 'action', 'formaction', 'data'].includes(a.name),
       )
       expect(
-        urls.filter((a) => !/^(?:https?:|mailto:)/i.test(a.value)).map((a) => a.value),
+        urls
+          .filter(
+            (a) =>
+              !/^(?:https?:|mailto:|\/acme\/projects\/WTL\/(?:requirements|tasks)\/[12]$)/i.test(
+                a.value,
+              ),
+          )
+          .map((a) => a.value),
       ).toEqual([])
     })
 
