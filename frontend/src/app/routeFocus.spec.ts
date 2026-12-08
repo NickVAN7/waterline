@@ -113,6 +113,20 @@ describe('route focus', () => {
     expect(document.title).toBe('Loading heading · Waterline')
   })
 
+  it("focuses the section a later page's hash names instead of its h1, but not on a first load", async () => {
+    const router = await setUp('/later')
+    const section = document.createElement('h2')
+    section.tabIndex = -1
+    document.body.append(section)
+    await settlePage(section)
+    expect(document.activeElement).toBe(document.body)
+
+    await router.push('/later-fixed')
+    await settlePage(section)
+
+    expect(document.activeElement).toBe(section)
+  })
+
   it('still focuses a later page of the same kind', async () => {
     const router = await setUp('/later')
     await settlePage()

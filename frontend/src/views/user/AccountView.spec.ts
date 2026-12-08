@@ -12,11 +12,15 @@ import { listPage } from '@/test/workspace'
 
 import AccountView from './AccountView.vue'
 
-async function mountView() {
+async function mountView(path = '/account') {
   vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
-    Promise.resolve(path === '/api/me/sessions' ? ok(listPage([])) : ok(PASSWORD_POLICY))) as never)
+    Promise.resolve(
+      path === '/api/me/sessions' || path === '/api/me/saved-filters'
+        ? ok(listPage([]))
+        : ok(PASSWORD_POLICY),
+    )) as never)
   useCurrentUserStore().me = me()
-  const router = await testRouter('/account')
+  const router = await testRouter(path)
   const wrapper = mount(AccountView, { global: { plugins: [router] }, attachTo: document.body })
   await flushPromises()
   return wrapper
@@ -51,11 +55,13 @@ describe('AccountView', () => {
     const wrapper = await mountView()
 
     expect(wrapper.get('h1').text()).toBe('Account settings')
-    expect(wrapper.findAll('h2').map((h) => h.text())).toEqual([
+    // Each section's heading; a closed dialog's title isn't one.
+    expect(wrapper.findAll('section > h2').map((h) => h.text())).toEqual([
       'Profile',
       'Appearance',
       'Password',
       'Sessions',
+      'Saved filters',
     ])
     expect((wrapper.get('#name').element as HTMLInputElement).value).toBe('Casey Cole')
     expect((wrapper.get('#username').element as HTMLInputElement).value).toBe('casey')
@@ -66,6 +72,12 @@ describe('AccountView', () => {
     expect(wrapper.get('a[href="/account/password"]').text()).toBe('Change password')
     expect(wrapper.findAll('button').map((b) => b.text())).not.toContain('Sign out')
     await expectNoA11yViolations(wrapper)
+  })
+
+  it('loaded at #saved-filters, leaves focus alone: a first load moves none (DL-450)', async () => {
+    await mountView('/account#saved-filters')
+
+    expect(document.activeElement).toBe(document.body)
   })
 
   it('offers System, Light, and Dark, with System chosen by default (UI-TOK-2)', async () => {

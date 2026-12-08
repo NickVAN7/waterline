@@ -639,7 +639,7 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 | Change password | page | `/account/password` | 1 | Built |
 | Active sessions, sign out others | section of Account settings | `/account` | 2 (S2-C21b, DL-238) | Built |
 | GitHub account link / unlink | section of Account settings | `/account` | 8 | — |
-| Saved filters (rename, delete) | section of Account settings, plus the filter bar's menu | `/account` | 3 (S3-C32, DL-239) | — |
+| Saved filters (rename, delete) | section of Account settings, plus the filter bar's menu (apply, save, a link here; DL-450) | `/account` | 3 (S3-C32, DL-239) | Built |
 | No access | page | `/account/no-access` | 1 | Built |
 | My work | page | `/` | 1, sections in 2, 3, 5 | Projects and approvals built; grouped by organization (each org's first 5, DL-368, hidden ones behind a toggle), approvals below the projects, past decisions removed, in S3-C0f (DL-329 to DL-334, DL-349, DL-359); summary tiles and the task sections built in S3-C29 (DL-349), "Show all" in place (DL-447) |
 | Favorite projects | section of My work, first; star on My work's project rows (DL-302, DL-305) | `/` | 2 (S2-C21c, DL-238) | Built |

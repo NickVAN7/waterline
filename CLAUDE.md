@@ -7,7 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S3-C31 (Item-ID auto-links) done; next: S3-C32 (Saved filters), awaiting the owner's approval.
+S3-C32 (Saved filters) done; next: S3-C32a (Review answers), awaiting the owner's approval.
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)

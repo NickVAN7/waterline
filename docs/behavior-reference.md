@@ -555,6 +555,20 @@ Open the menu with your name and choose **Account settings**.
   using, when each signed in, and when it was last active (**Active now** for this one).
   **Sign out other sessions** signs out every one but this, and says "Your other sessions are
   signed out."; with no others, it says "You have no other sessions."
+- **Saved filters:** your saved filters, by project, then list (Name, Project, List), each row's
+  **⋯** with **Rename** (a name already used on that list is refused at the field) and **Delete**
+  (after a confirmation, gone for good). With none, it says how to save one. A filter of a
+  project you can no longer open isn't listed; it comes back if you're added again. The filter
+  bar's **Manage saved filters** opens this page with focus on this section.
+
+A project's **Requirements**, **Tasks** (the backlog and the board share one set), **Activity**,
+and **Members** lists end their filter bar with **Saved filters** (the org's and workspace's people
+lists don't have it). It lists the saved filters for that list; choosing one replaces the bar's
+search, filters, and toggle with the saved ones. A filter the list no longer offers (a toggle
+saved on the backlog, applied on the board) is dropped, and a saved value the list no longer has
+(a workstream deleted since) is treated as in an old link to the list. **Save current filters…** asks for a name and saves the search, the filters, and
+the toggle, never the page, the order, or an open item; while nothing is set it stays listed,
+saying there is nothing set to save yet. Saved filters are yours alone.
 
 ## Documentation
 

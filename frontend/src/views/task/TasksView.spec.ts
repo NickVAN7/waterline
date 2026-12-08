@@ -11,6 +11,7 @@ import { useCurrentUserStore } from '@/stores/currentUser'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, ok } from '@/test/api'
 import { project } from '@/test/projects'
+import { savedFiltersAsked, savedFiltersQuery } from '@/test/savedFilters'
 import { requirementId, requirementItem } from '@/test/requirements'
 import { stubDialog, stubResizeObserver, stubWidth } from '@/test/overlay'
 import { withTrailRoutes } from '@/test/router'
@@ -193,6 +194,14 @@ describe('TasksView: the backlog', () => {
     expect(ids()).toEqual(['ERP-TA-1', 'ERP-TA-2'])
     expect(live()).toBe('2 tasks')
     await expectNoA11yViolations(wrapper)
+  })
+
+  it("ends the filter bar with its Saved filters menu, for this project's tasks list (DL-450)", async () => {
+    await mountAt(BACKLOG)
+
+    await savedFiltersAsked()
+
+    expect(savedFiltersQuery()).toEqual({ project_id: [project().id], list: ['tasks'], limit: 200 })
   })
 
   it('has the Backlog view current in the task views', async () => {

@@ -29,7 +29,9 @@ export function isDay(text: string) {
 // adds more through `PersonPicker` (its `search`); a long list of options gets a find field. A
 // date filter (`date`) is a range, not values (DL-446): From and To, each optional and inclusive,
 // sent as the API's exclusive `<name>__gt` and `<name>__lt` (the day before From, the day after
-// To), its days the server's UTC days (DL-416). Other types join with their first lists (DL-419).
+// To), its days the server's UTC days (DL-416). Other types join with their first lists (DL-419). A
+// project list's bar ends with its Saved filters menu (`saved`, DL-450): what the bar shows is
+// what it saves, and applying one replaces it.
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import Popover from 'primevue/popover'
@@ -41,6 +43,7 @@ import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 import DateField from './DateField.vue'
 import Icon from './Icon.vue'
 import PersonPicker, { type Person, type PersonPage } from './PersonPicker.vue'
+import SavedFiltersMenu, { type SavedFilterTarget } from './SavedFiltersMenu.vue'
 
 export type EnumFilter = {
   /** The parameter's name; None is `<name>__is_null`. */
@@ -70,6 +73,8 @@ const props = defineProps<{
   values?: Record<string, string[]>
   /** The list's toggle, for those who may use it (its parameter is `'true'` when on). */
   toggle?: { name: string; label: string; checked: boolean }
+  /** A project list's saved filters (DL-450): its project and list; none on people lists. */
+  saved?: SavedFilterTarget
 }>()
 // `cleared`: Clear (or the list's Clear filters) ran, for a host that acts on it (the tree, DL-443).
 const emit = defineEmits<{ change: [changes: FilterChanges]; cleared: [] }>()
@@ -444,6 +449,83 @@ function onToggle(event: Event) {
   emit('change', { [props.toggle!.name]: checked ? 'true' : '' })
 }
 
+// --- Saved filters (DL-450) ------------------------------------------------------------------
+
+// The parameters the bar sets, by name: a filter's values repeat (`multi`), the rest are one each.
+const parameters = computed(() => {
+  const multi = new Set<string>()
+  const single = new Set<string>(props.searchLabel ? ['q'] : [])
+  for (const filter of filters.value) {
+    if (filter.date) {
+      single.add(`${filter.name}__gt`).add(`${filter.name}__lt`)
+      continue
+    }
+    multi.add(filter.name)
+    if (filter.empty) single.add(`${filter.name}__is_null`)
+  }
+  if (props.toggle) single.add(props.toggle.name)
+  return { multi, single }
+})
+
+/** A setup as a query string, in the bar's order: the search, each filter's values, the toggle;
+ * '' for nothing set. */
+function setupOf(get: (name: string) => string[]) {
+  const query = new URLSearchParams()
+  const one = (name: string) => get(name)[0] ?? ''
+  if (props.searchLabel && one('q')) query.append('q', one('q'))
+  for (const filter of filters.value) {
+    if (filter.date) {
+      for (const end of ['gt', 'lt'] as const) {
+        const day = one(`${filter.name}__${end}`)
+        if (day && isDay(day)) query.append(`${filter.name}__${end}`, day)
+      }
+      continue
+    }
+    for (const value of get(filter.name)) query.append(filter.name, value)
+    if (filter.empty && get(`${filter.name}__is_null`).includes('true'))
+      query.append(`${filter.name}__is_null`, 'true')
+  }
+  if (props.toggle && one(props.toggle.name) === 'true') query.append(props.toggle.name, 'true')
+  return query.toString()
+}
+
+/** What the bar shows. */
+const setup = computed(() =>
+  setupOf((name) =>
+    name === 'q'
+      ? [props.search ?? '']
+      : name === props.toggle?.name
+        ? [props.toggle.checked ? 'true' : '']
+        : (values.value[name] ?? []),
+  ),
+)
+
+/** A saved setup's changes: every parameter the bar sets cleared, then the saved ones it still
+ * declares (one the list no longer has is dropped; the list's request checks the values). */
+function savedChanges(saved: string): FilterChanges {
+  const { multi, single } = parameters.value
+  const changes: FilterChanges = {}
+  for (const name of multi) changes[name] = []
+  for (const name of single) changes[name] = ''
+  const query = new URLSearchParams(saved)
+  for (const name of multi) if (query.getAll(name).length) changes[name] = query.getAll(name)
+  for (const name of single) if (query.get(name)) changes[name] = query.get(name)!
+  return changes
+}
+
+/** The setup a saved one gives here, to tell its own change from the next. */
+function savedSetup(saved: string) {
+  const changes = savedChanges(saved)
+  return setupOf((name) => [changes[name] ?? []].flat())
+}
+
+/** A saved setup replaces the bar's. */
+function applySaved(saved: string) {
+  clearTimeout(timer)
+  added.value = ''
+  emit('change', savedChanges(saved))
+}
+
 // The list's empty state offers Clear filters through the bar (UI-FBK-8).
 defineExpose({ clear })
 
@@ -536,6 +618,15 @@ const menuPt = { item: () => ({ 'aria-level': undefined }) }
       />
       <span>{{ toggle.label }}</span>
     </label>
+    <SavedFiltersMenu
+      v-if="saved"
+      :class="toggle ? undefined : 'ml-auto'"
+      :project-id="saved.projectId"
+      :list="saved.list"
+      :setup="setup"
+      :expect="savedSetup"
+      @apply="applySaved"
+    />
     <!-- Outside the popover, so it's there before the find field's first result. -->
     <p class="sr-only" aria-live="polite">{{ said }}</p>
     <Popover

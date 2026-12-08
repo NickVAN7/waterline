@@ -435,6 +435,7 @@ async function panelDeleted(id: string) {
           class="mb-3"
           :filters="filters"
           :values="chosen"
+          :saved="loaded ? { projectId: loaded.id, list: 'requirements' } : undefined"
           @change="onFilter"
           @cleared="treeView?.clearing()"
         />

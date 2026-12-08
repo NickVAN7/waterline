@@ -322,3 +322,16 @@ class ActivityField(StrEnum):
     RESTRICTION_CATEGORIES = "restriction_categories"
     LEAD_ID = "lead_id"
     ACTUAL_RESULT = "actual_result"
+
+
+# --- Lists (schema-doc "saved_filter") -------------------------------------------------------
+
+
+class SavedFilterList(StrEnum):
+    """The project list a saved filter belongs to; the backlog and the board share `tasks`."""
+
+    REQUIREMENTS = "requirements"
+    TASKS = "tasks"
+    ACTIVITY = "activity"
+    TRASH = "trash"
+    PROJECT_MEMBERS = "project_members"

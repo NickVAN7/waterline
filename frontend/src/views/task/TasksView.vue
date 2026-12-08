@@ -513,6 +513,7 @@ const announcement = computed(() => {
               ? undefined
               : { name: SHOW_CLOSED, label: 'Show done and cancelled', checked: showClosed }
           "
+          :saved="loaded ? { projectId: loaded.id, list: 'tasks' } : undefined"
           @change="onFilter"
         />
         <!-- The board's Change status, Move, and Open, on the filters' line (DL-433). -->

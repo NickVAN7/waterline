@@ -194,7 +194,13 @@ function itemName(entry: Entry) {
     />
     <template v-else>
       <ProjectHeader :project="loaded" page="activity" :trail="[{ label: 'Activity' }]" />
-      <FilterBar ref="bar" :filters="filters" :values="chosen" @change="onFilter" />
+      <FilterBar
+        ref="bar"
+        :filters="filters"
+        :values="chosen"
+        :saved="{ projectId: loaded.id, list: 'activity' }"
+        @change="onFilter"
+      />
       <section aria-labelledby="activity-heading" class="flex flex-col gap-3">
         <h2 id="activity-heading" class="sr-only">Changes</h2>
         <CursorFeed

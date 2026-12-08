@@ -55,10 +55,13 @@ export async function replacedPage(): Promise<void> {
   await focusHeading()
 }
 
-/** Set the title from the `h1` and, after the first page, focus it. */
-export async function settlePage(): Promise<void> {
+/** Set the title from the `h1` and, after the first page, focus it, or `target` when given (a
+ * section a link's hash names, DL-450). */
+export async function settlePage(target?: HTMLElement | null): Promise<void> {
   await syncTitle()
-  if (!firstPage) await focusHeading()
+  if (firstPage) return
+  if (target) target.focus()
+  else await focusHeading()
 }
 
 export function installRouteFocus(router: Router): void {

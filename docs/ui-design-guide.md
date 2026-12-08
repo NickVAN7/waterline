@@ -527,7 +527,9 @@ render inside the full shell when signed in.
   rendered. A change that only alters list state through `useListQuery` (sort, filter, page)
   does not move focus; it updates a polite live region instead ("12 projects"). On a guide page
   (`/docs/<page>`), a section's hash (`#<section>`) moves focus to that section's heading instead
-  (DL-311, DL-338, DL-340). A user's action
+  (DL-311, DL-338, DL-340); so does Account settings opened at `#saved-filters` (the filter bar's
+  **Manage saved filters**), to that section's heading, after a visit's first page only
+  (`settlePage(target)`, DL-450). A user's action
   whose reload replaces the page (a refusal that leaves the not-found or 403 page, a save that
   finds the item gone) does the same, on a visit's first page too (`replacedPage()`; S2-C22
   review).
@@ -1049,7 +1051,10 @@ Decided in screen-inventory step 5; restated so the reviewer has one list.
   says the days are UTC, its chip naming the range ("Date: Dec 1 – Dec 7", "Date: from Dec 1";
   DL-446); and a 32×32 **Remove <filter> filter** button; **Clear**, only while a search or a filter is
   set, which leaves the toggle alone (DL-420); and the list's widening toggle last ("Show
-  deactivated"), which is not a chip. Everything is in the URL
+  deactivated"), which is not a chip. On a project list, a **Saved filters** menu button ends the
+  line: the list's saved filters (choosing one replaces the bar's setup), **Save current
+  filters…** (a name dialog; disabled, with its reason, while nothing is set), and **Manage saved
+  filters**, a link to Account settings (DL-450). Everything is in the URL
   (UI-TBL-2), and the count is announced (UI-TBL-3). Focus never drops when a control goes:
   Remove moves it to Add filter, Clear to the search field (Add filter without one), and closing a chip just added with
   no value to Add filter; a chip being edited stays until its popover closes. A list narrowed to

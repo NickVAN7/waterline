@@ -35,3 +35,8 @@ them except the one you're using.
 
 > [!TIP]
 > To sign out of this browser, open the menu with your name and choose **Sign out**.
+
+## Rename or delete saved filters
+
+**Saved filters** lists the filters you've saved on a project's lists. Open a filter's **⋯** menu
+and choose **Rename** or **Delete**. Only you see your saved filters.

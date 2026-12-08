@@ -18,6 +18,7 @@ import PersonName from '@/components/PersonName.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import FilterBar, { type EnumFilter, type FilterChanges } from '@/components/FilterBar.vue'
+import type { SavedFilterTarget } from '@/components/SavedFiltersMenu.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import Pagination from '@/components/Pagination.vue'
 import RowActions, { type RowAction } from '@/components/RowActions.vue'
@@ -60,6 +61,8 @@ const props = defineProps<{
   canAdd?: boolean
   /** The page's breadcrumb trail (DL-327). */
   crumbs?: Crumb[]
+  /** A project's roster: its saved filters (DL-450); none on the org's and workspace's. */
+  saved?: SavedFilterTarget
   /** May the user list deactivated people too (the list's admins, DL-294)? */
   canShowDeactivated?: boolean
   /** May the user open the page at all? Otherwise, the 403 page naming `whoToAsk` (UI-FBK-14). */
@@ -235,6 +238,7 @@ const announcement = computed(() => {
           ? { name: 'include_deactivated', label: 'Show deactivated', checked: showDeactivated }
           : undefined
       "
+      :saved="saved"
       @change="onFilter"
     />
     <section

@@ -22,3 +22,5 @@ APPROVERS_MAX = 50
 # The projects an org add may also add the person to (Q12g, DL-379): the step's list's page,
 # the list cap (`MAX_LIMIT`), so the add takes all the step can show.
 MEMBER_PROJECTS_MAX = MAX_LIMIT
+# A saved filter's query string (schema-doc "saved_filter").
+SAVED_FILTER_QUERY_MAX = 2_000

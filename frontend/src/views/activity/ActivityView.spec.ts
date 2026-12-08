@@ -12,6 +12,7 @@ import { expectNoA11yViolations } from '@/test/a11y'
 import { me, ok } from '@/test/api'
 import { stubResizeObserver } from '@/test/overlay'
 import { project } from '@/test/projects'
+import { savedFiltersAsked, savedFiltersQuery } from '@/test/savedFilters'
 import { withTrailRoutes } from '@/test/router'
 import { trail } from '@/test/trail'
 import { cleanUpAfterEach } from '@/test/workspace'
@@ -180,6 +181,18 @@ describe('ActivityView', () => {
     ])
     await vi.waitFor(() => expect(live()).toContain('5 entries'))
     await expectNoA11yViolations(wrapper)
+  })
+
+  it("ends the filter bar with its Saved filters menu, for this project's activity list (DL-450)", async () => {
+    await mountAt([READER], [feed([])])
+
+    await savedFiltersAsked()
+
+    expect(savedFiltersQuery()).toEqual({
+      project_id: [project().id],
+      list: ['activity'],
+      limit: 200,
+    })
   })
 
   it("links a requirement's or task's ID to its page, not a deleted one", async () => {

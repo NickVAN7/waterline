@@ -1,15 +1,26 @@
 <script setup lang="ts">
 // Account settings (design-doc §4): your profile, the System / Light / Dark theme (UI-TOK-2,
 // DL-164: applied as soon as it's chosen), a link to change your password, its own page
-// (DL-137), and your sessions (DL-298).
+// (DL-137), your sessions (DL-298), and your saved filters (DL-450). Opened at `#saved-filters`
+// (the filter bar's Manage saved filters), focus goes to that section's heading, not the h1, except
+// on a first load (DL-450, UI-SHL-9).
 import { BUTTON_BASE, VARIANTS } from '@/components/Button.vue'
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+
+import { settlePage } from '@/app/routeFocus'
 
 import PageHeader from '@/components/PageHeader.vue'
 import { type ThemeChoice, useTheme } from '@/composables/useTheme'
 
 import ProfileForm from './ProfileForm.vue'
+import SavedFiltersSection from './SavedFiltersSection.vue'
 import SessionsSection from './SessionsSection.vue'
+
+const route = useRoute()
+onMounted(() =>
+  settlePage(route.hash === '#saved-filters' ? document.getElementById('saved-filters') : null),
+)
 
 const { choice, choose } = useTheme()
 const theme = computed({ get: () => choice.value, set: choose })
@@ -56,5 +67,6 @@ const THEMES: { value: ThemeChoice; label: string }[] = [
       >
     </section>
     <SessionsSection />
+    <SavedFiltersSection />
   </div>
 </template>

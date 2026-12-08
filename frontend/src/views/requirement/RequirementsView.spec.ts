@@ -15,6 +15,7 @@ import { stubDialog, stubResizeObserver, stubWidth } from '@/test/overlay'
 import { requirementRead } from '@/test/requirements'
 import { workstream } from '@/test/tasks'
 import { project } from '@/test/projects'
+import { savedFiltersAsked, savedFiltersQuery } from '@/test/savedFilters'
 import { withTrailRoutes } from '@/test/router'
 import { trail } from '@/test/trail'
 
@@ -207,6 +208,18 @@ describe('RequirementsView', () => {
     expect(wrapper.findAll('tbody tr')).toHaveLength(2)
     expect(moveButton()).toBeUndefined()
     expect(wrapper.findAll('button').map((b) => b.text())).toContain('Expand requirement')
+  })
+
+  it("ends the filter bar with its Saved filters menu, for this project's requirements list (DL-450)", async () => {
+    await mountAt([READER])
+
+    await savedFiltersAsked()
+
+    expect(savedFiltersQuery()).toEqual({
+      project_id: [project().id],
+      list: ['requirements'],
+      limit: 200,
+    })
   })
 
   it('links Trash in its header, filtered to requirements, for anyone who reads them (DL-350)', async () => {

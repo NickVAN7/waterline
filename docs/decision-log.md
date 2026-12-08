@@ -5794,3 +5794,25 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   home")
 - **Source:** owner, Dec 7, 2026 (S3-C30's start; each as recommended but showing it again,
   from Settings over a link on the home)
+
+### DL-450: Saved filters' menu, contents, and Account settings section
+- **Date:** 2026-12-08
+- **Decision:** On a project list's filter bar, a **Saved filters** menu lists that list's saved
+  filters (choosing one applies it), then **Save current filters…** (a name dialog; disabled with
+  a reason while nothing is set), then **Manage saved filters**, a link to Account settings.
+  Rename and delete live only in Account settings' **Saved filters** section: a table of the
+  user's saved filters by project, then list (Name, Project, List), each row's menu with
+  **Rename** (a dialog) and **Delete** (a confirmation; gone for good); a filter of a project the
+  user can no longer open isn't shown. A saved filter holds what the bar shows: the search, each
+  filter's values, and the list's toggle, never paging, sort, or an open item. Applying one
+  replaces the bar's setup; a parameter the list no longer declares is dropped, and the list's own
+  request checks the values. Reached from **Manage saved filters**, Account settings focuses the
+  Saved filters heading, not the `h1` (never on a visit's first page; UI-SHL-9). A filter may be
+  saved on an archived project (it's the user's own view and changes nothing in the project), and
+  the `trash` list value stays for when Trash gets the filter bar (TD-149) (owner, S3-C32 review).
+- **Supersedes:** none (the S3-C32 row named the menu "save, apply, rename, delete"; its web half
+  was provisional)
+- **Superseded by:** none
+- **Applies to:** design-doc §11 "Lists"; ui-design-guide (UI-TBL-10, UI-SHL-9); build plan
+  (S3-C32); screen inventory ("Saved filters")
+- **Source:** owner, Dec 8, 2026 (S3-C32's re-cut; each as recommended)

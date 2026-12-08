@@ -1572,7 +1572,10 @@ table, `audit_event` (schema-doc, "Audit").
   (S3-C32), on project lists only. A saved filter belongs to one list in one project (`docs/reviews/s3/S3-plan.md`, Q8;
   the `saved_filter` table, schema-doc), so its project's values (a workstream, an assignee) keep
   matching; its query is checked against the list's declared filters when it's applied, not when
-  it's saved.
+  it's saved. It holds what the filter bar shows (the search, each filter's values, the list's
+  toggle), and applying it replaces the bar's setup. The bar's **Saved filters** menu applies and
+  saves; Account settings renames and deletes (DL-450). A filter may be saved on an archived
+  project: it's the user's own view, not a change to the project.
 - **CSV export** (DL-197) of the current list, with its filters and columns as shown, for tasks,
   requirements, test cases, and test results: requirements and tasks in Slice 3, test cases and
   test results in Slice 5 (DL-239). Exporting a whole project stays v2 (§16).

@@ -134,6 +134,7 @@ const refused = () => reload()
       :role-labels="PROJECT_ROLE"
       allowed
       :who-to-ask="WHO_TO_ASK"
+      :saved="{ projectId: loaded.id, list: 'project_members' }"
       hidden
       @refused="refused"
     >

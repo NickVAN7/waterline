@@ -117,6 +117,14 @@ describe('OrgMembersView', () => {
     await expectNoA11yViolations(wrapper)
   })
 
+  it('has no Saved filters menu: saved filters are for project lists (DL-450)', async () => {
+    answers()
+
+    const { wrapper } = await mountOrgView(OrgMembersView, '/acme/members', [...ADMIN])
+
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Saved filters')).toBe(false)
+  })
+
   it('offers its admins Show deactivated (DL-295)', async () => {
     answers()
 

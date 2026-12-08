@@ -34,6 +34,8 @@ export const routes: RouteRecordRaw[] = [
     path: '/account',
     name: 'account',
     component: () => import('@/views/user/AccountView.vue'),
+    // `#saved-filters` (the filter bar's Manage saved filters, DL-450) focuses that section.
+    meta: { settlesItself: true },
   },
   {
     path: '/account/password',

@@ -13,6 +13,7 @@ import { ACME, failed, me, noContent, ok, PASSWORD_POLICY, validationFailed } fr
 import { stubDialog, stubResizeObserver } from '@/test/overlay'
 import { choosePerson } from '@/test/picker'
 import { project } from '@/test/projects'
+import { savedFiltersAsked, savedFiltersQuery } from '@/test/savedFilters'
 import { listPage } from '@/test/workspace'
 import { withTrailRoutes } from '@/test/router'
 import { trail } from '@/test/trail'
@@ -166,6 +167,18 @@ describe('ProjectMembersView', () => {
     expect(wrapper.find('a[href$="/access"]').exists()).toBe(false)
     expect(wrapper.find('tbody button[aria-haspopup=menu]').exists()).toBe(false)
     expect(get).not.toHaveBeenCalledWith('/api/orgs/{org_id}', expect.anything())
+  })
+
+  it("ends the filter bar with its Saved filters menu, for this project's members list (DL-450)", async () => {
+    await mountAt(project({ allowed_actions: ['project.view'] }), [member('Ann Lee')])
+
+    await savedFiltersAsked()
+
+    expect(savedFiltersQuery()).toEqual({
+      project_id: [project().id],
+      list: ['project_members'],
+      limit: 200,
+    })
   })
 
   it('offers Show deactivated to its admins only (DL-294, DL-295)', async () => {

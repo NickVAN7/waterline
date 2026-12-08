@@ -575,6 +575,27 @@ Entry format:
 - **Fix by:** S3-C33 (the slice's tech-debt review)
 - **Status:** open
 
+### TD-148: Saved filters show the first 200 only
+- **Added:** S3-C32
+- **What:** Account settings' Saved filters asks for one page of 200, the API's page limit, and
+  a list's Saved filters menu the first 200 of that list's; neither asks for the next page, so
+  a user with more doesn't see the rest
+- **Why:** a user saves a handful per list; paging a list nobody fills is code with no use yet
+  (as TD-98)
+- **Fix by:** Slice 8 (the operations screen), or sooner when someone has more than 200: page
+  the Account table (`Pagination`, `useListQuery`) and give the menu a search
+- **Status:** open
+
+### TD-149: The `trash` saved-filter list has no screen
+- **Added:** S3-C32
+- **What:** `saved_filter.list` takes `trash` (schema doc, enum, label), but Trash has no filter
+  bar, so no screen saves or applies a Trash filter; the API accepts one
+- **Why:** kept for when Trash gets the filter bar, so that needs no migration (owner, S3-C32
+  review, DL-450)
+- **Fix by:** S3-C33 (the slice's tech-debt review: re-targeted to the checkpoint that gives
+  Trash the filter bar, or the value dropped)
+- **Status:** open
+
 ## Resolved
 
 ### TD-1: pre-commit has no frontend or generated-file hooks

@@ -21,6 +21,10 @@ that match any of the values you tick. **None**, first in the list, finds the ta
 (or nothing) set, such as the unassigned ones. **Order** sorts the list by priority, due date, ID, or last update; choose
 **Manual** to go back to the project's order.
 
+To use the same filters again, choose **Saved filters**, then **Save current filters…**, and give
+them a name. Next time, pick that name from **Saved filters**. The requirements, activity, and
+members lists have the same menu; rename or delete saved filters in your account settings.
+
 Select a task to read it in a side panel beside the list. On a smaller screen, where the panel
 covers the list, selecting a task only selects it: select its ID to read it.
 

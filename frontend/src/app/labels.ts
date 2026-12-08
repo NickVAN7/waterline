@@ -453,3 +453,12 @@ export function deviceLabel(userAgent: string | null): string {
   if (browser && system) return `${browser} on ${system}`
   return browser ?? (system ? `A browser on ${system}` : UNKNOWN_DEVICE)
 }
+
+/** The project list a saved filter belongs to (DL-450); the backlog and the board share Tasks. */
+export const SAVED_FILTER_LIST: Record<components['schemas']['SavedFilterList'], string> = {
+  requirements: 'Requirements',
+  tasks: 'Tasks',
+  activity: 'Activity',
+  trash: 'Trash',
+  project_members: 'Members',
+}

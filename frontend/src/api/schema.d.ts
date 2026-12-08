@@ -1927,6 +1927,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/saved-filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Saved Filters
+         * @description Your saved filters, of projects you can see, by project key, list, and name.
+         */
+        get: operations["list_saved_filters_api_me_saved_filters_get"];
+        put?: never;
+        /**
+         * Create Saved Filter
+         * @description Save a list's filter-bar setup by name. Its query is checked against the list's filters
+         *     when it's applied, not now. 422 on `project_id` (`not_found`) and on `name` (`missing`,
+         *     `taken` on the same list of the same project).
+         */
+        post: operations["create_saved_filter_api_me_saved_filters_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/saved-filters/{filter_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Saved Filter
+         * @description Delete one of yours for good (404 otherwise).
+         */
+        delete: operations["delete_saved_filter_api_me_saved_filters__filter_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename Saved Filter
+         * @description Rename one of yours (404 otherwise). 422 on `name` (`missing`, `taken`).
+         */
+        patch: operations["rename_saved_filter_api_me_saved_filters__filter_id__patch"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2859,6 +2909,17 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /** Page[SavedFilterRead] */
+        Page_SavedFilterRead_: {
+            /** Items */
+            items: components["schemas"]["SavedFilterRead"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
         /** Page[SessionRead] */
         Page_SessionRead_: {
             /** Items */
@@ -3657,6 +3718,72 @@ export interface components {
             created_at: string;
             /** Description Md */
             description_md: string;
+        };
+        /**
+         * SavedFilterCreate
+         * @description A filter-bar setup saved by name. `query` is the list's query string as in its URL,
+         *     without the `?`; it's checked against the list's filters when applied, not here.
+         */
+        SavedFilterCreate: {
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            list: components["schemas"]["SavedFilterList"];
+            /** Name */
+            name: string;
+            /** Query */
+            query: string;
+        };
+        /**
+         * SavedFilterList
+         * @description The project list a saved filter belongs to; the backlog and the board share `tasks`.
+         * @enum {string}
+         */
+        SavedFilterList: "requirements" | "tasks" | "activity" | "trash" | "project_members";
+        /**
+         * SavedFilterRead
+         * @description One of the caller's saved filters, with its project's key and name.
+         */
+        SavedFilterRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Key */
+            project_key: string;
+            /** Project Name */
+            project_name: string;
+            list: components["schemas"]["SavedFilterList"];
+            /** Name */
+            name: string;
+            /** Query */
+            query: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * SavedFilterUpdate
+         * @description A rename.
+         */
+        SavedFilterUpdate: {
+            /** Name */
+            name: string;
         };
         /**
          * SessionRead
@@ -11140,6 +11267,251 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubtaskItem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_saved_filters_api_me_saved_filters_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                /** @description Comma-separated, `-` for descending: list, name, project. Default: project,list,name */
+                sort?: string | null;
+                project_id?: string[] | null;
+                project_id__not?: string[] | null;
+                project_id__is_null?: boolean | null;
+                list?: components["schemas"]["SavedFilterList"][] | null;
+                list__not?: components["schemas"]["SavedFilterList"][] | null;
+                list__is_null?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_SavedFilterRead_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_saved_filter_api_me_saved_filters_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedFilterCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedFilterRead"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_saved_filter_api_me_saved_filters__filter_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    rename_saved_filter_api_me_saved_filters__filter_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedFilterUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedFilterRead"];
                 };
             };
             /** @description Unauthorized */
