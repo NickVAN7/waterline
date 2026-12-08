@@ -703,4 +703,91 @@ describe('ProjectSettingsView', () => {
     expect(wrapper.find('#project-restriction-heading').exists()).toBe(false)
     expect(wrapper.find('#project-archive-heading').exists()).toBe(false)
   })
+
+  describe('Show Get started (DL-449)', () => {
+    const STEPS = {
+      hidden: true,
+      invite_team: false,
+      compile_plan: false,
+      has_requirement: false,
+      has_task: false,
+    }
+    const section = (wrapper: Wrapper) =>
+      wrapper.find('[aria-labelledby=project-get-started-heading]')
+
+    it("isn't shown while the checklist is shown, or done", async () => {
+      const { wrapper } = await mountAt(
+        project({ allowed_actions: ADMIN, get_started: { ...STEPS, hidden: false } }),
+      )
+
+      expect(section(wrapper).exists()).toBe(false)
+    })
+
+    it('shows the hidden checklist again, says so, and keeps focus in the section', async () => {
+      const hidden = project({ allowed_actions: ADMIN, get_started: STEPS })
+      const { wrapper } = await mountAt(hidden, [
+        project({ ...hidden, get_started: { ...STEPS, hidden: false } }),
+      ])
+      const del = vi.spyOn(client, 'DELETE').mockResolvedValue(noContent())
+      const before = section(wrapper).element
+
+      await button(wrapper, 'Show Get started').trigger('click')
+      await flushPromises()
+
+      // The same section, never unmounted by the reload: its live region was there before its
+      // words (UI-FRM-6).
+      expect(section(wrapper).element).toBe(before)
+
+      expect(del).toHaveBeenCalledWith('/api/projects/{key}/get-started/hidden', {
+        params: { path: { key: 'ERP' } },
+      })
+      expect(section(wrapper).text()).toContain("Get started is shown on the project's home again.")
+      expect(section(wrapper).findAll('button')).toHaveLength(0)
+      expect(document.activeElement?.id).toBe('project-get-started-heading')
+      await expectNoA11yViolations(wrapper)
+    })
+
+    it('says a failure in an alert, the button kept', async () => {
+      const { wrapper } = await mountAt(project({ allowed_actions: ADMIN, get_started: STEPS }))
+      vi.spyOn(client, 'DELETE').mockResolvedValue(
+        failed(503, { code: 'network_error', message: '', details: {} }),
+      )
+
+      await button(wrapper, 'Show Get started').trigger('click')
+      await flushPromises()
+
+      expect(section(wrapper).get('[role=alert]').text()).toContain(
+        "Couldn't show Get started. Try again in a moment.",
+      )
+      expect(button(wrapper, 'Show Get started')).toBeDefined()
+
+      // Dismissed: focus back on the button (UI-FBK-13).
+      await section(wrapper).get('[role=alert] button').trigger('click')
+      await flushPromises()
+      expect(section(wrapper).find('[role=alert]').exists()).toBe(false)
+      expect(document.activeElement?.textContent?.trim()).toBe('Show Get started')
+    })
+
+    it('a 403 reloads, the section going with the alert; dismissed, focus goes to the h1', async () => {
+      const hidden = project({ allowed_actions: ADMIN, get_started: STEPS })
+      const { wrapper } = await mountAt(hidden, [
+        project({ ...hidden, get_started: null, allowed_actions: ADMIN }),
+      ])
+      vi.spyOn(client, 'DELETE').mockResolvedValue(
+        failed(403, { code: 'forbidden', message: '', details: {} }),
+      )
+
+      await button(wrapper, 'Show Get started').trigger('click')
+      await flushPromises()
+      const alert = section(wrapper).get('[role=alert]')
+      expect(alert.text()).toContain("You can't show this project's Get started checklist.")
+      expect(document.activeElement).toBe(alert.element)
+
+      await alert.get('button').trigger('click')
+      await flushPromises()
+
+      expect(section(wrapper).exists()).toBe(false)
+      expect(document.activeElement).toBe(wrapper.get('h1').element)
+    })
+  })
 })

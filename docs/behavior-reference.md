@@ -441,8 +441,12 @@ each optional, and only an end before its start is refused. Moving a phase chang
 everyone; there is no undo, but it can be moved back. A phase that any task is in, one in the
 Trash included, can't be deleted: move those tasks to another phase (or none) from each task's
 Edit first; a task in the Trash has to be restored to change it. Giving a phase a start or an end
-date ticks the project's **Compile your plan** step (DL-354), which Project home's checklist will
-show.
+date ticks the project's **Compile your plan** step (DL-354) on the project home's Get started
+checklist. Hiding that checklist (**Hide checklist**, on the home) hides it for every admin of the project;
+**Show Get started** in Settings, shown only while it's hidden, brings it back for them all. Once
+every step is ticked it's gone for good, whether hidden or not. The home's **Current phase** is the
+first phase marked Active in the Timeline's order: marking an earlier phase Active makes it the
+current one (DL-449).
 
 **Workstreams**, in the sidebar under the project after Timeline
 (`/<organization>/projects/<KEY>/workstreams`), lists its active workstreams in the project's

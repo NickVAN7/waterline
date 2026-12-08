@@ -3304,6 +3304,7 @@ export interface components {
             task_types: components["schemas"]["TaskType"][];
             get_started: components["schemas"]["GetStarted"] | null;
             home_numbers: components["schemas"]["HomeNumbers"] | null;
+            current_phase: components["schemas"]["PhaseItem"] | null;
             /** Allowed Actions */
             allowed_actions: components["schemas"]["Action"][];
         };

@@ -1648,9 +1648,12 @@ ships in Slice 3 (DL-239).
 GitHub is not part of it.
 
 **The project home's numbers and status** (from Slice 3; `docs/reviews/s3/S3-plan.md`, Q11,
-Q12f): the home shows the project's current phase and two headline numbers, blocked tasks and
-pending approvals (untested requirements join in Slice 5); its admins change the project's status
-from a status menu there as well as in Settings.
+Q12f, DL-449): the home shows the project's current phase, the first active phase in the
+Timeline's order (or that none is in progress), and two headline numbers, blocked tasks and
+pending approvals (untested requirements join in Slice 5), each a link to its list filtered to
+them (the backlog to Blocked, the requirement tree to Awaiting approval); whoever may update the
+project changes its status from a status menu in the home's header as well as in Settings. A
+hidden Get started checklist is shown again from Settings.
 
 ### Documentation
 The user menu's **Documentation** item opens the guide inside the app (DL-197; S2-C21d,

@@ -15541,6 +15541,16 @@
               }
             ]
           },
+          "current_phase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhaseItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "allowed_actions": {
             "items": {
               "$ref": "#/components/schemas/Action"
@@ -15569,6 +15579,7 @@
           "task_types",
           "get_started",
           "home_numbers",
+          "current_phase",
           "allowed_actions"
         ],
         "title": "ProjectRead"

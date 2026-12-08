@@ -78,6 +78,31 @@ test('a project is created from the project selector, and opens', async ({ page 
   await expect(page.locator('main header').getByText('Confidential · Financial')).toBeVisible()
   await expectNoA11yViolations(page)
   await expectFocusNotObscured(page)
+
+  // Its home (DL-201, DL-449): Get started for its admin, nothing begun yet; no current phase.
+  const getStarted = page.getByRole('region', { name: 'Get started' })
+  await expect(getStarted.getByRole('listitem')).toHaveText([
+    /^Invite your team, not done/,
+    /^Compile your plan, not done/,
+    /^Start your project, not done/,
+  ])
+  await expect(page.getByText('No phase in progress')).toBeVisible()
+  await expect(page.getByRole('link', { name: '0 blocked tasks' })).toBeVisible()
+
+  // The status menu in the header (Q12f): the badge follows.
+  await page.getByRole('button', { name: `Change status of Pilot ${key}` }).click()
+  await page.getByRole('menuitem', { name: 'On hold' }).click()
+  await expect(page.locator('main header').getByText('On hold')).toBeVisible()
+
+  // Hidden on the home, shown again from Settings.
+  await getStarted.getByRole('button', { name: 'Hide checklist' }).click()
+  await expect(getStarted).toBeHidden()
+  await page.goto(`/acme/projects/${key}/settings`)
+  await page.getByRole('button', { name: 'Show Get started' }).click()
+  await expect(page.getByText("Get started is shown on the project's home again.")).toBeVisible()
+  await expectNoA11yViolations(page)
+  await page.goto(`/acme/projects/${key}`)
+  await expect(getStarted).toBeVisible()
 })
 
 test("the org's projects filter by status and type in the URL", async ({ page }) => {

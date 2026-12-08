@@ -43,6 +43,7 @@ export function project(overrides: Partial<Project> = {}): Project {
     task_types: ['feature', 'bug', 'chore', 'spike', 'config', 'data', 'training'],
     get_started: null,
     home_numbers: null,
+    current_phase: null,
     allowed_actions: [],
     ...overrides,
   }

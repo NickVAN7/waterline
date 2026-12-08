@@ -16,6 +16,7 @@ from app.enums import (
 )
 from app.schemas.approval import ApprovalWorkItem
 from app.schemas.limits import NAME_MAX, PROJECT_DESCRIPTION_MAX
+from app.schemas.phase import PhaseItem
 from app.schemas.task import TaskWorkItem
 from app.schemas.user import AccessReason
 from app.schemas.workspace import NewUser
@@ -91,6 +92,9 @@ class ProjectRead(BaseModel):
     get_started: GetStarted | None
     # Only for a caller who may see the project's tasks and requirements (content, §3.1).
     home_numbers: HomeNumbers | None
+    # The first active phase in the Timeline's order (DL-449); None without one, or for a caller
+    # who may not see the project's phases.
+    current_phase: PhaseItem | None
     allowed_actions: list[Action]
 
 

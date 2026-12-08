@@ -5778,3 +5778,19 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   guide's `useActionFailure`, the user guide
 - **Source:** owner, Dec 7, 2026 (the open items of S3-C6, S3-C23a, S3-C27a, and S3-C29, each as
   recommended but the workstream count, deferred, and Undo, chosen over Show archived)
+
+### DL-449: The project home's current phase, its numbers as links, its status menu, and showing Get started again
+- **Date:** 2026-12-07
+- **Decision:** The project home's current phase is the first active phase in the Timeline's
+  order (`current_phase` on the project read, for `phase.view`), or "No phase in progress", with a
+  link to the Timeline. Its two headline numbers link to their lists filtered to them: blocked
+  tasks to the backlog's Blocked, pending approvals to the requirement tree's Awaiting approval.
+  The status menu sits in the home's header, for `project.update`, on the home only. A hidden Get
+  started checklist is shown again from Project settings, not from the home.
+- **Supersedes:** none (the S3-C30 row and design-doc §11 named the current phase and the status
+  control without their form)
+- **Superseded by:** none
+- **Applies to:** design-doc §11 "Project home"; build plan (S3-C30); screen inventory ("Project
+  home")
+- **Source:** owner, Dec 7, 2026 (S3-C30's start; each as recommended but showing it again,
+  from Settings over a link on the home)

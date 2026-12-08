@@ -7,6 +7,7 @@ from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.base_model import INCLUDE_DELETED
+from app.enums import PhaseStatus
 from app.models.phase import Phase
 from app.models.task import Task
 
@@ -47,6 +48,15 @@ class PhaseRepository:
             .limit(limit)
         )
         return list(rows)
+
+    async def current(self, project_id: uuid.UUID) -> Phase | None:
+        """The project's current phase: its first active one in `(rank, id)` order (DL-449)."""
+        return await self.session.scalar(
+            select(Phase)
+            .where(Phase.project_id == project_id, Phase.status == PhaseStatus.ACTIVE)
+            .order_by(Phase.rank, Phase.id)
+            .limit(1)
+        )
 
     async def last_rank(self, project_id: uuid.UUID) -> str | None:
         return await self.session.scalar(

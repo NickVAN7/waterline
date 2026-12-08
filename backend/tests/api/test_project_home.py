@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.enums import (
     ApprovalRequestStatus,
     AuditAction,
+    PhaseStatus,
     ProjectRole,
     RestrictionCategory,
     TaskStatus,
@@ -235,11 +236,68 @@ async def test_an_export_controlled_home_shows_an_inherited_admin_no_item_data(
     t.project.restriction_categories = [RestrictionCategory.EXPORT_CONTROLLED]
     await session.flush()
     await TaskFactory.create_async(project=t.project, status=TaskStatus.BLOCKED)
+    await PhaseFactory.create_async(project=t.project, status=PhaseStatus.ACTIVE)
     await sign_in_as(client, await persona_user(t, "org_admin"))
 
     body = await home(client)
 
-    assert (body["get_started"], body["home_numbers"]) == (None, None)
+    assert (body["get_started"], body["home_numbers"], body["current_phase"]) == (None, None, None)
+
+
+# --- The current phase ------------------------------------------------------------------------
+
+
+async def current_phase_name(client: AsyncClient) -> str | None:
+    phase = (await home(client))["current_phase"]
+    return phase and phase["name"]
+
+
+async def test_the_current_phase_is_the_first_active_one_in_order(
+    client: AsyncClient, t: Tenancy
+) -> None:
+    """DL-449: in the Timeline's order, a planned or completed phase above it skipped."""
+    await sign_in_as(client, await persona_user(t, "project_viewer"))
+    await PhaseFactory.create_async(project=t.project, rank="a0", status=PhaseStatus.COMPLETED)
+    await PhaseFactory.create_async(project=t.project, rank="a1", status=PhaseStatus.PLANNED)
+    await PhaseFactory.create_async(
+        project=t.project,
+        rank="a3",
+        name="Build",
+        status=PhaseStatus.ACTIVE,
+        start_date=date(2026, 12, 1),
+        end_date=date(2027, 1, 31),
+    )
+    await PhaseFactory.create_async(
+        project=t.project, rank="a4", name="Test", status=PhaseStatus.ACTIVE
+    )
+
+    phase = (await home(client))["current_phase"]
+
+    assert (phase["name"], phase["status"], phase["start_date"], phase["end_date"]) == (
+        "Build",
+        "active",
+        "2026-12-01",
+        "2027-01-31",
+    )
+
+
+async def test_no_active_phase_means_no_current_phase(client: AsyncClient, t: Tenancy) -> None:
+    await sign_in_as(client, await persona_user(t, "project_viewer"))
+    await PhaseFactory.create_async(project=t.project, status=PhaseStatus.PLANNED)
+    await PhaseFactory.create_async(project=t.project, status=PhaseStatus.COMPLETED)
+
+    assert await current_phase_name(client) is None
+
+
+async def test_another_projects_active_phase_isnt_current(client: AsyncClient, t: Tenancy) -> None:
+    await sign_in_as(client, await persona_user(t, "project_viewer"))
+    other = await ProjectFactory.create_async(organization=t.org, key="LDG")
+    await PhaseFactory.create_async(project=other, rank="a0", status=PhaseStatus.ACTIVE)
+    await PhaseFactory.create_async(
+        project=t.project, rank="a1", name="Live", status=PhaseStatus.ACTIVE
+    )
+
+    assert await current_phase_name(client) == "Live"
 
 
 # --- Hiding the checklist ---------------------------------------------------------------------

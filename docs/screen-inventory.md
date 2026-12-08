@@ -530,7 +530,7 @@ panel vs. dialog.
 | View | Combines | Slice |
 |---|---|---|
 | **My work** | summary tiles, favorite projects, my projects (each org's first 5, DL-368), approvals I owe, my tasks, reviews I owe, test cases assigned to me (DL-349); my past decisions until S3-C0f | Projects (S1), approvals I owe (S2-C20b) built; grouped by organization in S3-C0f; summary tiles, my tasks, and reviews I owe built in S3-C29, each section past 10 shown in full in place (DL-447); test cases in Slice 5 |
-| **Project home** | status (a status menu for its admins), lead, current phase, milestone, and sprint; headline numbers: blocked work, untested requirements, pending approvals | Shell built (S1); current phase, status menu, blocked tasks, and pending approvals in 3 (S3-C15, S3-C30); untested requirements in 5; milestone and sprint in 4 |
+| **Project home** | status (a status menu for its admins), lead, current phase, milestone, and sprint; headline numbers: blocked work, untested requirements, pending approvals | Built (S1; current phase, status menu, blocked tasks, and pending approvals S3-C15, S3-C30, DL-449); untested requirements in 5; milestone and sprint in 4 |
 | **Org overview** | the org's projects with status and lead; archived projects below | Built (S1) |
 | **Board** | tasks by status; filter by sprint, assignee, workstream | 3 |
 | **Backlog** | ranked tasks not `done` or `cancelled` (DL-346); from Slice 4, those not in a sprint | 3 |
@@ -674,7 +674,7 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 
 | Screen | Type | Route | Slice | Status |
 |---|---|---|---|---|
-| Project home (current phase, headline numbers, Get started checklist, a status menu for its admins) | page | `…/:key` | 1; numbers with their slices; current phase, status menu, and checklist 3 (S3-C30, DL-239) | Shell built |
+| Project home (current phase, headline numbers, Get started checklist, a status menu for its admins) | page | `…/:key` | 1; numbers with their slices; current phase, status menu, and checklist 3 (S3-C30, DL-239, DL-449) | Built |
 | Members (add, role, remove; "Show deactivated" for admins) | page + dialogs | `…/:key/members` | 1 | Built (deactivated filter in S2-C21a, DL-238, DL-293 to DL-295) |
 | Project access review | page | `…/:key/access` | 1 | Built |
 | Project settings (details, modules, restriction, archive) | page | `…/:key/settings` | 1 | Built |

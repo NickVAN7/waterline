@@ -9,12 +9,13 @@
 // - archive and unarchive (`project.archive`, `project.unarchive`), archiving confirmed first.
 // Loading, the not-found page, and the redirect are `useProjectPage`'s; the saves'
 // handling is `useSettingsSave`'s.
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 
 import { api, ApiError, client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { DEACTIVATED, MODULE, NO_LEAD, PROJECT_STATUS, PROJECT_TYPE } from '@/app/labels'
-import { syncTitle } from '@/app/routeFocus'
+import { focusHeading, syncTitle } from '@/app/routeFocus'
+import Alert from '@/components/Alert.vue'
 import Button from '@/components/Button.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import FormAlert from '@/components/FormAlert.vue'
@@ -24,7 +25,13 @@ import SelectField from '@/components/SelectField.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import TextField from '@/components/TextField.vue'
 import { allows } from '@/composables/allowedActions'
-import { dismissToSubmit, retryFromSubmit, useFormErrors } from '@/composables/useFormErrors'
+import { messageFor, useActionFailure } from '@/composables/useActionFailure'
+import {
+  ANNOUNCE_DELAY_MS,
+  dismissToSubmit,
+  retryFromSubmit,
+  useFormErrors,
+} from '@/composables/useFormErrors'
 import { useSettingsSave } from '@/composables/useSettingsSave'
 import { useCurrentOrgStore } from '@/stores/currentOrg'
 import type { Project } from '@/stores/currentOrg'
@@ -381,6 +388,65 @@ async function toggleArchive(): Promise<void> {
   }
 }
 
+// Showing the home's Get started checklist again (DL-449): only while it's hidden.
+const {
+  message: showFailure,
+  count: showFailures,
+  alert: showFailureAlert,
+  show: showShowFailure,
+} = useActionFailure()
+const showing = ref(false)
+const shownAgain = ref('')
+const getStartedHeading = ref<HTMLElement>()
+const showButton = ref<InstanceType<typeof Button>>()
+const showDismissed = ref('')
+let dismissing: ReturnType<typeof setTimeout> | undefined
+onUnmounted(() => clearTimeout(dismissing))
+
+// UI-FBK-13: said, and focus back on Show Get started, or the section's heading if it's gone.
+async function dismissShowFailure() {
+  showFailure.value = ''
+  showDismissed.value = ''
+  clearTimeout(dismissing)
+  dismissing = setTimeout(() => (showDismissed.value = 'Alert dismissed'), ANNOUNCE_DELAY_MS)
+  await nextTick()
+  if (showButton.value) showButton.value.focus()
+  else if (getStartedHeading.value) getStartedHeading.value.focus()
+  else await focusHeading()
+}
+
+async function showGetStarted(): Promise<void> {
+  const current = loaded.value
+  if (!current || showing.value) return
+  showing.value = true
+  showFailure.value = ''
+  try {
+    await api(
+      client.DELETE('/api/projects/{key}/get-started/hidden', {
+        params: { path: { key: current.key } },
+      }),
+    )
+    // Set first: the section stays mounted through the reload, its live region already there
+    // when the words arrive (UI-FRM-6).
+    shownAgain.value = "Get started is shown on the project's home again."
+    await reload()
+    // The button has gone: focus stays in the section, on its heading.
+    await nextTick()
+    getStartedHeading.value?.focus()
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error
+    if (error.status === 403) await reload()
+    await showShowFailure(
+      messageFor(error.status, {
+        403: "You can't show this project's Get started checklist.",
+        other: "Couldn't show Get started. Try again in a moment.",
+      }),
+    )
+  } finally {
+    showing.value = false
+  }
+}
+
 const canArchive = computed(() =>
   allows(loaded.value, loaded.value?.archived ? 'project.unarchive' : 'project.archive'),
 )
@@ -552,6 +618,44 @@ const dismissArchiveAlert = () => dismissToSubmit(archiveErrors, archiveForm)
         </section>
 
         <section
+          v-if="loaded.get_started?.hidden || shownAgain || showFailure"
+          aria-labelledby="project-get-started-heading"
+          class="flex max-w-(--content-narrow) flex-col gap-4"
+        >
+          <h2
+            id="project-get-started-heading"
+            ref="getStartedHeading"
+            tabindex="-1"
+            class="m-0 text-xl font-semibold"
+          >
+            Get started
+          </h2>
+          <Alert
+            v-if="showFailure"
+            ref="showFailureAlert"
+            :key="showFailures"
+            live
+            dismissible
+            @dismiss="dismissShowFailure"
+            >{{ showFailure }}</Alert
+          >
+          <template v-if="loaded.get_started?.hidden">
+            <p class="m-0">The Get started checklist is hidden from the project's home.</p>
+            <div>
+              <Button
+                ref="showButton"
+                variant="secondary"
+                :pending="showing"
+                pending-label="Showing…"
+                @click="showGetStarted"
+                >Show Get started</Button
+              >
+            </div>
+          </template>
+          <SuccessStatus :message="shownAgain" />
+        </section>
+
+        <section
           v-if="allows(loaded, 'project.raise_restriction') || restrictionErrors.alert.value"
           aria-labelledby="project-restriction-heading"
           class="flex max-w-(--content-narrow) flex-col gap-4"
@@ -656,7 +760,7 @@ const dismissArchiveAlert = () => dismissToSubmit(archiveErrors, archiveForm)
     </ProjectPageLoading>
     <!-- Outside the busy region, where a screen reader holds changes back until it's done. -->
     <p class="sr-only" aria-live="polite">
-      {{ project.loading.value && !background ? 'Loading the project…' : '' }}
+      {{ project.loading.value && !background ? 'Loading the project…' : showDismissed }}
     </p>
     <ConfirmDialog ref="confirmDialog" />
   </div>

@@ -29,6 +29,19 @@ The project selector lists the organization's projects. In a long list, select *
 projects** and type part of a name or key to search them all. **All projects**, below the list,
 opens the organization's project list, which you can narrow by status and type.
 
+## A project's home
+
+Selecting a project opens its home page. It shows:
+
+- **Blocked tasks** and **pending approvals**: select either to see those tasks on the backlog,
+  or those requirements on the requirement tree.
+- **Current phase**: the first active phase on the project's **Timeline**, with its dates.
+- **Get started** (project admins, on a new project): three steps, each ticked once it's begun,
+  with links to where it's done. **Hide checklist** puts it away; **Show Get started** in the
+  project's **Settings** brings it back.
+
+Project admins change the project's status from the menu beside its name.
+
 ## Change a project's settings
 
 Open **Settings** in the sidebar under the project.
@@ -37,6 +50,7 @@ Open **Settings** in the sidebar under the project.
 |---|---|
 | Details: name, description, type, status, lead | Project admins |
 | Restriction | Project admins |
+| Show the hidden Get started checklist again | Project admins |
 | Archive or unarchive the project | Organization owners and admins |
 
 An archived project is read-only for everyone until it's unarchived.

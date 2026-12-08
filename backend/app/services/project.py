@@ -37,12 +37,14 @@ from app.models.org import Organization
 from app.models.project import Project, ProjectMembership
 from app.models.user import User
 from app.repositories.base import direct_update, lock_stored_at
+from app.repositories.phase import PhaseRepository
 from app.repositories.project import ProjectRepository
 from app.repositories.user import UserRepository
 from app.rules.identifiers import normalize_project_key, project_key_problem
 from app.rules.modules import ALL_MODULES, is_available, recommended_modules, seed_modules
 from app.rules.restriction import Restriction, change, levels_below, needed_rights
 from app.rules.task_types import task_types
+from app.schemas.phase import PhaseItem
 from app.schemas.project import (
     GetStarted,
     HomeNumbers,
@@ -526,6 +528,12 @@ class ProjectService:
             )
             if Action.PROJECT_UPDATE in actions and not done:
                 get_started = steps
+        phase = (
+            await PhaseRepository(self.session).current(project.id)
+            if Action.PHASE_VIEW in actions
+            else None
+        )
+        current_phase = PhaseItem.model_validate(phase, from_attributes=True) if phase else None
         return ProjectRead(
             id=project.id,
             organization_id=project.organization_id,
@@ -546,6 +554,7 @@ class ProjectService:
             task_types=list(task_types(project.type)),
             get_started=get_started,
             home_numbers=numbers,
+            current_phase=current_phase,
             allowed_actions=actions,
         )
 
