@@ -86,6 +86,8 @@ def _fill(root: Path, dest: Path, *, with_env: bool) -> list[str]:
         shutil.copy2(root / name, target, follow_symlinks=False)
     if with_env:
         env = (root / ".env").read_text() if (root / ".env").is_file() else ""
+        # A copy of a review copy keeps no line of the source's own, which discard would find first.
+        env = re.sub(r"^WATERLINE_TEST_DATABASE=.*\n?", "", env, flags=re.M)
         name = f"waterline_test_{secrets.token_hex(4)}"
         (dest / ".env").write_text(
             f"{env.rstrip(chr(10))}\nWATERLINE_TEST_DATABASE={name}\n".lstrip()

@@ -510,15 +510,6 @@ Entry format:
 - **Fix by:** Slice 6 (search), or earlier if a project nears the cap
 - **Status:** open
 
-### TD-141: A review copy of a review copy shares its test database
-- **Added:** S3-C20a (checkpoint-reviewer note)
-- **What:** `wl review-copy` copies the source's `.env` as it is, so a copy taken from a review copy
-  keeps its `WATERLINE_TEST_DATABASE`; `wl discard-copy` on the second then drops the first's
-  databases while its tests run (DL-392)
-- **Why:** a tooling gap found by a reviewer's sabotage copy; it cost one rerun, not the review
-- **Fix by:** S3-C33 (tooling, with the slice's retro)
-- **Status:** open
-
 ### TD-142: The board's Done tasks count toward the task list's 2,000
 - **Added:** S3-C21 (Impeccable critique)
 - **What:** the board asks for every task but Cancelled (DL-430), so a project's Done tasks
@@ -1112,3 +1103,8 @@ Entry format:
 - **Status:** resolved in S3-C20: `e2e/backlog.spec.ts` moves a task to the bottom of a
   40-task backlog and finds it focused, its `aria-rowindex` the whole list's, clear of the
   sticky header after ArrowUp (`expectFocusNotObscured`), axe in both themes
+
+### TD-141: A review copy of a review copy shares its test database
+- **Added:** S3-C20a (checkpoint-reviewer note)
+- **Status:** resolved in S3-C33 (a `chore:` commit): `wl review-copy --with-env` drops the
+  source's `WATERLINE_TEST_DATABASE` line before naming the copy's own

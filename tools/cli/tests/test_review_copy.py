@@ -169,6 +169,25 @@ def test_each_copy_gets_a_test_database_of_its_own(repo: Path, tmp_path: Path) -
     assert len(names) == 2
 
 
+# TD-141. Bug: a copy of a copy kept the source's line first, so discarding it dropped the
+# source copy's databases.
+def test_a_copy_of_a_review_copy_names_only_its_own_test_database(
+    repo: Path, tmp_path: Path
+) -> None:
+    (repo / ".env").write_text(
+        "POSTGRES_PASSWORD=x\nWATERLINE_TEST_DATABASE=waterline_test_3fa9c1d2\n"
+    )
+    dest = tmp_path / "copy"
+
+    review_copy.make_copy(repo, dest, with_env=True)
+
+    env = (dest / ".env").read_text()
+    assert "3fa9c1d2" not in env
+    assert re.fullmatch(
+        r"POSTGRES_PASSWORD=x\nWATERLINE_TEST_DATABASE=waterline_test_[0-9a-f]{8}\n", env
+    )
+
+
 def test_with_env_and_no_env_file_writes_only_the_test_database(repo: Path, tmp_path: Path) -> None:
     (repo / ".env").unlink()
     dest = tmp_path / "copy"
