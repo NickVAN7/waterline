@@ -284,7 +284,7 @@ Entry format:
 - **Why:** unconfirmed: it needs a real browser to see what happens, and crossing the width with
   a dialog open (a tablet turned, a zoom) is rare; the fix, if needed, is to close or reopen the
   nested dialog on the breakpoint change.
-- **Fix by:** S3-C33 (the manual pass checks it at 1280px; fixed in the slice if it shows)
+- **Fix by:** Slice 4 (its first polish row if the manual pass shows it at 1280px) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-110: Focus on the trail's "…" or a middle crumb drops when the window crosses 40rem
@@ -294,8 +294,8 @@ Entry format:
 - **Why:** it needs a resize while focus is on that one control; a fix (focus the nearest shown
   crumb when the media query flips) adds a listener to every page for a rare case (ui-reviewer,
   S3-C0e, note).
-- **Fix by:** S3-C33 (the manual pass zooms across 40rem with focus on the trail; fixed if it
-  shows)
+- **Fix by:** Slice 4 (its first polish row if the manual pass, zooming across 40rem with focus
+  on the trail, shows it) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-114: No e2e opens a popover past eight links from the keyboard
@@ -306,8 +306,7 @@ Entry format:
   (`.claude/skills/vue-screen/traps.md`) asks.
 - **Why:** the e2e stack's demo data has no one in more than eight organizations, and the e2e
   stack counts what `--demo` builds (ui-reviewer, S3-C0j, a coverage gap).
-- **Fix by:** S3-C33 (the owner's manual pass on `--manual-pass`, decided there), or the first e2e
-  that needs more organizations
+- **Fix by:** Slice 4 (its first polish row, or the first e2e that needs more organizations) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-115: The org add's projects step shows only the first 200 projects
@@ -391,7 +390,7 @@ Entry format:
 - **Why:** neither is a guide rule: Home and End aren't required of a table (the Move menu is
   the way to move), and the drag is a pointer convenience with the menu beside it (UI-SVR-6);
   both need a real browser to judge
-- **Fix by:** S3-C33 (the slice verification's manual keyboard pass decides: fix or accept)
+- **Fix by:** Slice 4 (its first polish row if the manual keyboard pass asks for a fix) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-140: The backlog's Requirement filter offers only the requirements list's first 2,000
