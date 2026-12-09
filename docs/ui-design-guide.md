@@ -581,8 +581,8 @@ render inside the full shell when signed in.
     tooltip; DL-387); then **Edit**, **Change status**, and **⋯ More actions** (its danger items
     after a separator, the menu hidden when empty), and the item's fields under labelled
     headings (`DetailsGroup`, an `h3` each over a two-column definition list, under a hidden
-    "Details" `h2`, `ItemDetails`, beside Description's; DL-448, DL-451):
-    **Classification** (a task's Type, Priority, a bug's Severity, Requirement, and Restriction;
+    "Details" `h2`, `ItemDetails`, beside Description's; DL-448, DL-451, DL-452):
+    **Overview** (a task's Type, Priority, a bug's Severity, Requirement, and Restriction;
     a requirement's Priority, Parent, and Restriction), **People** (Assignee, Reviewer, and
     Reporter; a requirement's Reporter), and **Planning** (a task's Phase, Workstream, Start and
     Due dates, Estimate, and Time taken; a requirement has none). The item's full page has the

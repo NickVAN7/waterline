@@ -5832,7 +5832,22 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   and `quiet()` stops it at the view's next action. Views whose alert isn't a row or menu
   action's (Sessions' sign out other sessions) keep their own.
 - **Supersedes:** none (DL-448 named the answers without their form)
-- **Superseded by:** none
+- **Superseded by:** DL-452 (the first group's name)
 - **Applies to:** ui-design-guide (UI-SHL-11, UI-FBK-13, UI-FBK-16); developer guide
   (`useActionFailure`); build plan (S3-C32a)
 - **Source:** owner, Dec 8, 2026 (S3-C32a's start; each as recommended)
+
+### DL-452: The details' first group is Overview; the critique's other proposals
+- **Date:** 2026-12-08
+- **Decision:** (1) The first of a task's and a requirement's details groups is **Overview**,
+  not Classification (it holds the Requirement, Parent, and Restriction, which aren't
+  classifications); the rename is built in S3-C33. (2) A requirement's People group keeps its
+  one fact (the Reporter), matching a task's groups; the Slice 3 retro reconsiders both items'
+  groups. (3) No Undo from the archived row's ⋯: with Show archived on, it already offers
+  Unarchive, and otherwise the row isn't listed. (4) The ten user-guide screenshots regenerated
+  since S3-C29 and left unstaged are regenerated and committed at S3-C33's start, before its
+  reviewers.
+- **Supersedes:** DL-451 (1), the first group's name
+- **Superseded by:** none
+- **Applies to:** ui-design-guide (UI-SHL-11); build plan (S3-C33)
+- **Source:** owner, Dec 8, 2026 (S3-C32a's critique proposals, `docs/reviews/s3/S3-C32a.md`)
