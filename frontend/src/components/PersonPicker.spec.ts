@@ -77,6 +77,47 @@ describe('PersonPicker (DL-422)', () => {
     expect(wrapper.findAll('[role="option"]')).toHaveLength(1)
   })
 
+  // UI-FRM-14 (TD-137). Bug: PrimeVue cancels every Esc in the field, so a dialog round it never
+  // closed on Esc once the list was shut.
+  it('lets Esc through to its dialog once its list is closed, and closes the list first', async () => {
+    const wrapper = mountPicker(vi.fn().mockResolvedValue(page([ANN])))
+    await type(wrapper, 'a')
+    const field = wrapper.get<HTMLInputElement>('#who')
+    const esc = () => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        code: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      })
+      field.element.dispatchEvent(event)
+      return event
+    }
+    expect(field.attributes('aria-expanded')).toBe('true')
+
+    expect(esc().defaultPrevented).toBe(true)
+    // PrimeVue hides it in a timeout.
+    await vi.waitFor(() => expect(field.attributes('aria-expanded')).toBe('false'))
+    // What's around the picker still hears it (a popover's Esc, an edit form's own `.prevent`).
+    // Bug (S3-C33 review): stopping the key hid it from them.
+    const heard = vi.fn()
+    document.addEventListener('keydown', heard)
+    const closed = esc()
+    document.removeEventListener('keydown', heard)
+    expect(closed.defaultPrevented).toBe(false)
+    expect(heard).toHaveBeenCalledOnce()
+    // An outer handler may still cancel it, as the panel's edit form does.
+    const cancelled = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      code: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    })
+    document.addEventListener('keydown', (event) => event.preventDefault(), { once: true })
+    field.element.dispatchEvent(cancelled)
+    expect(cancelled.defaultPrevented).toBe(true)
+  })
+
   it('sets the model to the person chosen, and back to null as the user types again', async () => {
     const wrapper = mountPicker(vi.fn().mockResolvedValue(page([ANN])))
     await type(wrapper, 'ann')

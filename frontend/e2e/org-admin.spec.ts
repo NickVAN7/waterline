@@ -159,3 +159,34 @@ test('adding someone to the org adds them to the projects chosen on the last ste
     'Member',
   )
 })
+
+// TD-137: the replacement-owner picker in a real browser. The last owner's step down is refused,
+// which changes nothing, and the dialog is cancelled, so `acme` keeps `olivia` as its owner.
+test('the last owner stepping down is asked for a new owner, chosen from a list, by keyboard', async ({
+  page,
+}) => {
+  await signIn(page, 'olivia')
+  await page.goto('/acme/members')
+  const opener = page.getByRole('button', { name: 'Actions for Olivia Ortiz' })
+  await opener.click()
+  await page.getByRole('menuitem', { name: 'Change role' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Change the role of Olivia Ortiz' })
+  await dialog.getByRole('combobox', { name: 'Role' }).selectOption({ label: 'Admin' })
+  await dialog.getByRole('button', { name: 'Change role' }).click()
+
+  const owner = dialog.getByRole('combobox', { name: 'New owner' })
+  await expect(owner).toBeFocused()
+  await expect(dialog).toContainText('The organization needs another owner first.')
+  await page.keyboard.type('a')
+  await expect(page.getByRole('listbox')).toBeVisible()
+  await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible()
+  await expectNoA11yViolations(page)
+
+  // Esc closes the list, not the dialog; again, the dialog, back to the row's actions.
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await expect(owner).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(opener).toBeFocused()
+})

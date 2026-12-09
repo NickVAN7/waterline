@@ -920,12 +920,12 @@ describe('RequirementView', () => {
       expect(statusMenu()).toBeNull()
       // Priority, now a field, in its cell, then the same values in the same groups (DL-451); a
       // requirement has no Planning.
-      const groups = ['Classification', 'Priority', 'Parent', 'Restriction', 'People', 'Reporter']
+      const groups = ['Overview', 'Priority', 'Parent', 'Restriction', 'People', 'Reporter']
       expect(before.slice(0, 6)).toEqual(groups)
       expect(order().slice(0, 6)).toEqual(groups)
       const grid = document.querySelector('form fieldset')!.parentElement!
       expect(grid.className).toContain('grid')
-      expect(grid.parentElement!.querySelector('h3')!.textContent).toBe('Classification')
+      expect(grid.parentElement!.querySelector('h3')!.textContent).toBe('Overview')
       expect(definition('Reporter')).toBe('Ben Ortiz')
     })
 

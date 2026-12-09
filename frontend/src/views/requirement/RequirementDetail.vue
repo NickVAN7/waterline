@@ -7,12 +7,12 @@
 // Its header (DL-325, DL-326): Edit, the status menu (`requirement.update`), Add task (`task.create`,
 // the create-task dialog with this requirement chosen, DL-434), and ⋯ More actions
 // (Change restriction… for `requirement.raise_restriction` or `.lower_restriction`, DL-251;
-// Delete…), then Priority, Parent, and Restriction under Classification and Reporter under
+// Delete…), then Priority, Parent, and Restriction under Overview and Reporter under
 // People (`DetailsGroup`s of term and value, DL-448, DL-451); on the page the
 // ID and status (with Awaiting approval while a request is pending, DL-386) go under the `h1`, in
 // the panel in its top row. The server decides each change. Edit (`requirement.update`) turns the
 // title, description, and priority into a form in place (DL-263): the actions go, the heading
-// reads "Editing <ID>", and the Priority field takes its value's place in Classification (F17,
+// reads "Editing <ID>", and the Priority field takes its value's place in Overview (F17,
 // DL-395, DL-451); the status menu waits while it's open, since its change would make the form's save a
 // 409. What it shows is told to its host (`changed`), so the list's row follows a change made in
 // the panel. A refused change asks the host to reload what the user may do (`reloadProject`,
@@ -463,7 +463,7 @@ async function saveRestriction(number: number, body: RestrictionBody) {
         @gone="editGone"
       >
         <template #details>
-          <!-- Its facts join the form's Classification, beside the Priority field (F17). -->
+          <!-- Its facts join the form's Overview, beside the Priority field (F17). -->
           <dl class="contents">
             <RequirementFacts
               :project-key="project.key"
@@ -487,7 +487,7 @@ async function saveRestriction(number: number, body: RestrictionBody) {
       <!-- Labelled groups of two columns of term and value (DL-325, DL-326, DL-451); no Planning,
            a requirement having none of its facts. -->
       <ItemDetails v-else>
-        <DetailsGroup heading="Classification" list>
+        <DetailsGroup heading="Overview" list>
           <div class="flex flex-col gap-1">
             <dt class="text-sm font-medium text-text-muted">Priority</dt>
             <dd class="m-0">{{ PRIORITY[requirement.priority] }}</dd>

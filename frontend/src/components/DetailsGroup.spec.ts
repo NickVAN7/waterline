@@ -14,7 +14,7 @@ describe('ItemDetails and DetailsGroup (DL-451)', () => {
     const wrapper = mount(
       {
         components: { ItemDetails, DetailsGroup },
-        template: `<main><ItemDetails><DetailsGroup heading="Classification" list>${FACT}</DetailsGroup></ItemDetails></main>`,
+        template: `<main><ItemDetails><DetailsGroup heading="Overview" list>${FACT}</DetailsGroup></ItemDetails></main>`,
       },
       { attachTo: document.body },
     )
@@ -23,7 +23,7 @@ describe('ItemDetails and DetailsGroup (DL-451)', () => {
     const h2 = wrapper.get('h2')
     expect([h2.text(), h2.classes()]).toEqual(['Details', ['sr-only']])
     expect(region.attributes('aria-labelledby')).toBe(h2.attributes('id'))
-    expect(wrapper.get('h3').text()).toBe('Classification')
+    expect(wrapper.get('h3').text()).toBe('Overview')
     expect(wrapper.get('h3 + dl').text()).toBe('PriorityHigh')
     await expectNoA11yViolations(wrapper)
     wrapper.unmount()

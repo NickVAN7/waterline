@@ -1104,7 +1104,7 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
 
     it("sends the URL's filters, dropping a value the tree doesn't know, with a chip for each", async () => {
       const { get } = await mountAt([READER], [ok(MATCHES)], {
-        at: `${FILTERED}?status=draft&status=bogus&approval=awaiting&reporter=me&workstream__is_null=true`,
+        at: `${FILTERED}?status=draft&status=bogus&priority=constructor&approval=awaiting&reporter=me&workstream__is_null=true`,
       })
 
       expect(query(get)).toEqual({ status: ['draft'], approval: ['awaiting'], reporter: ['me'] })

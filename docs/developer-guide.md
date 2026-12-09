@@ -39,13 +39,16 @@ npm ci --prefix frontend         # frontend tools (frontend/node_modules). Its
 (cd frontend && sudo env "PATH=$PATH" npx playwright install-deps chromium)
                                  # its system libraries, once per machine (apt; `env PATH`
                                  # because sudo resets PATH and won't find an npx installed by
-                                 # fnm or nvm); skip it if they're there (see Troubleshooting)
+                                 # fnm or nvm); skip it if they're there: `wl e2e` exiting 127
+                                 # means they aren't (see Troubleshooting)
 uv run pre-commit install        # git hooks: ruff, Prettier, ESLint, generated files
 cp .env.example .env             # local settings (never committed); edit if needed, and
                                  # set VITE_PRIMEUI_LICENSE (below)
 uv run wl up                     # build and start the stack; applies migrations
 uv run wl check                  # the commit gate; should be green on a fresh clone
                                  # (`wl check --full` is what CI runs, section 10)
+                                 # the first run also mutation-tests the backend
+                                 # (no green run recorded yet), so it takes longer
 ```
 
 Then open <http://localhost:5173>: it sends you to sign in. Build the demo data first ("Demo
@@ -111,7 +114,7 @@ underlying commands instead of running them, and stops at the first failing step
 | Command | Does |
 |---|---|
 | `wl doctor` | Toolchain check: Git, Docker (daemon, Compose), uv, Python 3.14, Node 22, npm, pre-commit hooks (found via `git rev-parse`, so worktrees work; `wl check` fails when `core.hooksPath` is set) |
-| `wl check` | The gate before every commit (DL-99): the repository's state (DL-391: `core.hooksPath` unset, pre-commit's hook installed, not on `main`), lockfiles up to date, generated client fresh, lint, format check, types, import rules, tests, coverage gates — backend, then frontend, then CLI — and mutation testing when anything it depends on changed since its last green run (the backend's `app/`, `tests/`, `pyproject.toml`, or `uv.lock`; the hash is kept in `backend/mutants/inputs.sha256`), saying so when it skips it. `--full` is everything CI runs: mutation testing whatever changed, then `wl audit`, then `wl e2e` |
+| `wl check` | The gate before every commit (DL-99): lockfiles up to date, generated client fresh, lint, format check, types, import rules, tests, coverage gates — backend, then frontend, then CLI, whose first step is the repository's state (DL-391: `core.hooksPath` unset, pre-commit's hook installed, not on `main`) — and mutation testing when anything it depends on changed since its last green run (the backend's `app/`, `tests/`, `pyproject.toml`, or `uv.lock`; the hash is kept in `backend/mutants/inputs.sha256`), saying so when it skips it. `--full` is everything CI runs: mutation testing whatever changed, then `wl audit`, then `wl e2e` |
 | `wl e2e [args]` | The Playwright end-to-end tests on their own stack: the Compose project `waterline-e2e` (`docker-compose.e2e.yml`: no published database or API port, the web server on `127.0.0.1:5174`, `DEMO_SEED_ENABLED=true`), cleared of anything an earlier run left, built, seeded with `seed --demo`, tested in the `light` and `dark` projects, and always torn down with its volume. Runs beside the dev stack, but only one `wl e2e` at a time: a second run shares the project, and its first step clears the first run's stack. Extra args go to `playwright test` (e.g. `wl e2e sign-in --project light`) |
 | `wl docs-screenshots` | Regenerate the guide's screenshots (DL-343): the `wl e2e` stack, seeded with `seed --manual-pass` (DL-361), then Playwright through `playwright.screenshots.config.ts`, which saves each shot in `frontend/e2e/screenshots/guide.shot.ts` as light and dark WebP (1440 by 900) in `docs/user-guide/images/`, and always tears the stack down. Run it at slice verification and whenever a UI change affects a shot; a shot removed from the list leaves its files, which `guide.spec.ts` refuses as unused once no page shows them |
 | `wl audit` | Supply-chain gates (needs the network): `uv audit` on `uv.lock` and `backend/uv.lock`, `npm audit` on `frontend/package-lock.json` (both include dev dependencies), and gitleaks over the whole git history. Fails on any known vulnerability not in `audit-allowlist.toml`, or any secret. See "Supply-chain audit" below |
@@ -566,6 +569,7 @@ pass needs (DL-320), each step again by the person who would take it:
 | Approval requests: pending, approved, "Approved · modified" | `RQ-4`, `RQ-5`, `RQ-6`, asked by `lena`, approver `ella` (sign in as `ella` for one waiting) |
 | Trash items | `RQ-7` deleted alone by `finn`; `RQ-8` with its child `RQ-9` by `lena` |
 | A deactivated member | `hana` (a viewer of `PORTAL`), deactivated by `wendy` |
+| Tasks, phases, workstreams, a saved filter | `PORTAL`: 60 tasks, more than the backlog draws (`TA-1` to `TA-6` in every status, `finn`'s `TA-1` overdue with a checklist, `TA-2` a bug due soon in review by `ella`, both delivering `RQ-2`); phases Discovery, Build (Active), and Launch; workstreams Web, Mobile, and Legacy integrations (archived); `finn`'s saved backlog filter "My urgent work" |
 | A second session | `admin` has one from Firefox on Windows, beside the one you sign in with; it ends after 7 idle days, so seed shortly before the pass |
 
 ### Local Postgres

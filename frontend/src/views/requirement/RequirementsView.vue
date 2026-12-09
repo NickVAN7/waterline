@@ -160,10 +160,10 @@ const {
 // have no chip to remove).
 const chosen = computed(() => {
   const valid: Record<string, (v: string) => boolean> = {
-    status: (v) => v in REQUIREMENT_STATUS,
-    priority: (v) => v in PRIORITY,
+    status: (v) => Object.prototype.hasOwnProperty.call(REQUIREMENT_STATUS, v),
+    priority: (v) => Object.prototype.hasOwnProperty.call(PRIORITY, v),
     reporter: (v) => UUID.test(v) || v === 'me',
-    approval: (v) => v in APPROVAL,
+    approval: (v) => Object.prototype.hasOwnProperty.call(APPROVAL, v),
     // None only: no value is valid, so only `tasks__is_null` is kept.
     tasks: () => false,
     ...(allows(loaded.value, 'workstream.view') ? { workstream: (v: string) => UUID.test(v) } : {}),

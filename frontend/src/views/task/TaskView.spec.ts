@@ -191,7 +191,7 @@ describe('TaskView', () => {
     expect(wrapper.text()).toContain('Status: In progress')
     // Under labelled groups (DL-448, DL-451).
     expect(groups()).toEqual([
-      ['Classification', ['Type', 'Priority', 'Severity', 'Requirement', 'Restriction']],
+      ['Overview', ['Type', 'Priority', 'Severity', 'Requirement', 'Restriction']],
       ['People', ['Assignee', 'Reviewer', 'Reporter']],
       ['Planning', ['Phase', 'Workstream', 'Start date', 'Due date', 'Estimate', 'Time taken']],
     ])
@@ -479,8 +479,8 @@ describe('TaskView', () => {
     it('hides Severity once the type is no longer a bug, and sends no severity change, even one made first', async () => {
       const patch = vi.spyOn(client, 'PATCH').mockResolvedValue(ok({ ...EDITABLE, type: 'chore' }))
       await startEditing()
-      // A bug's Severity is beside its Priority, in Classification (DL-451).
-      expect(groupOf('#edit-task-severity')).toBe('Classification')
+      // A bug's Severity is beside its Priority, in Overview (DL-451).
+      expect(groupOf('#edit-task-severity')).toBe('Overview')
       const severity = field<HTMLSelectElement>('#edit-task-severity')
       severity.value = 's1'
       severity.dispatchEvent(new Event('change'))
@@ -633,8 +633,8 @@ describe('TaskView', () => {
           '#edit-task-time_taken',
         ].map(groupOf),
       ).toEqual([
-        'Classification',
-        'Classification',
+        'Overview',
+        'Overview',
         'People',
         'People',
         'Planning',
@@ -650,7 +650,7 @@ describe('TaskView', () => {
           dt.closest('section')!.querySelector('h3')!.textContent,
         ]),
       ).toEqual([
-        ['Restriction', 'Classification'],
+        ['Restriction', 'Overview'],
         ['Reporter', 'People'],
       ])
       await expectNoA11yViolations(document.body)

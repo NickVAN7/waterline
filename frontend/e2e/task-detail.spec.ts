@@ -136,6 +136,37 @@ test.describe('below 80rem, the panel a modal dialog', () => {
     await expect(editing.getByRole('textbox', { name: 'Title', exact: true })).toBeVisible()
   })
 
+  // S3-C33 review: Esc in the Assignee picker, its list closed, reaches the edit form's own
+  // `.prevent`, so the panel stays open and asks nothing; before, the picker's Esc fix hid it.
+  test("Esc in the edit form's Assignee picker does nothing once its list is closed", async ({
+    page,
+  }, testInfo) => {
+    await signIn(page, 'liam')
+    const stamp = `assignee-${testInfo.project.name}-${Date.now()}`
+    const created = await page.request.post('/api/projects/ERP/tasks', {
+      headers: { Origin: new URL(page.url()).origin },
+      data: { title: `Assignee ${stamp}` },
+    })
+    const { number } = await created.json()
+    await page.goto(`/acme/projects/ERP/tasks/backlog?open=TA-${number}`)
+    await page
+      .getByRole('dialog', { name: `Assignee ${stamp}` })
+      .getByRole('button', { name: 'Edit' })
+      .click()
+    const editing = page.getByRole('dialog', { name: `Editing ERP-TA-${number}` })
+    const assignee = editing.getByRole('combobox', { name: 'Assignee' })
+    await assignee.focus()
+    await expect(assignee).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Escape')
+    await expect(assignee).toHaveAttribute('aria-expanded', 'false')
+
+    await page.keyboard.press('Escape')
+
+    await expect(editing).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Discard your changes?' })).toHaveCount(0)
+    await expect(assignee).toBeFocused()
+  })
+
   // The checklist inside the modal panel (S3-C24, DL-439): its ⋯ menu works there (a fixed layer),
   // a move keeps focus on the moved row's menu (a moved node loses focus in a browser, not in
   // jsdom), Esc in a rename cancels it alone, and History tells the task's creation.

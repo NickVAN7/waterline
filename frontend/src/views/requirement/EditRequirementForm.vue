@@ -6,7 +6,7 @@
 // description makes the next revision, with the note. Nothing changed, Save closes the form as
 // Cancel does. A 403 tells the page (`refused`), which reloads what the user may do; a 404 means
 // the requirement is gone (`gone`). The host's `details` (the values that stay as they are) go in
-// Classification beside the Priority field, and its other `groups` after it (F17, DL-451).
+// Overview beside the Priority field, and its other `groups` after it (F17, DL-451).
 import { computed, nextTick, ref } from 'vue'
 
 import { api, ApiError, client } from '@/api/client'

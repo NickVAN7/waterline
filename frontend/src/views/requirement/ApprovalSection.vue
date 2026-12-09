@@ -33,6 +33,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import { allows } from '@/composables/allowedActions'
+import { useActionFailure } from '@/composables/useActionFailure'
 import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 import { useLoad } from '@/composables/useLoad'
 
@@ -126,20 +127,31 @@ const undecided = computed(() =>
 const approversOf = (shown: Request): Earlier[] =>
   shown.approvals
     .filter((row) => row.decision !== 'replaced')
-    .map(({ approver_id, approver_name }) => ({ approver_id, approver_name }))
+    .map(({ approver_id, approver_name, approver_email }) => ({
+      approver_id,
+      approver_name,
+      approver_email,
+    }))
 
 const said = ref('')
 let announcing: ReturnType<typeof setTimeout> | undefined
 function announce(text: string) {
   clearTimeout(announcing)
   said.value = ''
+  quiet()
   announcing = setTimeout(() => (said.value = text), ANNOUNCE_DELAY_MS)
 }
 onUnmounted(() => clearTimeout(announcing))
 
-const failure = ref('')
-const failures = ref(0)
-const failureAlert = ref<InstanceType<typeof Alert>>()
+const {
+  message: failure,
+  count: failures,
+  alert: failureAlert,
+  said: failureSaid,
+  show,
+  dismiss: dismissAlert,
+  quiet,
+} = useActionFailure()
 // The action under way, shown on its own button (UI-FRM-8); the one that failed, for focus on
 // dismissing its alert (UI-FBK-13).
 type Act = '' | 'cancel' | 'rerequest' | 'approve'
@@ -161,33 +173,30 @@ async function keepFocus() {
   if (document.activeElement === document.body) focusAfter()
 }
 
-async function fail(error: unknown, retryText: string) {
+// `redo`: what to do again after a 409, in the failed action's own verb (TD-123).
+async function fail(error: unknown, retryText: string, redo: string) {
   if (!(error instanceof ApiError)) throw error
-  failures.value += 1
   clearTimeout(announcing)
   said.value = ''
   failedAct = acting.value
+  let text = retryText
   if (error.status === 403) {
-    failure.value = "You don't have permission to do that any more."
+    text = "You don't have permission to do that any more."
     await refused()
   } else if (error.status === 409) {
     // A reload that fails leaves the old data showing: then it isn't the latest.
-    failure.value = (await props.reloadRequirement())
-      ? 'Someone changed this requirement since you opened it. The page now shows the latest; approve it again if you still need to.'
-      : retryText
+    if (await props.reloadRequirement())
+      text = `Someone changed this requirement since you opened it. The page now shows the latest; ${redo} if you still need to.`
   } else if (
     // A 422 on the request's id (DL-230): decided or cancelled since it loaded.
     ((error.details.fields ?? []) as { type: string }[]).some((f) => f.type === 'not_pending')
   ) {
-    failure.value = "This request isn't pending any more. The section now shows where it stands."
+    text = "This request isn't pending any more. The section now shows where it stands."
     // What ended it (an approval by hand, say) may have changed the requirement too.
     await props.reloadRequirement()
     await latest.run()
-  } else {
-    failure.value = retryText
   }
-  await nextTick()
-  if (document.activeElement === document.body) failureAlert.value?.focus()
+  await show(text)
 }
 
 // What the user may do changed: the page's and the request's, both loaded before focus is looked at.
@@ -252,7 +261,7 @@ async function cancelRequest(act: Act = 'cancel'): Promise<boolean> {
     announce('Request cancelled.')
     return true
   } catch (error) {
-    await fail(error, "Couldn't cancel the request. Try again in a moment.")
+    await fail(error, "Couldn't cancel the request. Try again in a moment.", 'cancel it again')
     return false
   } finally {
     acting.value = ''
@@ -313,7 +322,11 @@ async function approveByHand() {
     emit('changed', saved)
     announce('Requirement approved.')
   } catch (error) {
-    await fail(error, "Couldn't approve the requirement. Try again in a moment.")
+    await fail(
+      error,
+      "Couldn't approve the requirement. Try again in a moment.",
+      'approve it again',
+    )
   } finally {
     acting.value = ''
     await keepFocus()
@@ -321,20 +334,19 @@ async function approveByHand() {
 }
 
 // Back to the control whose action failed, while it's still there (UI-FBK-13).
-async function dismiss() {
-  failure.value = ''
-  await nextTick()
-  const button =
-    failedAct === 'cancel'
-      ? cancelButton.value
-      : failedAct === 'rerequest'
-        ? reRequestButton.value
-        : failedAct === 'approve'
-          ? approveButton.value
-          : undefined
-  if (button) button.focus()
-  else heading.value?.focus()
-}
+const dismiss = () =>
+  dismissAlert(() => {
+    const button =
+      failedAct === 'cancel'
+        ? cancelButton.value
+        : failedAct === 'rerequest'
+          ? reRequestButton.value
+          : failedAct === 'approve'
+            ? approveButton.value
+            : undefined
+    if (button) button.focus()
+    else heading.value?.focus()
+  })
 </script>
 
 <template>
@@ -434,7 +446,7 @@ async function dismiss() {
           :approved-revision-number="requirement.approved_revision_number"
           :shows-tasks="allows(requirement, 'task.view')"
           @decided="decided"
-          @failed="(error) => fail(error, '')"
+          @failed="(error) => fail(error, '', 'decide again')"
         />
       </template>
     </div>
@@ -498,6 +510,6 @@ async function dismiss() {
       @outdated="outdated"
     />
     <ConfirmDialog ref="confirm" />
-    <p class="sr-only" aria-live="polite">{{ said }}</p>
+    <p class="sr-only" aria-live="polite">{{ failureSaid || said }}</p>
   </section>
 </template>

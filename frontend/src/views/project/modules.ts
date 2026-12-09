@@ -8,7 +8,8 @@ type ProjectModule = components['schemas']['ProjectModule']
 // the schema, so a new module is a compile error here.
 const ENABLEABLE: Record<ProjectModule, true> = { sprints: true, github: true }
 
-export const enableable = (module: string): module is ProjectModule => module in ENABLEABLE
+export const enableable = (module: string): module is ProjectModule =>
+  Object.prototype.hasOwnProperty.call(ENABLEABLE, module)
 
 /** Whether module choice is offered at all: only once a module has shipped, as a list of
  * modules none of which can be turned on asks nothing (the handoff's Package 4 item 5, DL-136

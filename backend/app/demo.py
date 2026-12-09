@@ -14,6 +14,7 @@ session for `admin`. `--demo` stays as it was: the end-to-end tests count what i
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,10 +28,16 @@ from app.enums import (
     ApprovalDecision,
     DeletedChildren,
     OrgRole,
+    PhaseStatus,
+    Priority,
     ProjectRole,
     ProjectType,
     RestrictionCategory,
     RestrictionLevel,
+    SavedFilterList,
+    Severity,
+    TaskStatus,
+    TaskType,
     WorkspaceRole,
 )
 from app.models.approval import ApprovalRequest
@@ -40,15 +47,25 @@ from app.models.requirement import Requirement
 from app.models.user import User
 from app.schemas.approval import ApprovalDecisionCreate, ApprovalRequestCreate
 from app.schemas.org import OrgCreate
+from app.schemas.phase import PhaseCreate
 from app.schemas.project import ProjectCreate, ProjectMemberAdd, ProjectMemberCreate
 from app.schemas.requirement import RequirementCreate, RequirementUpdate
+from app.schemas.saved_filter import SavedFilterCreate
+from app.schemas.subtask import SubtaskCreate, SubtaskUpdate
+from app.schemas.task import TaskCreate, TaskUpdate
+from app.schemas.workstream import WorkstreamCreate
 from app.services.auth import AuthService
 from app.services.org import OrgService
+from app.services.phase import PhaseService
 from app.services.project import ProjectService
 from app.services.project_members import ProjectMemberService
 from app.services.requirement_approvals import RequirementApprovalService
+from app.services.saved_filter import SavedFilterService
+from app.services.subtask import SubtaskService
+from app.services.task import TaskService
 from app.services.user import AccountSubject, UserService
 from app.services.workspace import WorkspaceService
+from app.services.workstream import WorkstreamService
 
 # Every demo account's password: public, which is why the command runs only where
 # `demo_seed_enabled` is on (DL-90).
@@ -328,6 +345,7 @@ async def build_demo(
     if not manual_pass:
         return summary
     await _requirements(session, acting)
+    await _tasks(session, acting)
     wendy_ctx = await acting(WORKSPACE_ADMIN)
     loaded = await UserService(session).load(users[DEACTIVATED].id)
     subject, target = cast(tuple[AccountSubject, Target], loaded)
@@ -393,3 +411,122 @@ async def _requirements(
     loyalty = await create("Loyalty points")
     await create("Points balance", loyalty)
     await service.delete(lena, await load(loyalty), DeletedChildren.DELETE)
+
+
+# PORTAL's tasks for the manual pass: more than the backlog draws at once (Home and End, TD-139),
+# in every status, the first few named below, the rest numbered.
+TASKS = (
+    ("Sign-in form", TaskStatus.IN_PROGRESS, "finn", Priority.HIGH),
+    ("Lockout after five wrong passwords", TaskStatus.IN_REVIEW, "finn", Priority.CRITICAL),
+    ("Password reset email", TaskStatus.TODO, "sam", Priority.MEDIUM),
+    ("Session expiry banner", TaskStatus.BLOCKED, "casey", Priority.LOW),
+    ("Order history table", TaskStatus.DONE, "sam", Priority.MEDIUM),
+    ("Old export page", TaskStatus.CANCELLED, None, Priority.LOW),
+)
+TASK_COUNT = 60
+
+
+async def _tasks(session: AsyncSession, acting: Callable[[str], Awaitable[AuthzContext]]) -> None:
+    """`PORTAL`'s phases and workstreams, by `lena` (the lead); its tasks, reported by `finn`
+    (a member) and planned by `lena`: people, dates (one overdue, one due soon), a bug's
+    severity, the Sign-in requirement on the first two, every status, and `ella` reviewing the
+    one in review; `finn` ticks off the first task's subtasks and saves a backlog filter."""
+    finn, lena = await acting("finn"), await acting("lena")
+    project = cast(tuple[Project, Target], await ProjectService(session).load(REQUIREMENTS_PROJECT))
+    portal, target = project
+    users = {u: await acting(u) for u in ("ella", "sam", "casey")}
+    today = datetime.now(UTC).date()
+
+    ensure(lena, Action.PHASE_MANAGE, target)
+    phases = PhaseService(session)
+    build = None
+    for name, status, start, end in (
+        ("Discovery", PhaseStatus.COMPLETED, -60, -31),
+        ("Build", PhaseStatus.ACTIVE, -30, 30),
+        ("Launch", PhaseStatus.PLANNED, 31, 45),
+    ):
+        phase = await phases.create(
+            lena,
+            portal,
+            PhaseCreate(
+                name=name,
+                status=status,
+                start_date=today + timedelta(days=start),
+                end_date=today + timedelta(days=end),
+            ),
+        )
+        if name == "Build":
+            build = phase.id
+
+    ensure(lena, Action.WORKSTREAM_MANAGE, target)
+    workstreams = WorkstreamService(session)
+    web = await workstreams.create(lena, portal, WorkstreamCreate(name="Web", lead_id=finn.user_id))
+    await workstreams.create(
+        lena, portal, WorkstreamCreate(name="Mobile", lead_id=users["sam"].user_id)
+    )
+    legacy = await workstreams.create(lena, portal, WorkstreamCreate(name="Legacy integrations"))
+    loaded = await workstreams.load(REQUIREMENTS_PROJECT, legacy.id)
+    await workstreams.archive(lena, cast(tuple[Any, Target], loaded)[0])
+
+    sign_in = cast(
+        tuple[Requirement, object],
+        await RequirementApprovalService(session).load(REQUIREMENTS_PROJECT, 2),
+    )[0]
+    tasks = TaskService(session)
+    ensure(finn, Action.TASK_CREATE, target)
+    for index in range(TASK_COUNT):
+        title, status, assignee, priority = (
+            TASKS[index] if index < len(TASKS) else (f"Backlog item {index + 1}", None, None, None)
+        )
+        bug = index == 1
+        created = await tasks.create(
+            finn,
+            portal,
+            TaskCreate(
+                title=title,
+                type=TaskType.BUG if bug else TaskType.FEATURE,
+                priority=priority or Priority.MEDIUM,
+                severity=Severity.S2 if bug else None,
+                requirement_id=sign_in.id if index < 2 else None,
+                phase_id=build if index < len(TASKS) else None,
+                workstream_id=web.id if index < 3 else None,
+            ),
+        )
+        if index >= len(TASKS):
+            continue
+        task, task_target = cast(
+            tuple[Any, Target], await tasks.load(REQUIREMENTS_PROJECT, created.number)
+        )
+        ensure(lena, Action.TASK_UPDATE, task_target)
+        due = {0: -2, 1: 3}.get(index)
+        await tasks.update(
+            lena,
+            task,
+            TaskUpdate(
+                version=task.version,
+                status=status,
+                assignee_id=(finn if assignee == "finn" else users[assignee]).user_id
+                if assignee
+                else None,
+                reviewer_id=users["ella"].user_id if status is TaskStatus.IN_REVIEW else None,
+                due_date=None if due is None else today + timedelta(days=due),
+            ),
+        )
+        if index == 0:
+            ensure(finn, Action.SUBTASK_MANAGE, task_target)
+            subtasks = SubtaskService(session)
+            for step, done in (("Layout", True), ("Validation", True), ("Error states", False)):
+                subtask = await subtasks.create(task, SubtaskCreate(title=step))
+                if done:
+                    row = await subtasks.load(REQUIREMENTS_PROJECT, created.number, subtask.number)
+                    await subtasks.update(cast(Any, row)[0], SubtaskUpdate(is_done=True))
+
+    await SavedFilterService(session).create(
+        finn,
+        SavedFilterCreate(
+            project_id=portal.id,
+            list=SavedFilterList.TASKS,
+            name="My urgent work",
+            query="assignee=me&priority=critical&priority=high",
+        ),
+    )

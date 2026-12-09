@@ -7,7 +7,8 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S3-C32a (Review answers) done; next: S3-C33 (Slice verification), awaiting the owner's approval.
+S3-C33 (Slice verification) done, its merge waiting on the owner's manual pass, the retro, and
+the Slice 3 UI feedback; next: Slice 4's planning, awaiting the owner's approval.
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)

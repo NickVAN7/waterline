@@ -456,6 +456,12 @@ describe('RequirementsTree', () => {
 
       expect(document.querySelector('[role=alert]')).toBeNull()
       expect(document.activeElement).toBe(moveButton())
+      // UI-FBK-13 (TD-129): the dismissal is said.
+      await vi.waitFor(() =>
+        expect(
+          [...document.querySelectorAll('[aria-live=polite]')].map((region) => region.textContent),
+        ).toContain('Alert dismissed'),
+      )
     })
 
     it('blocks the Move button, with the one hint for both buttons, until a row is selected (UI-TOK-10, S3-C0l)', async () => {

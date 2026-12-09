@@ -329,7 +329,7 @@ saying why.
 - **Slice verification, from Slice 3:** `wl docs-screenshots` regenerates the guide's
   screenshots, in light and dark, from the manual pass's data (DL-361) (also whenever a UI change affects one; DL-343), and
   `user-guide-verifier` checks in two parts: the behavior reference followed literally in a
-  browser, and the reader's guide checked against it (DL-336). Both arrive in S3-C0g and S3-C0h.
+  browser, and the reader's guide checked against it (DL-336).
 - **When each gate runs in the workflow** (and how findings are fixed): the `checkpoint` skill;
   the branch and PR rules: build plan, "Pull requests". GitHub requires the `wl check` status
   check on `main` (DL-27).

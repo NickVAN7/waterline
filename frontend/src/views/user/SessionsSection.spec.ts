@@ -92,6 +92,8 @@ describe('SessionsSection', () => {
     const { wrapper } = await mountWith([THIS, OLD])
     vi.spyOn(client, 'POST').mockResolvedValue(SERVER)
 
+    // A click focuses the button in a browser: the alert takes focus from it (S3-C33 review).
+    signOut(wrapper).element.focus()
     await signOut(wrapper).trigger('click')
     await flushPromises()
 

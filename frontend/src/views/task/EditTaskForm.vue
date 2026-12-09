@@ -13,7 +13,7 @@
 // sent, with the `version` the edit started from, so someone else's save in between is a 409,
 // whose alert's Reload shows the latest (UI-FRM-7). Nothing changed, Save closes it as Cancel
 // does. A 403 tells the page (`refused`), which reloads what the user may do; a 404 means the task
-// is gone (`gone`). The fields are in the details' groups (Classification, People, Planning;
+// is gone (`gone`). The fields are in the details' groups (Overview, People, Planning;
 // DL-451), and the host's facts that stay as they are in their places there (`reporter`,
 // `restriction`, and `requirement` for one who may not read requirements; F17).
 import { computed, nextTick, ref } from 'vue'
@@ -362,7 +362,7 @@ defineExpose({ focus: () => focus('title'), dirty })
     <!-- The fields in the details' groups, each where its value is in the read view, with the
          facts that stay as they are (the reporter, the restriction) in theirs (F17, DL-451). -->
     <ItemDetails>
-      <DetailsGroup heading="Classification">
+      <DetailsGroup heading="Overview">
         <SelectField
           :id="`${PREFIX}-type`"
           ref="typeField"

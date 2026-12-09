@@ -3,7 +3,7 @@
 // Description in the markdown editor, and Priority, each with its error from the form's
 // `useFormErrors`, and `focus(field)` for the form's 422 focus (UI-FRM-4). `edit` says which
 // field changed, so the form clears its error. With a `details` slot (the edit form's, F17), the
-// Priority field goes after the title, first in the Classification group beside the slot's `dl`,
+// Priority field goes after the title, first in the Overview group beside the slot's `dl`,
 // where view mode shows its value, and the `groups` slot's other groups follow (DL-451);
 // otherwise it comes last.
 import { ref } from 'vue'
@@ -48,7 +48,7 @@ defineExpose({ focus })
     @update:model-value="emit('edit', 'title')"
   />
   <ItemDetails v-if="$slots.details">
-    <DetailsGroup heading="Classification">
+    <DetailsGroup heading="Overview">
       <PriorityField
         v-model="priority"
         :prefix="prefix"

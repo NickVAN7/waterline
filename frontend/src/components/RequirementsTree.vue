@@ -18,6 +18,7 @@ import { ApiError, NETWORK_ERROR, api, client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { AWAITING_APPROVAL, requirementStatusBadge } from '@/app/labels'
 import { focusHeading } from '@/app/routeFocus'
+import { useActionFailure } from '@/composables/useActionFailure'
 import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 
 import Alert from './Alert.vue'
@@ -76,11 +77,16 @@ function flatten(items: Item[]): Node[] {
 // (the spike: 0.06 s at the cap, against 0.92 s rebuilding every node).
 const nodes = ref<Node[]>([])
 const pending = ref(false)
-const failure = ref('')
-const failures = ref(0)
+const {
+  message: failure,
+  count: failures,
+  alert: failureAlert,
+  said,
+  show,
+  dismiss: dismissAlert,
+} = useActionFailure()
 const moveMenu = ref<InstanceType<typeof MoveToMenu>>()
 const picker = ref<InstanceType<typeof MovePickerDialog>>()
-const failureAlert = ref<InstanceType<typeof Alert>>()
 const root = ref<HTMLElement>()
 const expandedKeys = ref<Record<string, boolean>>({})
 let wasFiltered = false
@@ -205,8 +211,7 @@ async function send(node: Node, body: Placement, place: (node: Node) => void) {
     )
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
-    failure.value = messageFor(error)
-    failures.value += 1
+    void show(messageFor(error))
     if (error.status === 403) emit('refused')
     else if (error.status === 404 || error.status === 422) emit('stale')
     return
@@ -355,11 +360,7 @@ watch(
   },
 )
 
-function dismiss() {
-  failure.value = ''
-  if (canMove.value) moveMenu.value?.focus()
-  else void focusHeading()
-}
+const dismiss = () => dismissAlert(() => (canMove.value ? moveMenu.value?.focus() : focusHeading()))
 
 // Expand requirement (DL-271, DL-272): the selected requirement's first level at once, as its
 // arrow opens it, then its deeper branches level by level in tree order, a batch per frame, until
@@ -493,6 +494,7 @@ const headerPt = { headerCell: { scope: 'col' } }
       </p>
       <!-- In the controls row: an empty item here adds no gap above the tree. -->
       <p class="m-0 text-sm" aria-live="polite">{{ expandNote }}</p>
+      <p class="sr-only" aria-live="polite">{{ said }}</p>
       <!-- Together, so a narrow tree wraps the hint first; they part only below their own width
            (320px, UI-SHL-7). -->
       <div class="flex flex-wrap items-center justify-end gap-3">

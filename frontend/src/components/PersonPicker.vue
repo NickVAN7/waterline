@@ -186,11 +186,29 @@ const searchMessage = computed(() => {
   return `${people} ${people === 1 ? 'person' : 'people'} listed.`
 })
 
+// PrimeVue cancels every Esc in the field, its list open or not, so a dialog's own Esc never came
+// (UI-FRM-14, TD-137). With the list closed, only PrimeVue's cancel is turned off (in capture, then
+// restored on the way out): the key still reaches what's around the picker, a popover's Esc, an
+// edit form's own `.prevent`, or the dialog. Out of scope: Esc while the list is open (PrimeVue's).
+function onKeydownCapture(event: KeyboardEvent) {
+  const field = event.target as HTMLElement
+  if (
+    event.key === 'Escape' &&
+    field.id === props.id &&
+    field.getAttribute('aria-expanded') !== 'true'
+  )
+    Object.defineProperty(event, 'preventDefault', { value: () => {}, configurable: true })
+}
+function onKeydown(event: KeyboardEvent) {
+  if (Object.prototype.hasOwnProperty.call(event, 'preventDefault'))
+    delete (event as { preventDefault?: unknown }).preventDefault
+}
+
 defineExpose({ focus: () => document.getElementById(props.id)?.focus() })
 </script>
 
 <template>
-  <div class="flex flex-col gap-2">
+  <div class="flex flex-col gap-2" @keydown.capture="onKeydownCapture" @keydown="onKeydown">
     <div :id="layerId" ref="layer" class="fixed z-(--z-popover)" />
     <FormField
       :id="id"

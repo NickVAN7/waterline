@@ -234,9 +234,11 @@ const {
 // 422).
 const chosen = computed(() => {
   const allowed: Record<string, (v: string) => boolean> = {
-    ...(onBoard ? {} : { status: (v: string) => v in TASK_STATUS }),
+    ...(onBoard
+      ? {}
+      : { status: (v: string) => Object.prototype.hasOwnProperty.call(TASK_STATUS, v) }),
     type: (v) => (loaded.value?.task_types ?? []).includes(v as TaskType),
-    priority: (v) => v in PRIORITY,
+    priority: (v) => Object.prototype.hasOwnProperty.call(PRIORITY, v),
     ...Object.fromEntries(PEOPLE.map((name) => [name, (v: string) => UUID.test(v) || v === 'me'])),
     // A reference filter the user can't see isn't applied either: it would have no chip to remove.
     ...Object.fromEntries(

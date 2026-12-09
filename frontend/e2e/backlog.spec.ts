@@ -159,6 +159,13 @@ test('the backlog filtered by a person picked in the filter, then by None (DL-42
   await page.keyboard.press('Escape')
   await expect(page.getByRole('option', { name: /^Liam Lewis/ })).toHaveCount(0)
   await expect(popover).toBeVisible()
+  // Esc again, the list closed: the popover closes, focus back on its chip (S3-C33 review).
+  await expect(picker).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(popover).toBeHidden()
+  const chip = page.getByRole('button', { name: 'Assignee: Liam Lewis' })
+  await expect(chip).toBeFocused()
+  await chip.click()
 
   // Unticked, the person stays listed, focus on their box (UI-TBL-10).
   const box = popover.getByRole('checkbox', { name: 'Liam Lewis' })

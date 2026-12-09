@@ -8,7 +8,7 @@ description: Your counts at a glance, your favorite projects, your projects in e
 My work is the page you land on after signing in. It brings together what's yours across every
 organization you belong to.
 
-![My work: four tiles counting one approval waiting and no tasks, then no favorite projects yet, one project with its role and status, an approval waiting, named with its requirement, revision, and who asked, and no tasks assigned yet.](images/my-work.webp)
+![My work: four tiles counting one approval waiting, no tasks assigned, one task waiting for your review, and none due, then no favorite projects yet, one project with its role and status, an approval waiting, named with its requirement, revision, and who asked, and no tasks assigned yet.](images/my-work.webp)
 
 ## See what's waiting at a glance
 
@@ -25,7 +25,7 @@ Select it again to take it off. Only you see your favorites.
 
 Each organization you belong to has its own section, listing the projects you can open there,
 with your role on each and its status. The projects in progress come first. Completed, cancelled,
-and archived projects are tucked away; the link under the list shows them. To see every
+and archived projects are tucked away; **Show hidden projects** under the list shows them. To see every
 project in an organization, follow the link at the end of its section.
 
 ## Decide on approvals

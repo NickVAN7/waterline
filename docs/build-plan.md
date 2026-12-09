@@ -1801,9 +1801,9 @@ actions, threat-model pass, and the owner's answers are in `docs/reviews/s3/S3-p
       hidden projects behind each org's toggle, then approvals; past decisions are gone (DL-349).
 - [ ] `/docs` is a landing page and articles for readers, generated screenshots in both themes;
       `docs/behavior-reference.md` holds what no test asserts (DL-393), and `user-guide-verifier` checks both.
-- [ ] Pages span the width beside the sidebar (DL-360); a form or settings page is one centered
-      column at `--content-narrow`, header included, and a guide article is centered, its text
-      up to 80ch (DL-367).
+- [ ] Pages span the width beside the sidebar (DL-360); a form or settings page is left-aligned at
+      `--content-narrow`, and a guide article is centered, its text up to `--content-prose` (100ch)
+      (DL-367, DL-373).
 - [ ] The eight project pages share `useProjectPage`'s setup; the git guard's trial is decided;
       the manual pass is set up by one command.
 - [ ] Every item in `S2-ui-feedback.md` is done or logged.

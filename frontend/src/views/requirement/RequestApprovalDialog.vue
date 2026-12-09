@@ -33,7 +33,7 @@ import { dismissToSubmit, retryFromSubmit, useFormErrors } from '@/composables/u
 import { hasAcceptanceCriteria, noCriteriaWarning } from './templates'
 
 type Request = components['schemas']['ApprovalRequestRead']
-export type Earlier = { approver_id: string; approver_name: string }
+export type Earlier = { approver_id: string; approver_name: string; approver_email: string }
 
 const props = defineProps<{ projectKey: string; fallbackFocus?: () => void }>()
 const emit = defineEmits<{ requested: [request: Request]; refused: []; outdated: [] }>()
@@ -96,7 +96,9 @@ async function check() {
     const page = await candidates({ user_id: keep.map((e) => e.approver_id), limit: 200 })
     const found = new Map(page.items.map((c) => [c.user_id, c]))
     approvers.value = keep.flatMap((e) => found.get(e.approver_id) ?? [])
-    dropped.value = keep.filter((e) => !found.has(e.approver_id)).map((e) => e.approver_name)
+    dropped.value = keep
+      .filter((e) => !found.has(e.approver_id))
+      .map((e) => `${e.approver_name} (${e.approver_email})`)
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
     checkFailed.value = true
@@ -165,7 +167,11 @@ async function remove(person: Person) {
 
 // Listed people the server refused: check them again, keeping the rest listed.
 async function recheck() {
-  keep = approvers.value.map((a) => ({ approver_id: a.user_id, approver_name: a.name }))
+  keep = approvers.value.map((a) => ({
+    approver_id: a.user_id,
+    approver_name: a.name,
+    approver_email: a.email,
+  }))
   await check()
 }
 

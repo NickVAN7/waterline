@@ -93,7 +93,8 @@ test('the requirements page: the tree and its moves, in our colors', async ({ pa
 // with 20 children, each with 9 children of 10 children each, less the last leaf, 2,000 in all,
 // served to the page as the API would. Opening it shows its 20, then 180 more, then 10 under each
 // of the next 30 branches: 500 rows under it, where it stops.
-function treeAtCap() {
+// `children` under one root, each with 9 children of 10 leaves: 20 makes the 2,000 cap.
+function treeAtCap(children = 20) {
   const items: object[] = []
   const id = (n: number) => `0190f0a0-0000-7000-8000-${String(n).padStart(12, '0')}`
   let number = 0
@@ -114,14 +115,14 @@ function treeAtCap() {
     return id(number)
   }
   const root = add(null)
-  for (let child = 0; child < 20; child++) {
+  for (let child = 0; child < children; child++) {
     const a = add(root)
     for (let grandchild = 0; grandchild < 9; grandchild++) {
       const b = add(a)
       for (let leaf = 0; leaf < 10; leaf++) add(b)
     }
   }
-  items.pop()
+  if (children === 20) items.pop()
   return { items, truncated: false }
 }
 
@@ -206,6 +207,32 @@ test('the tree filtered: a flat list of the matches with their paths, and the CS
   await expect(page).toHaveURL(/tasks__is_null=true/)
   await expect(page.getByRole('row', { name: new RegExp(`^Ledger ${stamp}`) })).toBeVisible()
   await expect(page.getByText('Moving is off while the tree is filtered')).toBeVisible()
+})
+
+// TD-128: the stopped state in the gate, since the timing test below runs outside it (DL-403):
+// 600 rows under one, so Expand requirement stops at 500, its note shown, axe on it.
+test('Expand requirement stops past 500 rows and says so, in both themes', async ({
+  page,
+}, testInfo) => {
+  const { user, key } = runFor(testInfo)
+  await signIn(page, user)
+  await page.route(`**/api/projects/${key}/requirements`, (route) =>
+    route.fulfill({ json: treeAtCap(6) }),
+  )
+  await page.goto(`/acme/projects/${key}/requirements`)
+  await expect(titles(page)).toHaveCount(1)
+  await titles(page).first().click()
+
+  const expand = page.getByRole('button', { name: 'Expand requirement' })
+  await expand.click()
+  await expect(
+    page.getByText(
+      `Deeper rows under ${key}-RQ-1 stay closed: open them with their arrows or the Right arrow key.`,
+    ),
+  ).toBeVisible()
+  await expect(titles(page)).toHaveCount(501)
+  await expect(expand).toBeFocused()
+  await expectNoA11yViolations(page)
 })
 
 // Tagged @timing: outside `wl e2e` and the gate, in CI's own `timing` job (DL-403).

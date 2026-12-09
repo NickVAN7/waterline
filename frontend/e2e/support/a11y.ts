@@ -13,9 +13,12 @@ export async function expectNoA11yViolations(page: Page): Promise<void> {
   await page.waitForFunction(() =>
     document.getAnimations().every((animation) => animation.playState !== 'running'),
   )
-  // `options` first: `withTags` adds to them. `target-size` is off by default in axe-core.
+  // `options` first: `withTags` adds to them. `target-size` is off by default in axe-core. Only
+  // violations in full, in one run in the page (the app has no frames): the per-frame mode sends
+  // every node checked back to Playwright, too big to parse on a 501-row tree.
   const { violations } = await new AxeBuilder({ page })
-    .options({ rules: { 'target-size': { enabled: true } } })
+    .setLegacyMode()
+    .options({ rules: { 'target-size': { enabled: true } }, resultTypes: ['violations'] })
     .withTags(A11Y_TAGS)
     .analyze()
   const found = violations.map(

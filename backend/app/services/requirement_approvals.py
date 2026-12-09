@@ -238,14 +238,11 @@ class RequirementApprovalService(RequirementService):
         flagged = await ApprovalService(self.session).flagged(
             await self._project(requirement), page.items
         )
-        return Page[ApprovalRequestItem](
-            items=[
+        return page.with_items(
+            [
                 _approval_request(row, requirement.current_revision_id, row.id in flagged)
                 for row in page.items
-            ],
-            total=page.total,
-            limit=page.limit,
-            offset=page.offset,
+            ]
         )
 
     async def read_approval_request(

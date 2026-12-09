@@ -83,7 +83,7 @@ Entry format:
   latest. npm's only "fix" downgrades `@vue/eslint-config-typescript` from 14.9.0 to 14.0.1.
   The vulnerable code only expands glob patterns from the repository's own ESLint
   configuration, never untrusted input, and never ships in the app.
-- **Fix by:** Slice 3 (its tech-debt review): still no fixed `braces` (3.0.3 is the latest) (owner, S2-C22 tech-debt review, Nov 8, 2026)
+- **Fix by:** Slice 4 (its tech-debt review): still no fixed `braces` at S3-C33 (3.0.3 is the latest) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-28: A user's name is one field, so username suggestions guess first and last names
@@ -124,7 +124,7 @@ Entry format:
 - **Why:** removing it needs a separate authorization action for the reset, which `allowed_actions`
   leaves out on one's own row: a design change in `app/authz/` with spec tests, outside S1-C15
   (owner decision, S1-C15 review).
-- **Fix by:** Slice 3 (its tech-debt review re-checks it) (owner, S2-C22 tech-debt review, Nov 8, 2026); the split comes back only as a design change (DL-73)
+- **Fix by:** Slice 7 (the pre-deployment hardening; re-checked at S3-C33, still in place) (owner, S3-C33 tech-debt review, Dec 9, 2026); the split comes back only as a design change (DL-73)
 - **Status:** open
 
 ### TD-63: Settings saves are last-save-wins, with no optimistic lock
@@ -142,33 +142,7 @@ Entry format:
   Slice 1's actions), rather than per-area policy files; it grows with every area.
 - **Why:** the owner kept the one registry Slice 1 built (DL-151), and expects it will likely
   need splitting as the app grows.
-- **Fix by:** Slice 3 (its slice-end tech-debt review, and each one after: split it into per-area files once it passes about 600 lines, 387 at S2-C22, or a slice-end audit recommends it)
-- **Status:** open
-
-### TD-68: mutmut segfaults on one shape of `rules/rank.py`
-- **Added:** S2-C2
-- **What:** with mutmut 3.8.0 on Python 3.14.4, `wl backend mutate` crashed with a segmentation
-  fault (exit 139, inside mutmut's trampoline reading `os.environ`, with `setproctitle` loaded)
-  every time `rank_between` unpacked `_split(after)` into two names; calling `_split(after)`
-  twice, as the module does now, passes. The crash is in the tool, not the code under test.
-  From S2-C12 it is intermittent, the same code crashing on some runs (in mutmut's stats run)
-  and passing on others: about half of six runs crashed, whatever the shape of
-  `rules/approval_policy.py`'s new functions.
-  After S2-C12 (on a new machine): the first `wl check` crashed in `mutmut run` (a fatal Python
-  error, with `setproctitle`, `greenlet`, and SQLAlchemy's compiled extensions loaded), and the
-  next, on the same tree, passed. Then, in a scratch copy, the gate's mutation sequence (clean,
-  `mutmut run`, `export-cicd-stats`, `mutation_gate check`) passed 30 times out of 30: 10 as
-  configured, 10 with `use_setproctitle = false`, and 10 with `process_isolation =
-  "forkserver"`. Since the setup as configured didn't crash there either, the runs don't show
-  whether either setting helps. What the copy lacked: mutmut running inside a full `wl check`,
-  after about 8,000 tests with the Docker stack up, and the repository's long-used `.venv`.
-  Ruled out: capping pytest-xdist (mutmut's pytest already runs with `-n 0`) and running the
-  gate's steps one at a time (they already do). Capping `--max-children` (default: one per
-  CPU) is unlikely to help, since the recorded crashes were in the single-process stats run,
-  before any child is forked.
-- **Why:** not worth chasing inside a checkpoint; the gate passes on the committed code. The
-  owner chose to leave mutmut as configured until it crashes again (after S2-C12).
-- **Fix by:** Slice 3 (its tech-debt review), or sooner at the next crash: then the reproduction plan below (owner, S2-C22 tech-debt review, Nov 8, 2026); no crash recorded since S2-C12
+- **Fix by:** Slice 4 (its slice-end tech-debt review, and each one after: split it into per-area files once it passes about 600 lines, 387 at S2-C22, 471 at S3-C33, or a slice-end audit recommends it) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-70: The requirement tree stops at 2,000 rows
@@ -240,7 +214,7 @@ Entry format:
   GHSA-3g3m-2fjr-6pw4).
 - **Why:** the parents hadn't released versions that pull the fixed ones; an override silently
   outlives its need, so it's logged here.
-- **Fix by:** Slice 3 (its tech-debt review), and at any dependency bump before it: remove the `overrides`, reinstall, and rerun `uv run wl audit`; still needed at S2-C22 (removing them brings back the `minimatch` advisories) (owner, S2-C22 tech-debt review, Nov 8, 2026), and on Dec 1 and Dec 5, 2026 (the same)
+- **Fix by:** Slice 4 (its tech-debt review), and at any dependency bump before it: remove the `overrides`, reinstall, and rerun `uv run wl audit`; still needed at S2-C22, on Dec 1 and Dec 5, 2026, and at S3-C33 (removing them brings back the `minimatch` and `glob` advisories) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-87: The CSP allows inline styles
@@ -281,15 +255,6 @@ Entry format:
   sessions: page the list (`Pagination`, `useListQuery`)
 - **Status:** open
 
-### TD-100: The approval-request list builds its page by hand
-- **Added:** S2-C22 (repo-auditor finding 2)
-- **What:** `RequirementApprovalService.approval_requests` (`app/services/requirement_approvals.py`)
-  builds `Page[ApprovalRequestItem](items=…, total=…, limit=…, offset=…)` itself rather than `page.with_items(rows)`, the helper TD-54
-  added for every list.
-- **Why:** S2-C20 code, fixed only when needed (DL-106); it behaves the same.
-- **Fix by:** Slice 3 (its tech-debt review, S3-C33: no Slice 3 row touches approval reads)
-- **Status:** open
-
 ### TD-104: The documentation has no search of its own
 - **Added:** DC-2026-11-09-s2-retro-and-ui-polish (DL-342)
 - **What:** the reader's guide (from S3-C0g) has no docs-only search.
@@ -306,7 +271,7 @@ Entry format:
   user sees bare icons. Their accessible names are right.
 - **Why:** the repo's one pattern for a tooltip; a focus-showing hint (the guide's `FieldHint`)
   isn't built yet, and building one is its own component (ui-reviewer, S3-C0d, finding 5).
-- **Fix by:** S3-C33 (the tech-debt review: build the hint then, or before the first new icon button)
+- **Fix by:** Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-109: A dialog opened from the panel may stop being modal when the window crosses 80rem
@@ -336,13 +301,13 @@ Entry format:
 ### TD-114: No e2e opens a popover past eight links from the keyboard
 - **Added:** S3-C0j
 - **What:** the project selector and org menu show a **Filter** button past eight links
-  (UI-SHL-6). Its spec opens one, runs axe, and checks focus; no e2e opens one from the keyboard,
-  as the overlay trap (`.claude/skills/vue-screen/traps.md`) asks, because the e2e stack's demo data has no org with
-  more than eight projects (`--manual-pass`'s `acme` has eleven).
-- **Why:** the e2e stack counts what `--demo` builds; growing it means reworking its counts
-  (ui-reviewer, S3-C0j, a coverage gap).
-- **Fix by:** S3-C33 (slice verification's manual pass on `--manual-pass`), or the first e2e
-  that needs a bigger org
+  (UI-SHL-6). Since S3-C33 an e2e opens the selector's from the keyboard (its projects answered
+  by a route); no e2e opens the org menu's, as the overlay trap
+  (`.claude/skills/vue-screen/traps.md`) asks.
+- **Why:** the e2e stack's demo data has no one in more than eight organizations, and the e2e
+  stack counts what `--demo` builds (ui-reviewer, S3-C0j, a coverage gap).
+- **Fix by:** S3-C33 (the owner's manual pass on `--manual-pass`, decided there), or the first e2e
+  that needs more organizations
 - **Status:** open
 
 ### TD-115: The org add's projects step shows only the first 200 projects
@@ -366,7 +331,7 @@ Entry format:
   latest. npm's only "fix" is a major `vitest` downgrade. The vulnerable code only matches glob
   patterns from the repository's own build, test and lint configuration, never untrusted input,
   and never ships in the app.
-- **Fix by:** Slice 3 (its tech-debt review), or sooner when `wl audit` shows a fixed release
+- **Fix by:** Slice 4 (its tech-debt review), or sooner when `wl audit` shows a fixed release: still none at S3-C33 (4.0.7 is the latest) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-117: A shared `?open=` link leaves the open item's row hidden in a collapsed tree
@@ -376,7 +341,7 @@ Entry format:
   show, and nothing places it in the tree.
 - **Why:** expanding the item's ancestors on load (the read's `ancestors` has them) is new tree
   behavior, outside S3-C0o's scope (owner, Nov 18).
-- **Fix by:** S3-C33 (the slice's tech-debt review: the owner picks the row)
+- **Fix by:** Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-118: The requirement's full page has no line-length cap at wide widths
@@ -385,7 +350,7 @@ Entry format:
   about 830px apart and the description runs about 1630px wide.
 - **Why:** a cap (`--content-prose`, now only for guide articles, DL-373) on a content page is a
   design change (owner, Nov 18).
-- **Fix by:** S3-C33 (the slice's tech-debt review: the owner picks the row)
+- **Fix by:** Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-119: The side panel's focused title shows a focus ring like a text field's
@@ -394,16 +359,7 @@ Entry format:
   (ui-design-guide 3.3) draws round the `h2`, so beside Edit it reads as an editable field.
 - **Why:** changing the ring on programmatically focused headings changes the guide's base rule and
   UI-TOK-5's reach, a design change (owner, Nov 18).
-- **Fix by:** S3-C33 (the slice's tech-debt review: the owner picks the row)
-- **Status:** open
-
-### TD-123: One conflict message says "approve it again" for every Approval action
-- **Added:** S3-C0p (Impeccable critique, minor)
-- **What:** `ApprovalSection`'s `fail()` gives every 409 the same text, "approve it again if you
-  still need to"; only Approve by hand can get a 409 today, but the copy would be wrong for any
-  other action that could.
-- **Why:** built before S3-C0p and not one of its findings; no action shows the wrong text today.
-- **Fix by:** S3-C33 (the slice's tech-debt review): pass the action's verb in
+- **Fix by:** Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-125: Tests that time out on the owner's machine, not on CI
@@ -424,69 +380,7 @@ Entry format:
   (DL-398).
 - **Why:** the tests and their limits are outside S3-C0q's scope; the owner chose to log them
   (the two 5 s ones added on Nov 22, after the gate's run at close).
-- **Fix by:** S3-C33 (the slice's tech-debt review: the owner picks when): make them cheaper on
-  that machine (fewer rows drawn in jsdom; the e2e split in two). S3-C0r gave the four explicit,
-  longer limits, each with its reason (DL-398): 120 s for the tree's, 15 s for the two 5 s ones,
-  60 s for the e2e
-- **Status:** open
-
-### TD-126: Request approval's note names left-out approvers without their email
-- **Added:** S3-C0r (ui-reviewer note 3)
-- **What:** `RequestApprovalDialog.vue`'s "Left out, as they can no longer be named" lists the
-  earlier request's approvers by name alone, and names aren't unique (traps). `ApprovalRead`
-  carries `approver_email` since S3-C0r, so its `Earlier` type could carry it.
-- **Why:** existing code outside S3-C0r's row, and a note rather than a confirmation; the owner
-  chose to log it (Nov 23).
-- **Fix by:** S3-C33 (the slice's tech-debt review: the owner picks the row)
-- **Status:** open
-
-### TD-127: A spec test's docstring still says every module shows as a disabled checkbox
-- **Added:** S3-C0t (checkpoint-reviewer finding 1)
-- **What:** `backend/tests/unit/rules/test_modules.py`, `test_no_module_is_available_yet`: its
-  docstring says the UI shows every module as a disabled checkbox with "Not available yet";
-  since DL-402 the UI offers no module choice until one has shipped.
-- **Why:** a comment in a spec test, which changes only with the owner's approval; behavior is
-  unaffected.
-- **Fix by:** S3-C33 (the slice's tech-debt review), or earlier with the owner's approval of the
-  one-line comment change
-- **Status:** open
-
-### TD-128: No gated browser check of the tree's stopped "Expand requirement" state
-- **Added:** S3-C0u (checkpoint-reviewer finding 3, ui-reviewer note)
-- **What:** the `@timing` test was the only end-to-end test that reaches the stopped state (its
-  note, "Deeper rows under … stay closed") and runs axe on it in both themes; since DL-403 it runs
-  only in CI's non-gating job. The stop itself is still gated (`RequirementsTree.spec.ts`), but
-  jsdom checks no rendered contrast.
-- **Why:** the handoff moved the timing test whole; a gated test of the stopped state (a tree
-  just over 500 rows, Expand requirement, the note, axe) is new scope, for the owner.
-- **Fix by:** S3-C33 (the slice's tech-debt review), or a later row the owner picks
-- **Status:** open
-
-### TD-129: Three action surfaces still hand-roll their failure alert
-- **Added:** S3-C0x (DL-406)
-- **What:** `components/RequirementsTree.vue` (the move menu), `views/requirement/ApprovalSection.vue`
-  (the request, cancel, and approve-by-hand actions), and `views/user/SessionsSection.vue` (sign
-  out other sessions) keep their own failure message, count, alert ref, and focus-if-lost, the
-  pattern `composables/useActionFailure.ts` now holds, with its `dismiss(returnTo)` (S3-C32a,
-  DL-451); the other row and menu actions use it. The tree's and the Approval section's dismiss
-  also say nothing: UI-FBK-13's "Alert dismissed" comes with the move.
-- **Why:** DL-406 converts only the two reference views; each other surface changes with the
-  row that next touches it.
-- **Fix by:** S3-C33 (the slice's tech-debt review), or earlier, the row that next touches each
-  surface
-- **Status:** open
-
----
-
-### TD-137: No end-to-end test of the project selector's search or the replacement-owner picker
-- **Added:** S3-C17 (ui-reviewer gaps)
-- **What:** the selector's server search ("Showing 50 of 312", typing, focus) and the
-  replacement-owner picker after a last-owner refusal are covered by component specs only; no
-  Playwright run opens either list in a real browser, so axe never checks a picker list open
-  there, and Esc in the open list is checked end to end only in Create project
-- **Why:** the specs cover each behavior; the e2e flows for these screens are the slice's
-  verification, and the same Esc handling is PrimeVue's in every dialog
-- **Fix by:** S3-C33 (the slice verification's e2e pass)
+- **Fix by:** Slice 4 (its tech-debt review: the owner picks when) (owner, S3-C33 tech-debt review, Dec 9, 2026): make them cheaper on that machine (fewer rows drawn in jsdom; the e2e split in two). S3-C0r gave the four explicit, longer limits, each with its reason (DL-398): 120 s for the tree's, 15 s for the two 5 s ones, 60 s for the e2e
 - **Status:** open
 
 ### TD-139: The backlog's Home and End stop at the drawn rows; its drop line is a shadow
@@ -526,7 +420,7 @@ Entry format:
   type-ahead finds a requirement only by its key and number, not its title
 - **Why:** the requirement forms' pattern, kept for both; a searchable picker is a new control for
   these fields (PersonPicker's pattern, DL-422), so the owner's
-- **Fix by:** S3-C33 (the owner's UI review decides: a picker, or titles first in the labels)
+- **Fix by:** Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-144: No screen reassigns a requirement's or a task's reporter
@@ -534,7 +428,7 @@ Entry format:
 - **What:** the API lets a project admin reassign the reporter (`requirement.reassign_reporter`,
   `task.reassign_reporter`, DL-211), but both details show the reporter as a read-only fact
 - **Why:** the owner kept it out of S3-C23a so the two items get it together
-- **Fix by:** S3-C33 (the slice's tech-debt review: the owner picks the row)
+- **Fix by:** Slice 4 (its tech-debt review: the owner picks the row) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-145: No screen shows or edits a subtask's description
@@ -542,18 +436,7 @@ Entry format:
 - **What:** a subtask has a plain-text description (design-doc §6, "Subtask"), which the API
   reads and writes, but the task's checklist shows and edits titles only
 - **Why:** nothing in the app or the seed writes one yet; the owner kept the checklist to titles
-- **Fix by:** S3-C33 (the slice's tech-debt review: the owner picks the row)
-- **Status:** open
-
-### TD-146: The tasks and requirements lists check a link's filter values with `in`
-- **Added:** S3-C28
-- **What:** `TasksView.vue` (status, priority) and `RequirementsView.vue` (status, priority,
-  approval) keep a URL value when `v in LABELS`, which also matches an object's own built-ins: a
-  link with `?priority=constructor` is sent, the API answers 422, and the list shows its error
-  instead of the unfiltered list. Activity checks own keys (S3-C28's review, finding 2)
-- **Why:** found as a sibling of S3-C28's finding, in earlier checkpoints' code; only a
-  hand-edited link reaches it
-- **Fix by:** S3-C33 (the slice's tech-debt review)
+- **Fix by:** Slice 4 (its tech-debt review: the owner picks the row) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-147: A refused day typed just before Esc may go unsaid
@@ -564,7 +447,7 @@ Entry format:
   The chip keeps the range in use either way; which happens is unverified
 - **Why:** ui-reviewer's second-pass note on S3-C28; low impact, and settling it needs an e2e and
   a choice of wording ("Date unchanged.")
-- **Fix by:** S3-C33 (the slice's tech-debt review)
+- **Fix by:** Slice 4 (its tech-debt review) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-148: Saved filters show the first 200 only
@@ -584,8 +467,16 @@ Entry format:
   bar, so no screen saves or applies a Trash filter; the API accepts one
 - **Why:** kept for when Trash gets the filter bar, so that needs no migration (owner, S3-C32
   review, DL-450)
-- **Fix by:** S3-C33 (the slice's tech-debt review: re-targeted to the checkpoint that gives
-  Trash the filter bar, or the value dropped)
+- **Fix by:** Slice 4 (its tech-debt review: re-targeted to the checkpoint that gives Trash the filter bar, or the value dropped) (owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Status:** open
+
+### TD-150: Raising a project's restriction updates its items one row at a time
+- **Added:** S3-C33
+- **What:** `lift_items` (`app/services/project.py`) sends one `UPDATE` per item stored below
+  the new level, inside the request that raised the project
+- **Why:** correct and locked; slow only on a project with thousands of items below the new
+  level, which no project has yet (repo-auditor, S3-C33, minor)
+- **Fix by:** Slice 7 (one set-based `UPDATE` per model, with one log entry per item kept)
 - **Status:** open
 
 ## Resolved
@@ -871,6 +762,10 @@ Entry format:
 - **Added:** S2-C2 (spec-test-writer question)
 - **Status:** resolved in S2-C7
 
+### TD-68: mutmut segfaults on one shape of `rules/rank.py`
+- **Added:** S2-C2
+- **Status:** resolved in S3-C33: closed as accepted (owner, S3-C33 tech-debt review, Dec 9, 2026): no crash since S2-C12; reopened as a new entry at the next one
+
 ### TD-69: Ranks have no maximum length
 - **Added:** S2-C2 (security-reviewer finding 1)
 - **Status:** resolved in S2-C7
@@ -991,6 +886,10 @@ Entry format:
 - **Status:** resolved in DC-2026-11-09-s2-retro-and-ui-polish (UI-FRM-7: a row or inline
   action's control is its own retry, DL-319)
 
+### TD-100: The approval-request list builds its page by hand
+- **Added:** S2-C22 (repo-auditor finding 2)
+- **Status:** resolved in S3-C33: `approval_requests` returns `page.with_items(...)`, as every other list does
+
 ### TD-101: The reporter and approver checks are near-copies
 - **Added:** S2-C22 (repo-auditor finding 3)
 - **Status:** resolved in S3-C0v: `RequirementService._check_person`, one helper taking the
@@ -1055,11 +954,31 @@ Entry format:
   settings, overview, access review, and Documentation); raising an item's to `text-xl` would match
   the panel's own title
 
+### TD-123: One conflict message says "approve it again" for every Approval action
+- **Added:** S3-C0p (Impeccable critique, minor)
+- **Status:** resolved in S3-C33: `ApprovalSection`'s `fail` takes the action's own redo ("approve it again", "cancel it again", "decide again"); a spec on Cancel request's 409
+
 ### TD-124: Approve by hand's confirmation names the bypassed approvers without their email
 - **Added:** S3-C0p (ui-reviewer finding 4)
 - **Status:** resolved in S3-C0r: `ApprovalRead` carries `approver_email`, and the confirmation
   names each approver still to decide as "Name (email)", a deactivated one "Name (email,
   deactivated)"
+
+### TD-126: Request approval's note names left-out approvers without their email
+- **Added:** S3-C0r (ui-reviewer note 3)
+- **Status:** resolved in S3-C33: the dialog's `Earlier` carries `approver_email`, and the left-out note names each "Name (email)"
+
+### TD-127: A spec test's docstring still says every module shows as a disabled checkbox
+- **Added:** S3-C0t (checkpoint-reviewer finding 1)
+- **Status:** resolved in S3-C33: the docstring says the UI offers no module choice (DL-402), with the owner's approval (owner, S3-C33 tech-debt review, Dec 9, 2026)
+
+### TD-128: No gated browser check of the tree's stopped "Expand requirement" state
+- **Added:** S3-C0u (checkpoint-reviewer finding 3, ui-reviewer note)
+- **Status:** resolved in S3-C33: a gated e2e (`e2e/requirements.spec.ts`) expands a 600-row branch, finds the stopped note and 501 rows, focus on Expand requirement, axe in both themes
+
+### TD-129: Three action surfaces still hand-roll their failure alert
+- **Added:** S3-C0x (DL-406)
+- **Status:** resolved in S3-C33: the tree's move menu, the Approval section's actions, and Sessions' sign-out use `useActionFailure`, each dismiss saying "Alert dismissed" (Sessions still moves focus to its alert, its button staying)
 
 ### TD-130: The phase move copies the requirement move's placement
 - **Added:** S3-C3 (checkpoint-reviewer finding 3)
@@ -1098,6 +1017,10 @@ Entry format:
 - **Status:** resolved in S3-C29: the fixture `satisfies Schemas['MyWork']`, and the page sends
   `?today=` as the browser's local date (`localDay`)
 
+### TD-137: No end-to-end test of the project selector's search or the replacement-owner picker
+- **Added:** S3-C17 (ui-reviewer gaps)
+- **Status:** resolved in S3-C33: e2e for the selector's server search past eight projects ("Showing 50 of 312", Filter by keyboard, Esc, cleared on reopening) and the replacement-owner picker after a real last-owner refusal; the picker's e2e found that Esc in its field never closed its dialog (PrimeVue cancels every Esc), fixed in `PersonPicker`
+
 ### TD-138: The backlog's scroll to an undrawn row has no automated check
 - **Added:** S3-C19 (checkpoint-reviewer finding 4, ui-reviewer gaps)
 - **Status:** resolved in S3-C20: `e2e/backlog.spec.ts` moves a task to the bottom of a
@@ -1108,3 +1031,7 @@ Entry format:
 - **Added:** S3-C20a (checkpoint-reviewer note)
 - **Status:** resolved in S3-C33 (a `chore:` commit): `wl review-copy --with-env` drops the
   source's `WATERLINE_TEST_DATABASE` line before naming the copy's own
+
+### TD-146: The tasks and requirements lists check a link's filter values with `in`
+- **Added:** S3-C28
+- **Status:** resolved in S3-C33: own-key checks (`Object.prototype.hasOwnProperty.call`), and an ESLint rule (`app/own-keys-of-label-maps`) refusing `in` on a CONSTANT_CASE map

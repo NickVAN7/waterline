@@ -477,7 +477,9 @@ describe('ApprovalSection', () => {
 
     expect(listed()).toEqual(['Vera Viewer (vera@harbor.example)'])
     const leftOut = document.getElementById('request-approval-dropped')!
-    expect(leftOut.textContent).toContain('Left out, as they can no longer be named: Gus Gone.')
+    expect(leftOut.textContent).toContain(
+      'Left out, as they can no longer be named: Gus Gone (gone@example.test).',
+    )
     // Read as focus lands on the group (DL-118).
     const group = document.getElementById('request-approval-approver_ids')!
     expect(document.activeElement).toBe(group)
@@ -556,7 +558,7 @@ describe('ApprovalSection', () => {
     })
     expect(listed()).toEqual(['Vera Viewer (vera@harbor.example)'])
     expect(dialogOpen()!.textContent).toContain(
-      'Left out, as they can no longer be named: Gus Gone.',
+      'Left out, as they can no longer be named: Gus Gone (gone@example.test).',
     )
     expect(dialogOpen()!.textContent).toContain('The earlier request is cancelled.')
     // Read as focus enters the list (DL-118).
@@ -783,7 +785,22 @@ describe('ApprovalSection', () => {
     await confirmIt('Approve')
 
     expect(reloadRequirement).toHaveBeenCalledOnce()
-    expect(alertText()).toContain('The page now shows the latest')
+    expect(alertText()).toContain('The page now shows the latest; approve it again')
+  })
+
+  // TD-123: the 409's advice is in the failed action's own verb. Bug: "approve it again" after a
+  // failed Cancel request.
+  it('a 409 on Cancel request says to cancel it again, not to approve it', async () => {
+    const { post } = mountSection(requirement(), request())
+    await flushPromises()
+    post.mockResolvedValue(failed(409, { code: 'conflict', message: 'No', details: {} }))
+
+    press('Cancel request')
+    await flushPromises()
+    await confirmIt('Cancel request')
+
+    expect(alertText()).toContain('The page now shows the latest; cancel it again')
+    expect(alertText()).not.toContain('approve')
   })
 
   // Bug: claiming the page shows the latest when its reload failed (UI-FBK-3).
@@ -830,6 +847,12 @@ describe('ApprovalSection', () => {
     await flushPromises()
 
     expect(document.activeElement).toBe(button('Approve by hand'))
+    // UI-FBK-13 (TD-129): the dismissal is said in the section's polite region.
+    await vi.waitFor(() =>
+      expect(
+        [...document.querySelectorAll('[aria-live=polite]')].map((region) => region.textContent),
+      ).toContain('Alert dismissed'),
+    )
   })
 
   // DL-277 with S2-C20's review: an approval by hand cancels the pending request on the server, so
@@ -942,7 +965,7 @@ describe('ApprovalSection', () => {
     })
     expect(listed()).toEqual(['Max Member (max@harbor.example)'])
     expect(dialogOpen()!.textContent).toContain(
-      'Left out, as they can no longer be named: Vera Viewer.',
+      'Left out, as they can no longer be named: Vera Viewer (vera@harbor.example).',
     )
     const group = document.getElementById('request-approval-approver_ids')!
     expect(group.textContent).toContain('Someone you picked can no longer be named')

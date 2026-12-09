@@ -408,6 +408,30 @@ describe('FilterBar', () => {
       await expectNoA11yViolations(document.body)
     })
 
+    // UI-FRM-14 (S3-C33 review). Bug: the picker's Esc fix stopped the key, so Esc in "Add a
+    // person", its list closed, no longer closed the popover.
+    it('closes on Esc in its person picker once the list is closed, focus back on the chip', async () => {
+      const wrapper = mountBar({ filters: [ASSIGNEE], values: { assignee: ['me'] } })
+      await flushPromises()
+      await button(wrapper, 'Assignee: Me')!.trigger('click')
+      await flushPromises()
+      const picker = popover()!.querySelector<HTMLInputElement>('input[role=combobox]')!
+      const esc = () =>
+        picker.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
+        )
+      picker.focus()
+      await flushPromises()
+      // The list opens on focus; the first Esc closes it, the popover staying.
+      esc()
+      await vi.waitFor(() => expect(picker.getAttribute('aria-expanded')).toBe('false'))
+      expect(popover()).not.toBeNull()
+
+      esc()
+      await vi.waitFor(() => expect(popover()).toBeNull())
+      expect(document.activeElement).toBe(button(wrapper, 'Assignee: Me')!.element)
+    })
+
     it('keeps a person unticked in the popover listed, focus on their box (UI-TBL-10)', async () => {
       const wrapper = mountBar({ filters: [ASSIGNEE], values: { assignee: ['me'] } })
       await flushPromises()

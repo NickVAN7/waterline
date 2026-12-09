@@ -53,8 +53,8 @@ def test_each_type_recommends_its_default_modules_v2_included(
     "module", ["sprints", "github", "raid", "status_reports", "budget", "data_migration", "cutover"]
 )
 def test_no_module_is_available_yet(module: str) -> None:
-    """No module's slice has shipped yet (design-doc §1.1, DL-136), so the UI shows every one as
-    a disabled checkbox with "Not available yet"."""
+    """No module's slice has shipped yet (design-doc §1.1, DL-136), so the UI offers no module
+    choice (DL-402)."""
     assert is_available(module) is False
 
 

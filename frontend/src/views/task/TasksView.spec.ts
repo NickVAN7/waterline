@@ -279,13 +279,16 @@ describe('TasksView: the backlog', () => {
     })
 
     it("drops an old link's unknown values, and a type the project doesn't offer", async () => {
-      const { get } = await mountAt(`${BACKLOG}?priority=urgent&type=config&type=bug`, [
-        project({
-          type: 'software',
-          task_types: ['feature', 'bug', 'chore', 'spike'],
-          allowed_actions: ['project.view', 'task.view'],
-        }),
-      ])
+      const { get } = await mountAt(
+        `${BACKLOG}?priority=urgent&priority=constructor&status=toString&type=config&type=bug`,
+        [
+          project({
+            type: 'software',
+            task_types: ['feature', 'bug', 'chore', 'spike'],
+            allowed_actions: ['project.view', 'task.view'],
+          }),
+        ],
+      )
 
       expect(listQueries(get)).toEqual([{ type: ['bug'], status__not: ['done', 'cancelled'] }])
     })

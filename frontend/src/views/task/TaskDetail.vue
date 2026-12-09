@@ -2,7 +2,7 @@
 // A task itself (design-doc §6, screen inventory "Task detail"; S3-C23, DL-436), on its page or in
 // the Tasks side panel (`inPanel`, UI-SHL-11): its title, ID, and status; its type, priority, and
 // severity (a bug's), the requirement or the "No requirement" flag, and the restriction under
-// Classification; the people under People; the phase, workstream, dates, and times under Planning
+// Overview; the people under People; the phase, workstream, dates, and times under Planning
 // (`DetailsGroup`s, DL-448, DL-451, each with `TaskFacts`); then its description through `MarkdownView` (UI-MD-1); then its subtasks
 // (`TaskSubtasks`) and a tab strip with History alone (S3-C24, DL-439; Comments joins it in
 // Slice 6). Its header, as the
@@ -415,7 +415,7 @@ defineExpose({
       </EditTaskForm>
       <!-- Labelled groups of two columns of term and value (DL-325, DL-326, DL-451). -->
       <ItemDetails v-else>
-        <DetailsGroup heading="Classification" list>
+        <DetailsGroup heading="Overview" list>
           <div class="flex flex-col gap-1">
             <dt class="text-sm font-medium text-text-muted">Type</dt>
             <dd class="m-0">{{ taskTypeLabel(task.type, project.type) }}</dd>

@@ -130,6 +130,55 @@ test('the org menu and project selector work from the keyboard', async ({ page }
   await expect(selector).toBeFocused()
 })
 
+// TD-137: past eight projects the selector's Filter searches on the server ("Showing 50 of 312"),
+// from the keyboard, in a real browser. The demo has no org that big, so its answer is grown from
+// one real project: 312 of them, `q` matching their names.
+test('the project selector past eight projects: Filter searches the server, by keyboard', async ({
+  page,
+}) => {
+  await page.route('**/api/orgs/*/projects?*', async (route) => {
+    const url = new URL(route.request().url())
+    const q = (url.searchParams.get('q') ?? '').toLowerCase()
+    // The real answer without `q`, for a project to copy (a search by these names finds none).
+    url.searchParams.delete('q')
+    const answer = await (await route.fetch({ url: url.toString() })).json()
+    const all = Array.from({ length: 312 }, (_, i) => ({
+      ...answer.items[0],
+      id: `0190f0a0-0000-7000-8000-${String(i).padStart(12, '0')}`,
+      key: `P${i}`,
+      name: `Project ${i}`,
+    })).filter((p) => p.name.toLowerCase().includes(q))
+    await route.fulfill({ json: { ...answer, items: all.slice(0, 50), total: all.length } })
+  })
+  await signIn(page, 'casey')
+
+  const selector = page.getByRole('button', { name: /Project:/ })
+  await selector.focus()
+  await page.keyboard.press('Enter')
+  const projects = page.getByRole('dialog', { name: 'Projects' })
+  await expect(projects.getByRole('link', { name: /^Project 0\b/ })).toBeFocused()
+  await expect(projects).toContainText('Showing 50 of 312. Filter to find the rest.')
+
+  await projects.getByRole('button', { name: 'Filter projects' }).focus()
+  await page.keyboard.press('Enter')
+  const filter = projects.getByRole('searchbox', { name: 'Filter projects' })
+  await expect(filter).toBeFocused()
+  await page.keyboard.type('Project 31')
+  // 31, and 310 and 311: all of them, so no "Showing" line.
+  await expect(projects.getByRole('link', { name: /^Project 31/ })).toHaveCount(3)
+  await expect(projects).not.toContainText('Showing')
+  await expect(filter).toBeFocused()
+  await expectNoA11yViolations(page)
+
+  // Esc closes it, back to the selector; opened again, the filter is cleared.
+  await page.keyboard.press('Escape')
+  await expect(projects).toHaveCount(0)
+  await expect(selector).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(projects).toContainText('Showing 50 of 312.')
+  await expect(projects.getByRole('searchbox', { name: 'Filter projects' })).toHaveCount(0)
+})
+
 test('the user menu works from the keyboard, with a visible focus ring', async ({ page }) => {
   await signIn(page, 'casey')
 

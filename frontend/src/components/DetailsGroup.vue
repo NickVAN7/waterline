@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// One labelled group of an item's details (DL-448, DL-451): Classification, People, or Planning,
+// One labelled group of an item's details (DL-448, DL-451, DL-452): Overview, People, or Planning,
 // inside `ItemDetails`, its `h3` over the two-column grid of term and value (DL-325, DL-326), in view and edit mode
 // alike, so a field takes its value's place in the same group. `list`: the grid is the `dl` (view
 // mode); otherwise a `div` for the form's fields, the facts that stay in `dl`s of their own.

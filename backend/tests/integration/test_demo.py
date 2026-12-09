@@ -13,16 +13,20 @@ from app.cli import main, parser, run
 from app.core.db import SessionMaker
 from app.core.security import verify_password
 from app.core.settings import Settings
-from app.enums import ActivityAction, AuditAction
+from app.enums import ActivityAction, AuditAction, TaskStatus
 from app.models.approval import Approval, ApprovalRequest
 from app.models.audit import ActivityLog
 from app.models.audit_event import AuditEvent
 from app.models.auth import UserSession
 from app.models.org import Membership, Organization
+from app.models.phase import Phase
 from app.models.project import Project, ProjectMembership
 from app.models.requirement import Requirement, RequirementRevision
+from app.models.saved_filter import SavedFilter
+from app.models.task import Subtask, Task
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceMembership
+from app.models.workstream import Workstream
 from tests.factories.workspace import WorkspaceFactory
 from tests.integration.test_cli import count
 
@@ -299,7 +303,7 @@ async def test_the_plain_demo_builds_none_of_the_manual_pass_states(
     """The end-to-end tests count what `--demo` builds (S3-C0c)."""
     inactive = await session.scalar(select(func.count()).where(User.is_active.is_(False)))
 
-    assert await count(session, Requirement) == 0
+    assert (await count(session, Requirement), await count(session, Task)) == (0, 0)
     assert (await count(session, UserSession), inactive) == (0, 0)
 
 
@@ -479,3 +483,41 @@ async def test_the_system_admin_has_one_session_from_another_browser(
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:132.0) Gecko/20100101 Firefox/132.0",
         )
     ]
+
+
+async def test_portal_has_the_task_states_the_pass_walks_through(
+    manual: int, session: AsyncSession
+) -> None:
+    """Slice 3's screens (S3-C33, DL-320): more tasks than the backlog draws, every status, the
+    one in review with `ella` reviewing, a ticked checklist, one Active phase, an archived
+    workstream, and `finn`'s saved filter."""
+    assignee, reviewer = aliased(User), aliased(User)
+    rows = await session.execute(
+        select(Task.number, Task.status, assignee.username, reviewer.username)
+        .outerjoin(assignee, Task.assignee_id == assignee.id)
+        .outerjoin(reviewer, Task.reviewer_id == reviewer.id)
+        .order_by(Task.number)
+    )
+    tasks = list(map(tuple, rows))
+    phases = await session.execute(select(Phase.name, Phase.status).order_by(Phase.name))
+    streams = await session.execute(
+        select(Workstream.name, Workstream.archived_at.is_not(None)).order_by(Workstream.name)
+    )
+
+    assert len(tasks) == 60
+    assert {status for _, status, *_ in tasks} == set(TaskStatus)
+    assert tasks[1] == (2, TaskStatus.IN_REVIEW, "finn", "ella")
+    assert list(
+        (await session.execute(select(Subtask.is_done).order_by(Subtask.number))).scalars()
+    ) == [True, True, False]
+    assert [(n, s.value) for n, s in phases] == [
+        ("Build", "active"),
+        ("Discovery", "completed"),
+        ("Launch", "planned"),
+    ]
+    assert list(map(tuple, streams)) == [
+        ("Legacy integrations", True),
+        ("Mobile", False),
+        ("Web", False),
+    ]
+    assert list((await session.execute(select(SavedFilter.name))).scalars()) == ["My urgent work"]

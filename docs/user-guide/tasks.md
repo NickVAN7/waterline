@@ -38,13 +38,13 @@ backlog.
 To change a task's status, drag its card to another column. You can also select a card (click
 it, or press Enter or Space) and choose **Change status**, or **Move** to change its place in its
 column. If you can't make that change, for example moving someone else's task to Done, the card
-stays where it was and a message says why. Selecting a card also opens it beside the board; on a
+stays where it was and a message says it couldn't be moved. Selecting a card also opens it beside the board; on a
 smaller screen, choose **Open**.
 
 ## Read and change a task
 
 Select a task to read it beside the list, or choose **Open full page** to give it a page of its
-own. You see everything about it, in three groups: **Classification** (its type, priority, a
+own. You see everything about it, in three groups: **Overview** (its type, priority, a
 defect's severity, the requirement it delivers or **No requirement**, one in the trash marked
 **Deleted**, and its restriction), **People** (who it's assigned to, who reviews it, and who
 reported it), and **Planning** (its phase, workstream, dates, estimate, and time taken); then its

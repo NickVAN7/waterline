@@ -10,8 +10,9 @@ to see it, so it's the place to look when something isn't working.
 
 ## Check the status
 
-Open the status page from the link on any page-not-found page. It says everything is up, or what's
-wrong. Select **Check again** to look again.
+Open the status page from the link on any page-not-found page (signed out, an unknown address
+takes you to sign in instead, so go to `/status` directly). It says everything is up, or what's
+wrong. If something's wrong, select **Check again** to look again.
 
 > [!TIP]
 > If Waterline can't be reached at all, tell your workspace's administrator.
