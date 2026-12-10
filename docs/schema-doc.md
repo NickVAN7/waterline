@@ -719,7 +719,7 @@ logged.
 | approved_by | UUID (FK → user), nullable | approver whose decision completed the request (when an approver replacement completed it, the counted approver with the latest `decided_at`), or the project admin who approved by hand |
 | approved_at | timestamptz, nullable | when the request completed, or when the project admin approved by hand |
 | version | integer | optimistic locking |
-| search_vector | tsvector (generated) | Added in Slice 6. Title + description; GIN index |
+| search_vector | tsvector (generated) | Added in Slice 7. Title + description; GIN index |
 | deleted_at | timestamptz, nullable | soft delete |
 | created_at / updated_at | timestamptz | |
 
@@ -783,8 +783,8 @@ Many-to-many. Removing a row is logged as `unlinked` on both sides' history.
 | reporter_id | UUID (FK → user) | NOT NULL, set to creator |
 | reviewer_id | UUID (FK → user), nullable | single reviewer; may equal assignee |
 | phase_id | UUID (FK → phase), nullable | same project |
-| sprint_id | UUID (FK → sprint), nullable | Added in Slice 4. Same project |
-| milestone_id | UUID (FK → milestone), nullable | Added in Slice 4. Same project |
+| sprint_id | UUID (FK → sprint), nullable | Added in Slice 5. Same project |
+| milestone_id | UUID (FK → milestone), nullable | Added in Slice 5. Same project |
 | workstream_id | UUID (FK → workstream), nullable | same project |
 | time_estimate | numeric, nullable | unit-agnostic; 0 to 9,999,999.99 (DL-411) |
 | time_taken | numeric, nullable | unit-agnostic; 0 to 9,999,999.99 (DL-411) |
@@ -792,7 +792,7 @@ Many-to-many. Removing a row is logged as `unlinked` on both sides' history.
 | restriction_categories | text[] | `RestrictionMixin`; NOT NULL, default `{}`; values: `financial`, `proprietary`, `pii` |
 | next_subtask_number | integer, default 1 | subtask counter; incremented by a direct `UPDATE … RETURNING` outside the ORM so it doesn't bump `version` |
 | version | integer | optimistic locking |
-| search_vector | tsvector (generated) | Added in Slice 6. GIN index |
+| search_vector | tsvector (generated) | Added in Slice 7. GIN index |
 | deleted_at | timestamptz, nullable | soft delete |
 | created_at / updated_at | timestamptz | |
 
@@ -885,7 +885,7 @@ are ignored.
 | restriction_level | enum: internal / confidential, nullable | `RestrictionMixin` (design-doc §3.1) |
 | restriction_categories | text[] | `RestrictionMixin`; NOT NULL, default `{}`; values: `financial`, `proprietary`, `pii` |
 | version | integer | optimistic locking |
-| search_vector | tsvector (generated) | Added in Slice 6. GIN index |
+| search_vector | tsvector (generated) | Added in Slice 7. GIN index |
 | deleted_at | timestamptz, nullable | soft delete |
 | created_at / updated_at | timestamptz | |
 
@@ -994,7 +994,7 @@ approved or rejected (DL-234) (a personal action: no admin or system-admin overr
 |---|---|---|
 | id | UUID (PK) | |
 | project_id | UUID (FK → project) | NOT NULL |
-| entity_type | enum: requirement / task / testcase / phase / milestone / approval_request / test_result / project | projects log only `status` and `lead_id` changes (from Slice 2; their other changes are admin audit events); test results log `status` and `actual_result` changes (Slice 5; design-doc §8, §10); approval requests log `created`, every `status` change, and `approver_id` when an approver is replaced |
+| entity_type | enum: requirement / task / testcase / phase / milestone / approval_request / test_result / project | projects log only `status` and `lead_id` changes (from Slice 2; their other changes are admin audit events); test results log `status` and `actual_result` changes (Slice 6; design-doc §8, §10); approval requests log `created`, every `status` change, and `approver_id` when an approver is replaced |
 | entity_id | UUID | polymorphic, no FK (log outlives its subject) |
 | action | enum: created / updated / deleted / restored / linked / unlinked | |
 | field_changed | enum, nullable | required when `action = updated`; values below |

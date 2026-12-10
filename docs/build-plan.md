@@ -28,14 +28,15 @@ marked for the slice is in the model (the `slice-end` skill, "With step 2").
 | **1** | Auth, tenancy (workspace, organizations, workspace/org/project memberships), projects (types, modules, keys, status, lead), number allocation, `authorize()`, admin audit events, the API conventions (lists, errors, allowed actions, identifiers), access review, and My work as the home page (its projects section). |
 | **2** | Requirements & approvals: Slice 1's leftovers and the owner's UI feedback first (S2-C0a to S2-C0j); requirements (tree, `RQ` numbering, rank, revisions compared, item history, delete and trash), approvals with named approvers and their replacement (My work's approvals section), `log_change()` and the activity log, the export-control gate, rendered markdown and the CSP; then "Show deactivated" on the built lists, the session list, favorite projects, and the Documentation page (DL-238). |
 | 3 | Tasks and subtasks, phases, workstreams, transition rules, rank for tasks; backlog and board (the board is SVAR Kanban through a wrapper, ui-design-guide §7.1; DL-64); copy branch name; My work's task sections (assigned, awaiting review) and summary; the project activity feed, the filter bar, CSV export, saved filters, and the project home's Get started checklist. Its first group, S3-C0a to S3-C0q and the outside review's Package 4 and 5 rows, polishes Slice 2's screens, applies the Slice 2 retro's code changes and the rest of the owner's Slice 2 feedback, and spikes the backlog's widget. |
-| 4 | Sprints (module), including completing a sprint with unfinished tasks; milestones/gates. |
-| 5 | Test cases, runs, results (with assignees), ad-hoc runs, re-running failed cases; My work's test-case section. |
-| 6 | Comments, tags (with the built-in per-type defaults, copied into new orgs and backfilled into existing ones), dependencies, links, search; the comment prompt when a task is sent back from review. |
-| 7 | Pre-deployment hardening: TD-12, the items of TD-14, TD-17, TD-83, and the nightly session cleanup as the job queue's first real job (with the worker back in the default stack, DL-404), with the other entries due before the first non-local deployment (TD-13, TD-28, TD-29, TD-63, TD-87) and the workspace audit log page (DL-393). Its checkpoints aren't defined yet. |
-| 8 | GitHub (module): App, repo mapping, webhooks, auto-linking; the system-admin operations screen (failed jobs and webhook deliveries). |
-| 9+ | v2, ERP implementations (design-doc §16): RAID & change requests → status reports → budget → data migration → cutover; PMO dashboard, steering committee page, resourcing, workstream members. |
+| 4 | Workflow and readiness: the Slice 3 retro's actions, the orchestrator-and-subagent workflow and its trial (with the auto-continue trial), what Waterline needs to track its own build, the owner's Slice 3 UI feedback, the outside chat handoff, and Slice 3's carried-over findings. Planned in S4-C0 from `docs/reviews/s4/S4-plan-draft.md` (DL-455). |
+| 5 | Sprints (module), including completing a sprint with unfinished tasks; milestones/gates. |
+| 6 | Test cases, runs, results (with assignees), ad-hoc runs, re-running failed cases; My work's test-case section. |
+| 7 | Comments, tags (with the built-in per-type defaults, copied into new orgs and backfilled into existing ones), dependencies, links, search; the comment prompt when a task is sent back from review. |
+| 8 | Pre-deployment hardening: TD-12, the items of TD-14, TD-17, TD-83, and the nightly session cleanup as the job queue's first real job (with the worker back in the default stack, DL-404), with the other entries due before the first non-local deployment (TD-13, TD-28, TD-29, TD-63, TD-87) and the workspace audit log page (DL-393). Its checkpoints aren't defined yet. |
+| 9 | GitHub (module): App, repo mapping, webhooks, auto-linking; the system-admin operations screen (failed jobs and webhook deliveries). |
+| 10+ | v2, ERP implementations (design-doc §16): RAID & change requests → status reports → budget → data migration → cutover; PMO dashboard, steering committee page, resourcing, workstream members. |
 
-After Slice 3 the tool is usable for tracking its own build. Slices 0–8 are v1, built for
+After Slice 4 the tool is ready to track its own build (DL-455). Slices 0–9 are v1, built for
 software projects (design-doc §1).
 
 ---
@@ -46,8 +47,8 @@ Slices are built in **checkpoints**. A checkpoint is one independently verifiabl
 includes its own tests, can't be left half-working, and is small enough to review in one
 sitting. It is one commit with its tests, docs, tech-debt entries, and review record
 (`docs/reviews/s<n>/<ID>.md`), and it stops for the owner's approval, unless its row is marked
-**auto-continue** (DL-393; a trial for the rest of Slice 3; a group's last row always
-stops). The steps are the `checkpoint` skill's, and `slice-end`'s at a
+**auto-continue** (DL-393; a trial carried into Slice 4's workflow trial, DL-454; a group's
+last row always stops). The steps are the `checkpoint` skill's, and `slice-end`'s at a
 slice's last checkpoint.
 
 ### Pull requests
@@ -114,14 +115,18 @@ named checkpoint when its trigger arrives.
 | Later (no slice yet) | A CI smoke step that builds the images, starts the stack, and checks `/api/health` |
 
 ### Planning a slice
-Each slice is planned before its first checkpoint (DL-139):
+Each slice is planned in its own first checkpoint, `S<n>-C0`, on the slice's branch (DL-139,
+DL-457): its commit holds only docs, every docs change the plan needs (the plan record, the
+slice's section and rows here, the decision-log entries, and the other docs they change), so no
+code shares it (DL-8). The owner's answers given after it stops go in `S<n>-C0a`'s commit
+(DL-362). It is closed with the `checkpoint` skill and
+stops for the owner's approval like any checkpoint.
 - **The plan record:** `docs/reviews/s<n>/S<n>-plan.md`, in `S1-plan.md`'s format (fixes,
   decisions, conventions), plus a short threat-model pass (each threat, its control, and the row
-  that builds it) and the open questions the owner answers before the slice's first checkpoint
-  starts.
+  that builds it) and the open questions the owner answers before `S<n>-C0a` starts (DL-457).
 - **C0 rows first:** the previous slice boundary's accepted `repo-auditor` and
   `simplicity-auditor` findings, the retro's code changes, and any owner feedback, ahead of the
-  features, as rows `S<n>-C0a`, `S<n>-C0b`, … (a slice's table may start at 0 or 0a, DL-156).
+  features, as rows `S<n>-C0a`, `S<n>-C0b`, … after the planning row 0 (DL-156, DL-457).
 - **Sizing** (Slice 1's four splits were all web rows written before their screens were
   specified; its backend rows held):
   1. **One unit per checkpoint:** in the backend, one aggregate's endpoints or one cross-cutting
@@ -134,9 +139,9 @@ Each slice is planned before its first checkpoint (DL-139):
   3. **A shared piece is built in the row of its first real consumer** (a widget wrapper, the
      markdown view and editor), not a row of its own ahead of it (DL-393, DL-410).
 - The plan's readiness review checks every row against these rules: an independent read-only
-  agent, on the same snapshot as
-  the plan's design change's `docs-consistency` pass, returns a finding per row and rule; the
-  findings and their fixes are recorded in that design change's record (DL-353).
+  agent, on the same snapshot as the planning checkpoint's `docs-consistency` pass, returns a
+  finding per row and rule; the findings and their fixes are recorded in `S<n>-C0.md` (DL-353,
+  DL-457).
 
 ### Where the work happens
 Code is written and run on the owner's workstation(s) in the `waterline` repository (the working
@@ -391,9 +396,9 @@ when the owning service calls it (DL-70).
 | File name | Owns (tables) | Slice | Calls into (services) |
 |---|---|---|---|
 | `user` | user | 1 | auth (only through its registered `on_email_changed` handler) |
-| `auth` | session; user_identity (added in Slice 8) | 1 | user (registers `on_email_changed` with it); approval (approver replacement, from Slice 2) |
+| `auth` | session; user_identity (added in Slice 9) | 1 | user (registers `on_email_changed` with it); approval (approver replacement, from Slice 2) |
 | `workspace` | workspace, workspace_membership | 1 | user; roster (its staff rules); project (only through its registered `on_member_removed` handler); approval (approver replacement, from Slice 2) |
-| `org` | organization, membership | 1 | user; roster (its member rules); tag (copies the default tags into a new org, from Slice 6); project (only through its registered `on_member_removed` handler); approval (approver replacement, from Slice 2) |
+| `org` | organization, membership | 1 | user; roster (its member rules); tag (copies the default tags into a new org, from Slice 7); project (only through its registered `on_member_removed` handler); approval (approver replacement, from Slice 2) |
 | `project` | project (incl. modules and module guidance), project_membership, project_favorite (from S2-C21c, DL-307) | 1 | org, workspace; roster (its member rules: the email-first add and create, the lock order, and registering `on_member_removed`, DL-71); user (creating a user for the project goes through the org service); approval (approver replacement, from Slice 2); requirement (only through its registered `on_restriction_changed` handler, from S2-C6, DL-208) |
 | `roster` *(service only; no tables)* | none (writes the workspace, org, and (from S1-C12) project areas' membership rows only when their services call it: the membership rules they share, DL-70, DL-71) | 1 | user |
 | `numbering` *(service + repository only)* | project_counter; `task.next_subtask_number` | 1 | — |
@@ -404,19 +409,19 @@ when the owning service calls it (DL-70).
 | `activity` *(read side)* | none (reads activity_log) | 2 | — |
 | `phase` | phase | 3 | — |
 | `workstream` | workstream | 3 | — |
-| `task` | task, subtask, task_dependency (from Slice 6) | 3 | numbering |
-| `milestone` | milestone | 4 | approval (registers `on_approved`) |
-| `sprint` | sprint | 4 | task |
-| `testcase` | testcase, requirement_testcase | 5 | numbering |
-| `test_run` | test_run, test_result | 5 | task (bug creation), approval (registers `on_approved`; cancels a pending request when the run is cancelled) |
-| `comment` | comment | 6 | — |
-| `tag` | tag, entity_tag | 6 | — |
-| `link` | link_attachment | 6 | — |
-| `search` *(no tables)* | none (reads requirements, tasks, test cases) | 6 | — |
+| `task` | task, subtask, task_dependency (from Slice 7) | 3 | numbering |
+| `milestone` | milestone | 5 | approval (registers `on_approved`) |
+| `sprint` | sprint | 5 | task |
+| `testcase` | testcase, requirement_testcase | 6 | numbering |
+| `test_run` | test_run, test_result | 6 | task (bug creation), approval (registers `on_approved`; cancels a pending request when the run is cancelled) |
+| `comment` | comment | 7 | — |
+| `tag` | tag, entity_tag | 7 | — |
+| `link` | link_attachment | 7 | — |
+| `search` *(no tables)* | none (reads requirements, tasks, test cases) | 7 | — |
 | `saved_filter` | saved_filter | 3 | — |
 | `my_work` *(read side; no tables)* | none (reads projects, approvals, tasks, test results) | 1 | — |
-| `github` | github_installation, project_repository, task_github_link | 7 | task |
-| `webhook` | github_webhook_delivery (and its processing job) | 7 | github |
+| `github` | github_installation, project_repository, task_github_link | 9 | task |
+| `webhook` | github_webhook_delivery (and its processing job) | 9 | github |
 
 The **Owns** cell lists table names (and column references such as
 `task.next_subtask_number`), with notes in parentheses; the docs consistency tests
@@ -432,7 +437,7 @@ Oct 7, 2026). `auth` also runs granting and revoking the system-admin flag (the 
 call it), so Slice 2 can add approver replacement to a revoke from layer 2 (owner decision, Oct 6,
 2026).
 
-ERP modules (Slices 9+) get their own entries when they're designed.
+ERP modules (Slices 10+) get their own entries when they're designed.
 
 **Cross-area rules**
 - **Reads:** any service may read through any repository.
@@ -457,7 +462,7 @@ ERP modules (Slices 9+) get their own entries when they're designed.
   (design-doc §4, "Removing a member with their projects").
 - **Requirement ↔ test case links** are owned by `testcase`. The requirement screens show and
   edit links through the testcase service. This keeps dependencies one-way (requirement →
-  testcase), lets the link table ship with test cases in Slice 5, and keeps coverage queries
+  testcase), lets the link table ship with test cases in Slice 6, and keeps coverage queries
   next to test results.
 - **Service layer order:** services call services in **lower layers only**, never a service in
   the same layer or a higher one, directly or through any other module. Anything that needs to
@@ -525,7 +530,7 @@ ERP modules (Slices 9+) get their own entries when they're designed.
   to apply a new migration while the stack is up (owner decision, S0-C7).
 - `api` — built from `backend/`; uvicorn with reload, mounted source.
 - `worker` — same image as `api`, runs the procrastinate worker; behind the `jobs` Compose
-  profile, so `wl up` doesn't start it, until the job queue's first real job (Slice 7; the
+  profile, so `wl up` doesn't start it, until the job queue's first real job (Slice 8; the
   outside review's Package 4 item 6, S3-C0u): `COMPOSE_PROFILES=jobs uv run wl up` starts it.
 - `web` — built from `frontend/`; Vite dev server (in Compose or run locally); from S2-C21d it also
   mounts `docs/user-guide/` read-only for the Documentation pages (DL-308, DL-335).
@@ -612,7 +617,7 @@ Every endpoint follows these; the `new-area` skill carries them into later slice
   numbers: `__gte`, `__lte`.
 - **Combining:** different fields AND together; repeated values of one field OR together. No
   OR across fields in v1.
-- **Free-text search:** `?q=`, a simple name/title match until Slice 6 swaps in full-text
+- **Free-text search:** `?q=`, a simple name/title match until Slice 7 swaps in full-text
   search behind the same parameter.
 - **Hidden rows:** `?include_archived=true` (projects, workstreams) and `?include_deactivated=true` (deactivated people on the people lists,
   from S2-C21a, for that list's admins only, DL-293, DL-294); `?archived_only=true` returns only the archived rows (from S2-C0g,
@@ -813,7 +818,7 @@ Tables: `user`, `session`, `workspace`, `workspace_membership`, `organization`, 
   attributes, fresh token at sign-in, `Origin` check on mutating requests (host and port
   against the request's `Host`, a missing port being the default for the `Origin`'s scheme;
   missing or `null` rejected, as are a non-`http(s)` or unparseable `Origin` and a missing
-  `Host`; hostnames compared ignoring case; an exemption list, empty until the Slice 8
+  `Host`; hostnames compared ignoring case; an exemption list, empty until the Slice 9
   webhook; the API test client sends a matching `Origin` by default; checked first, before
   authentication; 403 `origin_rejected`), JSON-only bodies (checked next, only when there
   is a body; 415 `unsupported_media_type`), configurable idle/absolute expiry, throttled
@@ -1833,47 +1838,64 @@ actions, threat-model pass, and the owner's answers are in `docs/reviews/s3/S3-p
       not hidden); the manual pass finds no unresolved problem.
 - [ ] CI is green.
 
+---
+
+## Slice 4 — Workflow and readiness
+
+**Goal:** the Slice 3 retro's actions, the orchestrator-and-subagent workflow and its trial,
+what Waterline needs to track its own build, the owner's Slice 3 UI feedback, the outside chat
+handoff, and Slice 3's carried-over findings (DL-455). S4-C0 plans the rest from
+`docs/reviews/s4/S4-plan-draft.md` (DL-457).
+
+**Before starting:** Slice 3 merged; `uv run wl audit` green.
+
+### Checkpoints
+
+| # | Checkpoint | Includes |
+|---|---|---|
+| 0 | Planning | The plan record `docs/reviews/s4/S4-plan.md` from the draft (every section discussed with the owner; each `S3-ui-feedback.md` item mapped to a row or a logged decision; each Slice 4 tech-debt entry placed; the chat handoff applied); the rows from 0a in this table, each in the retro's row template (A1); the plan for testing the new workflow (A7); the readiness review and `docs-consistency`; docs only (DL-457) |
+
 ## Later slices — placements decided so far
 
 Journey decisions (Oct 6–7, 2026) placed in the slice that builds their feature. These are
 notes for each slice's planning, not plans.
 
-- **Slice 4** (DL-346): the backlog narrows to tasks without a sprint, beside its sprint
+- **Slice 5** (DL-346): the backlog narrows to tasks without a sprint, beside its sprint
   sections (design-doc §6, "Manual ordering").
-- **Slice 4** (DL-199): the Sprints page and a completed sprint's summary (from `activity_log`);
+- **Slice 5** (DL-199): the Sprints page and a completed sprint's summary (from `activity_log`);
   hard-deleting a planned sprint (its tasks back to the backlog); the Timeline's milestones and
   slippage; releases as a milestone filter on lists and the board, with a progress bar on each
   milestone; re-opening a gate (DL-195: a rejected round moves the milestone back to
   `in_progress`; a `released` milestone can't be re-opened).
-- **Slice 4** (DL-239): the turned-off module page (design-doc §1.1, UI-SHL-13), with Sprints,
+- **Slice 5** (DL-239): the turned-off module page (design-doc §1.1, UI-SHL-13), with Sprints,
   the first module that can be turned off.
-- **Slices 4 and 8** (DL-155): when `sprints` (Slice 4) or `github` (Slice 8) ships, whether
+- **Slices 5 and 9** (DL-155): when `sprints` (Slice 5) or `github` (Slice 9) ships, whether
   existing software projects get it turned on (DL-136).
-- **Slice 4:** completing a sprint with unfinished tasks moves them to the next planned sprint
+- **Slice 5:** completing a sprint with unfinished tasks moves them to the next planned sprint
   (earliest `start_date`) or the backlog, in one request, each `sprint_id` change logged (design-doc
   §6, Sprint).
-- **Slice 5:** `test_result.assignee_id` (assigning a planned case); "Re-run failed cases"
+- **Slice 6:** `test_result.assignee_id` (assigning a planned case); "Re-run failed cases"
   (a new run of the `failed` cases, optionally the `blocked` ones, as `not_run` rows, with
   `test_run.source_run_id`; design-doc §8); correcting a result while its run is open, with
   `status` and `actual_result` changes logged (`entity_type = test_result`; design-doc §10);
   My work's test-case section, with `ix_test_result_assignee_id_status` (schema-doc,
   `test_result`).
-- **Slice 5** (DL-239): CSV export of the test-case and test-result lists.
-- **Slice 5** (DL-199): the requirement tree's test coverage columns (test-case count, latest
+- **Slice 6** (DL-239): CSV export of the test-case and test-result lists.
+- **Slice 6** (DL-199): the requirement tree's test coverage columns (test-case count, latest
   result).
-- **Slice 5** (DL-350): the Test cases page gets the Trash link in its header.
-- **Slice 5** (DL-195, DL-448): its planning decides what a rejected re-open round does to a
+- **Slice 6** (DL-350): the Test cases page gets the Trash link in its header.
+- **Slice 6** (DL-195, DL-448): its planning decides what a rejected re-open round does to a
   completed test run's exit sign-off.
-- **Slice 6** (`docs/reviews/s3/S3-plan.md`, F1): builds `task_dependency` (schema-doc).
-- **Slice 6:** sending a task back from review prompts for an optional comment (design-doc §5,
+- **Slice 7** (`docs/reviews/s3/S3-plan.md`, F1): builds `task_dependency` (schema-doc).
+- **Slice 7:** sending a task back from review prompts for an optional comment (design-doc §5,
   "Targeted rules — Task status transitions").
-- **Slice 6** (DL-197): comment edit and delete by their authors, with the "edited" marker
+- **Slice 7** (DL-197): comment edit and delete by their authors, with the "edited" marker
   (`comment.edited_at`), and project admins deleting any; the header search bar and its results
   page; the approver's review panel gains the item's comments (DL-196).
-- **Slice 7** (DL-239; pre-deployment hardening, DL-393): the workspace audit log page (`/workspace/audit`; an actorless event's
+- **Slice 8** (DL-239; pre-deployment hardening, DL-393): the workspace audit log page (`/workspace/audit`; an actorless event's
   actor shown as "System", DL-275), before the first
   non-local deployment.
-- **Slice 8** (DL-393): the system-admin operations screen: a failure indicator and a read-only list of
+- **Slice 9** (DL-393): the system-admin operations screen: a failure indicator and a read-only list of
   failed jobs and webhook deliveries, failed jobs read through a wrapped helper in
   `app/jobs/`, and a `wl admin` command to retry a failed job (design-doc §13, "Operations
   screen").

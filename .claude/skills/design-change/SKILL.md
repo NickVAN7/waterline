@@ -88,20 +88,16 @@ decision-log entry only when the owner says the look is settled.
 
 ## 7. Check
 
-- **A slice's plan: its readiness review first** (DL-353, DL-410). Take the review snapshot,
-  then invoke a read-only agent (`general-purpose`, told it may not edit) with the plan's rows
-  and the build plan's "Planning a slice" rules, on the snapshot `docs-consistency` reviews,
-  in parallel with it. It returns one finding per row and rule (the rule's number, the row,
-  what's missing or too big); the record lists every finding with its fix, or with "open" and a
-  decision `R<n>` for the owner.
+- **A slice's plan** isn't a design change: it is the slice's planning checkpoint, `S<n>-C0`,
+  closed with the `checkpoint` skill (DL-457).
 
 - `uv run wl check` green (and, for tooling code that changes what CI runs,
   `uv run wl check --full`).
-- **A docs-only change** (no tooling code, and not a slice's plan, whose readiness review keeps
-  its record, DL-353) needs only its decision-log entry, green docs
-  consistency tests (part of `wl check`), and its commit: no review record and no
-  `docs-consistency` agent run (DL-393). Other docs cite it by its entry: "design change
-  DL-<n>" (DL-394). Go to step 8. The rest of this step is for tooling
+- **A docs-only change** (no tooling code) needs its decision-log entry, green docs consistency tests (part of
+  `wl check`), a `docs-consistency` run (trigger `design-change`, the base the commit before
+  this change; on the snapshot, as below; its clear-cut **Fixes** applied, its **Decisions** to
+  the owner, DL-456), and its commit: no review record (DL-393). Other docs cite it by its entry:
+  "design change DL-<n>" (DL-394). Then go to step 8. The rest of this step is for tooling
   changes.
 - **Reviewers, on one snapshot** (DL-105): take the review snapshot as the `checkpoint` skill's
   step 4 says (`wl review-copy`). For **tooling code** (step 4), invoke `checkpoint-reviewer`
@@ -132,7 +128,7 @@ Send the owner:
 - each decision applied, with its `DL-<n>`;
 - the files changed;
 - any checkpoints inserted;
-- for tooling code, the `docs-consistency` results, with its Decisions unresolved;
+- the `docs-consistency` results, with its Decisions unresolved;
 - for tooling code, the `checkpoint-reviewer` findings and their resolutions (the review
   record);
 - the CI result.

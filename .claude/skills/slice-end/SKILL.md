@@ -40,7 +40,7 @@ checkpoint is committed, so `wl check` can't catch a miss yet.
   it (minor), or put it in the report as a proposed design change (major or blocker). Its
   questions go to the owner, and its findings feed the retro.
 - `simplicity-auditor` findings are never fixed in the checkpoint: each goes to the owner, who
-  decides it, and feeds the retro; the next slice's C0 applies the accepted ones.
+  decides it, and feeds the retro; the next slice's rows from `S<n>-C0a` apply the accepted ones (DL-457).
 - Re-reviews and the review record follow `checkpoint` step 5.
 
 ## With step 6 (commit and push)

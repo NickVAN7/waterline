@@ -28,7 +28,7 @@ what it holds (DL-317).
   focused element; password fields allow paste. axe runs in component and e2e tests.
 - **Loading** is a skeleton after about 300 ms on an `aria-busy` region, shimmer off under
   `prefers-reduced-motion`; a pending action shows on its control.
-- A module whose slice hasn't shipped (`sprints`, `github` before Slices 4 and 8) can't be
+- A module whose slice hasn't shipped (`sprints`, `github` before Slices 5 and 9) can't be
   enabled; whether it's available comes from the API's module guidance (`available`), never a
   frontend list (DL-136).
 

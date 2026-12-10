@@ -513,7 +513,7 @@ case there — including an indirect path (A → B → forbidden) wherever indir
   container's `node_modules` volume from the image; the host's `frontend/node_modules` is a
   separate install, used by the host tools.
 - The `worker` starts only with the `jobs` profile: `COMPOSE_PROFILES=jobs uv run wl up` (off
-  by default until the job queue's first real job, Slice 7); `wl down` stops it either way.
+  by default until the job queue's first real job, Slice 8); `wl down` stops it either way.
 - The `api` reloads on code changes. The `worker` doesn't: after changing a job or a service it
   calls, restart it (`docker compose restart worker`).
 - `wl logs` follows every service's logs; `wl logs api` just one.
@@ -1003,6 +1003,8 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   that failed, or where it was (UI-FBK-13, DL-448); `quiet()` stops it at the view's next action,
   so a region shown again after a reload doesn't repeat it. See `src/views/project/TrashView.vue`
   (S3-C0x).
+  A view whose failing control isn't a row or menu action uses it too: Sessions' sign out other
+  sessions keeps its button and moves focus to the alert itself (DL-454).
 - **Styles:** Tailwind v4 utilities from the tokens (`src/app/styles/tokens.css`, a copy of
   `docs/ui/tokens.css`; a new color pair goes in `docs/ui/check_contrast.py`, which `wl check`
   runs against it through a docs consistency test; by hand,
@@ -1443,7 +1445,9 @@ its one full list (DL-317); the root `CLAUDE.md` keeps only the rules for when t
 - **When the agents run:** `spec-test-writer` at the start of a checkpoint that adds or changes
   `app/rules/` or `app/authz/`; the reviewers at its close, in parallel, each running tests only
   in its own copy (`wl review-copy --with-env`, DL-392); the slice-end agents at a slice's last
-  checkpoint; `docs-consistency` in every design change with tooling code or a slice's plan. Which agent runs when,
+  checkpoint; a slice's planning checkpoint (`S<n>-C0`) the readiness review (a read-only
+  `general-purpose` agent) and `docs-consistency` instead of `checkpoint-reviewer` (DL-457);
+  `docs-consistency` in every design change (DL-456). Which agent runs when,
   and with what inputs: the `checkpoint`, `slice-end`, and `design-change` skills.
 - **Design changes** outside a checkpoint's scope go through the `design-change` skill: a
   decision-log entry per decision, every affected doc updated, `docs:` commits (tooling code in

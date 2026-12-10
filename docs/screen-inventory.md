@@ -228,7 +228,7 @@ Every entity that can be created can also be updated: workspace, organization, u
   other, except that only a project admin moves a requirement into approved by hand.)
 - Set priority, workstream, tags, and restriction.
 - Delete a requirement (with the detach-or-delete choices) and restore it from **Trash**
-  (Slice 2). *Built* (S2-C21; the choice for linked tasks and test cases joins in Slices 3 and 5).
+  (Slice 2). *Built* (S2-C21; the choice for linked tasks and test cases joins in Slices 3 and 6).
 - Spot the gaps: requirements with no tasks, no test cases, or failing tests.
 
 **Planning**
@@ -412,7 +412,7 @@ already exists; everything else is still to build.
 - See **No access** when I'm signed in but belong to nothing; Account settings and Sign out
   still work. *Built.*
 - **See my active sessions and sign out of the others** (v1), in Account settings.
-- Sign in with GitHub, and link or unlink my GitHub account (Slice 8).
+- Sign in with GitHub, and link or unlink my GitHub account (Slice 9).
 
 **Getting around**
 - The header (org switcher), the sidebar (My work, the project selector with a filter past
@@ -431,7 +431,7 @@ already exists; everything else is still to build.
 
 **Finding things**
 - Search requirements, tasks, and test cases by text from a **search bar in the header**,
-  limited to what I can see, with a results page (Slice 6).
+  limited to what I can see, with a results page (Slice 7).
 - Type an ID such as `WTL-TA-45` to jump to the item.
 - Narrow any list with the filter bar, by one field or several; the filters live in the URL,
   so a filtered list can be bookmarked or shared.
@@ -462,11 +462,11 @@ journeys, the design doc's delete and restore rules (design-doc §9), and the sc
 |---|---|---|---|---|---|---|---|
 | Workspace | — | B settings | — (CLI) | B | — | — | |
 | Staff (workspace member) | B | — | B | B role | B | — | |
-| Organization | B | B overview | B | B | later (archive) | — | GitHub installations ✓ (S8) |
+| Organization | B | B overview | B | B | later (archive) | — | GitHub installations ✓ (S9) |
 | Org member | B | — | B | B role | B | — | |
 | User | B | B access review | B | B admin; B own profile | B deactivate | B reactivate | admin email edit B |
 | Session (own) | ✓ | — | B sign-in | — | ✓ sign out others | — | admin "sign out everywhere" B |
-| GitHub identity (S8) | — | — | ✓ link | — | ✓ unlink | — | |
+| GitHub identity (S9) | — | — | ✓ link | — | ✓ unlink | — | |
 | Project | B | B home | B | B settings | B archive | B unarchive | favorite ✓ |
 | Project member | B | B access | B | B role | B | — | |
 | Audit event | ✓ | — | — | — | — | — | screen before the first non-local deployment |
@@ -480,7 +480,7 @@ journeys, the design doc's delete and restore rules (design-doc §9), and the sc
 | Sprint | ✓ Sprints page | ✓ summary | ✓ | ✓ goal, dates | ✓ planned only | — | start / complete ✓ |
 | Requirement | ✓ tree | ✓ | ✓ | ✓ new revision | ✓ delete dialog | ✓ Trash | tasks, test cases, approval ✓; CSV ✓ |
 | Requirement revision | ✓ Revisions tab | ✓ | automatic | — | — | — | compare any two ✓ |
-| Task | ✓ backlog, board | ✓ | ✓ | ✓ | ✓ | ✓ Trash | requirement, dependency, PR, sprint ✓; CSV ✓ |
+| Task | ✓ backlog, board | ✓ | ✓ | ✓ | API only; a screen in a later slice (DL-454) | ✓ Trash | requirement, dependency, PR, sprint ✓; CSV ✓ |
 | Subtask | ✓ | inline | ✓ | ✓ check off, reorder | ✓ hard delete | — | |
 | Task dependency | ✓ blocked by | — | ✓ | — | ✓ | — | |
 
@@ -501,8 +501,8 @@ journeys, the design doc's delete and restore rules (design-doc §9), and the sc
 | Link attachment | ✓ | — | ✓ | — (remove and re-add) | ✓ | — | |
 | Activity log | ✓ project feed (S3); item history | — | automatic | — | — | — | |
 | Saved filter | ✓ | — | ✓ | ✓ rename | ✓ | — | personal only |
-| Repository mapping (S8) | ✓ | ✓ webhook health | ✓ | — | ✓ disconnect | — | |
-| Task GitHub link (S8) | ✓ on the task | ✓ PR status | ✓ automatic or pasted | — | ✓ | — | |
+| Repository mapping (S9) | ✓ | ✓ webhook health | ✓ | — | ✓ disconnect | — | |
+| Task GitHub link (S9) | ✓ on the task | ✓ PR status | ✓ automatic or pasted | — | ✓ | — | |
 
 **Stories added to the journeys by this step**
 - Piece 2 (structure): delete a phase or milestone while nothing references it; cancel a gate
@@ -529,22 +529,22 @@ panel vs. dialog.
 
 | View | Combines | Slice |
 |---|---|---|
-| **My work** | summary tiles, favorite projects, my projects (each org's first 5, DL-368), approvals I owe, my tasks, reviews I owe, test cases assigned to me (DL-349); my past decisions until S3-C0f | Projects (S1), approvals I owe (S2-C20b) built; grouped by organization in S3-C0f; summary tiles, my tasks, and reviews I owe built in S3-C29, each section past 10 shown in full in place (DL-447); test cases in Slice 5 |
-| **Project home** | status (a status menu for its admins), lead, current phase, milestone, and sprint; headline numbers: blocked work, untested requirements, pending approvals | Built (S1; current phase, status menu, blocked tasks, and pending approvals S3-C15, S3-C30, DL-449); untested requirements in 5; milestone and sprint in 4 |
+| **My work** | summary tiles, favorite projects, my projects (each org's first 5, DL-368), approvals I owe, my tasks, reviews I owe, test cases assigned to me (DL-349); my past decisions until S3-C0f | Projects (S1), approvals I owe (S2-C20b) built; grouped by organization in S3-C0f; summary tiles, my tasks, and reviews I owe built in S3-C29, each section past 10 shown in full in place (DL-447); test cases in Slice 6 |
+| **Project home** | status (a status menu for its admins), lead, current phase, milestone, and sprint; headline numbers: blocked work, untested requirements, pending approvals | Built (S1; current phase, status menu, blocked tasks, and pending approvals S3-C15, S3-C30, DL-449); untested requirements in 6; milestone and sprint in 5 |
 | **Org overview** | the org's projects with status and lead; archived projects below | Built (S1) |
 | **Board** | tasks by status; filter by sprint, assignee, workstream | 3 |
-| **Backlog** | ranked tasks not `done` or `cancelled` (DL-346); from Slice 4, those not in a sprint | 3 |
-| **Sprints page and sprint summary** | sprints, their tasks, what finished and what rolled over | 4 |
-| **Requirement tree with coverage** | requirements, filterable (the matches as a flat list, each with its parent path, DL-442), with **coverage columns**: task count and progress, test-case count, latest result, approval state. **This is the traceability view in v1**; a separate requirement × test case matrix is not built | 2 (tree, approval), 3 (tasks), 5 (tests) |
-| **Timeline (dated table)** | phases and milestones with baseline vs. current dates and **slippage**; the Gantt chart replaces the visual in v2 | 3 (a basic page holding phases), 4 (milestones, slippage) |
-| **Releases** | no separate page in v1: the board and task list **filter by milestone**, and each milestone shows a **progress bar** | 4 |
-| **Test run execution** | a run's cases, results, assignees, and the bugs filed from failures | 5 |
-| **Search results** | requirements, tasks, and test cases, from the header search bar | 6 |
+| **Backlog** | ranked tasks not `done` or `cancelled` (DL-346); from Slice 5, those not in a sprint | 3 |
+| **Sprints page and sprint summary** | sprints, their tasks, what finished and what rolled over | 5 |
+| **Requirement tree with coverage** | requirements, filterable (the matches as a flat list, each with its parent path, DL-442), with **coverage columns**: task count and progress, test-case count, latest result, approval state. **This is the traceability view in v1**; a separate requirement × test case matrix is not built | 2 (tree, approval), 3 (tasks), 6 (tests) |
+| **Timeline (dated table)** | phases and milestones with baseline vs. current dates and **slippage**; the Gantt chart replaces the visual in v2 | 3 (a basic page holding phases), 5 (milestones, slippage) |
+| **Releases** | no separate page in v1: the board and task list **filter by milestone**, and each milestone shows a **progress bar** | 5 |
+| **Test run execution** | a run's cases, results, assignees, and the bugs filed from failures | 6 |
+| **Search results** | requirements, tasks, and test cases, from the header search bar | 7 |
 | **Activity feed; item history** | the project's changes; one item's changes | 3 (feed), 2 (item history) |
-| **Trash** | deleted requirements, tasks, and test cases | 2 (tasks 3, test cases 5) |
+| **Trash** | deleted requirements, tasks, and test cases | 2 (tasks 3, test cases 6) |
 | **Access review** | per project and per person | Built (S1) |
 | **Audit log** | admin and security events | Before the first non-local deployment |
-| **Operations screen** | failed background jobs and webhook deliveries | 8 |
+| **Operations screen** | failed background jobs and webhook deliveries | 9 |
 | **Status report** | a finished period's summary | v1.5 |
 
 No other regularly used views are needed in v1. Per-person workload and sprint load views are
@@ -599,9 +599,9 @@ and fills the gaps.
      member besides its first admin (DL-421).
   2. **Compile your plan:** add milestones and phases, with dates. Ticked once the project has
      a phase or milestone with a date; shown from S3-C27, when phases ship, a dated milestone
-     counting too from Slice 4 (DL-354).
+     counting too from Slice 5 (DL-354).
   3. **Start your project:** add a requirement, a test case, and a task. (Each part appears
-     once its feature ships: requirements in Slice 2, tasks in Slice 3, test cases in Slice 5.)
+     once its feature ships: requirements in Slice 2, tasks in Slice 3, test cases in Slice 6.)
 
   GitHub is not part of the default setup.
 
@@ -638,16 +638,16 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 | Account settings (profile, appearance) | page | `/account` | 1 | Built |
 | Change password | page | `/account/password` | 1 | Built |
 | Active sessions, sign out others | section of Account settings | `/account` | 2 (S2-C21b, DL-238) | Built |
-| GitHub account link / unlink | section of Account settings | `/account` | 8 | — |
+| GitHub account link / unlink | section of Account settings | `/account` | 9 | — |
 | Saved filters (rename, delete) | section of Account settings, plus the filter bar's menu (apply, save, a link here; DL-450) | `/account` | 3 (S3-C32, DL-239) | Built |
 | No access | page | `/account/no-access` | 1 | Built |
-| My work | page | `/` | 1, sections in 2, 3, 5 | Projects and approvals built; grouped by organization (each org's first 5, DL-368, hidden ones behind a toggle), approvals below the projects, past decisions removed, in S3-C0f (DL-329 to DL-334, DL-349, DL-359); summary tiles and the task sections built in S3-C29 (DL-349), "Show all" in place (DL-447) |
+| My work | page | `/` | 1, sections in 2, 3, 6 | Projects and approvals built; grouped by organization (each org's first 5, DL-368, hidden ones behind a toggle), approvals below the projects, past decisions removed, in S3-C0f (DL-329 to DL-334, DL-349, DL-359); summary tiles and the task sections built in S3-C29 (DL-349), "Show all" in place (DL-447) |
 | Favorite projects | section of My work, first; star on My work's project rows (DL-302, DL-305) | `/` | 2 (S2-C21c, DL-238) | Built |
 | Documentation | pages, from the user menu: a landing page (Start here, then each group's cards, DL-339) and an article per guide page (trail, group, title, lead, the page, Previous and Next, On this page, DL-340), the guide's pages in the sidebar (DL-338) | `/docs`, `/docs/<page>` | 2 (S2-C21d, DL-238); 3 (S3-C0g, DL-335 to DL-342) | Built |
-| Search results | page, from the header search bar | `/search` | 6 | — |
+| Search results | page, from the header search bar | `/search` | 7 | — |
 | System status | page, no sign-in | `/status` | 0 | Built |
 | Page not found (404) / Forbidden (403) | page in the shell | any | 1 | Built |
-| Turned-off module | page in the project | the module's route | 4, with Sprints (DL-239) | — |
+| Turned-off module | page in the project | the module's route | 5, with Sprints (DL-239) | — |
 
 ### Workspace administration
 
@@ -658,8 +658,8 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 | Users (account actions, edit details, email; "Show deactivated" for admins) | page + dialogs | `/workspace/users` | 1 | Built (deactivated filter in S2-C21a, DL-238, DL-293 to DL-295) |
 | Per-person access review | page | `/workspace/users/:userId/access` | 1 | Built |
 | Workspace settings | page | `/workspace/settings` | 1 | Built |
-| Audit log | page | `/workspace/audit` | 7, before the first non-local deployment (DL-239) | — |
-| Operations (failed jobs, webhook deliveries) + indicator | page; indicator in the header | `/workspace/operations` | 8 | — |
+| Audit log | page | `/workspace/audit` | 8, before the first non-local deployment (DL-239) | — |
+| Operations (failed jobs, webhook deliveries) + indicator | page; indicator in the header | `/workspace/operations` | 9 | — |
 
 ### Organization
 
@@ -667,7 +667,7 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 |---|---|---|---|---|
 | Org overview (projects, archived below) | page | `/:orgSlug/overview` | 1 | Built |
 | Org members ("Show deactivated" for admins) | page + dialogs | `/:orgSlug/members` | 1 | Built (deactivated filter in S2-C21a, DL-238, DL-293 to DL-295) |
-| Org settings (details, tag vocabulary, GitHub installations) | page | `/:orgSlug/settings` | 1; tags 6; GitHub 8 | Details built |
+| Org settings (details, tag vocabulary, GitHub installations) | page | `/:orgSlug/settings` | 1; tags 7; GitHub 9 | Details built |
 | Org projects list; create project | page + dialog | `/:orgSlug/projects` | 1 | Built |
 
 ### Project
@@ -679,8 +679,8 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 | Project access review | page | `…/:key/access` | 1 | Built |
 | Project settings (details, modules, restriction, archive) | page | `…/:key/settings` | 1 | Built |
 | Workstreams | page, after Timeline in the project nav (DL-348) | `…/:key/workstreams` | 3 | Built (S3-C27a) |
-| Phases; milestones, gates, releases | section of Timeline | `…/:key/timeline` | 3 (phases), 4 | Built (phases S3-C27) |
-| Repositories (connect, webhook health, disconnect) | section of Settings | `…/:key/settings` | 8 | — |
+| Phases; milestones, gates, releases | section of Timeline | `…/:key/timeline` | 3 (phases), 5 | Built (phases S3-C27) |
+| Repositories (connect, webhook health, disconnect) | section of Settings | `…/:key/settings` | 9 | — |
 | Activity feed | page | `…/:key/activity` | 3 | Built (S3-C28) |
 | Trash | page (linked from each list page's header, filtered to its type, DL-350) | `…/:key/trash` | 2 (tasks 3) | Built (S2-C21; the header link S3-C0l) |
 
@@ -688,7 +688,7 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 
 | Screen | Type | Route | Slice | Status |
 |---|---|---|---|---|
-| Requirement tree with coverage columns; filter bar (matches as a flat list with their parent paths, DL-442) | page | `…/:key/requirements` | 2 (coverage 3, 5; filters 3) | Built (S2-C17; tasks coverage S3-C25; filters S3-C26; tests coverage to come) |
+| Requirement tree with coverage columns; filter bar (matches as a flat list with their parent paths, DL-442) | page | `…/:key/requirements` | 2 (coverage 3, 6; filters 3) | Built (S2-C17; tasks coverage S3-C25; filters S3-C26; tests coverage to come) |
 | Requirement detail (History, Revisions, Tasks tabs; approval) | side panel / full page | `…/:key/requirements/:number` | 2 (Tasks tab 3, S3-C25, DL-440) | Built (S2-C18 to S2-C20a; the Tasks tab S3-C25) |
 | Create requirement | dialog, expandable to full page | `…/:key/requirements/new` | 2 | Built (S2-C17a, S2-C18a) |
 | Revision compare | inline in the Revisions tab | — | 2 | Built (S2-C19a) |
@@ -703,25 +703,25 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 |---|---|---|---|---|
 | Board | page (tab of Tasks) | `…/:key/tasks/board` | 3 | Built (S3-C21) |
 | Backlog | page (tab of Tasks) | `…/:key/tasks/backlog` | 3 | Built (S3-C20, S3-C20a) |
-| Task detail (subtasks, dependencies, links, PRs, comments, history) | side panel / full page | `…/:key/tasks/:number` | 3 (comments 6, PRs 8) | Built (S3-C23: the panel and page, Edit, the status menu, Copy branch name; S3-C23a: the people and planning fields, the restriction; S3-C24: subtasks and History, DL-439) |
+| Task detail (subtasks, dependencies, links, PRs, comments, history) | side panel / full page | `…/:key/tasks/:number` | 3 (comments 7, PRs 9) | Built (S3-C23: the panel and page, Edit, the status menu, Copy branch name; S3-C23a: the people and planning fields, the restriction; S3-C24: subtasks and History, DL-439) |
 | Create task | dialog, expandable to full page | `…/:key/tasks/new` | 3 | Built (S3-C22; from the Tasks header and a requirement's Add task, DL-434) |
-| Send back from review (optional comment) | dialog | — | 3 (prompt 6) | — |
-| Sprints page and sprint summary | page | `…/:key/sprints`, `…/:key/sprints/:id` | 4 | — |
-| Create / edit sprint; complete sprint (where unfinished tasks go) | dialogs | — | 4 | — |
-| Timeline (phases and milestones, baseline vs. current, slippage) | page | `…/:key/timeline` | 3 (basic, phases), 4 (milestones, slippage) | Built (S3-C27, phases) |
+| Send back from review (optional comment) | dialog | — | 3 (prompt 7) | — |
+| Sprints page and sprint summary | page | `…/:key/sprints`, `…/:key/sprints/:id` | 5 | — |
+| Create / edit sprint; complete sprint (where unfinished tasks go) | dialogs | — | 5 | — |
+| Timeline (phases and milestones, baseline vs. current, slippage) | page | `…/:key/timeline` | 3 (basic, phases), 5 (milestones, slippage) | Built (S3-C27, phases) |
 
 ### Testing
 
 | Screen | Type | Route | Slice | Status |
 |---|---|---|---|---|
-| Test case library | page | `…/:key/test-cases` | 5 | — |
-| Test case detail (history across runs) | side panel / full page | `…/:key/test-cases/:number` | 5 | — |
-| Create test case | dialog, expandable to full page | `…/:key/test-cases/new` | 5 | — |
-| Test runs list | page | `…/:key/test-runs` | 5 | — |
-| Plan a run (pick cases, assign) | dialog, expandable to full page | `…/:key/test-runs/new` | 5 | — |
-| Run execution (record results, file a bug) | side panel / full page | `…/:key/test-runs/:id` | 5 | — |
-| Re-run failed cases; complete run; exit sign-off | dialogs | — | 5 | — |
-| Ad-hoc result | dialog from a test case | — | 5 | — |
+| Test case library | page | `…/:key/test-cases` | 6 | — |
+| Test case detail (history across runs) | side panel / full page | `…/:key/test-cases/:number` | 6 | — |
+| Create test case | dialog, expandable to full page | `…/:key/test-cases/new` | 6 | — |
+| Test runs list | page | `…/:key/test-runs` | 6 | — |
+| Plan a run (pick cases, assign) | dialog, expandable to full page | `…/:key/test-runs/new` | 6 | — |
+| Run execution (record results, file a bug) | side panel / full page | `…/:key/test-runs/:id` | 6 | — |
+| Re-run failed cases; complete run; exit sign-off | dialogs | — | 6 | — |
+| Ad-hoc result | dialog from a test case | — | 6 | — |
 
 ### Shared pieces (used across screens)
 
@@ -768,10 +768,10 @@ error states; confirm dialog; the export-control confirmation dialogs (API-made 
   (requirement → draft; gate milestone → in progress). This is an exception to design-doc
   §6.2's "a rejected request changes nothing on the entity", which still holds for first
   rounds. Re-approving an "Approved · modified" requirement isn't a re-open, and a released
-  milestone can't be re-opened (owner, Oct 27, 2026). *Open (decided by Slice 5): what a rejected
+  milestone can't be re-opened (owner, Oct 27, 2026). *Open (decided by Slice 6): what a rejected
   re-open round does to a completed test run's sign-off.*
 - **(Piece 6)** The approver's review view shows the item's associated tasks and subtasks and
-  its comments (comments ship in Slice 6).
+  its comments (comments ship in Slice 7).
 - **(Piece 7, Oct 26, 2026) CSV export of the current list** in v1: the list's filters and
   columns as shown, for tasks, requirements, test cases, and test results. Bulk export of a
   whole project stays v2.
@@ -779,11 +779,11 @@ error states; confirm dialog; the export-control confirmation dialogs (API-made 
   sessions and sign out of the others (until now, "sign out everywhere" was admin-only).
 - **(Piece 8)** **Saved filters** in v1: a named filter-bar setup per user, per list.
 - **(Piece 8)** **Favorite projects** on My work in v1 (per user); favoriting items is v1.5+.
-- **(Piece 8)** Slice 6 search gets a **site-wide search bar** in the header and a results page.
+- **(Piece 8)** Slice 7 search gets a **site-wide search bar** in the header and a results page.
 - **(Piece 8)** **Comments:** authors edit and soft-delete their own, with an "edited" marker;
   project admins can delete anyone's.
 - **(Piece 8)** **Documentation** entry in the user menu, rendering the user guide in the app.
-- **(Step 3, Oct 26, 2026)** A **Sprints page** (Slice 4): planned, active, and completed
+- **(Step 3, Oct 26, 2026)** A **Sprints page** (Slice 5): planned, active, and completed
   sprints, and a summary of a completed one. A **planned sprint can be hard deleted** (its
   tasks return to the backlog); active and completed sprints can't (adds a row to design-doc
   §9's delete table).
@@ -791,7 +791,7 @@ error states; confirm dialog; the export-control confirmation dialogs (API-made 
 - **(Step 4, Oct 27, 2026)** Traceability is **coverage columns on the requirement tree**, not a
   separate matrix page.
 - **(Step 4)** A **timeline table** of phases and milestones (baseline vs. current dates,
-  slippage): a basic page holding phases in Slice 3, milestones and slippage in Slice 4 (owner,
+  slippage): a basic page holding phases in Slice 3, milestones and slippage in Slice 5 (owner,
   Oct 27, 2026); the Gantt chart stays v2.
 - **(Step 4)** Releases have no page of their own in v1: filter by milestone, plus a progress
   bar on each milestone.

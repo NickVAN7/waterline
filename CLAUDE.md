@@ -7,8 +7,9 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S3-C33 (Slice verification) done, its merge waiting on the owner's manual pass, the retro, and
-the Slice 3 UI feedback; next: Slice 4's planning, awaiting the owner's approval.
+S3-C33 (Slice verification) done and the Slice 3 retro held (DL-454, DL-455); next: the merge
+of `s3`, then S4-C0 (Slice 4's planning, from `docs/reviews/s4/S4-plan-draft.md`), awaiting the
+owner's approval.
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)
@@ -75,7 +76,7 @@ owner's approval, except after one the owner marked auto-continue (DL-393; the s
   what it defends against and what is out of scope. Reviewers judge it against that line and do
   not raise out-of-scope holes (DL-393).
 - No new workspace-level screens, roles or actions until a second workspace exists, except the
-  audit log page (Slice 7) and the operations screen (Slice 8), already planned. New item types
+  audit log page (Slice 8) and the operations screen (Slice 9), already planned. New item types
   still carry `workspace_id` and use the existing list scoping (design-doc §4, DL-393, DL-394).
 - **A new dependency names its license** (DL-129) in the commit that adds it (or upgrades it
   across a major version); anything not permissive, or that needs a key, goes to the owner first.

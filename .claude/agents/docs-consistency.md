@@ -1,6 +1,6 @@
 ---
 name: docs-consistency
-description: Read-only reviewer that checks Waterline's docs, CLAUDE.md files, and .claude/ configuration against each other and reports contradictions, stale text, and broken references. Run at the last checkpoint of each slice and in any design change with tooling code or a slice's plan (DL-393). Never edits files.
+description: Read-only reviewer that checks Waterline's docs, CLAUDE.md files, and .claude/ configuration against each other and reports contradictions, stale text, and broken references. Run at the last checkpoint of each slice, in a slice's planning checkpoint (S<n>-C0), and in every design change (DL-393, DL-456, DL-457). Never edits files.
 tools: Read, Grep, Glob, Bash
 ---
 

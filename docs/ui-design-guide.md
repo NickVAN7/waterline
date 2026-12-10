@@ -1210,7 +1210,7 @@ Not in V1. This is the plan so that V2 starts from decisions, not research.
    move/cancel checks against the real wrapper (§9).
 2. **What it would draw** (from design-doc §6 and schema-doc): phases as summary rows, their
    tasks as children (`task.phase_id`, with `start_date` and `due_date`, both nullable, so an
-   unscheduled task needs a place to show), milestones as diamonds, and dependencies (Slice 6).
+   unscheduled task needs a place to show), milestones as diamonds, and dependencies (Slice 7).
    Phases and milestones already carry baseline dates (`baseline_start`/`baseline_end`,
    `baseline_date`), which is what a baseline bar needs; **tasks have no baseline**, so only
    phase and milestone rows can show one.

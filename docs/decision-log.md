@@ -1835,7 +1835,8 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   screen inventory covers their screens, and are re-cut before they start (not a split); a shared
   piece used for the first time gets its own row. The plan's readiness review checks every row.
 - **Supersedes:** none (resolves the "Start of Slice 2 planning" workflow item)
-- **Superseded by:** DL-410, in part (a shared piece is built with its first real consumer)
+- **Superseded by:** DL-410, in part (a shared piece is built with its first real consumer);
+  DL-457, in part (the plan is the slice's C0 checkpoint)
 - **Applies to:** build plan ("Planning a slice", "Workflow items scheduled")
 - **Source:** chat session (owner, Oct 21, 2026, Slice 2 planning)
 
@@ -4417,7 +4418,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   `docs-consistency` pass. It returns a finding per row and rule, and the findings and their
   fixes are recorded in that design change's record.
 - **Supersedes:** none
-- **Superseded by:** none
+- **Superseded by:** DL-457, in part (the record is the planning checkpoint's)
 - **Applies to:** build plan ("Planning a slice")
 - **Source:** owner, Nov 10, 2026 (Claude Code session, Slice 3 plan's design change)
 
@@ -4974,7 +4975,9 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Supersedes:** DL-125 in part (every checkpoint stops; DL-10's trial revived); DL-126 in part
   (docs-only design changes have no record); DL-239 in part (GitHub's slice number); TD-31,
   resolved as accepted by the concurrency policy
-- **Superseded by:** DL-394, in part (the freeze's scope, the policy's wording)
+- **Superseded by:** DL-394, in part (the freeze's scope, the policy's wording); DL-454, in part
+  (the auto-continue trial's end); DL-455, in part (item 14's slice numbers); DL-456, in part
+  ((5): a docs-only design change runs `docs-consistency`)
 - **Applies to:** root, backend, and frontend `CLAUDE.md`; the `checkpoint`, `slice-end` (new),
   `design-change`, `test-writer`, `vue-screen` (and its `traps.md`), and `new-area` skills;
   `checkpoint-reviewer`, `security-reviewer`, `user-guide-verifier`, `ui-reviewer`,
@@ -5213,7 +5216,8 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   a read-only agent run beside `docs-consistency` on the same snapshot, with no agent file of
   its own.
 - **Supersedes:** DL-139 in part (the shared piece's own row)
-- **Superseded by:** none
+- **Superseded by:** DL-457, in part (the readiness review is the planning checkpoint's, not a
+  design-change step)
 - **Applies to:** build plan ("Planning a slice", sizing rule 3); `.claude/skills/design-change/SKILL.md`
   (step 7)
 - **Source:** owner, Nov 24, 2026 (chat, the Slice 3 plan's R4 and docs-consistency decision 5)
@@ -5696,7 +5700,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   divider sets **None** apart from the values. (5) A visible match count on a filtered list is
   for the Slice 3 retro (UI-TBL-3 announces it only).
 - **Supersedes:** DL-442 in part ((1): nothing kept on Clear; (4): no tree filter on tasks)
-- **Superseded by:** none
+- **Superseded by:** DL-456, in part ((5): the match count decided)
 - **Applies to:** build plan (S3-C26b, S3-C33's retro); design-doc §6 "Requirement tree";
   ui-design-guide UI-TBL-10
 - **Source:** owner, Dec 5, 2026 (S3-C26a's report: Impeccable's P1 to P3 as recommended, (2)
@@ -5832,7 +5836,8 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   and `quiet()` stops it at the view's next action. Views whose alert isn't a row or menu
   action's (Sessions' sign out other sessions) keep their own.
 - **Supersedes:** none (DL-448 named the answers without their form)
-- **Superseded by:** DL-452 (the first group's name)
+- **Superseded by:** DL-452 (the first group's name); DL-454, in part ((3): Sessions uses
+  `useActionFailure`)
 - **Applies to:** ui-design-guide (UI-SHL-11, UI-FBK-13, UI-FBK-16); developer guide
   (`useActionFailure`); build plan (S3-C32a)
 - **Source:** owner, Dec 8, 2026 (S3-C32a's start; each as recommended)
@@ -5848,7 +5853,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   since S3-C29 and left unstaged are regenerated and committed at S3-C33's start, before its
   reviewers.
 - **Supersedes:** DL-451 (1), the first group's name
-- **Superseded by:** none
+- **Superseded by:** DL-456, in part ((2): folded into the owner's "condense Info" item)
 - **Applies to:** ui-design-guide (UI-SHL-11); build plan (S3-C33)
 - **Source:** owner, Dec 8, 2026 (S3-C32a's critique proposals, `docs/reviews/s3/S3-C32a.md`)
 
@@ -5865,3 +5870,84 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Superseded by:** none
 - **Applies to:** design doc (§6, "Manual ordering"); behavior reference (Requirements)
 - **Source:** owner, Dec 9, 2026 (S3-C33's report, option b: fix it)
+
+### DL-454: The Slice 3 retro's decisions
+- **Date:** 2026-12-10
+- **Decision:** (1) Sessions' sign out other sessions uses `useActionFailure` like a row action;
+  it keeps its button and moves focus to the alert itself (TD-129, S3-C33). (2) No screen
+  deletes a task on its own: a task is deleted through the API, or with its requirement; a
+  screen for it comes in a later slice, placed in Slice 4's planning. (3) A member who makes
+  themselves a task's reviewer may then move it to Done: intended, as design-doc §5's "supported
+  but not enforced" and "Assignee is also the reviewer: allowed" already say; no doc change.
+  (4) The auto-continue trial, never run in Slice 3 (no row was marked), is carried into Slice
+  4's workflow trial. (5) The retro's code changes (the manual pass's own stack, and the
+  simplicity audit's items 1, 2, 4 and 5) and every decision still open are Slice 4's, listed in
+  `docs/reviews/s4/S4-plan-draft.md`; nothing more is built on `s3`.
+- **Supersedes:** DL-451 (3), the Sessions exception; DL-393 (3), the trial's end at the Slice 3
+  retro
+- **Superseded by:** none
+- **Applies to:** developer guide (`useActionFailure`); screen inventory (Planning, Task's
+  Remove); build plan ("Development process"); `docs/reviews/s3/S3-retro.md`
+- **Source:** owner, Dec 9 and Dec 10, 2026 (S3-C33's report and the Slice 3 retro)
+
+### DL-455: A new Slice 4 for workflow and readiness; the later slices move up by one
+- **Date:** 2026-12-10
+- **Decision:** A new Slice 4 holds the Slice 3 retro's actions, the orchestrator-and-subagent
+  workflow and its trial, what Waterline needs to track its own build, the owner's Slice 3 UI
+  feedback (`docs/reviews/s3/S3-ui-feedback.md`), the outside chat handoff, and Slice 3's
+  carried-over findings; S4-C0 plans it from `docs/reviews/s4/S4-plan-draft.md`. The slices
+  after it move up by one: Sprints and milestones 5, test cases 6, comments, tags and search 7,
+  pre-deployment hardening 8, GitHub 9, v2 and ERP 10+; v1 is Slices 0–9. A tech-debt entry
+  targeting Slice 4 stays in Slice 4 unless it's about sprints (then Slice 5). Completed slices'
+  rows, resolved tech-debt entries, review records, and this log keep the numbers they were
+  written with. Code comments and the spec test's comment that name a slice are re-numbered in
+  Slice 4 (the draft's cleanup list), so nothing on `s3` changes after its review.
+- **Supersedes:** DL-393 (14), its slice numbers; the build plan's "after Slice 3 the tool is
+  usable for tracking its own build"
+- **Superseded by:** none
+- **Applies to:** build plan (the slice overview, the service and area tables, "Later slices"
+  placements, the API conventions); design doc; schema doc (`Added in Slice <n>.` markers);
+  screen inventory; testing strategy; developer guide; UI design guide; tech debt (open
+  entries' targets); root and frontend `CLAUDE.md`
+- **Source:** owner, Dec 10, 2026 (the Slice 3 retro)
+
+### DL-456: Slice 3's open decisions; every design change runs docs-consistency
+- **Date:** 2026-12-10
+- **Decision:** (1) A task move made on an out-of-date view is refused as a requirement move is
+  (DL-453): the client sends what it saw, a mismatch is a 409 and a reload. (2) The Timeline gets
+  drag to reorder in Slice 4, and `useRowActions` (simplicity audit 3) is decided with it. (3)
+  Impeccable's critique keeps its design review (part A) and drops its detector run (part B,
+  `impeccable detect`). (4) Showing a display sort's value as a column, and (5) a note that a
+  filtered list's moves place a task among the shown ones, are decided with the backlog's Order
+  rework (the owner's UI feedback). (6) Opening a task selects its row, as now. (7) A filtered
+  list shows its match count beside the filters, if the filter bar's rework leaves room. (8) The
+  details groups (DL-452 (2)) fold into the owner's "condense Info" item, the owner picking the
+  method first. (9) `wl check` fails on an open tech-debt entry due at the checkpoint being
+  closed. Each is built in Slice 4 (`docs/reviews/s4/S4-plan-draft.md`). (10) Every design
+  change, a docs-only one included, runs the `docs-consistency` agent.
+- **Supersedes:** DL-393 (5), in part (a docs-only design change had no `docs-consistency` run);
+  DL-443 (5) and DL-452 (2), deferred to the retro
+- **Superseded by:** none
+- **Applies to:** `design-change` skill (steps 7 and 9); `docs-consistency` agent; developer
+  guide section 11; `docs/reviews/s4/S4-plan-draft.md`
+- **Source:** owner, Dec 10, 2026 (the Slice 3 retro's open decisions)
+
+### DL-457: A slice is planned in its own first checkpoint, S<n>-C0
+- **Date:** 2026-12-10
+- **Decision:** From Slice 4, a slice's planning is its first checkpoint, `S<n>-C0`, on the
+  slice's branch, so its planning and its execution are both inside the slice. Its commit holds
+  only docs, every docs change the plan needs (the plan record, the slice's build-plan section
+  and rows, the decision-log entries, and the other docs they change, an outside handoff's
+  included), so no code shares it (DL-8); the owner's answers given after it stops go in
+  `S<n>-C0a`'s commit (DL-362). Its reviewers are the readiness review (DL-353) and
+  `docs-consistency`, not `checkpoint-reviewer`; their findings go in `S<n>-C0.md`. It stops for
+  the owner's approval; the plan's open questions are answered before `S<n>-C0a`. The previous
+  slice's findings, the retro's code, and owner feedback come next, as rows from `S<n>-C0a`.
+- **Supersedes:** DL-139, in part (a slice was planned before its first checkpoint); DL-353, in
+  part (the readiness review's record was the plan's design change's); DL-410, in part (the
+  readiness review was a design-change step)
+- **Superseded by:** none
+- **Applies to:** build plan ("Planning a slice", a new Slice 4 section with row 0);
+  `checkpoint` skill (step 4); `design-change` skill (step 7); `docs/reviews/s4/S4-plan-draft.md`
+- **Source:** owner, Dec 10, 2026 (the Slice 3 retro; `docs-consistency`'s decision on what
+  S4-C0 is)

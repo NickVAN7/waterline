@@ -75,6 +75,12 @@ unless the checkpoint is marked auto-continue (DL-393).
     or cookie code in `backend/app/core/`; the `auth` area; rendered markdown (`v-html` or a
     markdown renderer); CORS, CSRF, or `Origin` handling; `github` or `webhook` code; on the frontend, the current-user (auth)
     store, route guards (`src/app/guards/`), or the API client (`src/api/client.ts`).
+- **A slice's planning checkpoint** (`S<n>-C0`, docs only, DL-457) gets, instead of
+  `checkpoint-reviewer`: the readiness review (DL-353), a read-only agent (`general-purpose`,
+  told it may not edit) given the plan's rows and the build plan's "Planning a slice" rules,
+  which returns one finding per row and rule (the rule's number, the row, what's missing or too
+  big); and `docs-consistency`, with trigger `design-change` and the same base. The record lists
+  every finding with its fix, or with "open" and a decision `R<n>` for the owner.
 - Also invoke the `ui-reviewer` agent, with the same inputs, whenever the diff touches
   `frontend/src/` or `frontend/e2e/` (DL-62). It is read-only and runs no tests.
 - **In parallel, in one step** (DL-392): invoke every reviewer that applies at once. A
@@ -138,7 +144,7 @@ If a finding shows a rule that would have prevented the mistake, add a lint rule
 one can enforce it, and prose in the relevant `CLAUDE.md` only if not (DL-393).
 
 **Record every pass** of every reviewer that ran (checkpoint, security, UI, fresh-clone,
-docs-consistency, repo-auditor, simplicity-auditor) in `docs/reviews/s<n>/<ID>.md` (format: `docs/reviews/s0/S0-C1.md`).
+docs-consistency, repo-auditor, simplicity-auditor, the readiness review) in `docs/reviews/s<n>/<ID>.md` (format: `docs/reviews/s0/S0-C1.md`).
 Include the base commit, the totals, the "Spec tests" section (when the checkpoint has one), and
 for each pass its verdict, its findings table in the `S0-C1.md` columns, one row per finding with
 its resolution (fixed / logged with TD number / rejected with evidence / proposed to the owner;
@@ -172,7 +178,8 @@ Decisions / deviations:
 Review: <n> findings — <x> fixed, <y> logged (TD-…), <z> rejected (docs/reviews/s<n>/<ID>.md)
 Security review: <n> findings — … (or "not required")
 Fresh-clone verification: <result> (last checkpoint of a slice only)
-Docs consistency: <n> fixes — …; <m> decisions for the owner (last checkpoint of a slice only)
+Readiness review: <n> findings — … (a slice's planning checkpoint only)
+Docs consistency: <n> fixes — …; <m> decisions for the owner (a slice's planning and last checkpoints)
 Repository audit: <n> findings — <x> fixed, <y> logged (TD-…), <z> proposed to the owner (last checkpoint of a slice only)
 Tech debt: <added / resolved entries, or "no change">
 Next: <next checkpoint ID and name>
@@ -203,7 +210,7 @@ reviewers, not verification.
 Send the owner:
 - the review note (the commit message body);
 - each reviewer's findings table (checkpoint, security, UI, fresh-clone, docs-consistency,
-  repo-auditor, simplicity-auditor) with
+  repo-auditor, simplicity-auditor, the readiness review) with
   the resolution of each finding (as recorded in `docs/reviews/s<n>/<ID>.md`);
 - the `docs-consistency` Decisions, unresolved, with their options;
 - any open questions from the review. Each decision or question says what it is, why it
@@ -225,7 +232,7 @@ Send the owner:
 - what the next checkpoint will cover.
 
 Then **stop**. Do not begin the next checkpoint until the owner explicitly approves, with one
-exception (DL-393; trial for the rest of Slice 3, its verdict at the Slice 3 retro): a
+exception (DL-393; a trial carried into Slice 4's workflow trial, DL-454): a
 checkpoint the owner has marked **auto-continue** in its build-plan row goes on to the next
 checkpoint after its report when every gate is green, every reviewer finding is fixed, and there
 are no open questions, deviations, or decisions for the owner. The owner reviews the group at its

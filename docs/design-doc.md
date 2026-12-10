@@ -134,17 +134,17 @@ module that hasn't shipped is a 422 `module_unavailable`, and a v2 module, which
 know until its slice adds it, a 422 `enum` (DL-178). The
 API's module guidance tells the UI which modules are **available** (shipped), from one place in
 the backend that is updated when a module's slice ships. Until then, seeding skips the module
-(every project created before Slice 4 starts with no modules), the API refuses enabling it (422
+(every project created before Slice 5 starts with no modules), the API refuses enabling it (422
 `validation_error` on `enabled_modules`, as above), and module guidance still lists it as
 recommended, with `available` false. The UI offers no module choice until a module has shipped
-(DL-402); from then, an unshipped one is a disabled checkbox with "Not available yet". When `sprints` (Slice 4) and `github` (Slice 8) ship, that slice decides
+(DL-402); from then, an unshipped one is a disabled checkbox with "Not available yet". When `sprints` (Slice 5) and `github` (Slice 9) ship, that slice decides
 whether existing software projects get the module turned on.
 
 - **Disabling a module hides it; it never deletes data.** Re-enabling brings everything back.
   A disabled module's endpoints return 404 for that project. In the UI, a turned-off module's
   page (from a bookmark, say) is an explanatory page inside the project instead of a 404: "The
   Sprints module is turned off for this project. Contact your administrator for questions.",
-  with the module's name (Slice 4, DL-239). An unshipped module has no page at all (DL-200).
+  with the module's name (Slice 5, DL-239). An unshipped module has no page at all (DL-200).
 - **UI guidance on module choice.** Module selection (at project creation and in project
   settings) shows, for the project's type, which modules are recommended and a short
   best-practice note for each. Examples:
@@ -168,7 +168,7 @@ whether existing software projects get the module turned on.
 | Database | PostgreSQL | Also hosts the job queue and full-text search — no extra services in v1 |
 | Background jobs | procrastinate (Postgres-backed queue) | No new infrastructure; jobs enqueue in the same transaction as the data they act on |
 | Frontend | Vue 3 + TypeScript; PrimeVue 5 (PrimeUI License, the owner's Community License key, DL-135) + Tailwind v4 on one token set; SVAR Vue Kanban and DataGrid for the board and editable grids, SVAR Gantt planned for v2 | Existing familiarity; accessible widgets we don't hand-build, one palette (`docs/ui-design-guide.md`) |
-| Local dev | Docker Compose: `api`, `worker` (behind the `jobs` profile until Slice 7, DL-404), `web`, `postgres`, plus a one-shot `migrate` | Worker and migrate run the same image as `api` with a different command; `migrate` applies migrations before `api` and `worker` start; `web` is the Vite dev server |
+| Local dev | Docker Compose: `api`, `worker` (behind the `jobs` profile until Slice 8, DL-404), `web`, `postgres`, plus a one-shot `migrate` | Worker and migrate run the same image as `api` with a different command; `migrate` applies migrations before `api` and `worker` start; `web` is the Vite dev server |
 | Deployment | Self-hosted/local initially | Stateless API + externalized DB keeps it cloud-portable |
 
 **Backend language decision:** a Node/TypeScript backend was considered for shared types with
@@ -457,7 +457,7 @@ Workspace (the firm: tenant boundary)
   statistics across clients. Rules that only matter with several workspaces (e.g. users in more
   than one) are decided if a second workspace is ever needed. No new workspace-level screens,
   roles or actions until a second workspace exists, except the two already planned: the audit
-  log page (Slice 7) and the operations screen (Slice 8) (DL-394). New item types still carry
+  log page (Slice 8) and the operations screen (Slice 9) (DL-394). New item types still carry
   `workspace_id` and use the existing list scoping (DL-393).
 - **Staff may also hold org memberships**, e.g. a workspace member who is an admin of a client
   org to manage that client's users.
@@ -630,7 +630,7 @@ Workspace (the firm: tenant boundary)
     The `Origin` check:
     - applies to every `POST`, `PUT`, `PATCH`, and `DELETE`, except the endpoints on a short
       exemption list, each of which authenticates its caller another way and carries no
-      browser session. The list is only the GitHub webhook (Slice 8; its
+      browser session. The list is only the GitHub webhook (Slice 9; its
       `X-Hub-Signature-256`, §12). Adding an endpoint needs the owner's approval, recorded by
       adding it to this list; the security reviewer checks that it authenticates another way,
       carries no browser session, and has a test that its own authentication rejects an
@@ -733,7 +733,7 @@ Workspace (the firm: tenant boundary)
   - `approval.decide`: only the approval row's named approver, while that row is still pending
     (§6.2; Slice 2): one who has decided is refused (403, before any 422 `not_pending`; one whose
     row was replaced has lost access, so a 404; DL-234);
-  - editing one's own comment: only its author (§11; Slice 6). Deleting any comment stays a
+  - editing one's own comment: only its author (§11; Slice 7). Deleting any comment stays a
     project-admin action.
 - **Reads are authorized too**, not just mutations:
   - Single-entity reads call `authorize(user, "view", entity)`.
@@ -796,7 +796,7 @@ explicit membership (§3.1).
 Every other transition is anyone's who may update the task (`task.update`). Review is therefore *supported but not enforced* (consistent with §1). Enforced review and
 blocking self-review are candidates for per-org settings later. Sending a task back from
 review (`in_review →` any status but `done`) prompts for a comment but doesn't require one
-(comments arrive in Slice 6; until then there is no prompt).
+(comments arrive in Slice 7; until then there is no prompt).
 
 ### Other targeted rules
 - **Deletion** (soft delete; whoever may delete an item may also restore it):
@@ -946,7 +946,7 @@ ApprovalRequest → Approval (one per approver), attached to a requirement, gate
   blocks it.
 - Revision history and approval tracking — see §6.1 and §6.2.
 - **Traceability in v1** is coverage columns on the requirement tree: task count and progress,
-  test-case count, latest result, and approval state, filled in as Slices 3 and 5 ship. There is
+  test-case count, latest result, and approval state, filled in as Slices 3 and 6 ship. There is
   no separate requirement × test case matrix page (DL-199). The task count and progress leave
   cancelled tasks out (and the tree's "has tasks" filter with them); its approval-state filter
   takes independent facts (awaiting approval: a pending request; approved: an approved
@@ -1087,11 +1087,11 @@ requirement approval.
   approved, logged like any status change (§10): a requirement back to `draft`, a gate's
   milestone back to `in_progress`. Re-approving an "Approved · modified" requirement isn't a
   re-open: its rejection changes nothing. A `released` milestone can't be re-opened. What a
-  rejected re-open round does to a completed test run's exit sign-off is decided before Slice 5.
+  rejected re-open round does to a completed test run's exit sign-off is decided before Slice 6.
 - **Deciding, in the UI** (DL-196): the approver's review shows, besides the bound revision (or
   the gate's milestone, or the run's results) and the other approvers' decisions and comments,
   the item's associated tasks and subtasks with their statuses (from Slice 3) and its comments
-  (from Slice 6). Rejecting prompts for a comment; it isn't required, but submitting without one
+  (from Slice 7). Rejecting prompts for a comment; it isn't required, but submitting without one
   asks the approver to confirm. There's no project-level approvals page in v1: the project
   home's pending-approvals number and each list's filter bar cover it. Delegating one's
   approvals is v2 (§16).
@@ -1183,7 +1183,7 @@ requirement approval.
   where they go: the next planned sprint (the `planned` sprint with the earliest
   `start_date`, then the lowest `id`), or the backlog (`sprint_id` cleared). It is one
   request; each task's `sprint_id` change is logged as usual (§10).
-- **The Sprints page** (Slice 4, DL-199) lists planned, active, and completed sprints; a
+- **The Sprints page** (Slice 5, DL-199) lists planned, active, and completed sprints; a
   completed sprint's summary (what finished, what rolled over) is reconstructed from
   `activity_log` until sprint snapshots exist. A `planned` sprint can be hard deleted, its
   tasks returning to the backlog; active and completed sprints can't be deleted (§9).
@@ -1199,7 +1199,7 @@ requirement approval.
 - **Releases** have no page of their own in v1: lists and the board filter by milestone, and
   each milestone shows a progress bar (DL-199).
 - **The Timeline page** is a dated table of phases and milestones, baseline vs. current dates
-  and slippage: a basic version holding phases in Slice 3, milestones and slippage in Slice 4.
+  and slippage: a basic version holding phases in Slice 3, milestones and slippage in Slice 5.
   The Gantt chart is v2 (DL-199).
 
 ### Manual ordering (rank)
@@ -1209,7 +1209,7 @@ requirement approval.
 - **The backlog and board before sprints** (DL-346): the backlog lists every task not `done` or
   `cancelled` (a **Show done and cancelled** toggle in the filter bar shows the rest, DL-425);
   the board has five columns, To do, In progress, Blocked, In review, and Done, with Cancelled
-  left off (filterable in the backlog). Slice 4 narrows the backlog to tasks without a sprint
+  left off (filterable in the backlog). Slice 5 narrows the backlog to tasks without a sprint
   (Sprint planning, below).
 - Rank is the default **manual** sort. Users can switch a view to sort by priority, due date,
   etc. (display-only); drag-to-reorder is available only in manual sort.
@@ -1328,7 +1328,7 @@ earlier result: each run keeps its own.
 
 **Correcting a result** while its run is open (`planned` or `in_progress`) is allowed. Every
 change to a result's `status` or `actual_result` is logged (§10), so the earlier outcome is
-kept. What a completed or cancelled run allows is a Slice 5 lifecycle detail (§15).
+kept. What a completed or cancelled run allows is a Slice 6 lifecycle detail (§15).
 
 **Every result belongs to a run**, but manual recording stays quick: the "record result" action
 on a test case finds or creates an **ad-hoc run** (`is_adhoc = true`) for that project and day
@@ -1409,10 +1409,10 @@ see everything in the project. An archived project's trash lists the same items,
 
 **Trash** (DL-146): a project Trash page, for those who read the project's content
 (`requirement.view`, DL-291), lists deleted items by type (requirements from Slice 2; tasks and
-test cases join in Slices 3 and 5): the item, who deleted it, when, and Restore where
+test cases join in Slices 3 and 6): the item, who deleted it, when, and Restore where
 `allowed_actions` allows it. It isn't in the project's navigation (DL-350; it was last there from
 DL-202 until S3-C0l): every list page whose items can be deleted has a **Trash** link in its
-header (Requirements from S3-C0l, Tasks from S3-C20, Test cases in Slice 5), shown under the same
+header (Requirements from S3-C0l, Tasks from S3-C20, Test cases in Slice 6), shown under the same
 check, opening this page filtered to
 that page's type (`?type=task`), the filter removable; the route `…/:key/trash` stays, and its
 breadcrumb leads back to the list. Nothing is purged automatically in v1. After a restore the list
@@ -1468,7 +1468,7 @@ what was deleted, by whom, and when, and restoring the item brings its history b
   - **Project** (from Slice 2; owner decision, Oct 7, 2026): `status` and `lead_id`, so they
     appear in the project activity feed. Other project changes are admin audit events only
     (§10.1).
-  - **Test result** (Slice 5): `status` and `actual_result`, so a corrected result keeps its
+  - **Test result** (Slice 6): `status` and `actual_result`, so a corrected result keeps its
     earlier outcome (§8).
   - `rank` is deliberately excluded — drag-and-drop would flood the log.
 - `old_value` / `new_value` are text (the table is generic across types). For link events they
@@ -1582,7 +1582,7 @@ table, `audit_event` (schema-doc, "Audit").
   project: it's the user's own view, not a change to the project.
 - **CSV export** (DL-197) of the current list, with its filters and columns as shown, for tasks,
   requirements, test cases, and test results: requirements and tasks in Slice 3, test cases and
-  test results in Slice 5 (DL-239). Exporting a whole project stays v2 (§16).
+  test results in Slice 6 (DL-239). Exporting a whole project stays v2 (§16).
   Its cells read as on screen: labels, names, and display IDs, with `columns=` choosing the
   columns; every cell is formula-escaped (DL-418).
 
@@ -1631,7 +1631,7 @@ first 10, and past that say how many and offer **Show all**, which shows the res
 My work is the cross-project view in v1; a portfolio view comes when it outgrows the page
 (§16). It lives at the root route (`/`), so it adds nothing to the reserved-slug
 list (§3); a top-level route of its own would have to join it. Each section arrives with its
-feature: projects in Slice 1, approvals in Slice 2, tasks in Slice 3, test cases in Slice 5.
+feature: projects in Slice 1, approvals in Slice 2, tasks in Slice 3, test cases in Slice 6.
 Schema: the assignee and reviewer indexes on `task` and `test_result` (schema-doc).
 
 **Backend: the `my_work` read area** (owner decision, Oct 7, 2026). Project lists are per
@@ -1653,7 +1653,7 @@ through the other areas' repositories and calls no service (build plan, "Feature
 DL-201. A new project's home page shows three items, each linking to where it's done and ticked
 automatically from the project's data: **Invite your team** (ticked once the project has a
 member besides its first admin, DL-421), **Compile your plan** (once it has a phase or milestone with a
-date; shown from S3-C27, when phases ship, a dated milestone counting too from Slice 4, DL-354), and **Start your project** (a
+date; shown from S3-C27, when phases ship, a dated milestone counting too from Slice 5, DL-354), and **Start your project** (a
 requirement, a test case, and a task, each part shown once its feature ships). The ticks are
 loose: a step started counts. It's shown only to the project's admins, disappears when all three
 are ticked, and a project admin can hide it sooner (`project.get_started_hidden`, schema-doc). It
@@ -1663,7 +1663,7 @@ GitHub is not part of it.
 **The project home's numbers and status** (from Slice 3; `docs/reviews/s3/S3-plan.md`, Q11,
 Q12f, DL-449): the home shows the project's current phase, the first active phase in the
 Timeline's order (or that none is in progress), and two headline numbers, blocked tasks and
-pending approvals (untested requirements join in Slice 5), each a link to its list filtered to
+pending approvals (untested requirements join in Slice 6), each a link to its list filtered to
 them (the backlog to Blocked, the requirement tree to Awaiting approval); whoever may update the
 project changes its status from a status menu in the home's header as well as in Settings. A
 hidden Get started checklist is shown again from Settings.
@@ -1679,7 +1679,7 @@ sidebar shows the guide's groups and pages. It's written for readers, task by ta
 what the screen already says (DL-342). What no test asserts (flows that cross screens, the
 reasons behind a behaviour, what no screen states) is in `docs/behavior-reference.md`, which the
 app never shows (DL-393): the reference changes with behavior; the
-guide only when what a user does or sees changes (DL-335). Docs-only search is deferred to Slice 6's
+guide only when what a user does or sees changes (DL-335). Docs-only search is deferred to Slice 7's
 site-wide search (TD-104). Its screenshots are generated by `wl docs-screenshots`, from the manual pass's demo data, in light and dark, each shown in its theme (DL-343, DL-361).
 
 ### Not in v1
@@ -1695,7 +1695,7 @@ does not write code or push to repos.
    have several, e.g. a personal account and a company org), connected by org owners/admins
    (including inherited). API tokens are fetched short-lived per request from the installation
    ID. GitHub's setup redirect after installing lands on a frontend route, which `POST`s the
-   `installation_id` to the API (§4, CSRF). **Open, for the Slice 8 design pass:** how the
+   `installation_id` to the API (§4, CSRF). **Open, for the Slice 9 design pass:** how the
    API verifies that the posted `installation_id` belongs to the requesting user and org
    before storing it (anyone can put any ID in that URL); until then, never store an ID from
    the redirect unverified. A project needs no installation: it links to repos
@@ -1734,7 +1734,7 @@ attribution; a scoped "system actor" is the alternative. Left as a v2 design que
 ## 13. Background Jobs
 
 - **Library:** procrastinate, with jobs stored in Postgres. Runs as the `worker` service.
-- **v1 uses:** the nightly expired-session cleanup (Slice 7, the first real job, DL-393), webhook
+- **v1 uses:** the nightly expired-session cleanup (Slice 8, the first real job, DL-393), webhook
   processing, the webhook sweeper. **Later:** notifications (v1.5), nightly
   sprint/burndown snapshots, CI result ingestion, ERP module jobs (e.g. cost imports), v2 AI
   jobs.
@@ -1758,7 +1758,7 @@ the queue's own tables) and deliveries whose processing recorded an `error`
 are read through a wrapped helper in `app/jobs/` over procrastinate's tables (convention 5),
 with no ORM models for them (schema-doc, "Infrastructure tables"). If the screen gets a
 top-level route of its own, the path joins the reserved-slug list (§3). Built with the webhooks
-(Slice 8); the job queue's first real job is the nightly session cleanup (Slice 7, DL-393). Email notification of failures waits for email sending (§16).
+(Slice 9); the job queue's first real job is the nightly session cleanup (Slice 8, DL-393). Email notification of failures waits for email sending (§16).
 
 ### Transactional enqueue (S0-C3 spike result)
 
@@ -1843,7 +1843,7 @@ lifecycle.
   - a financial-visibility flag on a membership, checked in `authorize()`, for budget data;
   - a targeted rule letting business-user testers record results on runs assigned to them;
   - how outside consultants and integrator staff are onboarded.
-- **Test-run lifecycle details** (decided when Slice 5 is designed): removing a planned case
+- **Test-run lifecycle details** (decided when Slice 6 is designed): removing a planned case
   from a run, and what happens to a deleted test case's planned slots; who may cancel a run;
   what a cancelled run allows (reopening, results, requests); whether results in a cancelled
   run count toward a test case's current status; whether results in a completed run can still be

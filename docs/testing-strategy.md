@@ -89,7 +89,7 @@ tested, what each kind of test is for, and the gates every change passes.
 - **Concurrency:** truly parallel transactions for number allocation, optimistic locking
   (second save gets 409), the one-active-sprint rule, one pending approval request per
   requirement (the second create gets 422 `pending_exists`, DL-229), and approval completion.
-- **Approvals** (Slice 2 for requirements, Slices 4–5 for gates and test runs):
+- **Approvals** (Slice 2 for requirements, Slices 5–6 for gates and test runs):
   - completion moves a requirement to `approved`, a gate to `approved`, and a test run to
     `completed`; a rejection changes nothing on the entity, except a rejected re-open round,
     which moves an approved requirement back to `draft` (a gate's milestone back to
@@ -231,7 +231,7 @@ tested, what each kind of test is for, and the gates every change passes.
     `https://x`), a missing `Origin`, `Origin: null`, a non-`http(s)` `Origin` (e.g.
     `file://x`), an unparseable `Origin`, and a missing `Host`, including for a request with
     no session or with `must_change_password` set (the check runs first). Each exempt
-    endpoint (from Slice 8) is reachable without `Origin` and still rejects a request that
+    endpoint (from Slice 9) is reachable without `Origin` and still rejects a request that
     fails its own authentication.
   - Disabled-module endpoints return 404.
   - The API test client uses an `https://` base URL (a shared fixture): httpx won't send the

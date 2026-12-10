@@ -23,7 +23,7 @@ Entry format:
 - **What:** `rules/password_policy.py` requires 8 characters. NIST accepts 8 only alongside a
   second factor; 12 is the intended minimum.
 - **Why:** v1 runs locally for a few users; the owner chose 8 for now.
-- **Fix by:** Slice 7 (before the first non-local deployment, and by the end of v1 at the
+- **Fix by:** Slice 8 (before the first non-local deployment, and by the end of v1 at the
   latest; re-target if deployment moves later): raise the minimum to 12, and at sign-in
   (the only time the plaintext is available) set `must_change_password` when the entered
   password fails the current policy, so existing short passwords are changed at next sign-in.
@@ -37,12 +37,12 @@ Entry format:
   hostname).
 - **Why:** Avoids an insecure-cookie switch that could reach production (build plan,
   implementation decision 9); cross-browser coverage matters little for a few local users.
-- **Fix by:** Slice 7 (before the first non-local deployment, and by the end of v1 at the
+- **Fix by:** Slice 8 (before the first non-local deployment, and by the end of v1 at the
   latest; re-target if deployment moves later): local HTTPS for the dev server (e.g.
   mkcert with Vite's `https` option) and end-to-end runs on Firefox and WebKit.
 - **Status:** open
 
-### TD-14: The pre-deployment items in design-doc §4 wait for Slice 7
+### TD-14: The pre-deployment items in design-doc §4 wait for Slice 8
 - **Added:** S1 planning (Sept 30, 2026)
 - **What:** Design-doc §4, "Before the first non-local deployment", lists work with no slice
   of its own: sign-in throttling (`login_attempt`), password re-entry for sensitive actions, the nightly expired-session cleanup, per-org session
@@ -53,8 +53,8 @@ Entry format:
   (design-doc §3.1; added Oct 5, 2026). (The password minimum, local HTTPS, and the CSP's inline
   styles have their own entries, TD-12, TD-13, and TD-87.)
 - **Why:** v1 runs locally for a few users; none of these matter until the app is deployed.
-- **Fix by:** Slice 7 (before the first non-local deployment, and by the end of v1 at the
-  latest; re-target if deployment moves later): build each item in Slice 7, pre-deployment
+- **Fix by:** Slice 8 (before the first non-local deployment, and by the end of v1 at the
+  latest; re-target if deployment moves later): build each item in Slice 8, pre-deployment
   hardening (DL-393).
 - **Status:** open
 
@@ -67,7 +67,7 @@ Entry format:
   injection.
 - **Why:** v1 runs locally for a few users; splitting roles needs deployment-time setup
   (role creation, grants, a second URL) that isn't worth building before there's a deployment.
-- **Fix by:** Slice 7 (before the first non-local deployment, with TD-14; re-target if
+- **Fix by:** Slice 8 (before the first non-local deployment, with TD-14; re-target if
   deployment moves later): migrations run as the owner, the app as a role with only data rights
   on the app's tables (no `ALTER`, `DROP`, or `TRUNCATE`), with a test that the app's role can't
   disable the triggers.
@@ -94,7 +94,7 @@ Entry format:
   and last-name fields (schema, API, forms, the suggestion rule, and existing rows).
 - **Why:** the owner accepted the guess for now; the split touches the built `user` model and every
   form that edits a name.
-- **Fix by:** Slice 7 (before the first non-local deployment, so no real accounts need their names
+- **Fix by:** Slice 8 (before the first non-local deployment, so no real accounts need their names
   split)
 - **Status:** open
 
@@ -111,7 +111,7 @@ Entry format:
 - **Why:** the window is narrow and not attacker-controlled (the promotion is someone else's
   action), each reset ends the target's sessions and is audited, and the lock order needs its own
   design across the roster and the account actions.
-- **Fix by:** Slice 7 (before the first non-local deployment, with "password re-entry for
+- **Fix by:** Slice 8 (before the first non-local deployment, with "password re-entry for
   sensitive actions")
 - **Status:** open
 
@@ -124,7 +124,7 @@ Entry format:
 - **Why:** removing it needs a separate authorization action for the reset, which `allowed_actions`
   leaves out on one's own row: a design change in `app/authz/` with spec tests, outside S1-C15
   (owner decision, S1-C15 review).
-- **Fix by:** Slice 7 (the pre-deployment hardening; re-checked at S3-C33, still in place) (owner, S3-C33 tech-debt review, Dec 9, 2026); the split comes back only as a design change (DL-73)
+- **Fix by:** Slice 8 (the pre-deployment hardening; re-checked at S3-C33, still in place) (owner, S3-C33 tech-debt review, Dec 9, 2026); the split comes back only as a design change (DL-73)
 - **Status:** open
 
 ### TD-63: Settings saves are last-save-wins, with no optimistic lock
@@ -133,7 +133,7 @@ Entry format:
   the same field, the later save wins without either seeing the conflict. (TD-56 covers fields
   the saver didn't change.)
 - **Why:** the owner judged it not an issue at Slice 1's scale.
-- **Fix by:** Slice 7 (before the first non-local deployment) (owner, S2-C22 tech-debt review, Nov 8, 2026): still no issue at v1's scale
+- **Fix by:** Slice 8 (before the first non-local deployment) (owner, S2-C22 tech-debt review, Nov 8, 2026): still no issue at v1's scale
 - **Status:** open
 
 ### TD-64: One action registry for every area
@@ -154,7 +154,7 @@ Entry format:
 - **Why:** the tree is a ranked view, returned whole for drag-and-drop (build plan, "API
   conventions"); the owner judged 2,000 more than enough for v1 (DL-159), and accepted the moved
   row's case (DL-256).
-- **Fix by:** Slice 8 (the end of v1), or sooner when a project nears 2,000 requirements: then paged (DL-159); reviewed (owner, S2-C22 tech-debt review, Nov 8, 2026)
+- **Fix by:** Slice 9 (the end of v1), or sooner when a project nears 2,000 requirements: then paged (DL-159); reviewed (owner, S2-C22 tech-debt review, Nov 8, 2026)
 - **Status:** open
 
 ### TD-76: The revision feed has no `(requirement_id, id)` index
@@ -164,7 +164,7 @@ Entry format:
   `UNIQUE(requirement_id, revision_number)` index and sorts the requirement's revisions by `id`.
 - **Why:** a requirement has tens of revisions, not thousands, so the sort is cheap; an index is
   a migration for no measured gain.
-- **Fix by:** Slice 8 (the end of v1), or sooner if a requirement's revisions number in the thousands: the index (owner, S2-C22 tech-debt review, Nov 8, 2026)
+- **Fix by:** Slice 9 (the end of v1), or sooner if a requirement's revisions number in the thousands: the index (owner, S2-C22 tech-debt review, Nov 8, 2026)
 - **Status:** open
 
 ### TD-79: Each approver costs about eight queries
@@ -175,7 +175,7 @@ Entry format:
 - **Why:** bounded by the 50-approver cap (DL-226), and a request names a handful in practice; a
   batched version needs `hold_access` and `authz_context` for many users at once, which nothing
   else needs yet.
-- **Fix by:** Slice 8 (the end of v1), or sooner if requests name many approvers: batch the holds and the contexts (owner, S2-C22 tech-debt review, Nov 8, 2026)
+- **Fix by:** Slice 9 (the end of v1), or sooner if requests name many approvers: batch the holds and the contexts (owner, S2-C22 tech-debt review, Nov 8, 2026)
 - **Status:** open
 
 ### TD-83: A request created while someone loses access can deadlock with the change
@@ -191,7 +191,7 @@ Entry format:
   the client may retry, not yet retried by the server.
 - **Why:** the window is a request created in the same moments as the person's removal,
   deactivation, or role change; the owner accepted it rather than a retry (DL-235).
-- **Fix by:** Slice 7 (before the first non-local deployment): retry once on a deadlock, or confirm the window is still rare (owner, S2-C22 tech-debt review, Nov 8, 2026)
+- **Fix by:** Slice 8 (before the first non-local deployment): retry once on a deadlock, or confirm the window is still rare (owner, S2-C22 tech-debt review, Nov 8, 2026)
 - **Status:** open
 
 ### TD-84: Finding a requester's pending requests has no index
@@ -202,7 +202,7 @@ Entry format:
   table only grows: requests are cancelled, never deleted.
 - **Why:** negligible at the expected volumes (one firm's requests); an index is a schema change,
   which goes through a design change (schema-doc).
-- **Fix by:** Slice 8 (the end of v1), or sooner if `approval_request` grows large: an index on `(requested_by, status)`, through a design change (owner, S2-C22 tech-debt review, Nov 8, 2026)
+- **Fix by:** Slice 9 (the end of v1), or sooner if `approval_request` grows large: an index on `(requested_by, status)`, through a design change (owner, S2-C22 tech-debt review, Nov 8, 2026)
 - **Status:** open
 
 ### TD-86: npm overrides pin `minimatch` and `glob`
@@ -223,7 +223,7 @@ Entry format:
   `<style>` or `style` attribute isn't blocked; scripts stay `'self'` only.
 - **Why:** PrimeVue and the Vite dev server inject `<style>` tags, and a nonce needs a server
   that mints one per response; the Vite dev server is the only one today.
-- **Fix by:** Slice 7 (before the first non-local deployment): its server sends the policy
+- **Fix by:** Slice 8 (before the first non-local deployment): its server sends the policy
   (`contentSecurityPolicy`, `frontend/vite.config.ts`, today sent only by the Vite dev server)
   with a per-response nonce (PrimeVue's `csp.nonce`, Vite's `html.cspNonce`) in place of
   `'unsafe-inline'`, if it can mint one
@@ -239,7 +239,7 @@ Entry format:
   matching close to 2,000 requirements draws them all in one go.
 - **Why:** v1 projects are far below the cap; a fix (virtual scrolling, or a widget that draws
   only the rows in view) is a widget change.
-- **Fix by:** Slice 8 (the end of v1), or sooner if a project nears 1,000 requirements:
+- **Fix by:** Slice 9 (the end of v1), or sooner if a project nears 1,000 requirements:
   measure again with the largest real project, and change the tree's rendering only if one
   nears the cap
 - **Status:** open
@@ -251,7 +251,7 @@ Entry format:
   be among them. Sign out other sessions still ends all of them.
 - **Why:** a user has a handful of live sessions (each ends after 7 idle days); paging a list
   nobody fills is code with no use yet.
-- **Fix by:** Slice 8 (the operations screen), or sooner when someone has more than 200 live
+- **Fix by:** Slice 9 (the operations screen), or sooner when someone has more than 200 live
   sessions: page the list (`Pagination`, `useListQuery`)
 - **Status:** open
 
@@ -259,8 +259,8 @@ Entry format:
 - **Added:** DC-2026-11-09-s2-retro-and-ui-polish (DL-342)
 - **What:** the reader's guide (from S3-C0g) has no docs-only search.
 - **Why:** deferred by the owner: the guide is small enough to browse from its nav, and Slice
-  6's site-wide search covers the docs.
-- **Fix by:** Slice 6 (the site-wide search): revisit a docs-only search as the docs grow
+  7's site-wide search covers the docs.
+- **Fix by:** Slice 7 (the site-wide search): revisit a docs-only search as the docs grow
 - **Status:** open
 
 ### TD-107: An icon button's tooltip is its `title`, which keyboard focus never shows
@@ -317,7 +317,7 @@ Entry format:
   project's Members.
 - **Why:** an org with 200 live projects is past v1's expected size (the cap matches the add's
   `projects` limit, `MEMBER_PROJECTS_MAX`).
-- **Fix by:** Slice 6 (search): a filter on the step, or a "more" note, if an org nears it
+- **Fix by:** Slice 7 (search): a filter on the step, or a "more" note, if an org nears it
 - **Status:** open
 
 ### TD-116: npm advisory GHSA-fc5q-39xc-vjpf (picomatch) is allowlisted
@@ -400,7 +400,7 @@ Entry format:
   "Requirement: Unknown", with nothing saying why (the list's `truncated` is not read)
 - **Why:** no project is near 2,000 requirements in v1; server-side search (`q` on the list) was
   the option the owner didn't choose for now (DL-428)
-- **Fix by:** Slice 6 (search), or earlier if a project nears the cap
+- **Fix by:** Slice 7 (search), or earlier if a project nears the cap
 - **Status:** open
 
 ### TD-142: The board's Done tasks count toward the task list's 2,000
@@ -409,7 +409,7 @@ Entry format:
   count toward the list's 2,000 (DL-159); past it the board shows the first 2,000 in rank order,
   which can leave open tasks off it (the note above it says to narrow it)
 - **Why:** no v1 project is near 2,000 tasks; the owner kept every Done task until sprints (DL-430)
-- **Fix by:** Slice 4 (sprints give the board its cut-off)
+- **Fix by:** Slice 5 (sprints give the board its cut-off)
 - **Status:** open
 
 ### TD-143: A requirement is chosen from a native select of up to 2,000
@@ -456,7 +456,7 @@ Entry format:
   a user with more doesn't see the rest
 - **Why:** a user saves a handful per list; paging a list nobody fills is code with no use yet
   (as TD-98)
-- **Fix by:** Slice 8 (the operations screen), or sooner when someone has more than 200: page
+- **Fix by:** Slice 9 (the operations screen), or sooner when someone has more than 200: page
   the Account table (`Pagination`, `useListQuery`) and give the menu a search
 - **Status:** open
 
@@ -475,7 +475,7 @@ Entry format:
   the new level, inside the request that raised the project
 - **Why:** correct and locked; slow only on a project with thousands of items below the new
   level, which no project has yet (repo-auditor, S3-C33, minor)
-- **Fix by:** Slice 7 (one set-based `UPDATE` per model, with one log entry per item kept)
+- **Fix by:** Slice 8 (one set-based `UPDATE` per model, with one log entry per item kept)
 - **Status:** open
 
 ## Resolved
