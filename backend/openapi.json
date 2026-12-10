@@ -16410,6 +16410,16 @@
               }
             ],
             "title": "Before Id"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequirementPlace"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -16417,7 +16427,42 @@
           "parent_id"
         ],
         "title": "RequirementMove",
-        "description": "`POST …/requirements/{number}/move`: under `parent_id` (null: the top level), just after\nthe sibling `after_id` or just before `before_id`, or with neither at the bottom of the\nparent's children (design-doc §6, \"Manual ordering\")."
+        "description": "`POST …/requirements/{number}/move`: under `parent_id` (null: the top level), just after\nthe sibling `after_id` or just before `before_id`, or with neither at the bottom of the\nparent's children (design-doc §6, \"Manual ordering\"). `seen`: where the client's tree showed\nthe requirement; when it's no longer there, the move is a 409 (DL-453)."
+      },
+      "RequirementPlace": {
+        "properties": {
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "after_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parent_id",
+          "after_id"
+        ],
+        "title": "RequirementPlace",
+        "description": "Where a requirement sits: under `parent_id` (null: the top level), just after the sibling\n`after_id` (null: first)."
       },
       "RequirementRead": {
         "properties": {

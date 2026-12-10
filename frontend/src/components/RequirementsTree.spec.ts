@@ -323,14 +323,14 @@ describe('RequirementsTree', () => {
         'Move up',
         'Reporting',
         3,
-        { parent_id: null, before_id: id(2) },
+        { parent_id: null, before_id: id(2), seen: { parent_id: null, after_id: id(2) } },
         ['Invoicing', 'Reporting', 'Payments'],
       ],
       [
         'Move down',
         'Invoicing',
         1,
-        { parent_id: null, after_id: id(2) },
+        { parent_id: null, after_id: id(2), seen: { parent_id: null, after_id: null } },
         ['Payments', 'Invoicing', 'Reporting'],
       ],
     ])(
@@ -364,7 +364,7 @@ describe('RequirementsTree', () => {
 
       expect(post.mock.calls[0]![1]).toEqual({
         params: { path: { key: 'PMT', number: 5 } },
-        body: { parent_id: id(2), before_id: id(4) },
+        body: { parent_id: id(2), before_id: id(4), seen: { parent_id: id(2), after_id: id(4) } },
       })
       expect(shown()).toEqual([
         'Invoicing',
@@ -378,6 +378,7 @@ describe('RequirementsTree', () => {
     it.each([
       [403, FORBIDDEN, "You don't have permission to move this requirement."],
       [404, failed(404, { code: 'not_found', message: '', details: {} }), STALE],
+      [409, failed(409, { code: 'stale_version', message: '', details: {} }), STALE],
       [422, NOT_SIBLING, STALE],
       [
         503,
@@ -404,6 +405,7 @@ describe('RequirementsTree', () => {
     it.each([
       [403, FORBIDDEN, 'refused'],
       [404, failed(404, { code: 'not_found', message: '', details: {} }), 'stale'],
+      [409, failed(409, { code: 'stale_version', message: '', details: {} }), 'stale'],
       [422, NOT_SIBLING, 'stale'],
     ])('tells the page about a %s, so it reloads (TD-85)', async (_, answer, event) => {
       vi.spyOn(client, 'POST').mockResolvedValue(answer)
@@ -533,7 +535,7 @@ describe('RequirementsTree', () => {
 
       expect(post.mock.calls[0]![1]).toEqual({
         params: { path: { key: 'PMT', number: 1 } },
-        body: { parent_id: null, after_id: id(3) },
+        body: { parent_id: null, after_id: id(3), seen: { parent_id: null, after_id: null } },
       })
       expect(shown()).toEqual(['Orphan', 'Reporting', 'Invoicing'])
     })
@@ -664,14 +666,14 @@ describe('RequirementsTree', () => {
         'Move to top',
         'Reporting',
         3,
-        { parent_id: null, before_id: id(1) },
+        { parent_id: null, before_id: id(1), seen: { parent_id: null, after_id: id(2) } },
         ['Reporting', 'Invoicing', 'Payments'],
       ],
       [
         'Move to bottom',
         'Invoicing',
         1,
-        { parent_id: null },
+        { parent_id: null, seen: { parent_id: null, after_id: null } },
         ['Payments', 'Reporting', 'Invoicing'],
       ],
     ])(
@@ -712,7 +714,7 @@ describe('RequirementsTree', () => {
 
       expect(post.mock.calls[0]![1]).toEqual({
         params: { path: { key: 'PMT', number: 1 } },
-        body: { parent_id: null, after_id: id(3) },
+        body: { parent_id: null, after_id: id(3), seen: { parent_id: null, after_id: null } },
       })
       expect(shown()).toEqual(['Payments', 'Reporting', 'Invoicing'])
       expect(document.activeElement).toBe(row('Invoicing'))
@@ -754,7 +756,7 @@ describe('RequirementsTree', () => {
 
       expect(post.mock.calls[0]![1]).toEqual({
         params: { path: { key: 'PMT', number: 2 } },
-        body: { parent_id: id(3) },
+        body: { parent_id: id(3), seen: { parent_id: null, after_id: id(1) } },
       })
       // The new parent opens, so the moved row (and its own children, closed) shows under it.
       expect(shown()).toEqual(['Invoicing', 'Reporting', 'Payments'])
@@ -785,7 +787,7 @@ describe('RequirementsTree', () => {
 
       expect(post.mock.calls[0]![1]).toEqual({
         params: { path: { key: 'PMT', number: 4 } },
-        body: { parent_id: null },
+        body: { parent_id: null, seen: { parent_id: id(2), after_id: null } },
       })
       expect(shown()).toEqual([
         'Invoicing',

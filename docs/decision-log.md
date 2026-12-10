@@ -5851,3 +5851,17 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Superseded by:** none
 - **Applies to:** ui-design-guide (UI-SHL-11); build plan (S3-C33)
 - **Source:** owner, Dec 8, 2026 (S3-C32a's critique proposals, `docs/reviews/s3/S3-C32a.md`)
+
+### DL-453: A requirement move made on an out-of-date tree is refused
+- **Date:** 2026-12-09
+- **Decision:** A requirement move sends `seen`: where the client's tree showed the requirement
+  (its parent, and the sibling just before it, null when first). Under the tree lock, if the
+  requirement isn't there any more, the move is a 409 (`stale_version`), nothing moves, and the
+  tree reloads with its "place had changed" message. A request without `seen` isn't checked.
+  Before, only a gone or invalid target was refused, so a move on an old tree could silently undo
+  someone else's move (`user-guide-verifier`, S3-C33). Task moves aren't covered (raised with the
+  owner).
+- **Supersedes:** none (no rule covered a move on an out-of-date tree)
+- **Superseded by:** none
+- **Applies to:** design doc (§6, "Manual ordering"); behavior reference (Requirements)
+- **Source:** owner, Dec 9, 2026 (S3-C33's report, option b: fix it)

@@ -1251,6 +1251,10 @@ requirement approval.
     at once can't make a parent cycle that neither saw. A reorder leaves `updated_at` alone; a
     parent change is logged and moves it. Neither bumps `version`. **Task moves** take the same
     lock, one at a time per project (DL-345).
+  - **A requirement move names where the tree showed it** (DL-453): `seen`, its parent and the
+    sibling just before it (null when first). Under the tree lock, a requirement no longer
+    there is a 409 (`stale_version`), nothing moves, and the tree reloads, so a move made on an
+    old tree never undoes someone else's. A request without `seen` isn't checked.
   - **Cross-column drop** on a board changes status and rank in one request. The status change
     goes through the transition rules in `authorize()` (§5); if denied, the card snaps back with
     a short message and nothing is saved.

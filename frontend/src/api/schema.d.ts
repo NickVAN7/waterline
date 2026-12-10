@@ -3490,7 +3490,8 @@ export interface components {
          * RequirementMove
          * @description `POST …/requirements/{number}/move`: under `parent_id` (null: the top level), just after
          *     the sibling `after_id` or just before `before_id`, or with neither at the bottom of the
-         *     parent's children (design-doc §6, "Manual ordering").
+         *     parent's children (design-doc §6, "Manual ordering"). `seen`: where the client's tree showed
+         *     the requirement; when it's no longer there, the move is a 409 (DL-453).
          */
         RequirementMove: {
             /** Parent Id */
@@ -3499,6 +3500,18 @@ export interface components {
             after_id?: string | null;
             /** Before Id */
             before_id?: string | null;
+            seen?: components["schemas"]["RequirementPlace"] | null;
+        };
+        /**
+         * RequirementPlace
+         * @description Where a requirement sits: under `parent_id` (null: the top level), just after the sibling
+         *     `after_id` (null: first).
+         */
+        RequirementPlace: {
+            /** Parent Id */
+            parent_id: string | null;
+            /** After Id */
+            after_id: string | null;
         };
         /**
          * RequirementRead

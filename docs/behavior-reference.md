@@ -94,9 +94,9 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
   organization; one in another organization's project lands on that project's own address, and
   one you can't see lands on not-found. An ID in backticks or inside a link stays as written. In
   Preview every link opens in a new tab, so following one never loses what you've typed.
-- **Moves** change the requirement's place for everyone, its children moving with it. A move isn't checked
-  against changes made since you loaded the tree: only one whose requirement or place is gone or
-  no longer valid is refused, and the tree reloads. A filtered tree can't be
+- **Moves** change the requirement's place for everyone, its children moving with it. If the requirement
+  isn't where your tree showed it any more (someone moved it, or what sat just before it), or
+  its new place is gone, the move is refused and the tree reloads (DL-453). A filtered tree can't be
   moved: clearing the filters shows the tree again with the match you'd selected still selected.
 - A project over 2,000 requirements shows the first 2,000 (with any parents they need); a
   requirement moved to the bottom of its level there can fall past the cut and leave the tree on

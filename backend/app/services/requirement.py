@@ -17,7 +17,7 @@ from app.authz.target import Target, project_target
 from app.core import labels
 from app.core.base_model import check_version
 from app.core.csv import CsvExport, export_query, selected
-from app.core.errors import ForbiddenError, NotFoundError, ValidationFailedError
+from app.core.errors import ForbiddenError, NotFoundError, StaleRowError, ValidationFailedError
 from app.core.lists import (
     MAX_VALUES,
     CustomFilter,
@@ -71,6 +71,7 @@ from app.schemas.requirement import (
     RequirementCreate,
     RequirementItem,
     RequirementMove,
+    RequirementPlace,
     RequirementRead,
     RequirementRestrictionUpdate,
     RequirementTree,
@@ -413,9 +414,10 @@ class RequirementService:
         just before `before_id` among its siblings, or at the bottom (design-doc §6). 404 for a
         parent outside the project; 422 on `parent_id` (`cycle`: itself or a descendant), on
         `after_id` or `before_id` (`not_sibling`: not another child of that parent), and on
-        `before_id` with both (`conflict`). A drop with no rank between its neighbors (a tie, or
-        past 255 characters) rewrites the ranks of that parent's children in order (DL-204).
-        No `version` bump; a parent change is logged and moves `updated_at`, a reorder doesn't."""
+        `before_id` with both (`conflict`); 409 when `seen` isn't where it is now (DL-453). A
+        drop with no rank between its neighbors (a tie, or past 255 characters) rewrites the
+        ranks of that parent's children in order (DL-204). No `version` bump; a parent change is
+        logged and moves `updated_at`, a reorder doesn't."""
         if values.after_id is not None and values.before_id is not None:
             raise ValidationFailedError.on(
                 ("body", "before_id"), "Give after_id or before_id, not both.", "conflict"
@@ -429,6 +431,18 @@ class RequirementService:
         # Checked again under the tree lock, which reads the project again (TD-80).
         ensure(ctx, Action.REQUIREMENT_UPDATE, project_target(project, requirement))
         parent_id, old_parent_id = values.parent_id, requirement.parent_requirement_id
+        if values.seen is not None:
+            # A move made on a tree that's out of date would undo what changed since (DL-453).
+            others = await self.repository.siblings(
+                project.id, old_parent_id, excluding=requirement.id
+            )
+            before = [
+                id_ for id_, rank in others if (rank, id_) < (requirement.rank, requirement.id)
+            ]
+            if values.seen != RequirementPlace(
+                parent_id=old_parent_id, after_id=before[-1] if before else None
+            ):
+                raise StaleRowError
         reparented = parent_id != old_parent_id
         if parent_id is not None:
             if await self.repository.get_in_project(project.id, parent_id) is None:

@@ -161,13 +161,14 @@ const selected = computed(() => {
   return key ? locate(nodes.value, key) : null
 })
 
-// A 404 or 422 means the tree on screen is out of date (the requirement, its neighbor, or its new
-// parent moved or went); the 422's own message is the generic "The request is invalid."
-// (UI-FBK-3). The page reloads the tree.
+// A 404, 409, or 422 means the tree on screen is out of date (the requirement, its neighbor, or
+// its new parent moved or went, DL-453); the 422's own message is the generic "The request is
+// invalid." (UI-FBK-3). The page reloads the tree.
 const STALE = "This requirement's place had changed, so the tree has been reloaded."
 const MESSAGES: Record<number, string> = {
   403: "You don't have permission to move this requirement.",
   404: STALE,
+  409: STALE,
   422: STALE,
 }
 function messageFor(error: ApiError) {
@@ -199,8 +200,14 @@ function edgeOf(siblings: Node[], index: number, by: -1 | 1) {
 const siblingsOf = (siblings: Node[], node: Node) =>
   siblings.filter((other) => other !== node && other.data.parent_id === node.data.parent_id)
 
-/** Sends the move; once the server agrees, `place` puts the node, taken out of its list, back. */
-async function send(node: Node, body: Placement, place: (node: Node) => void) {
+/** Sends the move, with where the tree shows the node now (`seen`, DL-453); once the server
+ * agrees, `place` puts the node, taken out of its list, back. */
+async function send(node: Node, move: Omit<Placement, 'seen'>, place: (node: Node) => void) {
+  // shortcut: a sibling past the 2,000-row cap isn't seen, so its neighbor's move is refused as
+  // out of date; upgrade if a project reaches the cap.
+  const [list, at] = locate(nodes.value, node.key)!
+  const after = list[neighborOf(list, at, -1)]?.data.id ?? null
+  const body: Placement = { ...move, seen: { parent_id: node.data.parent_id, after_id: after } }
   pending.value = true
   try {
     await api(
@@ -213,7 +220,7 @@ async function send(node: Node, body: Placement, place: (node: Node) => void) {
     if (!(error instanceof ApiError)) throw error
     void show(messageFor(error))
     if (error.status === 403) emit('refused')
-    else if (error.status === 404 || error.status === 422) emit('stale')
+    else if ([404, 409, 422].includes(error.status)) emit('stale')
     return
   } finally {
     pending.value = false

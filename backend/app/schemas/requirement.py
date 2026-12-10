@@ -67,14 +67,24 @@ class RequirementApprove(BaseModel):
     version: int
 
 
+class RequirementPlace(BaseModel):
+    """Where a requirement sits: under `parent_id` (null: the top level), just after the sibling
+    `after_id` (null: first)."""
+
+    parent_id: uuid.UUID | None
+    after_id: uuid.UUID | None
+
+
 class RequirementMove(BaseModel):
     """`POST …/requirements/{number}/move`: under `parent_id` (null: the top level), just after
     the sibling `after_id` or just before `before_id`, or with neither at the bottom of the
-    parent's children (design-doc §6, "Manual ordering")."""
+    parent's children (design-doc §6, "Manual ordering"). `seen`: where the client's tree showed
+    the requirement; when it's no longer there, the move is a 409 (DL-453)."""
 
     parent_id: uuid.UUID | None
     after_id: uuid.UUID | None = None
     before_id: uuid.UUID | None = None
+    seen: RequirementPlace | None = None
 
 
 class RequirementAncestor(BaseModel):
