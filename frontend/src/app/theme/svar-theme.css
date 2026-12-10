@@ -1,0 +1,92 @@
+/* SVAR's Willow variables pointed at our tokens (UI-SVR-3), so one palette, and light-dark(), drives
+   the board. On `div.wx-willow-theme`, which out-ranks SVAR's own `.wx-willow-theme` whatever the
+   import order, because SVAR resolves its derived variables on that element. Willow only, never
+   WillowDark: the tokens switch themselves. Kanban's set and the core set only; the grid's and the
+   Gantt's join with their widgets (`docs/ui/svar-theme.css` has them, from the Oct 10 spike). */
+div.wx-willow-theme {
+  /* core colors */
+  --wx-color-primary: var(--color-accent);
+  --wx-color-primary-selected: var(--color-selected);
+  --wx-color-primary-font: var(--color-on-accent);
+  --wx-color-secondary-hover: var(--color-hover);
+  --wx-color-secondary-border-disabled: var(--color-disabled-border);
+  --wx-color-success: var(--color-tone-success-edge);
+  --wx-color-warning: var(--color-tone-warning-edge);
+  --wx-color-info: var(--color-tone-info-edge);
+  --wx-color-danger: var(--color-danger);
+  --wx-color-disabled: var(--color-disabled-bg);
+  --wx-color-disabled-alt: var(--color-disabled-bg);
+  --wx-color-font: var(--color-text);
+  --wx-color-font-alt: var(--color-text-muted);
+  --wx-color-font-disabled: var(--color-disabled-text);
+  --wx-background: var(--color-bg);
+  --wx-background-alt: var(--color-surface);
+  --wx-background-hover: var(--color-hover);
+  --wx-icon-color: var(--color-text-muted);
+  --wx-border-color: var(--color-border-subtle);
+  --wx-border-medium: 1px solid var(--color-border-subtle);
+  /* inputs and checkboxes need the 3:1 component border, not the decorative one */
+  --wx-input-border: 1px solid var(--color-border);
+  --wx-input-border-focus: 2px solid var(--color-focus);
+  --wx-input-placeholder-color: var(--color-placeholder);
+  --wx-checkbox-border-color: var(--color-border);
+  /* type and shape */
+  --wx-font-family: var(--font-sans);
+  --wx-font-size: var(--text-sm);
+  --wx-font-size-md: var(--text-sm);
+  --wx-font-size-hd: var(--text-base);
+  --wx-font-size-sm: var(--text-xs);
+  --wx-border-radius: var(--radius-md);
+  --wx-radius-major: var(--radius-lg);
+  --wx-box-shadow: var(--shadow-popover);
+  --wx-box-shadow-strong: var(--shadow-dialog);
+  --wx-shadow-light: var(--shadow-popover);
+  --wx-shadow-medium: var(--shadow-popover);
+
+  /* ---- Kanban ---- */
+  --wx-kanban-bg: var(--color-bg);
+  --wx-kanban-column-bg: var(--color-surface);
+  --wx-kanban-card-bg: var(--color-surface-raised);
+  --wx-kanban-border-color: var(--color-border-subtle);
+  --wx-kanban-tag-bg: var(--color-tone-neutral-bg);
+  --wx-kanban-avatar-bg: var(--color-tone-neutral-bg);
+  --wx-kanban-column-over-limit-bg: var(--color-tone-danger-bg);
+  --wx-kanban-drop-placeholder-bg: var(--color-selected);
+  /* The card's edge is a border (below): forced colors drop a shadow. */
+  --wx-kanban-card-shadow: none;
+  --wx-kanban-card-shadow-hover: var(--shadow-popover);
+  --wx-kanban-card-shadow-drag: var(--shadow-dialog);
+  --wx-kanban-progress-bg: var(--color-border-subtle);
+  --wx-kanban-progress-fill: var(--color-accent);
+  --wx-kanban-priority-high-bg: var(--color-tone-danger-bg);
+  --wx-kanban-priority-high-color: var(--color-tone-danger-fg);
+  --wx-kanban-priority-medium-bg: var(--color-tone-warning-bg);
+  --wx-kanban-priority-medium-color: var(--color-tone-warning-fg);
+  --wx-kanban-priority-low-bg: var(--color-tone-success-bg);
+  --wx-kanban-priority-low-color: var(--color-tone-success-fg);
+}
+
+/* Keyboard focus: our one ring, where SVAR draws 1px. !important is deliberate: SVAR's rules carry
+   scoped attribute selectors we cannot out-rank cleanly. */
+div.wx-willow-theme :focus-visible,
+div.wx-willow-theme:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus) !important;
+  outline-offset: calc(var(--focus-ring-width) * -1) !important;
+}
+/* A card's edge, which SVAR draws only as a shadow: a border survives forced colors. */
+div.wx-willow-theme .wx-card {
+  border: 1px solid var(--color-border-subtle);
+}
+
+/* The selected card (`TaskBoard`'s `wl-selected`): SVAR shows none (guide §7.1), so it has our
+   selected fill and the leading bar a selected row has, never color alone (UI-TOK-9). */
+div.wx-willow-theme .wx-card.wl-selected {
+  background: var(--color-selected);
+  border-left: 3px solid var(--color-accent);
+}
+
+/* Each column's collapse toggle draws with SVAR's icon font, which `:fonts="false"` doesn't load: an
+   empty button named only "Collapse column". The board doesn't collapse columns, so it goes. */
+div.wx-willow-theme .wx-column-header .wx-toggle {
+  display: none;
+}

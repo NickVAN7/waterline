@@ -68,6 +68,14 @@ describe('MarkdownEditor', () => {
     expect(panel('Preview').text()).toContain('<script>alert(1)</script>')
   })
 
+  it('opens a link in the preview in a new tab, so a click never loses what was typed', async () => {
+    editor = mountEditor({ modelValue: 'See [the spec](https://example.com).' })
+
+    await tab('Preview').trigger('click')
+
+    expect(panel('Preview').get('a').attributes('target')).toBe('_blank')
+  })
+
   it('keeps the same textarea across a preview, so its undo history and size survive', async () => {
     editor = mountEditor({ modelValue: 'text' })
     const before = editor.find('textarea').element

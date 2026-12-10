@@ -1,0 +1,235 @@
+import { expect, test } from '@playwright/test'
+
+import { expectNoA11yViolations } from './support/a11y'
+import { signIn } from './support/demo'
+import { expectOnlyTokenColors } from './support/theme'
+
+// A task's detail (DL-436, DL-435): selected in the backlog it opens beside the list with focus
+// kept on the row; its full page; Edit; the status menu. Each theme run makes its own task.
+
+test('a task: opened by selecting it, its page, Edit, and Change status', async ({
+  page,
+}, testInfo) => {
+  await signIn(page, 'liam')
+  const stamp = `detail-${testInfo.project.name}-${Date.now()}`
+  const created = await page.request.post('/api/projects/ERP/tasks', {
+    headers: { Origin: new URL(page.url()).origin },
+    data: { title: `Ledger ${stamp}`, type: 'bug', description_md: '## Steps\n\nPost it.' },
+  })
+  expect(created.status()).toBe(201)
+  const { number } = await created.json()
+  await page.goto(`/acme/projects/ERP/tasks/backlog?q=${stamp}`)
+
+  // Selected, it opens beside the list, focus kept on the row (DL-435).
+  const row = page.locator('tbody tr[data-task-row]', { hasText: `Ledger ${stamp}` })
+  await row.click()
+  await expect(page.getByRole('heading', { level: 2, name: `Ledger ${stamp}` })).toBeVisible()
+  await expect(row).toBeFocused()
+  const panel = page.getByRole('complementary', { name: `Task ERP-TA-${number}` })
+  await expect(panel.getByText('No requirement')).toBeVisible()
+  await expectNoA11yViolations(page)
+
+  // Its facts go to two columns by the pane's width, not the window's (TD-121): one at 400px.
+  const columns = () =>
+    panel
+      .locator('dl')
+      .first()
+      .evaluate((dl) => getComputedStyle(dl).gridTemplateColumns.split(' ').length)
+  expect(await columns()).toBe(2)
+  const separator = page.getByRole('separator', { name: 'Resize the panel' })
+  // Dragged right as far as it goes: the pane at its narrowest.
+  const edge = (await separator.boundingBox())!
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(edge.x + 600, edge.y + edge.height / 2, { steps: 5 })
+  await page.mouse.up()
+  await expect(separator).toHaveAttribute('aria-valuenow', '400')
+  await expect.poll(columns).toBe(1)
+  await row.focus()
+
+  // Its own page, from the panel.
+  await panel.getByRole('link', { name: 'Open full page' }).click()
+  await expect(page).toHaveURL(`/acme/projects/ERP/tasks/${number}`)
+  await expect(page.getByRole('heading', { level: 1, name: `Ledger ${stamp}` })).toBeFocused()
+  await expect(page).toHaveTitle(`ERP-TA-${number} · Waterline`)
+  await expectNoA11yViolations(page)
+
+  // Edit: the title, saved, the page renamed.
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await expect(
+    page.getByRole('heading', { level: 1, name: `Editing ERP-TA-${number}` }),
+  ).toBeVisible()
+  const title = page.getByRole('textbox', { name: 'Title', exact: true })
+  await expect(title).toBeFocused()
+  await expectNoA11yViolations(page)
+  await title.fill(`Ledger posted ${stamp}`)
+  // The people and planning (S3-C23a): an assignee from the picker, a due date typed, the
+  // calendar opened (its colors our tokens, axe), and an estimate.
+  const assignee = page.getByRole('combobox', { name: 'Assignee' })
+  await assignee.fill('ben')
+  await page.getByRole('option', { name: /^Ben/ }).click()
+  const due = page.getByRole('combobox', { name: 'Due date', exact: true })
+  await due.fill('2026-12-20')
+  await due.locator('xpath=following-sibling::button').click()
+  await expect(page.locator('.p-datepicker-panel')).toBeVisible()
+  // Its transitions done: a color mid-way is neither token.
+  await page.waitForFunction(
+    () =>
+      document.querySelector('.p-datepicker-panel')!.getAnimations({ subtree: true }).length === 0,
+  )
+  // Colors first: axe scrolls as it checks, and PrimeVue closes the calendar on any scroll.
+  await expectOnlyTokenColors(page, '.p-datepicker-panel')
+  await expectNoA11yViolations(page)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.p-datepicker-panel')).toBeHidden()
+  await page.getByRole('spinbutton', { name: 'Estimate', exact: true }).fill('5')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(
+    page.getByRole('heading', { level: 1, name: `Ledger posted ${stamp}` }),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit' })).toBeFocused()
+  const fact = (term: string) =>
+    page.locator('main dl > div', { has: page.getByText(term, { exact: true }) })
+  await expect(fact('Assignee')).toContainText('Ben')
+  // The day itself, as the browser's locale writes it: never a day off (UI-SVR-8).
+  await expect(fact('Due date')).toContainText(
+    new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(2026, 11, 20)),
+  )
+  await expect(fact('Estimate')).toContainText('5')
+
+  // Change status: In progress (the badge under the h1, not the live region saying so).
+  await page.getByRole('button', { name: /^Change status/ }).click()
+  await page.getByRole('menuitem', { name: 'In progress' }).click()
+  await expect(page.locator('main header').getByText('Status: In progress')).toBeVisible()
+  await page.reload()
+  await expect(page.locator('main header').getByText('Status: In progress')).toBeVisible()
+})
+
+test.describe('below 80rem, the panel a modal dialog', () => {
+  test.use({ viewport: { width: 1100, height: 800 } })
+
+  test("Esc in the edit form's calendar closes the calendar, not the dialog (traps)", async ({
+    page,
+  }, testInfo) => {
+    await signIn(page, 'liam')
+    const stamp = `calendar-${testInfo.project.name}-${Date.now()}`
+    const created = await page.request.post('/api/projects/ERP/tasks', {
+      headers: { Origin: new URL(page.url()).origin },
+      data: { title: `Calendar ${stamp}` },
+    })
+    const { number } = await created.json()
+    await page.goto(`/acme/projects/ERP/tasks/backlog?open=TA-${number}`)
+    const dialog = page.getByRole('dialog', { name: `Calendar ${stamp}` })
+    await expect(dialog).toBeVisible()
+
+    await dialog.getByRole('button', { name: 'Edit' }).click()
+    // Named "Editing ERP-TA-n" now (F17).
+    const editing = page.getByRole('dialog', { name: `Editing ERP-TA-${number}` })
+    const start = editing.getByRole('combobox', { name: 'Start date', exact: true })
+    await start.locator('xpath=following-sibling::button').click()
+    await expect(page.locator('.p-datepicker-panel')).toBeVisible()
+    await expectNoA11yViolations(page)
+    await page.keyboard.press('Escape')
+
+    await expect(page.locator('.p-datepicker-panel')).toBeHidden()
+    await expect(editing).toBeVisible()
+    await expect(editing.getByRole('textbox', { name: 'Title', exact: true })).toBeVisible()
+  })
+
+  // S3-C33 review: Esc in the Assignee picker, its list closed, reaches the edit form's own
+  // `.prevent`, so the panel stays open and asks nothing; before, the picker's Esc fix hid it.
+  test("Esc in the edit form's Assignee picker does nothing once its list is closed", async ({
+    page,
+  }, testInfo) => {
+    await signIn(page, 'liam')
+    const stamp = `assignee-${testInfo.project.name}-${Date.now()}`
+    const created = await page.request.post('/api/projects/ERP/tasks', {
+      headers: { Origin: new URL(page.url()).origin },
+      data: { title: `Assignee ${stamp}` },
+    })
+    const { number } = await created.json()
+    await page.goto(`/acme/projects/ERP/tasks/backlog?open=TA-${number}`)
+    await page
+      .getByRole('dialog', { name: `Assignee ${stamp}` })
+      .getByRole('button', { name: 'Edit' })
+      .click()
+    const editing = page.getByRole('dialog', { name: `Editing ERP-TA-${number}` })
+    const assignee = editing.getByRole('combobox', { name: 'Assignee' })
+    await assignee.focus()
+    await expect(assignee).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Escape')
+    await expect(assignee).toHaveAttribute('aria-expanded', 'false')
+
+    await page.keyboard.press('Escape')
+
+    await expect(editing).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Discard your changes?' })).toHaveCount(0)
+    await expect(assignee).toBeFocused()
+  })
+
+  // The checklist inside the modal panel (S3-C24, DL-439): its ⋯ menu works there (a fixed layer),
+  // a move keeps focus on the moved row's menu (a moved node loses focus in a browser, not in
+  // jsdom), Esc in a rename cancels it alone, and History tells the task's creation.
+  test('subtasks in the modal panel: add, check off, rename, move, delete, and History', async ({
+    page,
+  }, testInfo) => {
+    await signIn(page, 'liam')
+    const stamp = `subtasks-${testInfo.project.name}-${Date.now()}`
+    const origin = { Origin: new URL(page.url()).origin }
+    const created = await page.request.post('/api/projects/ERP/tasks', {
+      headers: origin,
+      data: { title: `Checklist ${stamp}` },
+    })
+    const { number } = await created.json()
+    await page.goto(`/acme/projects/ERP/tasks/backlog?open=TA-${number}`)
+    const dialog = page.getByRole('dialog', { name: `Checklist ${stamp}` })
+    await expect(dialog.getByText('No subtasks.')).toBeVisible()
+
+    const field = dialog.getByRole('textbox', { name: 'New subtask', exact: true })
+    const ids = dialog.locator('li[data-subtask] .font-mono')
+    for (const [at, title] of ['Map', 'Load', 'Check'].entries()) {
+      await field.fill(title)
+      await field.press('Enter')
+      await expect(ids).toHaveCount(at + 1)
+      await expect(field).toHaveValue('')
+      await expect(field).toBeFocused()
+    }
+    await expect(ids).toHaveText([1, 2, 3].map((n) => `ERP-TA-${number}.${n}`))
+
+    await dialog.getByRole('checkbox', { name: 'Map' }).check()
+    await expect(dialog.getByText('1 of 3 done')).toBeVisible()
+    await expectNoA11yViolations(page)
+
+    // Move ERP-TA-n.1 to the bottom, from its menu, by the keyboard: its own row's node moves.
+    const menu = dialog.getByRole('button', { name: `More actions for ERP-TA-${number}.1` })
+    await menu.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('menuitem', { name: 'Move up (already first)' })).toBeVisible()
+    await expectNoA11yViolations(page)
+    await page.getByRole('menuitem', { name: 'Move to bottom' }).click()
+    await expect(ids).toHaveText([2, 3, 1].map((n) => `ERP-TA-${number}.${n}`))
+    await expect(menu).toBeFocused()
+
+    // Rename, then Esc: the rename goes, the dialog stays.
+    await menu.click()
+    await page.getByRole('menuitem', { name: 'Rename' }).click()
+    const rename = dialog.getByRole('textbox', { name: `Title of ERP-TA-${number}.1`, exact: true })
+    await expect(rename).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(rename).toBeHidden()
+    await expect(dialog).toBeVisible()
+    await expect(menu).toBeFocused()
+
+    // Delete ERP-TA-n.3, confirmed: focus to the row after it.
+    await dialog.getByRole('button', { name: `More actions for ERP-TA-${number}.3` }).click()
+    await page.getByRole('menuitem', { name: 'Delete…' }).click()
+    const confirm = page.getByRole('dialog', { name: `Delete ERP-TA-${number}.3?` })
+    await confirm.getByRole('button', { name: 'Delete' }).click()
+    await expect(ids).toHaveText([2, 1].map((n) => `ERP-TA-${number}.${n}`))
+    await expect(menu).toBeFocused()
+    await expect(dialog.getByText('1 of 2 done')).toBeVisible()
+
+    await expect(dialog.getByRole('tab', { name: 'History' })).toBeVisible()
+    await expect(dialog.getByText('created the task')).toBeVisible()
+  })
+})

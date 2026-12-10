@@ -11,10 +11,14 @@ from app.models import (
     auth,
     numbering,
     org,
+    phase,
     project,
     requirement,
+    saved_filter,
+    task,
     user,
     workspace,
+    workstream,
 )
 
 __all__ = [
@@ -24,8 +28,12 @@ __all__ = [
     "auth",
     "numbering",
     "org",
+    "phase",
     "project",
     "requirement",
+    "saved_filter",
+    "task",
     "user",
     "workspace",
+    "workstream",
 ]

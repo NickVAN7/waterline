@@ -70,4 +70,13 @@ export const XSS_CORPUS: readonly string[] = [
   '# location',
   '# __proto__\n\n# constructor',
   '# [x](javascript:alert(1))',
+  // Item IDs, which stored content links on a page with an org (DL-144)
+  'WTL-RQ-1"><img src=x onerror=alert(1)>',
+  'WTL-RQ-1<script>alert(1)</script>WTL-TA-2',
+  '<a href="javascript:alert(1)">WTL-RQ-1</a>',
+  '[WTL-RQ-1](javascript:alert(1))',
+  '[x](/acme/projects/WTL/tasks/1) [y](/acme/projects/WTL/tasks/1"onmouseover="alert(1))',
+  '![WTL-RQ-1](https://example.com/a.png" onerror="alert(1))',
+  '<WTL-RQ-1 onmouseover=alert(1)>',
+  'WTL-TA-1.2" onmouseover="alert(1)',
 ]

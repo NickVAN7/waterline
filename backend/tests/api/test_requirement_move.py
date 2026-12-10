@@ -296,6 +296,56 @@ async def test_both_anchors_is_a_422(client: AsyncClient, t: Tenancy, member: Us
     assert fields(response.json()) == [(["body", "before_id"], "conflict")]
 
 
+# --- Where the tree saw it (DL-453) --------------------------------------------------------------
+
+
+def seen(parent: Requirement | None, after: Requirement | None) -> dict[str, str | None]:
+    return {
+        "parent_id": None if parent is None else str(parent.id),
+        "after_id": None if after is None else str(after.id),
+    }
+
+
+@pytest.mark.parametrize("moved", [1, 3], ids=["first", "after-a-sibling"])
+async def test_a_move_seen_where_it_is_goes_through(
+    client: AsyncClient, session: AsyncSession, t: Tenancy, member: User, moved: int
+) -> None:
+    """Bug: the requirement's own place, or the first one's (no sibling before it), misread."""
+    by_number = {n: await item(t, n, f"i{n}") for n in (1, 2, 3)}
+    before = by_number.get(moved - 1)
+
+    response = await client.post(
+        f"{REQUIREMENTS}/{moved}/move", json={"parent_id": None, "seen": seen(None, before)}
+    )
+
+    assert response.status_code == 200
+    assert (await children(session, t, None))[-1] == moved
+
+
+@pytest.mark.parametrize("stale", ["parent", "sibling", "first"])
+async def test_a_move_on_a_tree_out_of_date_is_a_409_and_changes_nothing(
+    client: AsyncClient, session: AsyncSession, t: Tenancy, member: User, stale: str
+) -> None:
+    """Bug: a move made on an old tree goes through, undoing someone else's move (DL-453)."""
+    epic = await item(t, 1, "i1")
+    second = await item(t, 2, "i2")
+    await item(t, 3, "i3")
+    was = {
+        "parent": seen(epic, second),  # it was under Epic: someone moved it out since
+        "sibling": seen(None, epic),  # it was right after Epic: someone moved 2 in between
+        "first": seen(None, None),  # it was first
+    }[stale]
+
+    response = await client.post(
+        f"{REQUIREMENTS}/3/move",
+        json={"parent_id": None, "after_id": str(epic.id), "seen": was},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "stale_version"
+    assert await children(session, t, None) == [1, 2, 3]
+
+
 # --- Drops with no rank to take (DL-204, TD-67, TD-69) --------------------------------------------
 
 

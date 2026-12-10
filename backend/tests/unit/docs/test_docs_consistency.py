@@ -221,9 +221,9 @@ def test_undocumented_model_column_fails_even_in_a_table_with_markers() -> None:
 @pytest.mark.parametrize(
     ("table", "slice_number", "skipped"),
     [
-        ("requirement", 2, {"workstream_id": 3, "search_vector": 6}),
-        ("task", 3, {"sprint_id": 4, "milestone_id": 4, "search_vector": 6}),
-        ("testcase", 5, {"search_vector": 6}),
+        ("requirement", 2, {"workstream_id": 3, "search_vector": 7}),
+        ("task", 3, {"sprint_id": 5, "milestone_id": 5, "search_vector": 7}),
+        ("testcase", 6, {"search_vector": 7}),
     ],
 )
 def test_schema_doc_marks_columns_from_later_slices(
@@ -275,7 +275,7 @@ def test_malformed_added_in_marker_is_a_structure_error(
 def test_well_formed_added_in_marker_is_parsed() -> None:
     assert docs.schema_doc_tables()["requirement"].added_in == {
         "workstream_id": 3,
-        "search_vector": 6,
+        "search_vector": 7,
     }
 
 

@@ -52,15 +52,26 @@ describe('ProjectPages', () => {
     expect(wrapper.findAll('a').map((a) => a.text())).toEqual(['Home'])
   })
 
-  it('links Requirements, after Home, and Trash, last, for whoever may read the content', async () => {
-    const wrapper = await mountWith(['project.view', 'requirement.view', 'project.update'])
+  it('links Requirements, Tasks, Timeline, Workstreams, and Activity, after Home, for whoever may read them, and no Trash (DL-350)', async () => {
+    const wrapper = await mountWith([
+      'project.view',
+      'requirement.view',
+      'task.view',
+      'phase.view',
+      'workstream.view',
+      'project.view_activity',
+      'project.update',
+    ])
 
     expect(wrapper.findAll('a').map((a) => [a.text(), a.attributes('href')])).toEqual([
       ['Home', '/acme/projects/ERP'],
       ['Requirements', '/acme/projects/ERP/requirements'],
+      ['Tasks', '/acme/projects/ERP/tasks/backlog'],
+      ['Timeline', '/acme/projects/ERP/timeline'],
+      ['Workstreams', '/acme/projects/ERP/workstreams'],
+      ['Activity', '/acme/projects/ERP/activity'],
       ['Members', '/acme/projects/ERP/members'],
       ['Settings', '/acme/projects/ERP/settings'],
-      ['Trash', '/acme/projects/ERP/trash'],
     ])
     await expectNoA11yViolations(wrapper)
   })

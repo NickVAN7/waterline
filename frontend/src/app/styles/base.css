@@ -60,3 +60,40 @@
     background: Highlight;
   }
 }
+
+/* Something drawn in a light and a dark version (a guide screenshot's pair, DL-343): only the
+   current theme's shows, the system's or the one chosen, as tokens.css resolves it (UI-TOK-2). A
+   hidden one isn't read out. */
+@layer base {
+  .theme-dark {
+    display: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .theme-light {
+      display: none;
+    }
+    :root:not([data-theme='light']) .theme-dark {
+      display: revert;
+    }
+  }
+  :root[data-theme='dark'] .theme-light {
+    display: none;
+  }
+  :root[data-theme='dark'] .theme-dark {
+    display: revert;
+  }
+}
+
+/* The calendar (DateField, S3-C23a): today underlined, a cue that isn't a fill (its fill would
+   match a hovered day's), and the selected day outlined in forced colors, where both fills are
+   dropped (UI-TOK-9). Unlayered for the same reason as the tab bar's. */
+td[data-p-today='true'] > .p-datepicker-day {
+  text-decoration: underline;
+}
+@media (forced-colors: active) {
+  /* Not while focused: the focus ring shows there instead (UI-TOK-5). */
+  .p-datepicker-day-selected:not(:focus-visible) {
+    outline: var(--focus-ring-width) solid Highlight;
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+}

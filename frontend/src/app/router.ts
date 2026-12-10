@@ -13,6 +13,9 @@ import MyWorkView from '@/views/my_work/MyWorkView.vue'
 // Every top-level path segment here is on the backend's reserved-slug list (`ReservedSlug` in the
 // API schema), so no org slug can take it; `/` is My work, and `/:orgSlug` is an org's pages
 // (router.spec.ts checks it).
+// The segment each org page has after the org's slug (`/:orgSlug/<page>`): no guide page takes one.
+export const ORG_PAGES = ['overview', 'members', 'settings', 'projects'] as const
+
 export const routes: RouteRecordRaw[] = [
   { path: '/', name: 'my-work', component: MyWorkView },
   {
@@ -31,6 +34,8 @@ export const routes: RouteRecordRaw[] = [
     path: '/account',
     name: 'account',
     component: () => import('@/views/user/AccountView.vue'),
+    // `#saved-filters` (the filter bar's Manage saved filters, DL-450) focuses that section.
+    meta: { settlesItself: true },
   },
   {
     path: '/account/password',
@@ -125,6 +130,51 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/requirement/RequirementView.vue'),
     meta: { settlesItself: true },
   },
+  // Tasks: the backlog and the board, two tabs of one view (DL-425, DL-430).
+  {
+    path: '/:orgSlug/projects/:key/tasks/backlog',
+    name: 'project-backlog',
+    component: () => import('@/views/task/TasksView.vue'),
+    meta: { settlesItself: true },
+  },
+  // Creating a task on a full page (DL-434).
+  {
+    path: '/:orgSlug/projects/:key/tasks/new',
+    name: 'project-task-new',
+    component: () => import('@/views/task/NewTaskView.vue'),
+    meta: { settlesItself: true },
+  },
+  // A task's page (DL-436): numbers only, so `new`, `backlog`, and `board` are never one.
+  {
+    path: '/:orgSlug/projects/:key/tasks/:number(\\d+)',
+    name: 'project-task',
+    component: () => import('@/views/task/TaskView.vue'),
+    meta: { settlesItself: true },
+  },
+  {
+    path: '/:orgSlug/projects/:key/tasks/board',
+    name: 'project-board',
+    component: () => import('@/views/task/TasksView.vue'),
+    meta: { settlesItself: true },
+  },
+  {
+    path: '/:orgSlug/projects/:key/timeline',
+    name: 'project-timeline',
+    component: () => import('@/views/timeline/TimelineView.vue'),
+    meta: { settlesItself: true },
+  },
+  {
+    path: '/:orgSlug/projects/:key/workstreams',
+    name: 'project-workstreams',
+    component: () => import('@/views/workstream/WorkstreamsView.vue'),
+    meta: { settlesItself: true },
+  },
+  {
+    path: '/:orgSlug/projects/:key/activity',
+    name: 'project-activity',
+    component: () => import('@/views/activity/ActivityView.vue'),
+    meta: { settlesItself: true },
+  },
   {
     path: '/:orgSlug/projects/:key/trash',
     name: 'project-trash',
@@ -149,12 +199,21 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/project/ProjectSettingsView.vue'),
     meta: { settlesItself: true },
   },
-  // The user guide (design-doc §11, DL-308); it settles its own focus for a section's hash.
+  // Documentation (design-doc §11, DL-338): the landing page and the guide's pages, which settle
+  // their own focus for a section's hash.
   {
     path: '/docs',
     name: 'docs',
-    component: () => import('@/views/docs/DocsView.vue'),
-    meta: { settlesItself: true },
+    component: () => import('@/views/docs/DocsLandingView.vue'),
+    meta: { adminArea: 'docs' },
+  },
+  {
+    // Not an org page's name: an org that took the slug `docs` keeps those pages (DL-309). Each
+    // `)` inside is escaped: vue-router ends a param's regex at the first bare one.
+    path: `/docs/:slug((?!(?:${ORG_PAGES.join('|')}\\)$\\)[a-z0-9-]+)`,
+    name: 'docs-page',
+    component: () => import('@/views/docs/DocsArticleView.vue'),
+    meta: { adminArea: 'docs', settlesItself: true },
   },
   {
     path: '/status',

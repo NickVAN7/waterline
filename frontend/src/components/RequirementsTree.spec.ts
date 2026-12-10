@@ -29,6 +29,10 @@ function item(number: number, title: string, parent: number | null = null): Item
     restriction_categories: [],
     current_revision_id: null,
     approved_revision_id: null,
+    awaiting_approval: false,
+    task_count: 0,
+    tasks_done: 0,
+    context: false,
   }
 }
 // Top level RQ-1, RQ-2, RQ-3; RQ-4 and RQ-5 under RQ-2, in rank order.
@@ -69,6 +73,10 @@ function mountTree(items: Item[] = TREE, movable = true) {
 const rows = () => [...document.querySelectorAll<HTMLElement>('tbody tr[role=row]')]
 const shown = () => rows().map((row) => row.querySelector('td')!.textContent!.trim())
 const row = (title: string) => rows().find((r) => r.textContent!.includes(title))!
+const expandButton = () =>
+  [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+    b.textContent!.includes('Expand'),
+  )!
 const moveButton = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup=menu]')!
 const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
 const key = (target: HTMLElement, code: string) =>
@@ -111,6 +119,18 @@ describe('RequirementsTree', () => {
     ])
   })
 
+  it('shows each row\'s task coverage as "done of live", or none (DL-440)', async () => {
+    mountTree([{ ...item(1, 'Invoicing'), task_count: 5, tasks_done: 2 }, item(2, 'Payments')])
+    await flushPromises()
+
+    const tasks = rows().map((r) => r.querySelectorAll('td')[3]!)
+    // "done" is heard, not shown: the cell reads "2 of 5" (DL-440).
+    expect(tasks.map((cell) => cell.textContent!.trim())).toEqual(['2 of 5 done', '–None'])
+    expect(tasks[0]!.querySelector('.sr-only')!.textContent).toBe(' done')
+    // The dash is for the eye; a screen reader hears "None".
+    expect(tasks[1]!.querySelector('[aria-hidden=true]')!.textContent).toBe('–')
+  })
+
   it("nests children under their parent, in the list's order", async () => {
     mountTree()
     await flushPromises()
@@ -145,9 +165,19 @@ describe('RequirementsTree', () => {
     expect(document.querySelector('table')!.getAttribute('aria-label')).toBe('Requirements')
     expect(
       [...document.querySelectorAll('thead th')].map((th) => th.getAttribute('scope')),
-    ).toEqual(['col', 'col', 'col'])
+    ).toEqual(['col', 'col', 'col', 'col'])
     expect(row('Card payments').getAttribute('aria-selected')).toBe('true')
     await expectNoA11yViolations(document.body)
+  })
+
+  it('scrolls a tree wider than its room in a named region in the Tab order (UI-TBL-1)', async () => {
+    mountTree()
+    await flushPromises()
+
+    const region = document.querySelector('[role=region]')!
+    expect(region.getAttribute('aria-label')).toBe('Requirements')
+    expect(region.getAttribute('tabindex')).toBe('0')
+    expect(region.contains(document.querySelector('table'))).toBe(true)
   })
 
   it('links each ID to its requirement, open in the side panel (DL-264, UI-SHL-11)', async () => {
@@ -213,6 +243,26 @@ describe('RequirementsTree', () => {
     },
   )
 
+  it('shows "Awaiting approval" beside the status of a requirement with a pending request (Q12b)', async () => {
+    const tree = mountTree([
+      { ...item(1, 'Invoicing'), awaiting_approval: true },
+      { ...item(2, 'Payments'), awaiting_approval: false },
+    ])
+    await flushPromises()
+
+    const cell = (title: string) => row(title).querySelectorAll('td')[2]!
+    const badges = (title: string) =>
+      [...cell(title).querySelectorAll('span.border')].map((b) => b.textContent!.trim())
+    expect(badges('Invoicing')).toEqual(['Draft', 'Awaiting approval'])
+    expect(cell('Invoicing').querySelectorAll('span.border svg')).toHaveLength(2)
+    expect(badges('Payments')).toEqual(['Draft'])
+
+    // A request decided in the side panel takes it away.
+    tree.vm.update({ id: item(1, 'Invoicing').id, awaiting_approval: false })
+    await flushPromises()
+    expect(badges('Invoicing')).toEqual(['Draft'])
+  })
+
   it('marks the selected row with the leading bar, not color alone (UI-TOK-9)', async () => {
     mountTree()
     await flushPromises()
@@ -273,14 +323,14 @@ describe('RequirementsTree', () => {
         'Move up',
         'Reporting',
         3,
-        { parent_id: null, before_id: id(2) },
+        { parent_id: null, before_id: id(2), seen: { parent_id: null, after_id: id(2) } },
         ['Invoicing', 'Reporting', 'Payments'],
       ],
       [
         'Move down',
         'Invoicing',
         1,
-        { parent_id: null, after_id: id(2) },
+        { parent_id: null, after_id: id(2), seen: { parent_id: null, after_id: null } },
         ['Payments', 'Invoicing', 'Reporting'],
       ],
     ])(
@@ -314,7 +364,7 @@ describe('RequirementsTree', () => {
 
       expect(post.mock.calls[0]![1]).toEqual({
         params: { path: { key: 'PMT', number: 5 } },
-        body: { parent_id: id(2), before_id: id(4) },
+        body: { parent_id: id(2), before_id: id(4), seen: { parent_id: id(2), after_id: id(4) } },
       })
       expect(shown()).toEqual([
         'Invoicing',
@@ -328,6 +378,7 @@ describe('RequirementsTree', () => {
     it.each([
       [403, FORBIDDEN, "You don't have permission to move this requirement."],
       [404, failed(404, { code: 'not_found', message: '', details: {} }), STALE],
+      [409, failed(409, { code: 'stale_version', message: '', details: {} }), STALE],
       [422, NOT_SIBLING, STALE],
       [
         503,
@@ -354,6 +405,7 @@ describe('RequirementsTree', () => {
     it.each([
       [403, FORBIDDEN, 'refused'],
       [404, failed(404, { code: 'not_found', message: '', details: {} }), 'stale'],
+      [409, failed(409, { code: 'stale_version', message: '', details: {} }), 'stale'],
       [422, NOT_SIBLING, 'stale'],
     ])('tells the page about a %s, so it reloads (TD-85)', async (_, answer, event) => {
       vi.spyOn(client, 'POST').mockResolvedValue(answer)
@@ -406,9 +458,15 @@ describe('RequirementsTree', () => {
 
       expect(document.querySelector('[role=alert]')).toBeNull()
       expect(document.activeElement).toBe(moveButton())
+      // UI-FBK-13 (TD-129): the dismissal is said.
+      await vi.waitFor(() =>
+        expect(
+          [...document.querySelectorAll('[aria-live=polite]')].map((region) => region.textContent),
+        ).toContain('Alert dismissed'),
+      )
     })
 
-    it('blocks the Move button, with its reason, until a row is selected (UI-TOK-10)', async () => {
+    it('blocks the Move button, with the one hint for both buttons, until a row is selected (UI-TOK-10, S3-C0l)', async () => {
       const post = vi.spyOn(client, 'POST')
       mountTree()
       await flushPromises()
@@ -418,7 +476,10 @@ describe('RequirementsTree', () => {
 
       expect(moveButton().getAttribute('aria-disabled')).toBe('true')
       const reason = document.getElementById(moveButton().getAttribute('aria-describedby')!)
-      expect(reason!.textContent).toBe('Select a requirement to move it.')
+      expect(reason!.textContent).toBe('Select a requirement to expand or move it.')
+      // One visible hint, not one per button.
+      expect(expandButton().getAttribute('aria-describedby')).toBe(reason!.id)
+      expect(document.body.textContent!.split('Select a requirement').length).toBe(2)
       expect(menuItems()).toEqual([])
       expect(post).not.toHaveBeenCalled()
     })
@@ -474,7 +535,7 @@ describe('RequirementsTree', () => {
 
       expect(post.mock.calls[0]![1]).toEqual({
         params: { path: { key: 'PMT', number: 1 } },
-        body: { parent_id: null, after_id: id(3) },
+        body: { parent_id: null, after_id: id(3), seen: { parent_id: null, after_id: null } },
       })
       expect(shown()).toEqual(['Orphan', 'Reporting', 'Invoicing'])
     })
@@ -605,14 +666,14 @@ describe('RequirementsTree', () => {
         'Move to top',
         'Reporting',
         3,
-        { parent_id: null, before_id: id(1) },
+        { parent_id: null, before_id: id(1), seen: { parent_id: null, after_id: id(2) } },
         ['Reporting', 'Invoicing', 'Payments'],
       ],
       [
         'Move to bottom',
         'Invoicing',
         1,
-        { parent_id: null },
+        { parent_id: null, seen: { parent_id: null, after_id: null } },
         ['Payments', 'Reporting', 'Invoicing'],
       ],
     ])(
@@ -653,7 +714,7 @@ describe('RequirementsTree', () => {
 
       expect(post.mock.calls[0]![1]).toEqual({
         params: { path: { key: 'PMT', number: 1 } },
-        body: { parent_id: null, after_id: id(3) },
+        body: { parent_id: null, after_id: id(3), seen: { parent_id: null, after_id: null } },
       })
       expect(shown()).toEqual(['Payments', 'Reporting', 'Invoicing'])
       expect(document.activeElement).toBe(row('Invoicing'))
@@ -695,7 +756,7 @@ describe('RequirementsTree', () => {
 
       expect(post.mock.calls[0]![1]).toEqual({
         params: { path: { key: 'PMT', number: 2 } },
-        body: { parent_id: id(3) },
+        body: { parent_id: id(3), seen: { parent_id: null, after_id: id(1) } },
       })
       // The new parent opens, so the moved row (and its own children, closed) shows under it.
       expect(shown()).toEqual(['Invoicing', 'Reporting', 'Payments'])
@@ -726,7 +787,7 @@ describe('RequirementsTree', () => {
 
       expect(post.mock.calls[0]![1]).toEqual({
         params: { path: { key: 'PMT', number: 4 } },
-        body: { parent_id: null },
+        body: { parent_id: null, seen: { parent_id: id(2), after_id: null } },
       })
       expect(shown()).toEqual([
         'Invoicing',
@@ -788,10 +849,6 @@ describe('RequirementsTree', () => {
     // `count` leaves titled `<prefix> <n>` under `parent`, numbered from `from`.
     const leaves = (parent: number, from: number, count: number, prefix: string) =>
       Array.from({ length: count }, (_, n) => item(from + n, `${prefix} ${n + 1}`, parent))
-    const expandButton = () =>
-      [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
-        b.textContent!.includes('Expand'),
-      )!
     const note = () => document.querySelector('p[aria-live=polite]')!.textContent!.trim()
     const openByHand = async (title: string) => {
       key(row(title), 'ArrowRight')
@@ -805,10 +862,18 @@ describe('RequirementsTree', () => {
       const button = expandButton()
       expect(button.getAttribute('aria-disabled')).toBe('true')
       const reason = document.getElementById(button.getAttribute('aria-describedby')!)!
-      expect(reason.textContent!.trim()).toBe('Select a requirement to expand it.')
+      expect(reason.textContent!.trim()).toBe('Select a requirement to expand or move it.')
       button.click()
       await flushPromises()
       expect(shown()).toEqual(['Invoicing', 'Payments', 'Reporting'])
+    })
+
+    it('says only "expand" to someone who may not move requirements', async () => {
+      mountTree(DEEP, false)
+      await flushPromises()
+
+      const reason = document.getElementById(expandButton().getAttribute('aria-describedby')!)!
+      expect(reason.textContent!.trim()).toBe('Select a requirement to expand it.')
     })
 
     it('is blocked on a requirement with nothing under it', async () => {
@@ -997,12 +1062,12 @@ describe('RequirementsTree', () => {
 
       expandButton().click()
       // The only spec that must draw over 500 rows, which jsdom does slowly: 14.7 s on CI's
-      // runner, so a 60 s limit (S2-C18c's CI).
-      await vi.waitFor(() => expect(note()).not.toBe(''), { timeout: 55_000 })
+      // runner and about 65 s in a 4-core machine's full suite, so a 120 s limit (TD-125).
+      await vi.waitFor(() => expect(note()).not.toBe(''), { timeout: 115_000 })
 
       expect(rows()).toHaveLength(502)
       expect(shown()).not.toContain('Grandchild')
-    }, 60_000)
+    }, 120_000)
 
     it('is there for someone who may not move requirements', async () => {
       mountTree(DEEP, false)
@@ -1021,6 +1086,157 @@ describe('RequirementsTree', () => {
         ]),
       )
       await expectNoA11yViolations(document.body)
+    })
+  })
+
+  describe('filtered (DL-351, DL-442)', () => {
+    // RQ-5, RQ-6 (under RQ-5), and RQ-3 match; RQ-2 comes as context, RQ-5's parent. The API's
+    // order isn't the tree's: RQ-3 comes before RQ-6.
+    const MATCHES = [
+      { ...item(2, 'Payments'), context: true },
+      item(5, 'Bank transfers', 2),
+      item(3, 'Reporting'),
+      item(6, 'SEPA', 5),
+    ]
+    const mountFiltered = (items: Item[] = MATCHES, movable = true) =>
+      mount(RequirementsTree, {
+        props: { projectKey: 'PMT', items, movable, filtered: true },
+        global: { plugins: [PrimeVue, router], stubs: { transition: false } },
+        attachTo: document.body,
+      })
+    // The page telling the tree that Clear ran (DL-443).
+    const clearing = (wrapper: { vm: unknown }) =>
+      (wrapper.vm as { clearing: () => void }).clearing()
+    // A row's parent path as seen (no screen-reader text) and as heard (no hidden separators).
+    const path = (title: string, leaveOut: string) => {
+      const cell = row(title).querySelector('td .text-xs')?.cloneNode(true) as
+        HTMLElement | undefined
+      cell?.querySelectorAll(leaveOut).forEach((el) => el.remove())
+      return cell?.textContent?.trim() ?? null
+    }
+
+    it('lists only the matches, flat, in the tree order, without branches', async () => {
+      mountFiltered()
+      await flushPromises()
+
+      expect(rows().map((r) => r.querySelector('a')!.textContent)).toEqual([
+        'PMT-RQ-5',
+        'PMT-RQ-6',
+        'PMT-RQ-3',
+      ])
+      expect(document.querySelector('tr[aria-expanded]')).toBeNull()
+    })
+
+    it('shows each match its parent path, top first, under its title', async () => {
+      mountFiltered()
+      await flushPromises()
+
+      expect(path('SEPA', '.sr-only')).toBe('Under PMT-RQ-2 Payments › PMT-RQ-5 Bank transfers')
+      expect(path('SEPA', '[aria-hidden]')).toBe(
+        'Under PMT-RQ-2 Payments, then PMT-RQ-5 Bank transfers',
+      )
+      expect(path('Bank transfers', '.sr-only')).toBe('Under PMT-RQ-2 Payments')
+      // Set apart from the row's own title, which is in medium weight over it (DL-443).
+      expect(row('SEPA').querySelector('td .font-medium')!.textContent).toBe('SEPA')
+      // Each ID in mono, as the tree's own (UI-SHL-14).
+      expect(
+        [...row('SEPA').querySelectorAll('td .text-xs .font-mono')].map((el) => el.textContent),
+      ).toEqual(['PMT-RQ-2', 'PMT-RQ-5'])
+      // A top-level match has no path.
+      expect(path('Reporting', '.sr-only')).toBeNull()
+      await expectNoA11yViolations(document.body)
+    })
+
+    it('has no Expand requirement nor move menu, and says why moving is off', async () => {
+      mountFiltered()
+      await flushPromises()
+
+      expect(document.querySelector('button[aria-haspopup=menu]')).toBeNull()
+      expect(
+        [...document.querySelectorAll('button')].some((b) => b.textContent!.includes('Expand')),
+      ).toBe(false)
+      expect(document.body.textContent).not.toContain('Select a requirement')
+      expect(document.querySelector('[role=status]')!.textContent!.trim()).toBe(
+        'Moving is off while the tree is filtered: clear the filters to move requirements.',
+      )
+    })
+
+    it('says nothing about moving to someone who may not move', async () => {
+      mountFiltered(MATCHES, false)
+      await flushPromises()
+
+      expect(document.body.textContent).not.toContain('Moving is off')
+    })
+
+    it('closes every branch again once the filters are cleared', async () => {
+      const wrapper = mountFiltered()
+      await flushPromises()
+
+      await wrapper.setProps({ items: TREE, filtered: false })
+      await flushPromises()
+
+      expect(shown()).toEqual(['Invoicing', 'Payments', 'Reporting'])
+      expect(moveButton()).not.toBeNull()
+    })
+
+    it('shows the match selected when cleared in the whole tree, its branches open and focus on it (DL-443)', async () => {
+      const wrapper = mountFiltered()
+      await flushPromises()
+      await select('SEPA')
+
+      clearing(wrapper)
+      await wrapper.setProps({ items: [...TREE, item(6, 'SEPA', 5)], filtered: false })
+      await flushPromises()
+
+      expect(shown()).toEqual([
+        'Invoicing',
+        'Payments',
+        'Card payments',
+        'Bank transfers',
+        'SEPA',
+        'Reporting',
+      ])
+      expect(row('SEPA').getAttribute('aria-selected')).toBe('true')
+      expect(document.activeElement).toBe(row('SEPA'))
+      expect(moveButton()).not.toBeNull()
+    })
+
+    it('reveals the match without taking focus from where the user went while the tree loaded', async () => {
+      const wrapper = mountFiltered()
+      await flushPromises()
+      await select('SEPA')
+      const elsewhere = document.body.appendChild(document.createElement('button'))
+      elsewhere.focus()
+
+      clearing(wrapper)
+      await wrapper.setProps({ items: [...TREE, item(6, 'SEPA', 5)], filtered: false })
+      await flushPromises()
+
+      expect(row('SEPA').getAttribute('aria-selected')).toBe('true')
+      expect(document.activeElement).toBe(elsewhere)
+    })
+
+    it('reveals and selects the match on another way back to unfiltered (Remove), focus left alone', async () => {
+      const wrapper = mountFiltered()
+      await flushPromises()
+      await select('SEPA')
+      ;(document.activeElement as HTMLElement | null)?.blur()
+
+      await wrapper.setProps({ items: [...TREE, item(6, 'SEPA', 5)], filtered: false })
+      await flushPromises()
+
+      expect(row('SEPA').getAttribute('aria-selected')).toBe('true')
+      expect(document.activeElement).toBe(document.body)
+    })
+
+    it("keeps the address's filters on a match's ID, opening it over the filtered list", async () => {
+      await router.replace('/acme/projects/PMT/requirements?priority=high')
+      mountFiltered()
+      await flushPromises()
+
+      expect(row('SEPA').querySelector('a')!.getAttribute('href')).toBe(
+        '/acme/projects/PMT/requirements?priority=high&open=RQ-6',
+      )
     })
   })
 })

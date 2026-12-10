@@ -3,7 +3,7 @@
 // with its device from its user agent, this one marked, when it signed in, and when it was last
 // active; and Sign out other sessions, which stays in place, blocked with its reason, once there
 // are none (a control isn't removed by its own action).
-import { computed, nextTick, onUnmounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import { api, ApiError, client, NETWORK_ERROR } from '@/api/client'
 import { deviceLabel, THIS_SESSION } from '@/app/labels'
@@ -13,7 +13,8 @@ import Button from '@/components/Button.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
-import { ANNOUNCE_DELAY_MS, FORM_MESSAGES } from '@/composables/useFormErrors'
+import { useActionFailure } from '@/composables/useActionFailure'
+import { FORM_MESSAGES } from '@/composables/useFormErrors'
 import { useLoad } from '@/composables/useLoad'
 
 // shortcut: the first 200 sessions only (the API's page limit); page them if anyone has more.
@@ -25,10 +26,15 @@ void page.run()
 const others = computed(() => page.data.value?.items.some((s) => !s.is_current) ?? false)
 const signingOut = ref(false)
 const done = ref('')
-const failure = ref('')
-const failures = ref(0)
 const button = ref<InstanceType<typeof Button>>()
-const failureAlert = ref<InstanceType<typeof Alert>>()
+const {
+  message: failure,
+  count: failures,
+  alert: failureAlert,
+  said,
+  show,
+  dismiss: dismissAlert,
+} = useActionFailure()
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const when = (value: string) => timeFormat.format(new Date(value))
@@ -43,28 +49,19 @@ async function signOutOthers() {
     await page.run()
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
-    failure.value = `Couldn't sign out your other sessions. ${
-      error.code === NETWORK_ERROR ? FORM_MESSAGES.network : FORM_MESSAGES.generic
-    }`
-    failures.value += 1
-    await nextTick()
+    await show(
+      `Couldn't sign out your other sessions. ${
+        error.code === NETWORK_ERROR ? FORM_MESSAGES.network : FORM_MESSAGES.generic
+      }`,
+    )
+    // The button stays (blocked or not), so `show` leaves focus there: move it, as before.
     failureAlert.value?.focus()
   } finally {
     signingOut.value = false
   }
 }
 
-const said = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
-onUnmounted(() => clearTimeout(announcing))
-
-function dismiss() {
-  failure.value = ''
-  clearTimeout(announcing)
-  said.value = ''
-  announcing = setTimeout(() => (said.value = 'Alert dismissed'), ANNOUNCE_DELAY_MS)
-  button.value?.focus()
-}
+const dismiss = () => dismissAlert(() => button.value?.focus())
 </script>
 
 <template>

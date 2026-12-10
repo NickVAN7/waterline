@@ -2,7 +2,8 @@
 // A cursor-paged feed (UI-TBL-9, DL-273): an item's History, its revision list. Its first page,
 // then "Show more" appends the next one, moves focus to its first new entry, and announces how
 // many came. It reloads when `stamp` changes; `loaded` gives the host each first page. The
-// entries are an `ol`, each `li` focusable for "Show more"; the `item` slot draws one.
+// entries are an `ol`, each `li` focusable for "Show more"; the `item` slot draws one, and the
+// `empty` slot may replace the empty state.
 import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 
 import { ApiError, NETWORK_ERROR } from '@/api/client'
@@ -29,7 +30,8 @@ const props = defineProps<{
   emptyLevel: 3 | 4
 }>()
 const emit = defineEmits<{ loaded: [feed: Feed] }>()
-defineSlots<{ item(props: { item: T }): unknown }>()
+// `empty`: the host's own empty state (a filtered feed's no-results, with Clear filters).
+defineSlots<{ item(props: { item: T }): unknown; empty?(): unknown }>()
 
 const first = useLoad(() => props.fetchPage())
 const entries = shallowRef<T[]>([])
@@ -116,7 +118,9 @@ async function showMore() {
 
 <template>
   <div class="flex flex-col gap-3">
-    <div :aria-busy="first.loading.value && !entries.length ? 'true' : undefined">
+    <!-- Busy on a reload too (a filter changed): the entries shown are the old ones until it
+         answers (UI-FBK-12). -->
+    <div :aria-busy="first.loading.value ? 'true' : undefined">
       <ErrorState
         v-if="first.error.value"
         :key="first.failures.value"
@@ -126,15 +130,16 @@ async function showMore() {
         @retry="retry"
       />
       <Skeleton v-else-if="!first.data.value" :rows="4" />
-      <EmptyState v-else-if="!entries.length" :heading="emptyHeading" :level="emptyLevel">{{
-        emptyText
-      }}</EmptyState>
-      <ol v-else ref="list" class="m-0 flex list-none flex-col gap-3 p-0">
+      <slot v-else-if="!entries.length" name="empty">
+        <EmptyState :heading="emptyHeading" :level="emptyLevel">{{ emptyText }}</EmptyState>
+      </slot>
+      <!-- A line between entries, and room either side of it (S3-C0l). -->
+      <ol v-else ref="list" class="m-0 flex list-none flex-col divide-y divide-border-subtle p-0">
         <li
           v-for="entry in entries"
           :key="entry.id"
           tabindex="-1"
-          class="flex flex-col gap-1 rounded-md"
+          class="flex flex-col gap-2 rounded-md py-4 first:pt-0"
         >
           <slot name="item" :item="entry" />
         </li>

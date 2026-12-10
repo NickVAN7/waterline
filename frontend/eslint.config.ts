@@ -44,6 +44,24 @@ export default defineConfigWithVueTs(
     },
   },
 
+  // Defends against `in` on a label map matching an object's built-ins (`?priority=constructor`,
+  // TD-146); out of scope: `in` on anything not named in CONSTANT_CASE.
+  {
+    name: 'app/own-keys-of-label-maps',
+    files: ['src/**/*.{vue,ts}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "BinaryExpression[operator='in'][right.type='Identifier'][right.name=/^[A-Z][A-Z0-9_]*$/]",
+          message:
+            '`in` also matches built-ins such as `constructor`: use `Object.prototype.hasOwnProperty.call(MAP, key)`.',
+        },
+      ],
+    },
+  },
+
   // The shared components keep the design guide's names (`Button`, `Alert`, `Icon`; §8).
   {
     name: 'app/component-names',
