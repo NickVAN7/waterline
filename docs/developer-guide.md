@@ -137,6 +137,13 @@ underlying commands instead of running them, and stops at the first failing step
 | `wl logs [service]` | `docker compose logs --follow`, for one service when named (e.g. `wl logs api`) |
 | `wl migrate` | `docker compose run --rm --build migrate`: `alembic upgrade head` against the dev database, in the Compose `migrate` service (its image rebuilt first if dependencies changed) |
 | `wl backend migration "<message>"` | `alembic revision --autogenerate -m "<message>"` on the host; review the generated file by hand |
+| `wl manual-pass [--down]` | The slice's manual pass on its own stack (DL-454 (5)): the `wl e2e` stack cleared, started, and seeded with `seed --manual-pass`, then left running at `http://manual-pass.localhost:5174`; `--down` removes it with its volume |
+| `wl own up` | Waterline's own instance ("The own instance" in section 5): build it from the working tree and start it, migrating it; when its database already exists, back it up first (`wl own backup`) |
+| `wl own down` | Stop the own instance. Its data stays: it takes no arguments, so no `-v` |
+| `wl own backup` | `pg_dump -Fc` of the own database to `~/.waterline/backups/own-<YYYYMMDD-HHMMSS>.dump` |
+| `wl own restore <file name>` | Asks first, then replaces the own database with that backup (a file name in `~/.waterline/backups`), the api and web stopped meanwhile. `--yes` skips the question, for tests only |
+| `wl own admin <args>` | `python -m app.cli <args>` on the own instance, as `wl admin` |
+| `wl own seed [flags]` | Its workspace and first system admin, as `wl seed`; refuses `--demo` and `--manual-pass` |
 
 
 **App admin commands** (`backend/app/cli.py`, run as `python -m app.cli <command>` in a one-off
@@ -146,7 +153,7 @@ container from the api service's image: `docker compose run --rm api ...`, after
 |---|---|
 | `wl seed [flags]` | Create the workspace and its first system admin, who is its owner (refused once a workspace exists). Each value comes from its flag, else its environment variable, else a prompt (the password twice); with no terminal, a missing value is an error. Flags and variables: `--workspace-name` (`SEED_WORKSPACE_NAME`), `--workspace-slug` (`SEED_WORKSPACE_SLUG`), `--email` (`SEED_EMAIL`), `--username` (`SEED_USERNAME`), `--name` (`SEED_NAME`); the password has no flag, only `SEED_PASSWORD` or the prompt, since `wl` prints the command it runs. Every value is checked first (slug, username, email, and the password policy), all problems at once |
 | `wl seed --demo` | Build the demo dataset instead, workspace and system admin included ("Demo data" in section 5): refused once a workspace exists, and unless `DEMO_SEED_ENABLED=true` (the `.env.example` default; off otherwise, and never on in production, since every demo account has the same public password). Takes no other values |
-| `wl seed --manual-pass` | The demo dataset plus every state the slice's manual pass needs ("Demo data" in section 5), refused as `--demo` is. Not for `wl e2e`, whose tests count what `--demo` builds; `wl docs-screenshots` seeds its own run of that stack with it (DL-361) |
+| `wl seed --manual-pass` | Refused on the dev stack: the manual pass's data goes on its own stack, `wl manual-pass` (DL-454 (5)). There, `seed --manual-pass` builds the demo dataset plus every state the slice's manual pass needs ("Demo data" in section 5); `wl docs-screenshots` seeds its own run of that stack with it (DL-361). Not for `wl e2e`, whose tests count what `--demo` builds |
 | `wl admin grant-system-admin <email>` | Give the account the system-admin flag (the only way to; design-doc §4) |
 | `wl admin revoke-system-admin <email>` | Take it away, handing over their undecided approvals where the flag was their only access (logged with no actor); refused for the last active system admin |
 
@@ -526,6 +533,40 @@ case there — including an indirect path (A → B → forbidden) wherever indir
 - Ports are published on `127.0.0.1` only, so nothing in the stack (the dev database, with its
   public default password, included) is reachable from other machines on your network.
 
+### The own instance
+
+Waterline's own data (its plan, tasks, and the agents' work, from Slice 4) lives on a third
+stack beside the dev and end-to-end ones (DL-454): the Compose project `waterline-own`
+(`docker-compose.own.yml` over `docker-compose.yml`), with its own containers, network, image
+(`waterline-own-backend`), and volume (`waterline-own_postgres-data`). It is never seeded with
+demo data and never wiped: only the `wl own` commands name its project, and `wl own down` takes
+no `-v`.
+
+| Service | Host port |
+|---|---|
+| `api` (the image's code, no `--reload`, demo seed and API docs off) | `127.0.0.1:8100` |
+| `web` (the Vite dev server, `frontend/` mounted, as on the dev stack) | `127.0.0.1:5273` |
+| `postgres` (no test database; `~/.waterline/backups` mounted at `/backups`) | `127.0.0.1:5532` |
+
+- **First time:** `uv run wl own up`, then `uv run wl own seed` (the workspace and your admin
+  account, as `wl seed`), then sign in at `http://own.localhost:5273`.
+- **Updating it:** `uv run wl own up` again rebuilds it from the working tree and migrates it, so
+  the API changes only then. It backs the database up first, every time the volume exists.
+- **Backups** are `~/.waterline/backups/own-<YYYYMMDD-HHMMSS>.dump`, written by `wl own backup`
+  and by every `wl own up`. Nothing prunes them or copies them elsewhere.
+- **A branch's migration** reaches the own data when `wl own up` runs on that branch. If the
+  branch is dropped, restore the latest backup taken before it:
+  `uv run wl own restore own-<YYYYMMDD-HHMMSS>.dump` (it asks first). It recreates the whole
+  database, so close any other connection to port 5532 first (a `psql`, a database GUI, the
+  `jobs` worker): while one is open, the restore stops with an error and changes no data (start the
+  app again with `uv run wl own up`, or close the connection and restore again).
+- The dev `.env`'s database password is shared, which is acceptable on loopback.
+- **Its own hostname:** every stack sets the same session cookie, and a browser shares a
+  cookie between ports of one host, so signing in to one stack on `localhost` signs you out of
+  another. Use `own.localhost:5273` for the own instance and `manual-pass.localhost:5174` for the
+  manual pass (any `*.localhost` name reaches this machine), and `localhost:5173` for the dev
+  stack.
+
 ### Demo data
 
 `uv run wl seed --demo` fills an empty dev database with a fixed workspace to look at in the
@@ -558,8 +599,9 @@ permission its endpoint checks, so a step the app would refuse fails the seed.
 | `fiona`, `felix` | Members of `ERP` who must change their password at sign-in (one per theme run of the end-to-end flow) |
 | `nora` | No memberships: the no-access page |
 
-**For the manual pass**, `uv run wl seed --manual-pass` (instead of `--demo`, on an empty
-database) builds the same data plus every state the slice's manual keyboard and screen-reader
+**For the manual pass**, `uv run wl manual-pass` starts the end-to-end stack at
+`http://manual-pass.localhost:5174`, seeded with `seed --manual-pass` instead of `--demo`, and leaves it
+running beside the dev stack (`uv run wl manual-pass --down` removes it). It builds the same data plus every state the slice's manual keyboard and screen-reader
 pass needs (DL-320), each step again by the person who would take it:
 
 | State | Where |

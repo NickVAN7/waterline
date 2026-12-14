@@ -6,6 +6,7 @@ A thin orchestrator: every command runs existing tools as subprocesses in the ri
 
 import shlex
 import subprocess
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -31,6 +32,12 @@ frontend = typer.Typer(help="Commands for the frontend only.", no_args_is_help=T
 app.add_typer(frontend, name="frontend")
 cli = typer.Typer(help="Commands for the developer CLI and the hooks only.", no_args_is_help=True)
 app.add_typer(cli, name="cli")
+own = typer.Typer(
+    help="Waterline's own instance (DL-454): its own Compose project, never seeded with demo "
+    "data, never wiped.",
+    no_args_is_help=True,
+)
+app.add_typer(own, name="own")
 
 DryRun = Annotated[
     bool, typer.Option("--dry-run", help="Print the underlying commands instead of running them.")
@@ -306,7 +313,27 @@ def migrate(dry_run: DryRun = False) -> None:
 def seed(ctx: typer.Context, dry_run: DryRun = False) -> None:
     """Create the workspace and its first system admin (its owner). Prompts for each value, or
     takes it from a flag (`wl seed --email ...`) or a SEED_* variable (developer guide)."""
+    if "--manual-pass" in ctx.args:
+        _refuse("The manual pass's data goes on its own stack: `uv run wl manual-pass`.")
     run_steps(steps.seed(ctx.args), dry_run=dry_run)
+
+
+@app.command("manual-pass")
+def manual_pass(
+    down: Annotated[bool, typer.Option("--down", help="Remove the stack instead.")] = False,
+    dry_run: DryRun = False,
+) -> None:
+    """Start the end-to-end stack seeded with the manual pass's data and leave it running for
+    the owner (DL-454); --down removes it."""
+    if down:
+        run_steps(steps.e2e_down(), dry_run=dry_run)
+        return
+    run_steps(steps.e2e_stack("--manual-pass"), dry_run=dry_run)
+    if not dry_run:
+        typer.echo(
+            "The manual pass's stack is at http://manual-pass.localhost:5174. "
+            "Remove it with `uv run wl manual-pass --down`."
+        )
 
 
 @app.command(context_settings=PASS_THROUGH)
@@ -314,6 +341,65 @@ def admin(ctx: typer.Context, dry_run: DryRun = False) -> None:
     """Run an app admin command, e.g. `wl admin grant-system-admin <email>` or
     `wl admin revoke-system-admin <email>`."""
     run_steps(steps.admin(ctx.args), dry_run=dry_run)
+
+
+def _refuse(message: str) -> None:
+    typer.secho(message, fg=typer.colors.RED, err=True)
+    raise typer.Exit(1)
+
+
+@own.command("up")
+def own_up(dry_run: DryRun = False) -> None:
+    """Build and start the own instance from the working tree (API on 8100, web on 5273,
+    Postgres on 5532), migrating it; backs its database up first when it already exists."""
+    backup = _backup_name() if steps.own_volume_exists() else None
+    run_steps(steps.own_up(backup), dry_run=dry_run)
+
+
+@own.command("down")
+def own_down(dry_run: DryRun = False) -> None:
+    """Stop the own instance. Its data stays: there is no way to remove its volume here."""
+    run_steps(steps.own_down(), dry_run=dry_run)
+
+
+def _backup_name() -> str:
+    return f"own-{datetime.now():%Y%m%d-%H%M%S}.dump"
+
+
+@own.command("backup")
+def own_backup(dry_run: DryRun = False) -> None:
+    """Back the own database up to ~/.waterline/backups/own-<YYYYMMDD-HHMMSS>.dump."""
+    run_steps(steps.own_backup(_backup_name()), dry_run=dry_run)
+
+
+@own.command("restore")
+def own_restore(
+    name: Annotated[str, typer.Argument(help="A file name in ~/.waterline/backups.")],
+    yes: Annotated[bool, typer.Option("--yes", help="Skip the question (for tests only).")] = False,
+    dry_run: DryRun = False,
+) -> None:
+    """Replace the own database with a backup, the api and web stopped meanwhile."""
+    if "/" in name or not (steps.OWN_BACKUPS / name).is_file():
+        _refuse(f"No backup {name} in ~/.waterline/backups.")
+    question = f"Restore {name} into the own instance? Its current data is replaced."
+    if not (dry_run or yes or typer.confirm(question)):
+        raise typer.Exit(1)
+    run_steps(steps.own_restore(name), dry_run=dry_run)
+
+
+@own.command("admin", context_settings=PASS_THROUGH)
+def own_admin(ctx: typer.Context, dry_run: DryRun = False) -> None:
+    """Run an app admin command on the own instance, e.g. `wl own admin grant-system-admin
+    <email>`."""
+    run_steps(steps.own_admin(ctx.args), dry_run=dry_run)
+
+
+@own.command("seed", context_settings=PASS_THROUGH)
+def own_seed(ctx: typer.Context, dry_run: DryRun = False) -> None:
+    """Create the own instance's workspace and its first system admin, as `wl seed` does."""
+    if {"--demo", "--manual-pass"} & set(ctx.args):
+        _refuse("The own instance is never seeded with demo or manual-pass data.")
+    run_steps(steps.own_seed(ctx.args), dry_run=dry_run)
 
 
 @app.command("gen-client")

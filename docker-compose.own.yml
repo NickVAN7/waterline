@@ -1,0 +1,34 @@
+# The own instance (`wl own`, DL-454/S4-C3), layered over docker-compose.yml under its own
+# project name (waterline-own): its own containers, network, image, and database volume, never
+# seeded with demo data, never wiped. `wl own up` backs the database up to ~/.waterline/backups
+# (mounted at /backups) before rebuilding it from the working tree; the API runs the image's
+# code, without --reload, so it changes only on `wl own up`.
+services:
+  postgres:
+    ports: !override
+      - "127.0.0.1:5532:5432"
+    # No initdb mount: the own instance has no test database.
+    volumes: !override
+      - postgres-data:/var/lib/postgresql
+      - ${HOME}/.waterline/backups:/backups
+
+  migrate:
+    volumes: !reset []
+
+  api:
+    command: !override
+      ["uvicorn", "--factory", "app.main:create_app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      DEMO_SEED_ENABLED: "false"
+      API_DOCS_ENABLED: "false"
+    ports: !override
+      - "127.0.0.1:8100:8000"
+    volumes: !reset []
+
+  worker:
+    volumes: !reset []
+
+  # The Vite dev server with the tree mounted, as on the dev stack: the only web image there is.
+  web:
+    ports: !override
+      - "127.0.0.1:5273:5173"

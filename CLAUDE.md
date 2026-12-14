@@ -7,8 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S4-C2 (Inner loop and gates) done, ending group G1; next: S4-C3 (Waterline's own instance),
-awaiting the owner's approval.
+S4-C3 (Waterline's own instance) done; next: S4-C4 (API tokens), awaiting the owner's approval.
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)
@@ -49,7 +48,9 @@ section 3).
   `wl backend mutate`; `wl backend migration "<message>"`
 - `wl gen-client` — after any API change; commit `backend/openapi.json` and the frontend types
 - `wl audit` — supply-chain gates; a red audit is fixed (`chore(deps):`) before a checkpoint starts
-- `wl seed`, `wl docs-screenshots`, `wl admin <command>`
+- `wl seed`, `wl docs-screenshots`, `wl admin <command>`; `wl manual-pass` (the manual pass's
+  own stack)
+- `wl own up|down|backup|restore|admin|seed` — Waterline's own instance (DL-454), never wiped
 
 ## How work is done: checkpoints
 
