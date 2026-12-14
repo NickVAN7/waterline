@@ -233,6 +233,23 @@ def cli_test() -> list[Step]:
     return [step("uv", "run", "pytest", cwd=CLI)]
 
 
+def fast(changed: Sequence[str]) -> list[Step]:
+    """The inner loop (S4-C2, H2), from the repo-relative paths changed: ruff on the changed
+    backend Python, the backend's unit tier (no database, one process, no coverage), and the
+    Vitest tests related to the changed frontend source."""
+    python = [
+        p.removeprefix("backend/")
+        for p in changed
+        if p.startswith("backend/") and p.endswith(".py")
+    ]
+    source = [p.removeprefix("frontend/") for p in changed if p.startswith("frontend/src/")]
+    return [
+        *([step("uv", "run", "ruff", "check", *python, cwd=BACKEND)] if python else []),
+        step("uv", "run", "pytest", "tests/unit", "-n", "0", "--no-cov", "-q", cwd=BACKEND),
+        *([step("npx", "vitest", "related", "--run", *source, cwd=FRONTEND)] if source else []),
+    ]
+
+
 def cli_check() -> list[Step]:
     # The repository's state first: the git guard's scope leaves its evasion to this (DL-391).
     repo_state = step("uv", "run", "python", "-m", "waterline_cli.doctor", "repo-state")

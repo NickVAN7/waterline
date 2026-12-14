@@ -67,15 +67,22 @@ jobs:
             uv.lock
             backend/uv.lock
 
-      # A service container can't mount the repo, so the Compose init script that creates the
-      # test database runs inside it instead (it reads POSTGRES_USER and POSTGRES_DB there).
-      - name: Create the test database
-        run: docker exec -i "${{ job.services.postgres.id }}" bash < docker/postgres/initdb/01-create-test-database.sh
-
       - name: Install dependencies
         run: |
           uv sync --all-packages --locked
           uv sync --directory backend --locked
+
+      # The unit tier never needs a database (S4-C2, H2): a port nothing listens on makes any
+      # database use fail here, before the test database exists.
+      - name: unit tier, no database
+        run: uv run --directory backend pytest tests/unit -n 0 --no-cov -q
+        env:
+          POSTGRES_PORT: "1"
+
+      # A service container can't mount the repo, so the Compose init script that creates the
+      # test database runs inside it instead (it reads POSTGRES_USER and POSTGRES_DB there).
+      - name: Create the test database
+        run: docker exec -i "${{ job.services.postgres.id }}" bash < docker/postgres/initdb/01-create-test-database.sh
 
       # Mutation testing whatever changed, as `wl check --full` does (DL-99).
       - name: wl backend check

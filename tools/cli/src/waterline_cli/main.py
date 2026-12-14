@@ -5,6 +5,7 @@ A thin orchestrator: every command runs existing tools as subprocesses in the ri
 """
 
 import shlex
+import subprocess
 from pathlib import Path
 from typing import Annotated
 
@@ -17,6 +18,7 @@ from waterline_cli.review_copy import CopyError, describe, discard, make_copy
 from waterline_cli.runner import Step, find_repo_root, run_steps
 from waterline_cli.spec_freeze import FREEZE_FILE, FreezeError
 from waterline_cli.spec_freeze import content as spec_freeze_content
+from waterline_cli.tech_debt import TECH_DEBT, overdue
 
 app = typer.Typer(
     help="Waterline developer CLI. Every command accepts --dry-run to print what it would run.",
@@ -83,6 +85,23 @@ def _mutate_steps(steps_to_run: list[Step], digest: str, *, dry_run: bool) -> No
         mutation.record(find_repo_root() / steps.BACKEND, digest)
 
 
+def _check_tech_debt(checkpoint: str) -> None:
+    """Fail when an open tech-debt entry's Fix by is `checkpoint` (it only reads, so it runs
+    under --dry-run too)."""
+    path = find_repo_root() / TECH_DEBT
+    if not path.is_file():
+        typer.secho(f"{TECH_DEBT} not found", fg=typer.colors.RED, err=True)
+        raise typer.Exit(1)
+    if due := overdue(path.read_text(), checkpoint):
+        typer.secho(
+            f"Overdue tech debt for {checkpoint}: {', '.join(due)} — resolve each or re-target it "
+            "with the owner.",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(1)
+
+
 @app.command()
 def check(
     dry_run: DryRun = False,
@@ -94,11 +113,21 @@ def check(
             "whatever changed. CI runs this.",
         ),
     ] = False,
+    closing: Annotated[
+        str | None,
+        typer.Option(
+            "--closing",
+            metavar="ID",
+            help="The checkpoint being closed: fail first if an open tech-debt entry is due at it.",
+        ),
+    ] = None,
 ) -> None:
     """Before every commit: lockfiles, client freshness, lint, types, import rules, tests,
     coverage gates, and mutation testing when anything it depends on changed since its last
     green run. With --full (CI), also the supply-chain audit and, last, the end-to-end tests
-    (DL-99)."""
+    (DL-99). With --closing <ID> (the `checkpoint` skill), first no open tech debt due at <ID>."""
+    if closing:
+        _check_tech_debt(closing)
     backend_dir = find_repo_root() / steps.BACKEND
     digest = mutation.inputs_hash(backend_dir)
     if full or not mutation.is_current(backend_dir, digest):
@@ -177,6 +206,28 @@ def discard_copy(
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
         raise typer.Exit(1) from exc
     typer.echo(f"Dropped {name} and every database named after it; deleted {dest}.")
+
+
+def changed_files() -> list[str]:
+    """Tracked files changed since HEAD and untracked ones git doesn't ignore, deleted ones
+    dropped, as repo-relative paths."""
+    root = find_repo_root()
+    listed: set[str] = set()
+    for cmd in (
+        ["git", "diff", "--name-only", "HEAD"],
+        ["git", "ls-files", "--others", "--exclude-standard"],
+    ):
+        # Fixed git commands, never a shell.
+        out = subprocess.run(cmd, cwd=root, capture_output=True, text=True, check=True).stdout
+        listed.update(out.splitlines())
+    return sorted(p for p in listed if (root / p).is_file())
+
+
+@app.command()
+def fast(dry_run: DryRun = False) -> None:
+    """The inner loop: lint the changed Python, the backend's unit tier without the database,
+    and the frontend tests related to the changed files. Not a gate: `wl check` is."""
+    run_steps(steps.fast(changed_files()), dry_run=dry_run)
 
 
 @app.command("spec-freeze")

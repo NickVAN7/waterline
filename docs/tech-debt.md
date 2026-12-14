@@ -361,27 +361,6 @@ Entry format:
 - **Fix by:** S4-C16a (C16 split at S4-C0, owner, Dec 14); was Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
-### TD-125: Tests that time out on the owner's machine, not on CI
-- **Added:** S3-C0q
-- **What:** on the owner's WSL machine (4 cores, 5.7 GiB):
-  - `RequirementsTree.spec.ts`'s "opens the first level even when it is over 500 rows" takes
-    14.7 s on CI's runner but 36.6 s alone and about 65 s in the full suite, past its 60 s
-    limit, so the local frontend gate is red on it every full run.
-  - The e2e "a requirement's side panel and page" (`e2e/requirements.spec.ts`) takes about 33 s
-    alone, past Playwright's 30 s default, with or without S3-C0q's added status-menu checks.
-  - In the full suite only (they pass alone, the two files' 76 tests in about 30 s), past
-    Vitest's 5 s default: `RequirementsView.spec.ts`'s "shows the project's requirement tree,
-    with the move menu for those who may move" (5.7 s) and `ProjectMembersView.spec.ts`'s "lists
-    the members with their roles, a deactivated one marked, under the project header" (5.2 s).
-
-  S3-C0q's frontend and e2e were verified by CI's `wl check --full`, not locally. On an
-  8-core, 15 GiB machine all four pass well within their limits, so the cause is the machine
-  (DL-398).
-- **Why:** the tests and their limits are outside S3-C0q's scope; the owner chose to log them
-  (the two 5 s ones added on Nov 22, after the gate's run at close).
-- **Fix by:** S4-C2; was Slice 4 (its tech-debt review: the owner picks when) (owner, S3-C33 tech-debt review, Dec 9, 2026): make them cheaper on that machine (fewer rows drawn in jsdom; the e2e split in two). S3-C0r gave the four explicit, longer limits, each with its reason (DL-398): 120 s for the tree's, 15 s for the two 5 s ones, 60 s for the e2e
-- **Status:** open
-
 ### TD-139: The backlog's Home and End stop at the drawn rows; its drop line is a shadow
 - **Added:** S3-C19 (ui-reviewer notes)
 - **What:** PrimeVue DataTable's Home and End move focus to the first and last **drawn** row, so
@@ -476,6 +455,16 @@ Entry format:
 - **Why:** correct and locked; slow only on a project with thousands of items below the new
   level, which no project has yet (repo-auditor, S3-C33, minor)
 - **Fix by:** Slice 8 (one set-based `UPDATE` per model, with one log entry per item kept)
+- **Status:** open
+
+### TD-151: mutmut crashed once with a native stack dump
+- **Added:** S4-C2
+- **What:** one `wl check` run at S4-C2 failed at `mutmut run` with a fatal native stack dump,
+  not a surviving mutant; `mutmut run` alone straight after killed all 765 mutants, and the next
+  `wl check` was green. The mutant it crashed on wasn't recorded. TD-68's crash again, or a new
+  one (TD-68 was closed as accepted, to be reopened as a new entry at the next crash)
+- **Why:** not reproduced; outside S4-C2's scope
+- **Fix by:** S4-C21 (closed as accepted if it hasn't recurred; otherwise find the mutant)
 - **Status:** open
 
 ## Resolved
@@ -962,6 +951,16 @@ Entry format:
 - **Status:** resolved in S3-C0r: `ApprovalRead` carries `approver_email`, and the confirmation
   names each approver still to decide as "Name (email)", a deactivated one "Name (email,
   deactivated)"
+
+### TD-125: Tests that time out on the owner's machine, not on CI
+- **Added:** S3-C0q
+- **Status:** resolved in S4-C2: the e2e "a requirement's side panel and page" is split into "a
+  requirement's side panel" and "a requirement's page", each signing in once, its 60 s limit
+  dropped (6.4 s and 2.4 s on the owner's machine, against about 33 s before). Kept as accepted
+  costs, with their limits (DL-398): `RequirementsTree.spec.ts`'s 500-row test (14.7 s on CI,
+  120 s limit: jsdom drawing 502 rows, and no cheaper form proves the limit), and the two 15 s
+  Vitest limits (`RequirementsView.spec.ts`'s tree with the move menu, 5.7 s, and
+  `ProjectMembersView.spec.ts`'s member list, 5.2 s, in the full suite)
 
 ### TD-126: Request approval's note names left-out approvers without their email
 - **Added:** S3-C0r (ui-reviewer note 3)

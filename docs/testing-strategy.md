@@ -23,7 +23,7 @@ tested, what each kind of test is for, and the gates every change passes.
 
 | Layer | What it tests | Database | Tools | Location |
 |---|---|---|---|---|
-| Unit | `rules/`, `authz/`, pure helpers (key validation, rank math, serialization) | No | pytest, Hypothesis | `backend/tests/unit/` |
+| Unit | `rules/`, `authz/`, pure helpers (key validation, rank math, serialization) | No: CI runs the tier first with no database reachable, so any use fails there (S4-C2) | pytest, Hypothesis | `backend/tests/unit/` |
 | Integration | Repositories and services: queries, access scoping, soft delete, locking, numbering, `log_change()`, cross-area calls | Real Postgres | pytest (anyio), polyfactory | `backend/tests/integration/` |
 | API | Endpoints over HTTP: status codes, request/response shapes, auth and cookies, error format, 404-not-403 | Real Postgres | httpx `AsyncClient` against the app, polyfactory | `backend/tests/api/` |
 | Frontend unit/component | Composables, stores, components, route guards | No (API mocked at the client boundary) | Vitest, Vue Test Utils | `frontend/src/**/*.spec.ts` |
@@ -247,7 +247,7 @@ tested, what each kind of test is for, and the gates every change passes.
 |---|---|
 | Backend overall | 90% line + branch |
 | `backend/app/authz/`, `backend/app/rules/` | 100% line + branch, and no surviving mutants |
-| Frontend | 80% line (composables, stores, and guards held to 90%) |
+| Frontend | 95% statements, 92% branches, 93% functions, 97% lines: the totals measured at S4-C2 less 1, raised, never lowered, without the owner (composables, stores, and guards held to 90% line) |
 | Developer CLI (`tools/cli/`) | 100% line + branch |
 
 Coverage gates fail CI, and plain `pytest` (the backend's 100% gate is a hook in

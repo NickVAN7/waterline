@@ -24,7 +24,8 @@ unless the checkpoint is marked auto-continue (DL-393).
 
 ## 2. Run the gates
 
-- Run `uv run wl check`. Everything must pass: lint, types, tests, coverage thresholds,
+- Run `uv run wl check --closing <ID>`: it fails first on any open tech debt whose Fix by is
+  this checkpoint ("Tech debt due now", step 5). Everything must pass: lint, types, tests, coverage thresholds,
   import-linter contracts, migration checks, generated-client freshness, and mutation testing
   (when anything it depends on changed). The supply-chain audit and the end-to-end tests run in
   CI (`wl check --full`, DL-99), whose green run step 6 waits for.

@@ -426,15 +426,9 @@ test('creating a requirement: the editor and its Preview, its full page, then ed
   await page.setViewportSize(size)
 })
 
-// S2-C18: the requirement's page, opened from the tree, and a stored XSS payload that doesn't run
-// (DL-245, UI-MD-1): markdown-it with raw HTML off, then DOMPurify, then the CSP.
-test("a requirement's side panel and page: a stored payload doesn't run, and its status changes", async ({
-  page,
-}, testInfo) => {
-  // 60 s: about 33 s on a 4-core machine, past the 30 s default; 8 s on CI (TD-125).
-  test.setTimeout(60_000)
-  const { user, key } = runFor(testInfo)
-  await signIn(page, user)
+// S2-C18: a stored XSS payload that doesn't run (DL-245, UI-MD-1): markdown-it with raw HTML off,
+// then DOMPurify, then the CSP. A requirement titled `title` whose description holds it.
+async function createWithPayload(page: Page, key: string, title: string) {
   const payload = [
     '## Acceptance Criteria',
     '',
@@ -445,13 +439,21 @@ test("a requirement's side panel and page: a stored payload doesn't run, and its
     "![x](javascript:window.__xss='image')",
     '1. Works',
   ].join('\n')
-  const created = await createRequirement(page, key, 'Stored payload')
+  const created = await createRequirement(page, key, title)
   const patched = await page.request.patch(`/api/projects/${key}/requirements/${created.number}`, {
     headers: { Origin: new URL(page.url()).origin },
     data: { version: 1, description_md: payload },
   })
   expect(patched.status()).toBe(200)
+  return created
+}
 
+test("a requirement's side panel: a stored payload doesn't run, and its status changes", async ({
+  page,
+}, testInfo) => {
+  const { user, key } = runFor(testInfo)
+  await signIn(page, user)
+  const created = await createWithPayload(page, key, 'Stored payload')
   const other = await createRequirement(page, key, 'Another requirement')
 
   await page.goto(`/acme/projects/${key}/requirements`)
@@ -703,21 +705,32 @@ test("a requirement's side panel and page: a stored payload doesn't run, and its
   await expect(page).not.toHaveURL(listUrl)
   await page.goForward()
 
-  // Browser Back closes it too; Open full page goes to the requirement's page.
+  // Browser Back closes it too.
   await idLink.click()
   await expect(panel).toBeVisible()
   await page.goBack()
   await expect(panel).toBeHidden()
   await expect(page).toHaveURL(listUrl)
-  await idLink.click()
-  // Tab from the focused title reaches its icon buttons, after it on its row (DL-387, F16).
-  await expect(panel.getByRole('heading', { name: 'Stored payload' })).toBeFocused()
+})
+
+test("a requirement's page: a stored payload doesn't run, and its status changes", async ({
+  page,
+}, testInfo) => {
+  const { user, key } = runFor(testInfo)
+  await signIn(page, user)
+  const created = await createWithPayload(page, key, 'Payload on its page')
+  await page.goto(`/acme/projects/${key}/requirements`)
+  await page.getByRole('link', { name: `${key}-RQ-${created.number}` }).click()
+  const panel = page.getByRole('complementary', { name: `Requirement ${key}-RQ-${created.number}` })
+  // Tab from the focused title reaches its icon buttons, after it on its row (DL-387, F16); Open
+  // full page goes to the requirement's page.
+  await expect(panel.getByRole('heading', { name: 'Payload on its page' })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(panel.getByRole('link', { name: 'Open full page' })).toBeFocused()
   await panel.getByRole('link', { name: 'Open full page' }).click()
 
   await expect(page).toHaveURL(new RegExp(`/requirements/${created.number}$`))
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Stored payload')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Payload on its page')
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   const description = page.locator('.markdown')
   await expect(description).toContainText('Works')
@@ -746,7 +759,7 @@ test("a requirement's side panel and page: a stored payload doesn't run, and its
   // The page's History, newest first, in our colors (DL-268, DL-269).
   await expect(page.getByRole('tab', { name: 'History' })).toHaveAttribute('aria-selected', 'true')
   const history = page.getByRole('tabpanel', { name: 'History' }).getByRole('listitem')
-  await expect(history.first()).toContainText('changed the status from Deferred to In progress')
+  await expect(history.first()).toContainText('changed the status from Draft to In progress')
   await expect(history.last()).toContainText('created the requirement')
   await expectOnlyTokenColors(page, '[role=tablist]')
   await expectOnlyTokenColors(page, '[role=tabpanel]')

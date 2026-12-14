@@ -7,7 +7,7 @@ import typer
 from typer.core import TyperGroup
 from typer.testing import CliRunner
 
-from waterline_cli import mutation
+from waterline_cli import main, mutation
 from waterline_cli.main import app
 
 runner = CliRunner()
@@ -522,3 +522,106 @@ def test_spec_freeze_refuses(
     assert result.exit_code == 1
     assert message in result.stderr
     assert not (root / ".claude" / "spec-freeze.txt").exists()
+
+
+def closing_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fix_by: str | None) -> None:
+    """A repository whose tech-debt log has one open entry due at `fix_by` (none: no log)."""
+    fake_repo(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(mutation, "is_current", _current)
+    if fix_by is not None:
+        (tmp_path / "docs").mkdir()
+        (tmp_path / "docs/tech-debt.md").write_text(
+            f"# Tech debt\n\n### TD-9: X\n- **Fix by:** {fix_by}\n- **Status:** open\n"
+        )
+
+
+def test_check_closing_fails_first_on_tech_debt_due_at_the_checkpoint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    closing_repo(tmp_path, monkeypatch, "S4-C2; was Slice 4")
+
+    result = runner.invoke(app, ["check", "--closing", "S4-C2", "--dry-run"])
+
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    assert "Overdue tech debt for S4-C2: TD-9 — resolve each or re-target it" in result.stderr
+
+
+def test_check_closing_runs_the_gate_when_nothing_is_due(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    closing_repo(tmp_path, monkeypatch, "S4-C13")
+
+    result = runner.invoke(app, ["check", "--closing", "S4-C1", "--dry-run"])
+
+    assert result.exit_code == 0, result.output
+    without_mutation = [s for s in BACKEND_CHECK if s not in BACKEND_MUTATE]
+    assert result.stdout.splitlines() == [*without_mutation, *FRONTEND_CHECK, *CLI_CHECK]
+
+
+def test_check_closing_needs_the_tech_debt_log(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    closing_repo(tmp_path, monkeypatch, None)
+
+    result = runner.invoke(app, ["check", "--closing", "S4-C2", "--dry-run"])
+
+    assert result.exit_code == 1
+    assert "docs/tech-debt.md not found" in result.stderr
+
+
+UNIT_TIER = "(cd backend && uv run pytest tests/unit -n 0 --no-cov -q)"
+
+
+@pytest.mark.parametrize(
+    ("changed", "expected"),
+    [
+        ([], [UNIT_TIER]),
+        (
+            ["backend/app/x.py", "frontend/src/A.vue", "docs/x.md", "backend/pyproject.toml"],
+            [
+                "(cd backend && uv run ruff check app/x.py)",
+                UNIT_TIER,
+                "(cd frontend && npx vitest related --run src/A.vue)",
+            ],
+        ),
+        (["tools/cli/x.py", "frontend/e2e/a.spec.ts", "frontend/package.json"], [UNIT_TIER]),
+    ],
+)
+def test_fast_lints_and_tests_what_changed(
+    monkeypatch: pytest.MonkeyPatch, changed: list[str], expected: list[str]
+) -> None:
+    monkeypatch.setattr(main, "changed_files", lambda: changed)
+
+    result = runner.invoke(app, ["fast", "--dry-run"])
+
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines() == expected
+
+
+def git(root: Path, *args: str) -> None:
+    # A fixed git command in a temporary repository, never a shell.
+    subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True)  # noqa: S603, S607
+
+
+def test_the_changed_files_are_the_edited_and_new_ones_not_the_deleted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    (tmp_path / "tools/cli").mkdir(parents=True)
+    (tmp_path / "tools/cli/pyproject.toml").write_text("")
+    for name in ("edited.py", "deleted.py", "same.py"):
+        (tmp_path / name).write_text("x = 1\n")
+    (tmp_path / ".gitignore").write_text("ignored.py\n")
+    git(tmp_path, "init", "--quiet")
+    git(tmp_path, "add", ".")
+    git(tmp_path, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "x")
+    (tmp_path / "edited.py").write_text("x = 2\n")
+    (tmp_path / "deleted.py").unlink()
+    (tmp_path / "new.py").write_text("x = 1\n")
+    (tmp_path / "ignored.py").write_text("x = 1\n")
+    monkeypatch.chdir(tmp_path)
+
+    assert main.changed_files() == ["edited.py", "new.py"]

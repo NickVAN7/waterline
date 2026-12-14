@@ -81,7 +81,8 @@ test by test, are in `.claude/skills/vue-screen/traps.md`: read the ones that to
 - Component and composable tests with Vitest, in a `*.spec.ts` next to the code; mock only the
   API client (`vi.spyOn(client, 'GET')`), with results typed from the generated schema. Assert
   what the user sees, not component internals.
-- Coverage: 80% overall; 90% for composables, stores, and route guards.
+- Coverage: the floor in `vitest.config.ts` (testing strategy, "Coverage gates"); 90% for
+  composables, stores, and route guards.
 - Playwright covers each slice's critical flows against the full stack (`wl e2e`), in the
   `light` and `dark` projects. Find fields with `getByRole('textbox', { name, exact: true })`,
   not `getByLabel`: the label's text includes the required asterisk, the accessible name
