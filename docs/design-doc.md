@@ -688,6 +688,11 @@ Workspace (the firm: tenant boundary)
   - Export-controlled data (§3.1) also needs a compliant deployment: hosting location, and
     infrastructure, database, and backup access limited to authorized people. Waterline's
     controls are app-level only; anyone with database access bypasses them.
+  - Migrations that rename, drop, or retype a column in use follow expand → migrate →
+    contract, written into the `migration` skill then (DL-461).
+  - Operation metrics (the first option: derived from the access log, S4-C6); log shipping, a
+    metrics backend, tracing, and error tracking decided together once hosting is known
+    (DL-461).
 - GitHub OAuth `state` + PKCE are part of the GitHub slice. The OAuth callback is a frontend
   route that `POST`s `code` and `state` to the API (see CSRF above).
 
@@ -1921,7 +1926,9 @@ its own design pass.
 ### Deferred until first need
 - **API tokens** (`api_token`: hashed, prefixed, expiring, revocable; resolve to a `User` so
   `authorize()` is unchanged). First likely needs: scripts/imports, v2 Claude/MCP integration.
-  CI will use a dedicated bot user.
+  CI will use a dedicated bot user. **Planned for S4-C4** (DL-460): their first need is agents reading
+  and updating Waterline's own tasks; the entry moves to §4 when that checkpoint builds them.
+  Keys and the public API for outside callers stay later (Slice 9).
 - **CI test results** — likely via the GitHub App instead of tokens: on workflow completion,
   the worker downloads the JUnit XML artifact and records a `test_run` matched by
   `automation_ref`.

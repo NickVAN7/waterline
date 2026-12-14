@@ -7,9 +7,8 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S3-C33 (Slice verification) done and the Slice 3 retro held (DL-454, DL-455); next: the merge
-of `s3`, then S4-C0 (Slice 4's planning, from `docs/reviews/s4/S4-plan-draft.md`), awaiting the
-owner's approval.
+S4-C0 (Slice 4's planning, DL-458 to DL-471) done; next: S4-C1 (Agent guardrails), awaiting
+the owner's approval.
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)

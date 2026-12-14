@@ -83,7 +83,7 @@ Entry format:
   latest. npm's only "fix" downgrades `@vue/eslint-config-typescript` from 14.9.0 to 14.0.1.
   The vulnerable code only expands glob patterns from the repository's own ESLint
   configuration, never untrusted input, and never ships in the app.
-- **Fix by:** Slice 4 (its tech-debt review): still no fixed `braces` at S3-C33 (3.0.3 is the latest) (owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** S4-C21; was Slice 4 (its tech-debt review): still no fixed `braces` at S3-C33 (3.0.3 is the latest) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-28: A user's name is one field, so username suggestions guess first and last names
@@ -142,7 +142,7 @@ Entry format:
   Slice 1's actions), rather than per-area policy files; it grows with every area.
 - **Why:** the owner kept the one registry Slice 1 built (DL-151), and expects it will likely
   need splitting as the app grows.
-- **Fix by:** Slice 4 (its slice-end tech-debt review, and each one after: split it into per-area files once it passes about 600 lines, 387 at S2-C22, 471 at S3-C33, or a slice-end audit recommends it) (owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** S4-C21; was Slice 4 (its slice-end tech-debt review, and each one after: split it into per-area files once it passes about 600 lines, 387 at S2-C22, 471 at S3-C33, or a slice-end audit recommends it) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-70: The requirement tree stops at 2,000 rows
@@ -214,7 +214,7 @@ Entry format:
   GHSA-3g3m-2fjr-6pw4).
 - **Why:** the parents hadn't released versions that pull the fixed ones; an override silently
   outlives its need, so it's logged here.
-- **Fix by:** Slice 4 (its tech-debt review), and at any dependency bump before it: remove the `overrides`, reinstall, and rerun `uv run wl audit`; still needed at S2-C22, on Dec 1 and Dec 5, 2026, and at S3-C33 (removing them brings back the `minimatch` and `glob` advisories) (owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** S4-C21; was Slice 4 (its tech-debt review), and at any dependency bump before it: remove the `overrides`, reinstall, and rerun `uv run wl audit`; still needed at S2-C22, on Dec 1 and Dec 5, 2026, and at S3-C33 (removing them brings back the `minimatch` and `glob` advisories) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-87: The CSP allows inline styles
@@ -271,7 +271,7 @@ Entry format:
   user sees bare icons. Their accessible names are right.
 - **Why:** the repo's one pattern for a tooltip; a focus-showing hint (the guide's `FieldHint`)
   isn't built yet, and building one is its own component (ui-reviewer, S3-C0d, finding 5).
-- **Fix by:** Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** S4-C16a (C16 split at S4-C0, owner, Dec 14); was Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-109: A dialog opened from the panel may stop being modal when the window crosses 80rem
@@ -284,7 +284,7 @@ Entry format:
 - **Why:** unconfirmed: it needs a real browser to see what happens, and crossing the width with
   a dialog open (a tablet turned, a zoom) is rare; the fix, if needed, is to close or reopen the
   nested dialog on the breakpoint change.
-- **Fix by:** Slice 4 (its first polish row if the manual pass shows it at 1280px) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** S4-C21 (re-verified by hand, then fixed, kept, or closed by the owner; S4 plan Q15); was Slice 4 (its first polish row if the manual pass shows it at 1280px) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-110: Focus on the trail's "…" or a middle crumb drops when the window crosses 40rem
@@ -294,7 +294,7 @@ Entry format:
 - **Why:** it needs a resize while focus is on that one control; a fix (focus the nearest shown
   crumb when the media query flips) adds a listener to every page for a rare case (ui-reviewer,
   S3-C0e, note).
-- **Fix by:** Slice 4 (its first polish row if the manual pass, zooming across 40rem with focus
+- **Fix by:** S4-C21 (re-verified by hand, then fixed, kept, or closed by the owner; S4 plan Q15); was Slice 4 (its first polish row if the manual pass, zooming across 40rem with focus
   on the trail, shows it) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
@@ -306,7 +306,7 @@ Entry format:
   (`.claude/skills/vue-screen/traps.md`) asks.
 - **Why:** the e2e stack's demo data has no one in more than eight organizations, and the e2e
   stack counts what `--demo` builds (ui-reviewer, S3-C0j, a coverage gap).
-- **Fix by:** Slice 4 (its first polish row, or the first e2e that needs more organizations) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** S4-C13 (fixed, S4 plan Q15); was Slice 4 (its first polish row, or the first e2e that needs more organizations) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-115: The org add's projects step shows only the first 200 projects
@@ -330,7 +330,7 @@ Entry format:
   latest. npm's only "fix" is a major `vitest` downgrade. The vulnerable code only matches glob
   patterns from the repository's own build, test and lint configuration, never untrusted input,
   and never ships in the app.
-- **Fix by:** Slice 4 (its tech-debt review), or sooner when `wl audit` shows a fixed release: still none at S3-C33 (4.0.7 is the latest) (owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** S4-C21; was Slice 4 (its tech-debt review), or sooner when `wl audit` shows a fixed release: still none at S3-C33 (4.0.7 is the latest) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-117: A shared `?open=` link leaves the open item's row hidden in a collapsed tree
@@ -340,7 +340,7 @@ Entry format:
   show, and nothing places it in the tree.
 - **Why:** expanding the item's ancestors on load (the read's `ancestors` has them) is new tree
   behavior, outside S3-C0o's scope (owner, Nov 18).
-- **Fix by:** Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** S4-C15; was Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-118: The requirement's full page has no line-length cap at wide widths
@@ -349,7 +349,7 @@ Entry format:
   about 830px apart and the description runs about 1630px wide.
 - **Why:** a cap (`--content-prose`, now only for guide articles, DL-373) on a content page is a
   design change (owner, Nov 18).
-- **Fix by:** Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** S4-C16a (C16 split at S4-C0, owner, Dec 14); was Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-119: The side panel's focused title shows a focus ring like a text field's
@@ -358,7 +358,7 @@ Entry format:
   (ui-design-guide 3.3) draws round the `h2`, so beside Edit it reads as an editable field.
 - **Why:** changing the ring on programmatically focused headings changes the guide's base rule and
   UI-TOK-5's reach, a design change (owner, Nov 18).
-- **Fix by:** Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** S4-C16a (C16 split at S4-C0, owner, Dec 14); was Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-125: Tests that time out on the owner's machine, not on CI
@@ -379,7 +379,7 @@ Entry format:
   (DL-398).
 - **Why:** the tests and their limits are outside S3-C0q's scope; the owner chose to log them
   (the two 5 s ones added on Nov 22, after the gate's run at close).
-- **Fix by:** Slice 4 (its tech-debt review: the owner picks when) (owner, S3-C33 tech-debt review, Dec 9, 2026): make them cheaper on that machine (fewer rows drawn in jsdom; the e2e split in two). S3-C0r gave the four explicit, longer limits, each with its reason (DL-398): 120 s for the tree's, 15 s for the two 5 s ones, 60 s for the e2e
+- **Fix by:** S4-C2; was Slice 4 (its tech-debt review: the owner picks when) (owner, S3-C33 tech-debt review, Dec 9, 2026): make them cheaper on that machine (fewer rows drawn in jsdom; the e2e split in two). S3-C0r gave the four explicit, longer limits, each with its reason (DL-398): 120 s for the tree's, 15 s for the two 5 s ones, 60 s for the e2e
 - **Status:** open
 
 ### TD-139: The backlog's Home and End stop at the drawn rows; its drop line is a shadow
@@ -390,7 +390,7 @@ Entry format:
 - **Why:** neither is a guide rule: Home and End aren't required of a table (the Move menu is
   the way to move), and the drag is a pointer convenience with the menu beside it (UI-SVR-6);
   both need a real browser to judge
-- **Fix by:** Slice 4 (its first polish row if the manual keyboard pass asks for a fix) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** S4-C21 (re-verified by hand, then fixed, kept, or closed by the owner; S4 plan Q15); was Slice 4 (its first polish row if the manual keyboard pass asks for a fix) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-140: The backlog's Requirement filter offers only the requirements list's first 2,000
@@ -419,7 +419,7 @@ Entry format:
   type-ahead finds a requirement only by its key and number, not its title
 - **Why:** the requirement forms' pattern, kept for both; a searchable picker is a new control for
   these fields (PersonPicker's pattern, DL-422), so the owner's
-- **Fix by:** Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** S4-C14a (C14 split at S4-C0, owner, Dec 14); was Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-144: No screen reassigns a requirement's or a task's reporter
@@ -427,7 +427,7 @@ Entry format:
 - **What:** the API lets a project admin reassign the reporter (`requirement.reassign_reporter`,
   `task.reassign_reporter`, DL-211), but both details show the reporter as a read-only fact
 - **Why:** the owner kept it out of S3-C23a so the two items get it together
-- **Fix by:** Slice 4 (its tech-debt review: the owner picks the row) (owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** S4-C16a (C16 split at S4-C0, owner, Dec 14); was Slice 4 (its tech-debt review: the owner picks the row) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-145: No screen shows or edits a subtask's description
@@ -435,7 +435,7 @@ Entry format:
 - **What:** a subtask has a plain-text description (design-doc §6, "Subtask"), which the API
   reads and writes, but the task's checklist shows and edits titles only
 - **Why:** nothing in the app or the seed writes one yet; the owner kept the checklist to titles
-- **Fix by:** Slice 4 (its tech-debt review: the owner picks the row) (owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** S4-C17; was Slice 4 (its tech-debt review: the owner picks the row) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-147: A refused day typed just before Esc may go unsaid
@@ -446,7 +446,7 @@ Entry format:
   The chip keeps the range in use either way; which happens is unverified
 - **Why:** ui-reviewer's second-pass note on S3-C28; low impact, and settling it needs an e2e and
   a choice of wording ("Date unchanged.")
-- **Fix by:** Slice 4 (its tech-debt review) (owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** S4-C15; was Slice 4 (its tech-debt review) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-148: Saved filters show the first 200 only
@@ -466,7 +466,7 @@ Entry format:
   bar, so no screen saves or applies a Trash filter; the API accepts one
 - **Why:** kept for when Trash gets the filter bar, so that needs no migration (owner, S3-C32
   review, DL-450)
-- **Fix by:** Slice 4 (its tech-debt review: re-targeted to the checkpoint that gives Trash the filter bar, or the value dropped) (owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** S4-C15 (the value dropped, S4 plan Q17); was Slice 4 (its tech-debt review: re-targeted to the checkpoint that gives Trash the filter bar, or the value dropped) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-150: Raising a project's restriction updates its items one row at a time

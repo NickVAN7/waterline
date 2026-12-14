@@ -4237,7 +4237,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   to Waterline, Set up a project, Review and approve); then a card grid per group (title and the
   front matter's description, the whole card a link; `auto-fill`, `minmax(260px, 1fr)`).
 - **Supersedes:** DL-310 in part (the guide's own `#` as the page's `h1`)
-- **Superseded by:** none
+- **Superseded by:** DL-467, in part (the intro line)
 - **Applies to:** build plan (S3-C0g)
 - **Source:** owner, Nov 9, 2026 (chat session, UI polish; handoff decision 19)
 
@@ -4376,7 +4376,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   (DL-287) stays.
 - **Supersedes:** DL-291 in part (the link in the project navigation); DL-202 in part (Trash last
   in the navigation)
-- **Superseded by:** none
+- **Superseded by:** DL-470, in part (the Tasks page's Trash link)
 - **Applies to:** design-doc §9 "Trash"; screen inventory (layout patterns; Step 6, "Project");
   ui-design-guide UI-SHL-6; build plan (S3-C0l, S3-C20, "Later slices")
 - **Source:** owner, Nov 10, 2026 (chat session, Slice 3 planning; `docs/reviews/s3/S3-plan.md`,
@@ -4838,7 +4838,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   focused title (DL-324) reaches them. The ID and status stay on the top row. The full page keeps
   its own header (DL-326). Trial finding F16.
 - **Supersedes:** DL-325 (in part: the icon buttons on the top row)
-- **Superseded by:** none
+- **Superseded by:** DL-469, in part (the buttons move to the top of the panel)
 - **Applies to:** build plan (S3-C0p); ui-design-guide UI-SHL-11, behavior reference (from
   S3-C0p)
 - **Source:** owner, Nov 17, 2026 (S3-C0n trial findings)
@@ -5946,8 +5946,209 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Supersedes:** DL-139, in part (a slice was planned before its first checkpoint); DL-353, in
   part (the readiness review's record was the plan's design change's); DL-410, in part (the
   readiness review was a design-change step)
-- **Superseded by:** none
+- **Superseded by:** DL-458, in part (answers after S<n>-C0 go in the slice's next checkpoint;
+  a slice with no feature rows numbers its rows from C1)
 - **Applies to:** build plan ("Planning a slice", a new Slice 4 section with row 0);
   `checkpoint` skill (step 4); `design-change` skill (step 7); `docs/reviews/s4/S4-plan-draft.md`
 - **Source:** owner, Dec 10, 2026 (the Slice 3 retro; `docs-consistency`'s decision on what
   S4-C0 is)
+
+### DL-458: Slice 4's plan, and its rows numbered from C1
+- **Date:** 2026-12-12
+- **Decision:** Slice 4 is planned as `docs/reviews/s4/S4-plan.md` records: rows S4-C1 to S4-C20
+  in four groups with their review points (A6), S4-C21 the slice's verification; every row in
+  the retro's row template (A1), each written in full in the plan record; the builder's rows to
+  the builder-ready bar (eight points a task states, so the builder reads no design doc on its
+  own); the workflow trial on G4 (A7). Rows C12, C13, C15, C16, C18 and C19 are auto-continue.
+  **Numbering:** the C0a rows of "Planning a slice" are the work that comes before a slice's
+  features; Slice 4 has none, so its work is its rows, numbered from S4-C1, and every part of
+  its planning is in S4-C0. The owner's answers given after a planning checkpoint stops go in
+  the slice's next checkpoint's commit.
+- **Supersedes:** DL-457, in part (answers in `S<n>-C0a`'s commit; rows from `S<n>-C0a`)
+- **Superseded by:** none
+- **Applies to:** build plan ("Planning a slice", the Slice 4 section)
+- **Source:** owner, Dec 11–12, 2026 (S4-C0, the Slice 4 plan's review; `docs/reviews/s4/S4-plan.md`)
+
+### DL-459: The outside audit's handoff becomes Slice 4 rows
+- **Date:** 2026-12-12
+- **Decision:** The outside audit's handoff (its gap report at
+  `docs/audit/2026-12-06-s3-gap-report.md`): H1 to H6 are rows S4-C1, S4-C2, and S4-C6 to
+  S4-C10, in S4-C0's commit, not a separate design change; its slice numbers follow DL-455
+  (pre-deployment hardening is Slice 8, GitHub Slice 9). No new third-party dependency in them
+  (Hypothesis, for S4-C10, is already a dev dependency). Out of scope: `AGENTS.md`, extra
+  ruff rule groups, ESLint `--max-warnings=0`, operation metrics, log shipping, a metrics
+  backend, tracing, an error-tracking service. No spec test is deleted, weakened, or rewritten
+  without the owner's approval (S4-C8 stops for it).
+- **Supersedes:** none
+- **Superseded by:** none
+- **Applies to:** build plan (Slice 4); `docs/audit/`
+- **Source:** owner, Dec 11–12, 2026 (S4-C0, the Slice 4 plan's review; `docs/reviews/s4/S4-plan.md`)
+
+### DL-460: API tokens in Slice 4; the API's contract work in Slices 8 and 9
+- **Date:** 2026-12-12
+- **Decision:** The generated client is the only API consumer until the public API. API tokens
+  are built in S4-C4 for their first need, agents reading and updating Waterline's own tasks:
+  hashed, prefixed, expiring (at most 90 days), revocable, resolving to a user, created with
+  `wl admin token`, no screen, no scopes. Slice 8: a version prefix (`/api/v1`), an
+  additive-only rule with a deprecation window, an `openapi.json` diff test failing on a removed
+  or renamed field, and rate limiting keyed on the caller. Slice 9: API keys and the public API
+  for outside callers, tied to a named first consumer; without one by Slice 9's planning, they
+  wait.
+- **Supersedes:** design-doc §16 "Deferred until first need", in part (API tokens)
+- **Superseded by:** none
+- **Applies to:** design doc (§16, then §4 at S4-C4); schema doc (deferred tables, then
+  `api_token` at S4-C4); build plan (Slice 4, "Later slices")
+- **Source:** owner, Dec 11–12, 2026 (S4-C0, the Slice 4 plan's review; `docs/reviews/s4/S4-plan.md`)
+
+### DL-461: Two more items before the first non-local deployment
+- **Date:** 2026-12-12
+- **Decision:** Design-doc §4's "Before the first non-local deployment" gains: migrations that
+  rename, drop, or retype a column in use follow expand → migrate → contract, written into the
+  `migration` skill then; operation metrics (first option: from S4-C6's access log), with log
+  shipping, a metrics backend, tracing, and error tracking decided together once hosting is
+  known. Browser error reports to the backend wait for that decision (S4 plan Q9).
+- **Supersedes:** none
+- **Superseded by:** none
+- **Applies to:** design doc (§4)
+- **Source:** owner, Dec 11–12, 2026 (S4-C0, the Slice 4 plan's review; `docs/reviews/s4/S4-plan.md`)
+
+### DL-462: The repo is the source of truth; Waterline mirrors the rows
+- **Date:** 2026-12-12
+- **Decision:** Until the app is more mature, a row's requirements and tasks live both in the
+  repo (the plan record, the build plan) and in Waterline's own instance; a change is made in
+  both. Where they differ, the repo wins and Waterline is corrected.
+- **Supersedes:** none
+- **Superseded by:** none
+- **Applies to:** build plan (Slice 4, "Where the work happens" at S4-C5)
+- **Source:** owner, Dec 11–12, 2026 (S4-C0, the Slice 4 plan's review; `docs/reviews/s4/S4-plan.md`)
+
+### DL-463: Which agents run on Sonnet
+- **Date:** 2026-12-12
+- **Decision:** `builder`, `fresh-clone-verifier`, and `docs-consistency` run on Sonnet
+  (`model:` in their files, S4-C5); `docs-consistency` runs on Opus at a slice's end (the
+  `slice-end` skill's model override) and `user-guide-verifier`, which runs only there, stays
+  Opus, for the trial at least; `checkpoint-reviewer`, `security-reviewer`, `ui-reviewer`,
+  `spec-test-writer`, `repo-auditor`, and `simplicity-auditor` stay Opus.
+- **Supersedes:** none
+- **Superseded by:** none
+- **Applies to:** `.claude/agents/`; `slice-end` skill; developer guide section 11 (at S4-C5)
+- **Source:** owner, Dec 11–12, 2026 (S4-C0, the Slice 4 plan's review; `docs/reviews/s4/S4-plan.md`)
+
+### DL-464: The builder agent asks instead of guessing, and logs its work
+- **Date:** 2026-12-12
+- **Decision:** The `builder` agent (Sonnet) builds a task from Waterline's own instance. It
+  doesn't guess: when the task doesn't say, and the choice would change what a user sees, what
+  the API accepts or returns, what is stored, what a test asserts, or a file the task doesn't
+  name, it stops and asks. The orchestrator answers from a quoted written source or asks the
+  owner; during the trial (G4) the owner sees every question with the orchestrator's
+  recommendation and its source, and confirms or overrules it before the builder resumes. The
+  share of recommendations the owner accepts unchanged is the trial's main number: whether the
+  orchestrator could decide alone. Each row has a work log, `docs/reviews/s4/work-logs/S4-C<n>.md`
+  (files per task, a test per requirement with its fail-first proof, questions and answers),
+  which `checkpoint-reviewer` checks against the diff and the plan. A builder row starts only
+  after a readiness run (the builder reading its tasks, changing nothing) returns no questions.
+- **Supersedes:** none
+- **Superseded by:** none
+- **Applies to:** `.claude/agents/builder.md`, `checkpoint` skill, `checkpoint-reviewer` (at
+  S4-C5); build plan (Slice 4)
+- **Source:** owner, Dec 11–12, 2026 (S4-C0, the Slice 4 plan's review; `docs/reviews/s4/S4-plan.md`)
+
+### DL-465: The owner's override for the protected tooling files
+- **Date:** 2026-12-13
+- **Decision:** From S4-C1, `protect_files.py` blocks the file tools from `.claude/settings.json`
+  and `.claude/hooks/**` (with the lockfiles, `.env` files and the spec-test freeze file). A
+  session started with `WATERLINE_GUARDRAIL_EDIT=1` in its environment may edit the settings and
+  the hooks (never the lockfiles, `.env` files or the freeze file). Claude can't set a hook's
+  environment, so only the owner turns it on, by starting the session that way; S4-C2 (the
+  format hook) and later tooling rows use it.
+- **Supersedes:** none
+- **Superseded by:** none
+- **Applies to:** `.claude/hooks/protect_files.py`, developer guide section 11 (at S4-C1);
+  build plan (S4-C1, S4-C2)
+- **Source:** owner, Dec 13, 2026 (S4-C0, Q-C1-1 in `docs/reviews/s4/rows/S4-C1.md`)
+
+### DL-466: A selection toolbar's action may stay hidden until something is selected
+- **Date:** 2026-12-13
+- **Decision:** UI-TOK-10 gains an exception: an action in a selection's toolbar (the backlog's
+  Move, the board's Open) is shown only once something is selected, with no visible reason
+  while nothing is. Every other control blocked by state stays visible and disabled with its
+  reason. The backlog's "Select a task to move it." goes (the owner's Slice 3 feedback).
+- **Supersedes:** none (an exception to UI-TOK-10, which stays)
+- **Superseded by:** none
+- **Applies to:** ui-design-guide UI-TOK-10 (at S4-C12); build plan (S4-C12, S4-C18)
+- **Source:** owner, Dec 13, 2026 (S4-C0, Q-C12-2 (b) in `docs/reviews/s4/rows/S4-C12.md`)
+
+### DL-467: Four explanatory hints removed, the Documentation intro among them
+- **Date:** 2026-12-13
+- **Decision:** Four visible hint texts go, the rest of the 15 reviewed stay (a hint stays when
+  it states a consequence, a rule, a surprise, or why a field is read-only): the Users page's
+  "People join through Staff or an organization's members; …", Project settings' Status help,
+  the Documentation landing page's intro line, and New requirement's Parent help. The owner may
+  revisit the kept ones at the next review.
+- **Supersedes:** DL-339, in part (its one-line intro under the `h1`)
+- **Superseded by:** none
+- **Applies to:** build plan (S4-C12); the user guide if it mentions the intro (checked at S4-C12)
+- **Source:** owner, Dec 13, 2026 (S4-C0, Q-C12-1 in `docs/reviews/s4/rows/S4-C12.md`)
+
+### DL-468: A tooling or docs row is still a checkpoint commit, its kind named in the body
+- **Date:** 2026-12-14
+- **Decision:** A row in a slice's checkpoint table whose content is tooling, CI or docs only
+  (Slice 4's C1, C2, C5, C8) is committed as one `checkpoint(<ID>): <name>` commit like any
+  checkpoint, so "the latest checkpoint" and its overdue tech debt are found as before. Its body's
+  first line names the content's kind, `Kind: chore`, `Kind: chore, ci` or `Kind: docs` (DL-18's
+  kinds), before the checkpoint message's sections. A design change outside a checkpoint keeps
+  its own `docs:`/`chore:`/`ci:` commits (DL-8, DL-18).
+- **Supersedes:** none (DL-18 still sets the kinds; this says where a checkpoint row puts them)
+- **Superseded by:** none
+- **Applies to:** build plan (Slice 4's rows 1, 2, 5, 8); `checkpoint` skill (step 6's message)
+- **Source:** owner, Dec 14, 2026 (S4-C0's review, docs-consistency decision 1)
+
+### DL-469: The item panel's buttons on top, Copy branch name gone, Approve by hand outlined
+- **Date:** 2026-12-14
+- **Decision:** From the owner's Slice 3 feedback (S4-C16): (1) the panel's **Open full page**,
+  **Copy link** and **Close** form one right-aligned row at the top of the panel, before the meta
+  line and the title in reading and Tab order; focus still goes to the title when the panel opens
+  (DL-324), so Shift+Tab from the title reaches Close. (2) **Copy branch name** and its copy code
+  are removed; Slice 9 (GitHub) brings them back with the repository link. (3) **Approve by
+  hand** is a secondary (outlined) button, still after the divider, its confirmation unchanged.
+- **Supersedes:** DL-387 in part (the buttons after the title on its row); ui-design-guide
+  UI-FRM-15 in part (Approve by hand as a quiet `ghost` button)
+- **Superseded by:** none
+- **Applies to:** ui-design-guide UI-SHL-11, UI-FRM-15 (at S4-C16); build plan (S4-C16)
+- **Source:** owner, Dec 10–12, 2026 (`docs/reviews/s3/S3-ui-feedback.md`, S4-C0's plan,
+  `docs/reviews/s4/rows/S4-C16.md`)
+
+### DL-470: Members, Activity and Trash are tabs under Project settings
+- **Date:** 2026-12-14
+- **Decision:** From S4-C13 (Q23): Project settings has four tabs, General, Members, Activity and
+  Trash, and the project navigation loses Activity and Members. Settings shows to every member
+  who sees Members (`project.view`); its link goes to General for those who may change the
+  settings, else to Members; each tab shows only with its own check (General `hasSettings`,
+  Activity `project.view_activity`, Trash `requirement.view`). The routes don't change; the
+  pages' breadcrumbs lead back through Settings. Access review moves into the Members tab's ⋯
+  menu. From S4-C18 the Tasks page's header no longer links to Trash; the Requirements page's
+  link and the delete status's link stay.
+- **Supersedes:** DL-350 in part (the Tasks page's Trash link); the screen inventory's flat
+  project navigation in part (Activity and Members in it)
+- **Superseded by:** none
+- **Applies to:** screen inventory (project navigation, the Project screens); build plan
+  (S4-C13, S4-C18)
+- **Source:** owner, Dec 12, 2026 (S4-C0, Q23 in `docs/reviews/s4/S4-plan.md`)
+
+### DL-471: A bearer request with no cookie skips the `Origin` check
+- **Date:** 2026-12-14
+- **Decision:** From S4-C4, design-doc §4's `Origin` exemption list gains a kind of request, not
+  an endpoint: a mutating request with exactly one `Authorization` header, starting `Bearer `,
+  and no `Cookie` header, on any route. It authenticates another way (an API token, its SHA-256
+  looked up, expiry and revocation checked) and carries no browser session; a browser never adds
+  a bearer header by itself, so no cross-site request can carry one. The JSON-only check and
+  everything after it still apply. A request with both a bearer and a cookie isn't exempt, and
+  authentication refuses it (401 `ambiguous_credentials`). Agents send no `Origin`, so without
+  this every write with a token would be a 403. **Review by:** Slice 8's planning
+  (pre-deployment hardening, with DL-460's `/api/v1`): keep it, narrow it to the versioned API
+  if tokens move there, or remove it if tokens go.
+- **Supersedes:** none (an addition to §4's exemption list, which only the owner extends)
+- **Superseded by:** none
+- **Applies to:** design doc §4 ("The `Origin` check", at S4-C4); `app/core/request_guard.py`
+  (S4-C4); build plan (S4-C4; Slice 8 in "Later slices")
+- **Source:** owner, Dec 14, 2026 (S4-C0's review, docs-consistency decision 3)

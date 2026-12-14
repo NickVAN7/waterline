@@ -118,15 +118,17 @@ named checkpoint when its trigger arrives.
 Each slice is planned in its own first checkpoint, `S<n>-C0`, on the slice's branch (DL-139,
 DL-457): its commit holds only docs, every docs change the plan needs (the plan record, the
 slice's section and rows here, the decision-log entries, and the other docs they change), so no
-code shares it (DL-8). The owner's answers given after it stops go in `S<n>-C0a`'s commit
-(DL-362). It is closed with the `checkpoint` skill and
+code shares it (DL-8). The owner's answers given after it stops go in the slice's next
+checkpoint's commit (DL-362, DL-458). It is closed with the `checkpoint` skill and
 stops for the owner's approval like any checkpoint.
 - **The plan record:** `docs/reviews/s<n>/S<n>-plan.md`, in `S1-plan.md`'s format (fixes,
   decisions, conventions), plus a short threat-model pass (each threat, its control, and the row
-  that builds it) and the open questions the owner answers before `S<n>-C0a` starts (DL-457).
+  that builds it) and the open questions the owner answers before the slice's next checkpoint starts (DL-457,
+  DL-458).
 - **C0 rows first:** the previous slice boundary's accepted `repo-auditor` and
   `simplicity-auditor` findings, the retro's code changes, and any owner feedback, ahead of the
-  features, as rows `S<n>-C0a`, `S<n>-C0b`, … after the planning row 0 (DL-156, DL-457).
+  features, as rows `S<n>-C0a`, `S<n>-C0b`, … after the planning row 0 (DL-156, DL-457). A
+  slice with no feature rows (Slice 4) numbers its rows from `S<n>-C1` (DL-458).
 - **Sizing** (Slice 1's four splits were all web rows written before their screens were
   specified; its backend rows held):
   1. **One unit per checkpoint:** in the backend, one aggregate's endpoints or one cross-cutting
@@ -1842,18 +1844,84 @@ actions, threat-model pass, and the owner's answers are in `docs/reviews/s3/S3-p
 
 ## Slice 4 — Workflow and readiness
 
-**Goal:** the Slice 3 retro's actions, the orchestrator-and-subagent workflow and its trial,
-what Waterline needs to track its own build, the owner's Slice 3 UI feedback, the outside chat
-handoff, and Slice 3's carried-over findings (DL-455). S4-C0 plans the rest from
-`docs/reviews/s4/S4-plan-draft.md` (DL-457).
+**Goal:** the Slice 3 retro's actions are checks, not prose; agents work under tighter
+guardrails and a fast inner loop; Waterline runs a database of its own that survives, and agents
+read and update its tasks with an API token; a Sonnet `builder` agent builds rows from tasks an
+Opus orchestrator writes, tried on the UI group; the backend logs with request IDs; the test
+suite's API layer is reviewed and its gaps filled; the owner's Slice 3 UI feedback is in; and
+Slice 3's carried-over findings are closed (DL-455, DL-458). After this slice the tool tracks its
+own build.
 
-**Before starting:** Slice 3 merged; `uv run wl audit` green.
+**Before starting:** the plan record's open questions (`docs/reviews/s4/S4-plan.md`, Q1 to Q27;
+a `Qn` below is one of them) answered by the owner (done, Dec 12, 2026), and the row files'
+own questions (`Q-C<n>-<m>`, done Dec 13); `uv run wl audit`
+green. Every row is written in full in the plan record's Part 2 (work, requirements, tasks,
+tests, consumers, docs, what it leaves out, done when), its full text in its own file,
+`docs/reviews/s4/rows/S4-C<n>.md`, which wins over Part 2's summary; the build plan holds the one-line
+Includes, and the plan record and Waterline's own instance both hold the rows until the app is
+more mature, the repo winning where they differ (DL-462).
+
+**Carry-in tech debt** (Fix by: Slice 4 or an S4 row):
+
+| TD | Row |
+|---|---|
+| TD-125 | S4-C2 |
+| TD-114 | S4-C13 |
+| TD-143 | S4-C14a |
+| TD-117, TD-147, TD-149 | S4-C15 (TD-149: the value dropped, Q17) |
+| TD-107, TD-118, TD-119, TD-144 | S4-C16a |
+| TD-145 | S4-C17 |
+| TD-109, TD-110, TD-139 | S4-C21 (re-verified by hand, then fixed, kept, or closed by the owner, Q15) |
+| TD-19, TD-64, TD-86, TD-116 | S4-C21 (the tech-debt review) |
+
+**Groups** (the owner looks at each group's screens at its review point, A6):
+
+| Group | Rows | Review point |
+|---|---|---|
+| G1 Guardrails and loop | S4-C1, S4-C2 | after S4-C2 |
+| G2 Waterline for Waterline | S4-C3 to S4-C5 | after S4-C5: the owner sees a task created and updated by an agent |
+| G3 Hardening | S4-C6 to S4-C11 | after S4-C11 (S4-C8 also stops for the owner's approval of its proposal) |
+| G4 UI feedback, the workflow trial (A7) | S4-C12 to S4-C20 (with S4-C14a, S4-C16a) | after S4-C14a, S4-C17, S4-C20 |
+
+**The workflow trial (DL-464):** G4's screen tasks are built by the `builder` agent (Sonnet)
+from tasks the orchestrator writes in Waterline's own instance; backend and shared-code tasks are
+the orchestrator's, first. A builder row starts after a readiness run returns no questions; a
+builder doesn't guess but asks, and during the trial the owner confirms each of the
+orchestrator's recommended answers; each row's work log (`docs/reviews/s4/work-logs/`) is
+checked by `checkpoint-reviewer` against the diff. A row marked *(auto-continue)* goes on to the
+next after its report when every gate is green, every finding is fixed, and nothing is open for
+the owner, which a builder's question or a try-out (Q11, Q12) is (DL-393, DL-454 (4)). The trial
+stops, and the rest of G4 is built as in Slice 3, if two G4 rows running need a `fix(...)` commit
+or an owner's look finds more than five items.
 
 ### Checkpoints
 
 | # | Checkpoint | Includes |
 |---|---|---|
-| 0 | Planning | The plan record `docs/reviews/s4/S4-plan.md` from the draft (every section discussed with the owner; each `S3-ui-feedback.md` item mapped to a row or a logged decision; each Slice 4 tech-debt entry placed; the chat handoff applied); the rows from 0a in this table, each in the retro's row template (A1); the plan for testing the new workflow (A7); the readiness review and `docs-consistency`; docs only (DL-457) |
+| 0 | Planning | The plan record `docs/reviews/s4/S4-plan.md` from the draft (every section discussed with the owner; each `S3-ui-feedback.md` item mapped to a row or a logged decision; each Slice 4 tech-debt entry placed; the chat handoff applied, its gap report copied to `docs/audit/`); the rows below, each in the retro's row template (A1) with its own file under `docs/reviews/s4/rows/`, the builder's rows to the builder-ready bar; the plan for testing the new workflow (A7); DL-458 to DL-471; the readiness review and `docs-consistency`; docs only (DL-457) |
+| 1 | Agent guardrails (H1) | `permissions` in `.claude/settings.json`; `protect_files.py` covers the lockfiles, `.env*`, `.claude/settings.json`, `.claude/hooks/**`; the spec-test freeze; the untrusted-content and two-failed-attempts rules; the PR template; A2's consumer list and A3's fail-first proof in the `checkpoint` skill; `chore:` |
+| 2 | Inner loop and gates (H2) | `wl fast`; the xdist test out of the unit tier; the frontend coverage floor raised; the format hook reports lint errors, never blocking (Q6); `wl check` fails on overdue tech debt (A4, O9); TD-125's slow tests; `chore:` |
+| 3 | Waterline's own instance | A second Compose project (`waterline-own`) with its own volume, never seeded or wiped; `wl own up/down/backup/restore/migrate`; `wl seed --manual-pass` on its own stack (DL-454 (5)) |
+| 4 | API tokens | `api_token` table, hashed and prefixed, expiring, revocable, resolving to a user; bearer auth beside the session; `wl admin token create/list/revoke`; audit events; `security-reviewer` |
+| 5 | The builder agent and the plan's import | `.claude/agents/builder.md` (`model: sonnet`): don't guess, ask through the orchestrator (the owner confirms each answer in the trial), a work log per row checked by `checkpoint-reviewer`, the readiness run; `model:` set on the agents Q3 picks; the task template; the `checkpoint` skill's orchestrator steps; token usage per checkpoint recorded; the orchestrator imports every row into the own instance (those done as done) |
+| 6 | Observability: backend (H3) | Request-ID middleware, `configure_logging`, redaction, access log, event names, `request_id` in the error body (`wl gen-client`), job correlation, Compose log rotation; `security-reviewer` |
+| 7 | Observability: frontend (H4) | `app.config.errorHandler` and `unhandledrejection`; "Reference: …" in error UI; no client error endpoint (Q9: Slice 8 decides); `ui-reviewer` |
+| 8 | Test-suite value review (H5) | Measure `tests/api` (durations, per-test coverage); propose integration tests per user type and the trimmed per-endpoint authz tests; **stops for the owner's approval**; docs only (`docs:`) |
+| 9 | The approved trim (H5) | Only what C8's approval allows: the integration tests added first, then the authz API tests trimmed; spec tests change only as approved |
+| 10 | Testing-plan gaps (H6) | Hypothesis fuzzing over request schemas (no 500s), in `wl check --full` and CI only (Q10); query-count assertions on list endpoints |
+| 11 | Shared-code cleanup | `useAnnouncer`; one URL-filter picking helper (the two `chosen` copies); slice-number comments re-numbered (DL-455) |
+| 12 | Layout and text *(auto-continue)* | Section spacing and dividers (a guide rule); hint and instruction text removed; A5's `ui-reviewer` checks |
+| 13 | Shell and navigation *(auto-continue)* | My work de-selects the project; Favorites in the project selector (`favorite=true` on the org's project list); the org overview reachable from the org name; Members, Activity, Trash as tabs under Project settings (Q23); Access review in ⋯; TD-114 |
+| 14 | My work and the org's project list *(auto-continue)* | My work's tiles and counts; projects by status (Q26); "Show archived" on the org's project list (Q24) |
+| 14a | Forms and admin lists | Save disabled until changed (four forms); Sessions collapsed; one add-member form (org and project); Owners column; deactivated users' rows; TD-143 |
+| 15 | Lists and filters *(auto-continue)* | Saved filters inside Add filter; Expand and Move on the filter line; a list settings menu (Show done and cancelled); the Order control, tried live (Q11); the match count (O7); TD-117, TD-147, TD-149 (dropped) |
+| 16 | Item panel layout *(auto-continue)* | Buttons at the top; tabs set apart; History and Revisions one line each; Compare behind a button; Approve by hand outlined; Approval by status; one actions menu (DL-469) |
+| 16a | Item panel: Info and its tech debt *(auto-continue)* | Info condensed, tried live (Q12, O8); `useItemDetail` (simplicity 2); TD-107, 118, 119, 144 |
+| 17 | Subtasks and deleting a task | Subtasks as a checklist (Q13 (a)), with a subtask's description (TD-145); a screen deletes a task (DL-454 (2)) |
+| 18 | Backlog and board *(auto-continue)* | Bigger Backlog/Board tabs; drag handles; Title then Assignee; one priority display; board tiles; Move and Change status off the board; a task move on an out-of-date view is a 409 (O1) |
+| 19 | Timeline and Workstreams *(auto-continue)* | Drag to reorder and `useRowActions` (O2); the "Move to bottom" indent; Start/End vs Baseline (Q14); what a workstream is, on screen and in the guide |
+| 20 | Documentation | The humanizer pass over `docs/user-guide/`; collapsible sidebar sections; Next as a button |
+| 21 | Slice verification | `slice-end`: reviewers (`docs-consistency` and `user-guide-verifier` on Opus, Q3), an Impeccable critique of the changed screens (Q21), TD-109, TD-110 and TD-139 re-verified (Q15), the tech-debt review (TD-19, 64, 86, 116), screenshots, the trial's numbers against Slice 3, the retro, the merge |
 
 ## Later slices — placements decided so far
 
@@ -1892,12 +1960,21 @@ notes for each slice's planning, not plans.
 - **Slice 7** (DL-197): comment edit and delete by their authors, with the "edited" marker
   (`comment.edited_at`), and project admins deleting any; the header search bar and its results
   page; the approver's review panel gains the item's comments (DL-196).
+- **Slice 8** (DL-471): its planning reviews the bearer-request exemption from the `Origin`
+  check: kept, narrowed to the versioned API (DL-460's `/api/v1`) if tokens move there, or
+  removed if tokens go.
 - **Slice 8** (DL-239; pre-deployment hardening, DL-393): the workspace audit log page (`/workspace/audit`; an actorless event's
   actor shown as "System", DL-275), before the first
   non-local deployment.
+- **Slice 8** (DL-460, DL-461): the API's version prefix (`/api/v1`), an additive-only rule with
+  a deprecation window, an `openapi.json` diff test failing on a removed or renamed field, and
+  the planned rate limiting keyed on the caller (a user, a token); browser error reports to the
+  backend decided with log shipping (S4 plan Q9).
 - **Slice 9** (DL-393): the system-admin operations screen: a failure indicator and a read-only list of
   failed jobs and webhook deliveries, failed jobs read through a wrapped helper in
   `app/jobs/`, and a `wl admin` command to retry a failed job (design-doc §13, "Operations
   screen").
+- **Slice 9** (DL-460): API keys and the public API for outside callers, tied to a named first
+  consumer (DL-393); without one by Slice 9's planning, they wait.
 - **Not yet placed** (DL-448): a Tasks count per workstream on the Workstreams page (a field on
   the workstream read), placed at a later slice's planning.
