@@ -120,6 +120,7 @@ underlying commands instead of running them, and stops at the first failing step
 | `wl audit` | Supply-chain gates (needs the network): `uv audit` on `uv.lock` and `backend/uv.lock`, `npm audit` on `frontend/package-lock.json` (both include dev dependencies), and gitleaks over the whole git history. Fails on any known vulnerability not in `audit-allowlist.toml`, or any secret. See "Supply-chain audit" below |
 | `wl lint` | Backend: ruff check, ruff format --check, pyright, import-linter. Frontend: ESLint, Prettier --check, vue-tsc. CLI and `.claude/hooks/`: ruff check, ruff format --check, pyright |
 | `wl review-copy <dir> [--with-env]` | A throwaway copy of the repository as it is about to be committed: a clone, the uncommitted changes (`git diff HEAD --binary`) applied, and the untracked, non-ignored files; `.env` only with `--with-env`, which also gives the copy a test database of its own (`WATERLINE_TEST_DATABASE=waterline_test_<8 hex>`, DL-392). The reviewers' sabotage copy and `fresh-clone-verifier`'s copy (DL-29). Never changes the repository |
+| `wl spec-freeze <paths>… \| --clear` | Freezes spec tests against edits during their checkpoint (the `checkpoint` skill runs it); `--clear` empties the list before the commit (DL-459) |
 | `wl discard-copy <dir>` | Drops a `--with-env` copy's test databases (its own and its workers') and deletes the copy (DL-392); refuses any other directory |
 | `wl test` | All tests with coverage gates |
 | `wl fmt` | ruff format and safe ruff fixes (backend, CLI, and `.claude/hooks/`); Prettier and safe ESLint fixes |
@@ -1460,6 +1461,21 @@ its one full list (DL-317); the root `CLAUDE.md` keeps only the rules for when t
     committed migration with a new one. They also can't change `.pre-commit-config.yaml`, which
     is yours to edit (DL-30), or git's own files:
     anything in `.git/`, `~/.gitconfig`, or `.config/git/` (DL-31).
+  - **Protected paths** (`protect_files.py`): the lockfiles, `.env` files (not
+    `.env.example`), `.claude/settings.json`, `.claude/hooks/` and `.claude/spec-freeze.txt`
+    can't be edited by the file tools. Defends against an accidental edit by Claude's file tools;
+    a `Bash` write is out of scope (the git guard's model, DL-391).
+  - **Owner override** (DL-465): start the session with `WATERLINE_GUARDRAIL_EDIT=1` to let the
+    file tools edit `.claude/settings.json` and `.claude/hooks/`; the lockfiles, `.env` files and
+    the freeze list stay blocked.
+  - **Spec-test freeze** (`.claude/spec-freeze.txt`, `wl spec-freeze`): the files listed can't be
+    edited by the file tools. Defends against an accidental edit to a spec test during its
+    checkpoint; `wl spec-freeze --clear` by an agent is out of scope (the review record's hashes
+    catch the edit).
+  - **Permissions** (`.claude/settings.json` `permissions`): `uv run wl` runs without asking;
+    adding or removing a package, `npx --yes`, `docker` and web fetches ask; reading or editing
+    a `.env` file is denied. Stop a slip (reading a secret, adding a package unasked); a `Bash`
+    command that reads a file (`cat .env`) is out of scope.
   - After Claude edits a file, it is formatted with the backend's ruff (backend), the developer
     CLI's ruff (`tools/cli/` and `.claude/hooks/`, as `wl lint` checks them), or Prettier
     (frontend).

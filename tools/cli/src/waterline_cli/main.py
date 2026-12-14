@@ -15,6 +15,8 @@ from waterline_cli.audit import ALLOWLIST, AllowlistError, load_allowlist, uv_ig
 from waterline_cli.doctor import CHECKS, Status, run_checks
 from waterline_cli.review_copy import CopyError, describe, discard, make_copy
 from waterline_cli.runner import Step, find_repo_root, run_steps
+from waterline_cli.spec_freeze import FREEZE_FILE, FreezeError
+from waterline_cli.spec_freeze import content as spec_freeze_content
 
 app = typer.Typer(
     help="Waterline developer CLI. Every command accepts --dry-run to print what it would run.",
@@ -175,6 +177,29 @@ def discard_copy(
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
         raise typer.Exit(1) from exc
     typer.echo(f"Dropped {name} and every database named after it; deleted {dest}.")
+
+
+@app.command("spec-freeze")
+def spec_freeze(
+    paths: Annotated[
+        list[Path] | None, typer.Argument(help="Spec test files or folders under backend/tests/.")
+    ] = None,
+    clear: Annotated[bool, typer.Option("--clear", help="Empty the list.")] = False,
+    dry_run: DryRun = False,
+) -> None:
+    """Freeze spec tests against edits by Claude's file tools for this checkpoint (DL-459), or
+    empty the list with --clear before the checkpoint's commit."""
+    root = find_repo_root()
+    try:
+        text = spec_freeze_content(root, paths or [], clear=clear)
+    except FreezeError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(1) from exc
+    if dry_run:
+        typer.echo(text, nl=False)
+        return
+    (root / FREEZE_FILE).write_text(text)
+    typer.echo(f"{FREEZE_FILE} lists {len(text.splitlines()) - 1} path(s).")
 
 
 @app.command()

@@ -18,6 +18,9 @@ unless the checkpoint is marked auto-continue (DL-393).
 - List each scope item and confirm it is done. Anything unfinished is either finished now or
   logged in `docs/tech-debt.md` with a reason and target.
 - List anything done that is **outside** the scope; justify it or remove it.
+- If the change touches shared code (a component, composable, store, service, helper or fixture
+  with more than one caller), list in the review record every caller and the test covering
+  each, from a `grep`; `checkpoint-reviewer` checks the list against its own `grep` (A2).
 
 ## 2. Run the gates
 
@@ -62,7 +65,8 @@ unless the checkpoint is marked auto-continue (DL-393).
   `docs/reviews/s<n>/<ID>.md` now with a "Spec tests" section: `spec-test-writer`'s output (its
   behavior table and its files table, with each file's `git hash-object`), plus any change to
   those files the owner approved (what and why). `checkpoint-reviewer` compares the files with
-  the recorded hashes.
+  the recorded hashes. The files stay frozen from when `spec-test-writer` reported (the
+  `test-writer` skill runs `uv run wl spec-freeze`, DL-459); run it again here if they aren't.
 - Invoke the `checkpoint-reviewer` agent with the checkpoint ID and the base commit: the last
   commit before this checkpoint's work started (DL-17), so design-change commits between
   checkpoints stay out of its review. For a checkpoint parked for a design change, that's the
@@ -109,6 +113,9 @@ For each finding from every reviewer that ran, exactly one of:
 - **Rejected:** only when the finding is factually wrong; record the evidence.
 - **Proposed to the owner:** (`repo-auditor` only) a major or blocker finding outside the
   slice's scope, put in the report as a proposed design change (DL-41).
+
+A `fix` records its fail-first proof in the review record: the test command, its failing result
+line with the fix stashed (`git stash` of the fix's files only), and its passing line after (A3).
 
 The `slice-end` agents' findings are resolved as that skill says.
 
@@ -166,6 +173,8 @@ One commit for the whole checkpoint, with this message:
 ```
 checkpoint(<ID>): <checkpoint name>
 
+Kind: <chore | chore, ci | docs>   (only for a row whose content is tooling, CI or docs only, DL-468)
+
 Built:
 - ...
 
@@ -196,6 +205,7 @@ Then:
   fixed with a follow-up commit, `fix(<ID>): <what>` (rerun `wl check`, push), before the
   report. Never report a checkpoint whose CI isn't green.
 - Never merge: the PR is merged at the slice's end, as the `slice-end` skill says.
+- `uv run wl spec-freeze --clear` before the commit, so the freeze list is committed empty.
 - Under the git guard (DL-391), run each git or gh command as its own Bash call: `git add …`,
   then `git commit -F - <<'EOF'` with the message, then the push above. When it blocks a command,
   do what its message says.
