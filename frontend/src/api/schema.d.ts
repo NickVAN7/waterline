@@ -2335,7 +2335,7 @@ export interface components {
         /**
          * ErrorBody
          * @description The body of every error response. `details` depends on `code` (e.g. `fields` for
-         *     `validation_error`).
+         *     `validation_error`). `request_id` is the response's `X-Request-ID`.
          */
         ErrorBody: {
             /** Code */
@@ -2346,6 +2346,8 @@ export interface components {
             details: {
                 [key: string]: unknown;
             };
+            /** Request Id */
+            request_id: string;
         };
         /** Feed[ActivityEntry] */
         Feed_ActivityEntry_: {

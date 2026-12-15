@@ -127,9 +127,10 @@ class HarnessSettings(Settings):
 @pytest.fixture(scope="session")
 def settings() -> HarnessSettings:
     # Session lengths pinned to their defaults, so a developer's .env can't change what the
-    # tests expect.
+    # tests expect; the log level too.
     return HarnessSettings(  # pyright: ignore[reportCallIssue]
         api_docs_enabled=True,
+        log_level="INFO",
         session_idle_timeout=timedelta(days=7),
         session_lifetime=timedelta(days=30),
     )

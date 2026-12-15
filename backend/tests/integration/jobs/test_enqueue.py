@@ -20,7 +20,9 @@ async def test_job_is_stored_by_name_with_its_arguments(session: AsyncSession) -
 
     rows = (await session.execute(JOBS)).all()
     assert job_id is not None
-    assert [tuple(row) for row in rows] == [("ping", "default", {"message": "hello"}, "todo")]
+    assert [tuple(row) for row in rows] == [
+        ("ping", "default", {"message": "hello", "request_id": "-"}, "todo")
+    ]
 
 
 async def test_job_can_be_enqueued_where_it_was_never_registered(
@@ -34,7 +36,9 @@ async def test_job_can_be_enqueued_where_it_was_never_registered(
     await enqueue.enqueue_ping(session, "hello")
 
     rows = (await session.execute(JOBS)).all()
-    assert [tuple(row) for row in rows] == [("ping", "default", {"message": "hello"}, "todo")]
+    assert [tuple(row) for row in rows] == [
+        ("ping", "default", {"message": "hello", "request_id": "-"}, "todo")
+    ]
 
 
 async def test_job_is_invisible_to_other_connections_until_the_caller_commits(

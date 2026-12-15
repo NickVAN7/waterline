@@ -307,7 +307,7 @@ cross-area rules are in `build-plan.md` ("Backend architecture", "Feature map").
   - A log line is an **event name with fields** (`error.unhandled`, with `method` and `route`),
     never a sentence with values written into it. One `http.request` line per request: method,
     route, status, duration.
-  - **No raw paths:** a line names the route's template (`/api/projects/{key}`), never the path,
+  - **No raw paths:** a line names the route's template (`/projects/{key}`), never the path,
     which holds keys and IDs. Request bodies are never logged.
   - **Redaction:** a field whose name contains `password`, `token`, `authorization`, `cookie`,
     `secret`, or `hash` is written as `[redacted]`. It defends against a secret logged as a

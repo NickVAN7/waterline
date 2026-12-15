@@ -14,10 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.base_model import Base
 from app.core.constraint_errors import constraint_registry
 from app.core.db import SessionDep, SessionMaker
+from app.core.logging import JsonFormatter
 from app.core.settings import Settings
 from app.main import create_app
 from app.models.user import User
-from tests.support.api import api_client
+from tests.support.api import api_client, body_without_request_id
 from tests.support.models import Record, SupportBase, Widget
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("support_tables")]
@@ -42,9 +43,9 @@ def build_app(settings: Settings, sessionmaker: SessionMaker) -> FastAPI:
         session.add(Widget(name="negative", quantity=-1))
         await session.flush()
 
-    @app.post("/records")
-    async def add_record(name: str, session: SessionDep) -> None:
-        session.add(Record(tenant="mine", name=name))
+    @app.post("/records/{tenant}")
+    async def add_record(tenant: str, name: str, session: SessionDep) -> None:
+        session.add(Record(tenant=tenant, name=name))
         await session.flush()
 
     return app
@@ -65,7 +66,7 @@ async def test_a_mapped_violation_is_a_422_field_error(
     response = await client.post("/widgets?name=bolt")
 
     assert response.status_code == 422
-    assert response.json() == {
+    assert body_without_request_id(response) == {
         "code": "validation_error",
         "message": "The request is invalid.",
         "details": {
@@ -102,21 +103,25 @@ async def test_a_mapped_check_violation_is_a_422_field_error(client: AsyncClient
 async def test_an_unmapped_violation_is_a_logged_500(
     client: AsyncClient, session: AsyncSession, caplog: pytest.LogCaptureFixture
 ) -> None:
-    await client.post("/records?name=zq7-clash")
+    await client.post("/records/mine?name=zq7-clash")
 
     with caplog.at_level(logging.ERROR, logger="app.core.errors"):
-        response = await client.post("/records?name=zq7-clash")
+        response = await client.post("/records/mine?name=zq7-clash")
 
     assert response.status_code == 500
-    assert response.json() == {
+    assert body_without_request_id(response) == {
         "code": "internal_error",
         "message": "Something went wrong.",
         "details": {},
     }
-    assert "uq_support_record_tenant_name" in caplog.text
+    [record] = [r for r in caplog.records if r.name == "app.core.errors"]
+    assert record.getMessage() == "error.unmapped_constraint"
+    assert vars(record)["constraint"] == "uq_support_record_tenant_name"
+    assert (vars(record)["method"], vars(record)["route"]) == ("POST", "/records/{tenant}")
     # The clashing value never reaches the log (Postgres's DETAIL names it: "Key (tenant,
     # name)=(mine, zq7-clash)"), nor do bound values: for a session, the token's hash.
-    assert "zq7-clash" not in caplog.text
+    lines = [JsonFormatter().format(r) for r in caplog.records if r.name.startswith("app.")]
+    assert "zq7-clash" not in "".join(lines)
     assert await session.scalar(select(func.count()).select_from(Record)) == 1
 
 

@@ -17,7 +17,7 @@ services:
 
   api:
     command: !override
-      ["uvicorn", "--factory", "app.main:create_app", "--host", "0.0.0.0", "--port", "8000"]
+      ["uvicorn", "--factory", "app.main:create_app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
     environment:
       DEMO_SEED_ENABLED: "false"
       API_DOCS_ENABLED: "false"

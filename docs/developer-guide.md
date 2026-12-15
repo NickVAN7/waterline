@@ -229,7 +229,7 @@ backend/app/
   <http://localhost:8000/api/docs>. `create_app` is a factory, so settings are read when the
   app starts, not on import. To run it on the host instead (e.g. under a debugger), stop the
   service (`docker compose stop api`) and run
-  `uv run --directory backend uvicorn --factory app.main:create_app --reload`.
+  `uv run --directory backend uvicorn --factory app.main:create_app --reload --no-access-log`.
 - **The API's schema is a committed file.** `backend/openapi.json` is exported from the code by
   `python -m app.openapi_export` (no database or `.env` needed) and is the input to the
   frontend's generated types. After any change to a route, schema, or error response, run
@@ -299,11 +299,13 @@ The rules are design-doc §3's "Logging" (DL-473). In code:
   `logging.getLogger(__name__)`. Names are `<area>.<what happened>`. An extra can't be named
   like a `LogRecord` attribute (`message`, `name`, `args`, `msg`, ...): Python raises a `KeyError`.
 - **The route, never the path:** `route_template(scope)` (`app/core/request_context.py`) gives
-  `/api/projects/{key}`, or `unmatched`.
+  `/projects/{key}` (FastAPI leaves the `/api` prefix out of an included router's `path`), or
+  `unmatched`.
 - **The request ID is added for you** to every line, error body, and job. `RequestContextMiddleware`
   sets it (outermost, so the request guard's 403 and a 500 have it too) and writes the
   `http.request` line once the response is sent: INFO, or WARNING for a 5xx. Outside a request it
-  is `-`.
+  is `-`. Two libraries' lines differ: uvicorn's own (startup, shutdown, its errors) are plain text
+  with no ID, and procrastinate's line for a job's end has `-`.
 - **Redaction** is by field name, so give a secret's field a name that says what it is, or
   better, don't log it.
 - **Settings:** `LOG_LEVEL` (default `INFO`) and `LOG_FORMAT`, `json` (the default) or `text`

@@ -31,7 +31,9 @@ async def test_committed_job_is_processed_by_the_worker(
             text("SELECT status FROM procrastinate_jobs WHERE id = :id"), {"id": job_id}
         )
     assert status == "succeeded"
-    assert "ping: hello" in caplog.messages
+    [line] = [record for record in caplog.records if record.name == "app.jobs.tasks.ping"]
+    assert line.getMessage() == "job.ping"
+    assert vars(line)["ping_message"] == "hello"
 
 
 async def test_job_from_a_rolled_back_transaction_never_runs(
@@ -47,7 +49,7 @@ async def test_job_from_a_rolled_back_transaction_never_runs(
     async with concurrency() as session:
         jobs = await session.scalar(text("SELECT count(*) FROM procrastinate_jobs"))
     assert jobs == 0
-    assert "ping: never" not in caplog.messages
+    assert "job.ping" not in caplog.messages
 
 
 async def test_worker_puts_the_placeholder_connector_back_when_it_stops(

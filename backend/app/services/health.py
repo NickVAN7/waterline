@@ -20,7 +20,7 @@ class HealthService:
             await self.repository.ping()
         # SQLAlchemyError covers driver errors and pool timeouts; OSError, raw socket failures.
         except SQLAlchemyError, OSError:
-            logger.warning("health check: database unavailable", exc_info=True)
+            logger.warning("health.db_unavailable", exc_info=True)
             raise ServiceUnavailableError(
                 "The database is unavailable.", details={"database": "unavailable"}
             ) from None

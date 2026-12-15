@@ -5,11 +5,11 @@ importer of the job modules.
 """
 
 import asyncio
-import logging
 
 import procrastinate
 from sqlalchemy import URL
 
+from app.core.logging import configure_logging
 from app.core.settings import get_settings
 from app.jobs.app import jobs_app
 from app.services import (
@@ -43,8 +43,9 @@ async def run_worker(
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO)
-    asyncio.run(run_worker(get_settings().database_url()))
+    settings = get_settings()
+    configure_logging(settings)
+    asyncio.run(run_worker(settings.database_url()))
 
 
 if __name__ == "__main__":  # pragma: no cover -- the module's command-line entry

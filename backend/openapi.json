@@ -13416,16 +13416,21 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Details"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
           }
         },
         "type": "object",
         "required": [
           "code",
           "message",
-          "details"
+          "details",
+          "request_id"
         ],
         "title": "ErrorBody",
-        "description": "The body of every error response. `details` depends on `code` (e.g. `fields` for\n`validation_error`)."
+        "description": "The body of every error response. `details` depends on `code` (e.g. `fields` for\n`validation_error`). `request_id` is the response's `X-Request-ID`."
       },
       "Feed_ActivityEntry_": {
         "properties": {

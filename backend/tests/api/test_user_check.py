@@ -8,6 +8,7 @@ from app.enums import WorkspaceRole
 from app.models.workspace import Workspace
 from tests.factories.user import UserFactory
 from tests.factories.workspace import WorkspaceFactory, WorkspaceMembershipFactory
+from tests.support.api import body_without_request_id
 from tests.support.authz import sign_in_as
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("session")]
@@ -54,12 +55,14 @@ async def test_someone_outside_the_audience_gets_a_404_before_the_parameters_are
     (DL-68)."""
     await sign_in_as(client, await UserFactory.create_async())
 
-    status, body = await check(client, workspace)
+    response = await client.get(f"/api/workspaces/{workspace.id}/user-check")
 
-    assert (status, body) == (
-        404,
-        {"code": "not_found", "message": "Not found.", "details": {}},
-    )
+    assert response.status_code == 404
+    assert body_without_request_id(response) == {
+        "code": "not_found",
+        "message": "Not found.",
+        "details": {},
+    }
 
 
 async def test_the_email_form_says_whether_an_account_has_it_and_nothing_else(

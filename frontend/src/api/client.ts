@@ -11,7 +11,10 @@ import createClient, { type ClientOptions, type Middleware } from 'openapi-fetch
 
 import type { components, paths } from './schema'
 
-export type ErrorBody = components['schemas']['ErrorBody']
+/** The API's error body; the ones this client makes itself have no request ID. */
+export type ErrorBody = Omit<components['schemas']['ErrorBody'], 'request_id'> & {
+  request_id?: string
+}
 
 /** Codes the client produces itself, when there is no standard error body to read. */
 export const NETWORK_ERROR = 'network_error'
@@ -20,8 +23,8 @@ export const UNEXPECTED_RESPONSE = 'unexpected_response'
 /**
  * A failed call. `code` is the server's error code (branch on it, never on `message`), or
  * `network_error` when the API couldn't be reached, or `unexpected_response` when it answered
- * with something other than the standard `{code, message, details}` body. `status` is the
- * response's status, or 0 when there was none, or when a success's body couldn't be read.
+ * with something other than the standard `{code, message, details, request_id}` body. `status`
+ * is the response's status, or 0 when there was none, or when a success's body couldn't be read.
  */
 export class ApiError extends Error {
   readonly status: number

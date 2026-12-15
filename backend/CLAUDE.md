@@ -31,7 +31,8 @@ feature map, and async rules: `docs/build-plan.md`; conventions: `docs/design-do
   actions) → commit (design-doc §4, §5, §10.1).
 - **Errors:** raise an `AppError` subclass from `app/core/errors.py`; never `HTTPException` or an
   error `JSONResponse`. Don't catch exceptions just to hide them. An unmapped constraint violation
-  is logged with its constraint name, message, method, and path only (DETAIL can hold the value).
+  is logged with its constraint name, message, method, and route template only (DETAIL can
+  hold the value).
 - **Logging** (DL-473): an event name with `extra` fields, never a formatted message; the route's
   template, never the raw path; never a secret or a request body (developer guide, "Logging").
 - **Passwords and tokens** only through `app/core/security.py`; store `hash_token(token)`, never

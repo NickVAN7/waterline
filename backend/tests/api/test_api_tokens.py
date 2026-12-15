@@ -18,6 +18,7 @@ from tests.factories.auth import ApiTokenFactory
 from tests.factories.project import ProjectMembershipFactory
 from tests.factories.task import TaskFactory
 from tests.factories.user import FACTORY_PASSWORD, UserFactory
+from tests.support.api import body_without_request_id
 from tests.support.authz import Tenancy, sign_in_as, tenancy
 
 pytestmark = [pytest.mark.anyio, pytest.mark.security, pytest.mark.usefixtures("session")]
@@ -173,7 +174,7 @@ async def test_a_token_and_a_session_at_once_are_refused(client: AsyncClient, t:
     r = await client.get("/api/auth/me", headers=bearer(await token_for(user)))
 
     assert r.status_code == 401
-    assert r.json() == {
+    assert body_without_request_id(r) == {
         "code": "ambiguous_credentials",
         "message": "Send a session cookie or a bearer token, not both.",
         "details": {},

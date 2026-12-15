@@ -3,6 +3,7 @@
 from datetime import timedelta
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -34,6 +35,10 @@ class Settings(BaseSettings):
     # `wl seed --demo`, whose accounts share one known password: off unless enabled (on in dev
     # through .env.example and on the `wl e2e` stack; never in production) — DL-90.
     demo_seed_enabled: bool = False
+
+    # Log output (design-doc §3, "Logging"): a level name, and JSON lines or readable text (.env's).
+    log_level: str = "INFO"
+    log_format: Literal["json", "text"] = "json"
 
     # Session lengths (design-doc §4, "Sessions"): a session ends after this long without a
     # request, and in any case this long after sign-in. In env, ISO 8601 durations (`P7D`).

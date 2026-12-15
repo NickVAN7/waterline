@@ -3,7 +3,7 @@
 Every function takes the caller's session and defers the job **on that session's connection**,
 so the job commits or rolls back with the caller's data, and the worker isn't woken until the
 commit. Jobs are deferred by name: this module never imports job functions. Arguments are IDs
-and plain values (convention 2).
+and plain values (convention 2), plus the ID of the request that enqueued the job.
 """
 
 from typing import Any, cast
@@ -13,6 +13,7 @@ from procrastinate.exceptions import AlreadyEnqueued
 from procrastinate.types import JSONValue
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.request_context import request_id
 from app.jobs import task_names
 from app.jobs.app import jobs_app
 
@@ -37,6 +38,7 @@ async def _defer(
     then runs in a savepoint, so a conflict doesn't abort the caller's transaction, and returns
     None ("already queued").
     """
+    task_kwargs["request_id"] = request_id.get()
     if queueing_lock is None:
         deferrer = jobs_app.configure_task(task_name, connection=await _driver_connection(session))
         return await deferrer.defer_async(**task_kwargs)
