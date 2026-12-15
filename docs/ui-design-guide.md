@@ -19,7 +19,7 @@ The guide is authoritative; if `frontend/CLAUDE.md` or the agent disagrees, fix 
 
 **Inputs this guide builds on (not reopened here):** WCAG 2.2 AA (design-doc §1); skeleton
 loaders for loading states (screen-inventory step 5); data restriction shown as text, never
-color alone (design-doc §3.1); the error body `{code, message, details}` and its handling
+color alone (design-doc §3.1); the error body `{code, message, details, request_id}` and its handling
 (`frontend/CLAUDE.md`); `allowed_actions` hiding (build plan, "API conventions"); the S1-C14
 list of screens (build plan).
 

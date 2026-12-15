@@ -12,7 +12,7 @@ what it holds (DL-317).
 - **The server is authoritative.** The UI may hide actions a user can't take, but never enforces
   permissions or duplicates business rules (send neighbor IDs, not rank values). Two exceptions:
   `PasswordRequirements` (DL-91) and the add-person flow's email-shape check (UI-FRM-4, UI-FRM-13).
-- **Errors** (`{code, message, details}`): 409 → prompt to reload; 404 → `NotFoundView` in
+- **Errors** (`{code, message, details, request_id}`): 409 → prompt to reload; 404 → `NotFoundView` in
   place; 422 → field errors from `details.fields`; forms use `useFormErrors`, a row or menu
   action's failure `useActionFailure`. A 401 and a 403
   `password_change_required` are the session hook's (`src/app/session.ts`), never a view's.

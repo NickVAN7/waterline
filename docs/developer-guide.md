@@ -239,8 +239,9 @@ backend/app/
 
 ### Errors
 
-Every error response has one body: `{"code": ..., "message": ..., "details": {...}}`
-(`ErrorBody` in `app/core/errors.py`). Clients branch on `code`, never on `message`.
+Every error response has one body: `{"code": ..., "message": ..., "details": {...},
+"request_id": ...}` (`ErrorBody` in `app/core/errors.py`). Clients branch on `code`, never on
+`message`. `request_id` is the response's `X-Request-ID` ("Logging" below).
 
 - **Raise, don't build responses.** Services and repositories raise an `AppError` subclass;
   handlers registered in `create_app` turn it into the response. Never raise FastAPI's
@@ -272,7 +273,7 @@ Every error response has one body: `{"code": ..., "message": ..., "details": {..
   is the source of truth for a race.
 - **Anything else** (an exception no handler covers) is 500 `internal_error`, "Something went
   wrong.", with empty `details`: nothing about the error reaches the client. It is logged on the
-  server (logger `app.core.errors`) with its traceback. `UnhandledErrorMiddleware` does this;
+  server (event `error.unhandled`, logger `app.core.errors`) with its traceback. `UnhandledErrorMiddleware` does this;
   if the response had already started (a streaming response failing midway), the status can't
   change, so the exception is re-raised for the server to log.
 - **Stale rows:** a stale save is 409 `stale_version` when the row was changed by someone else,
@@ -288,6 +289,28 @@ Every error response has one body: `{"code": ..., "message": ..., "details": {..
   conservative answer; a test using SQLAlchemy's real wording fails if the wording changes).
 - Document an endpoint's error statuses with `responses=ERRORS` (`app/routers/deps.py`: 401,
   403, 404, and 422, each an `ErrorBody`).
+
+### Logging
+
+The rules are design-doc §3's "Logging" (DL-473). In code:
+
+- **Log an event name with fields,** never a formatted message:
+  `logger.warning("db.deadlock", extra={"method": ..., "route": ...})`, the logger from
+  `logging.getLogger(__name__)`. Names are `<area>.<what happened>`. An extra can't be named
+  like a `LogRecord` attribute (`message`, `name`, `args`, `msg`, ...): Python raises a `KeyError`.
+- **The route, never the path:** `route_template(scope)` (`app/core/request_context.py`) gives
+  `/api/projects/{key}`, or `unmatched`.
+- **The request ID is added for you** to every line, error body, and job. `RequestContextMiddleware`
+  sets it (outermost, so the request guard's 403 and a 500 have it too) and writes the
+  `http.request` line once the response is sent: INFO, or WARNING for a 5xx. Outside a request it
+  is `-`.
+- **Redaction** is by field name, so give a secret's field a name that says what it is, or
+  better, don't log it.
+- **Settings:** `LOG_LEVEL` (default `INFO`) and `LOG_FORMAT`, `json` (the default) or `text`
+  (what `.env.example` and Compose use). `configure_logging` (`app/core/logging.py`) applies them
+  in the API and the worker.
+- **Find a request:** take the ID from the response's `X-Request-ID` header or the error body,
+  then `uv run wl logs api | grep <id>`.
 
 ### Security helpers
 
@@ -898,7 +921,8 @@ a procrastinate connection; only the worker does.
 1. Add its name to `app/jobs/task_names.py`.
 2. Write it in a module under `app/jobs/tasks/`, registered with
    `@jobs_app.task(name=task_names.MY_JOB)`, and import the module in
-   `app/jobs/tasks/__init__.py`. Put run-time options (e.g. `retry=`) on the decorator, but
+   `app/jobs/tasks/__init__.py`. It accepts `request_id: str = "-"`, which `_defer` sends, and
+   sets it while it runs, as `ping` does. Put run-time options (e.g. `retry=`) on the decorator, but
    **defer-time options (`queue`, `priority`, `lock`, `queueing_lock`) only in `enqueue.py`**:
    the API process never registers jobs, so decorator options would apply in the worker but be
    silently ignored when enqueueing. `tests/unit/jobs/test_task_registry.py` checks this for

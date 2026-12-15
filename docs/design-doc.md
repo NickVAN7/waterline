@@ -299,6 +299,20 @@ cross-area rules are in `build-plan.md` ("Backend architecture", "Feature map").
   monospace, with no syntax highlighting. A server-side renderer (`markdown-it-py` and `nh3`)
   is added only when something server-side shows content (v1.5 notifications, exports). A
   Content-Security-Policy is the second layer (§4).
+- **Logging** (S4-C6, DL-473): every request has an ID, returned in `X-Request-ID` on every
+  response and as `request_id` in every error body, and written on every log line, a job's
+  included (§13). An inbound `X-Request-ID` is kept when it is 8 to 64 letters, digits, or
+  hyphens; otherwise the API makes a UUIDv7. It is a label for finding log lines: nothing is
+  authorized or looked up by it.
+  - A log line is an **event name with fields** (`error.unhandled`, with `method` and `route`),
+    never a sentence with values written into it. One `http.request` line per request: method,
+    route, status, duration.
+  - **No raw paths:** a line names the route's template (`/api/projects/{key}`), never the path,
+    which holds keys and IDs. Request bodies are never logged.
+  - **Redaction:** a field whose name contains `password`, `token`, `authorization`, `cookie`,
+    `secret`, or `hash` is written as `[redacted]`. It defends against a secret logged as a
+    field by mistake; one inside an event name or a traceback is out of scope.
+  - JSON lines on stdout by default; readable text in development.
 
 ### 3.1 Data restriction
 
@@ -1772,7 +1786,9 @@ attribution; a scoped "system actor" is the alternative. Left as a v2 design que
   1. All enqueueing goes through one module (e.g. `app/jobs/enqueue.py`,
      `enqueue_webhook_processing(session, delivery_id)`); endpoints never call the queue library
      directly.
-  2. Job arguments are IDs and plain values, never ORM objects.
+  2. Job arguments are IDs and plain values, never ORM objects. Every task also accepts
+     `request_id`, which the enqueue module fills from the request that enqueued it (§3,
+     "Logging").
   3. Jobs are idempotent (every queue retries).
   4. Work whose loss matters is also tracked in the app's own tables (outbox pattern), not only
      in the queue.

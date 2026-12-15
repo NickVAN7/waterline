@@ -6163,3 +6163,18 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Superseded by:** none
 - **Applies to:** `checkpoint` skill (step 6), and every push that waits for CI
 - **Source:** owner, Dec 15, 2026 (S4-C5's report)
+
+### DL-473: Request IDs and the logging rules
+- **Date:** 2026-12-15
+- **Decision:** From S4-C6 every request has an ID: in `X-Request-ID` on every response, as a new
+  `request_id` in every error body, and on every log line, a job's included. Log lines are event
+  names with fields, JSON by default and text in development; the route's template, never the
+  raw path; no request bodies; a field named like a secret is redacted. One `http.request` line
+  per request replaces uvicorn's access log, on the own instance too.
+- **Supersedes:** the error body `{code, message, details}` (build plan, "API foundations")
+- **Superseded by:** none
+- **Applies to:** design doc (§3, §13); developer guide (section 4 "Errors" and "Logging",
+  section 6); build plan ("API foundations"); ui-design-guide; `backend/CLAUDE.md`,
+  `frontend/CLAUDE.md`; S4-C6
+- **Source:** owner, Dec 11–12, 2026 (S4-C0, H3 in `docs/reviews/s4/S4-plan.md`; DL-459), started
+  Dec 15

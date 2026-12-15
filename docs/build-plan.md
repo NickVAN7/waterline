@@ -567,11 +567,10 @@ ERP modules (Slices 10+) get their own entries when they're designed.
   success, rolls back on any exception.
 
 ### API foundations
-- Consistent error body (`{code, message, details}`) and handlers for 404 / 403 / 409 / 422, and
+- Consistent error body (`{code, message, details, request_id}`; `request_id` from S4-C6) and handlers for 404 / 403 / 409 / 422, and
   a 503 with `Retry-After: 1` for a deadlock Postgres broke (S3-C0s; interim for TD-83).
 - `GET /api/health` (checks database connectivity): 200 with `{status, database}` when healthy;
-  when the database is unavailable, 503 with the standard `{code, message, details}` error body
-  (`service_unavailable`).
+  when the database is unavailable, 503 with the standard error body (`service_unavailable`).
 - OpenAPI schema exported to a file; the web client is generated from it.
 - `/api/docs` and `/api/openapi.json` are behind a setting (on in dev and test, off in
   production), added with settings in Checkpoint 2. `wl gen-client` exports the schema from
