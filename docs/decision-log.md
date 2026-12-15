@@ -6152,3 +6152,14 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Applies to:** design doc §4 ("The `Origin` check", at S4-C4); `app/core/request_guard.py`
   (S4-C4); build plan (S4-C4; Slice 8 in "Later slices")
 - **Source:** owner, Dec 14, 2026 (S4-C0's review, docs-consistency decision 3)
+
+### DL-472: CI is watched by the commit's own run
+- **Date:** 2026-12-15
+- **Decision:** After a push, CI counts as green only from the run whose `headSha` is the pushed
+  commit: `gh run list --commit <SHA>`, `gh run watch <run ID> --exit-status`, then `gh run view`.
+  `gh pr checks --watch`, started right after S4-C5's push, returned the previous commit's pass
+  before GitHub had created the new run.
+- **Supersedes:** none (the `checkpoint` skill's step 6 command)
+- **Superseded by:** none
+- **Applies to:** `checkpoint` skill (step 6), and every push that waits for CI
+- **Source:** owner, Dec 15, 2026 (S4-C5's report)

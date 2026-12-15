@@ -240,9 +240,13 @@ Then:
   first push, open the slice's PR as a draft (`gh pr create --draft`, titled with the slice,
   listing its groups), with a literal `--title '…'` and `--body '…'` or `--body-file <file>`:
   the git guard allows no heredoc or `$(...)` with gh (DL-391).
-- Push only the finished checkpoint commit, never work in progress. Wait for CI on it
-  (`gh pr checks --watch --required`: the `wl check` job; the `timing test (not gating)` job's
-  result is read from its log, never fixed to get a green run, DL-403). Never amend, rebase, or force-push a pushed commit: a red CI is
+- Push only the finished checkpoint commit, never work in progress. Wait for CI **on that
+  commit** (DL-472), each command its own Bash call: `gh run list --commit <full SHA>` until it
+  lists the run (GitHub takes a few seconds to create it), `gh run watch <run ID> --exit-status`,
+  then `gh run view <run ID> --json headSha,conclusion,jobs`: its `headSha` is the commit and its
+  `wl check` job passed. Not `gh pr checks --watch`, which right after a push reports the previous
+  commit's result. The `timing test (not gating)` job's
+  result is read from its log, never fixed to get a green run (DL-403). Never amend, rebase, or force-push a pushed commit: a red CI is
   fixed with a follow-up commit, `fix(<ID>): <what>` (rerun `wl check`, push), before the
   report. Never report a checkpoint whose CI isn't green.
 - Never merge: the PR is merged at the slice's end, as the `slice-end` skill says.
