@@ -4,11 +4,12 @@ A thin orchestrator: every command runs existing tools as subprocesses in the ri
 (docs/build-plan.md, "Developer CLI"). No application logic lives here.
 """
 
+import json
 import shlex
 import subprocess
 from datetime import datetime
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, NoReturn
 
 import typer
 
@@ -20,6 +21,7 @@ from waterline_cli.runner import Step, find_repo_root, run_steps
 from waterline_cli.spec_freeze import FREEZE_FILE, FreezeError
 from waterline_cli.spec_freeze import content as spec_freeze_content
 from waterline_cli.tech_debt import TECH_DEBT, overdue
+from waterline_cli.tokens import count, parse_since, total, transcripts_dir
 
 app = typer.Typer(
     help="Waterline developer CLI. Every command accepts --dry-run to print what it would run.",
@@ -261,6 +263,38 @@ def spec_freeze(
 
 
 @app.command()
+def tokens(
+    since: Annotated[str, typer.Argument(help="An ISO date or datetime, UTC without an offset.")],
+    as_json: Annotated[bool, typer.Option("--json", help="Print JSON instead of a table.")] = False,
+    dry_run: DryRun = False,
+) -> None:
+    """The tokens Claude Code's sessions in this repository used since then: the main session,
+    then each subagent type (a review record's "Cost" line)."""
+    folder = transcripts_dir(find_repo_root())
+    if dry_run:
+        typer.echo(f"read {folder}")
+        return
+    try:
+        start = parse_since(since)
+    except ValueError:
+        _refuse(f"Not an ISO date or datetime: {since}")
+    if not folder.is_dir():
+        _refuse(f"No transcripts in {folder}")
+    agents = count(folder, start)
+    everything = total(agents.values())
+    if as_json:
+        rows = [{"agent": agent, **counts} for agent, counts in agents.items()]
+        output = {"since": start.isoformat(), "rows": rows, "total": everything}
+        typer.echo(json.dumps(output, indent=2))
+        return
+    table = {**agents, "total": everything}
+    width = max(map(len, table))
+    typer.echo(" " * width + "".join(f"{name:>16}" for name in everything))
+    for agent, counts in table.items():
+        typer.echo(agent.ljust(width) + "".join(f"{n:>16,}" for n in counts.values()))
+
+
+@app.command()
 def audit(dry_run: DryRun = False) -> None:
     """Known vulnerabilities in the Python and npm dependencies, and secrets in the git
     history. Needs the network."""
@@ -343,7 +377,7 @@ def admin(ctx: typer.Context, dry_run: DryRun = False) -> None:
     run_steps(steps.admin(ctx.args), dry_run=dry_run)
 
 
-def _refuse(message: str) -> None:
+def _refuse(message: str) -> NoReturn:
     typer.secho(message, fg=typer.colors.RED, err=True)
     raise typer.Exit(1)
 

@@ -122,6 +122,7 @@ underlying commands instead of running them, and stops at the first failing step
 | `wl lint` | Backend: ruff check, ruff format --check, pyright, import-linter. Frontend: ESLint, Prettier --check, vue-tsc. CLI and `.claude/hooks/`: ruff check, ruff format --check, pyright |
 | `wl review-copy <dir> [--with-env]` | A throwaway copy of the repository as it is about to be committed: a clone, the uncommitted changes (`git diff HEAD --binary`) applied, and the untracked, non-ignored files; `.env` only with `--with-env`, which also gives the copy a test database of its own (`WATERLINE_TEST_DATABASE=waterline_test_<8 hex>`, DL-392). The reviewers' sabotage copy and `fresh-clone-verifier`'s copy (DL-29). Never changes the repository |
 | `wl spec-freeze <paths>… \| --clear` | Freezes spec tests against edits during their checkpoint (the `checkpoint` skill runs it); `--clear` empties the list before the commit (DL-459) |
+| `wl tokens <since> [--json]` | The tokens this repository's Claude Code sessions used since an ISO date or datetime (UTC without an offset): the main session, then each subagent type, then the total. Read from the transcripts in `~/.claude/projects/`; a review record's "Cost" line |
 | `wl discard-copy <dir>` | Drops a `--with-env` copy's test databases (its own and its workers') and deletes the copy (DL-392); refuses any other directory |
 | `wl test` | All tests with coverage gates |
 | `wl fmt` | ruff format and safe ruff fixes (backend, CLI, and `.claude/hooks/`); Prettier and safe ESLint fixes |
@@ -1502,7 +1503,15 @@ its one full list (DL-317); the root `CLAUDE.md` keeps only the rules for when t
   `design-change`, `vue-screen` (the recipe for a screen or dialog).
 - **Agents** (`.claude/agents/`): `checkpoint-reviewer`, `security-reviewer`,
   `fresh-clone-verifier`, `user-guide-verifier`, `docs-consistency`, `spec-test-writer`,
-  `repo-auditor`, `ui-reviewer`, `simplicity-auditor`.
+  `repo-auditor`, `ui-reviewer`, `simplicity-auditor`, `builder`.
+- **builder** (Sonnet, DL-463): builds one task of a builder row from its eight-point description,
+  asks instead of guessing (DL-464), writes its work log, never commits. Started by the
+  `checkpoint` skill's step 0. The session needs `WL_BUILDER_TOKEN` (the own instance's
+  `claude-builder` user) and `WL_OWNER_TOKEN` (the orchestrator's) in the environment it was
+  started with, so no token is in a prompt: make each with `wl own admin token create` (section 3).
+- **Models** (DL-463): `builder`, `fresh-clone-verifier`, and `docs-consistency` run on Sonnet
+  (`model:` in their files); `slice-end` runs `docs-consistency` on Opus. The others use the
+  session's model.
 - **When the agents run:** `spec-test-writer` at the start of a checkpoint that adds or changes
   `app/rules/` or `app/authz/`; the reviewers at its close, in parallel, each running tests only
   in its own copy (`wl review-copy --with-env`, DL-392); the slice-end agents at a slice's last

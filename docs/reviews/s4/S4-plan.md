@@ -519,6 +519,10 @@ Common to every G4 row:
   the new text and behavior and calls `expectNoA11yViolations()`; a control whose path changes
   gets an e2e step (A5: no control without a working path); screenshots regenerated for the guide
   pages the row changes (`wl docs-screenshots`).
+- **A test's query:** the frontend's component specs have no Testing Library. A task that names
+  one of its queries (`getByRole`, `queryByText`, …) for a `*.spec.ts` names what to assert; the
+  builder asserts the same thing with the queries that spec already uses. Any other departure
+  from a named test is a question (owner, S4-C5). Playwright's `getByRole` in an e2e is as written.
 - **Every task leaves alone, unless it says otherwise:** API calls, permissions
   (`allowed_actions`), loading, empty and error states, focus handling, and announcements.
 - **Docs:** the UI guide where a rule changes; the user guide where what a user does or sees
