@@ -398,7 +398,7 @@ when the owning service calls it (DL-70).
 | File name | Owns (tables) | Slice | Calls into (services) |
 |---|---|---|---|
 | `user` | user | 1 | auth (only through its registered `on_email_changed` handler) |
-| `auth` | session; user_identity (added in Slice 9) | 1 | user (registers `on_email_changed` with it); approval (approver replacement, from Slice 2) |
+| `auth` | session; api_token (added in Slice 4, DL-460); user_identity (added in Slice 9) | 1 | user (registers `on_email_changed` with it); approval (approver replacement, from Slice 2) |
 | `workspace` | workspace, workspace_membership | 1 | user; roster (its staff rules); project (only through its registered `on_member_removed` handler); approval (approver replacement, from Slice 2) |
 | `org` | organization, membership | 1 | user; roster (its member rules); tag (copies the default tags into a new org, from Slice 7); project (only through its registered `on_member_removed` handler); approval (approver replacement, from Slice 2) |
 | `project` | project (incl. modules and module guidance), project_membership, project_favorite (from S2-C21c, DL-307) | 1 | org, workspace; roster (its member rules: the email-first add and create, the lock order, and registering `on_member_removed`, DL-71); user (creating a user for the project goes through the org service); approval (approver replacement, from Slice 2); requirement (only through its registered `on_restriction_changed` handler, from S2-C6, DL-208) |

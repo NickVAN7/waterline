@@ -7,7 +7,8 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S4-C3 (Waterline's own instance) done; next: S4-C4 (API tokens), awaiting the owner's approval.
+S4-C4 (API tokens) done; next: S4-C5 (The builder agent and the plan's import), awaiting the
+owner's approval.
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)

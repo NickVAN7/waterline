@@ -630,8 +630,12 @@ Workspace (the firm: tenant boundary)
     The `Origin` check:
     - applies to every `POST`, `PUT`, `PATCH`, and `DELETE`, except the endpoints on a short
       exemption list, each of which authenticates its caller another way and carries no
-      browser session. The list is only the GitHub webhook (Slice 9; its
-      `X-Hub-Signature-256`, §12). Adding an endpoint needs the owner's approval, recorded by
+      browser session. The list is the GitHub webhook (Slice 9; its
+      `X-Hub-Signature-256`, §12) and one kind of request rather than an endpoint: an API
+      token's, with exactly one `Authorization: Bearer` header and no `Cookie` header
+      (DL-471, the owner's approval for it; "API tokens" below). A browser never adds a bearer
+      header by itself, so no cross-site page can send one; the JSON-only check still applies.
+      Adding an endpoint needs the owner's approval, recorded by
       adding it to this list; the security reviewer checks that it authenticates another way,
       carries no browser session, and has a test that its own authentication rejects an
       unauthenticated request;
@@ -653,6 +657,26 @@ Workspace (the firm: tenant boundary)
     `last_seen_at` written at most every 5 minutes.
   - The same cookie settings in every environment, dev and test included (build plan,
     implementation decision 9).
+- **API tokens** (S4-C4, DL-460, DL-471): for scripts and agents (the first: agents reading
+  and updating Waterline's own tasks), each acting as its user, so `authorize()` is unchanged.
+  - Format `wlt_<6 hex>_<43 URL-safe base64>`; its first 10 characters are its prefix, which
+    names it in lists and in revocation. Only the whole token's SHA-256 hash is stored, as for a
+    session, and the token is shown once, at creation.
+  - Made, listed, and revoked only with the app CLI (`wl admin token create|list|revoke`; no
+    screen, DL-393), each creation and revocation an audit event with no actor. A token lives 1
+    to 90 days (a CHECK holds the 90) and stops working once revoked or expired, or while its
+    user is deactivated. Every action that ends all of a user's sessions also revokes their
+    tokens, so a later reactivation brings none back: deactivation, an admin password reset,
+    "sign out everywhere", and an email change (owner, S4-C4's review). Changing your own
+    password, which keeps your current session, keeps your tokens.
+  - Sent as `Authorization: Bearer <token>`. It authenticates on every route a session does,
+    then the same checks run (`must_change_password`, authorization). On every route that
+    accepts a token, a request with both a bearer and a session cookie is refused (401
+    `ambiguous_credentials`); the cookie-only routes below ignore the header. A token can't change
+    its user's password or reach the session list or "sign out other sessions", which take the
+    cookie only. `last_used_at` is written at most once a minute.
+  - Not yet: scopes, keys and a public API for outside callers (Slice 9), rate limiting
+    (Slice 8). CI will use a dedicated bot user.
 - **Active sessions in Account settings** (v1, DL-197; S2-C21b, DL-238): the
   user sees their active sessions, each with its device and browser (from its user agent),
   when it signed in, and when it was last active, and signs out of the others at once, recorded
@@ -1924,11 +1948,6 @@ its own design pass.
 - **Sprint load views**.
 
 ### Deferred until first need
-- **API tokens** (`api_token`: hashed, prefixed, expiring, revocable; resolve to a `User` so
-  `authorize()` is unchanged). First likely needs: scripts/imports, v2 Claude/MCP integration.
-  CI will use a dedicated bot user. **Planned for S4-C4** (DL-460): their first need is agents reading
-  and updating Waterline's own tasks; the entry moves to §4 when that checkpoint builds them.
-  Keys and the public API for outside callers stay later (Slice 9).
 - **CI test results** — likely via the GitHub App instead of tokens: on workflow completion,
   the worker downloads the JUnit XML artifact and records a `test_run` matched by
   `automation_ref`.

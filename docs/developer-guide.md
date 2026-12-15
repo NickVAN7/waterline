@@ -156,6 +156,9 @@ container from the api service's image: `docker compose run --rm api ...`, after
 | `wl seed --manual-pass` | Refused on the dev stack: the manual pass's data goes on its own stack, `wl manual-pass` (DL-454 (5)). There, `seed --manual-pass` builds the demo dataset plus every state the slice's manual pass needs ("Demo data" in section 5); `wl docs-screenshots` seeds its own run of that stack with it (DL-361). Not for `wl e2e`, whose tests count what `--demo` builds |
 | `wl admin grant-system-admin <email>` | Give the account the system-admin flag (the only way to; design-doc §4) |
 | `wl admin revoke-system-admin <email>` | Take it away, handing over their undecided approvals where the flag was their only access (logged with no actor); refused for the last active system admin |
+| `wl admin token create --user <email> --name <name> --days <1–90>` | An API token for that account (DL-460), printed once with its expiry date: store it then, since only its hash is kept. Logged as `api_token_created` with no actor. `wl own admin token create …` makes one on the own instance |
+| `wl admin token list [--user <email>]` | Every token (or one account's), revoked and expired ones included: prefix, account, name, created, expires, last used, revoked; never the token |
+| `wl admin token revoke <prefix>` | Revoke the token with that prefix at once (`api_token_revoked`); revoking one again says so and changes nothing |
 
 The CLI is a **thin orchestrator**: the real tool configuration is in each project's
 `pyproject.toml`, so `uv run pytest` in `backend/` gives the same result as `wl backend test`,
@@ -298,6 +301,9 @@ Every error response has one body: `{"code": ..., "message": ..., "details": {..
   on a successful sign-in).
 - `generate_token()` → a new session token (32 random bytes, 43 URL-safe characters) for the
   cookie; `hash_token(token)` → its SHA-256 hex digest, the only form ever stored.
+- `generate_api_token()` → a new API token and its prefix (`wlt_<6 hex>_<43 characters>`, the
+  prefix its first 10); `parse_api_token(value)` → the token if it's well-formed, else None.
+  Store `hash_token(token)` as for a session.
 - Mark tests of security behavior `@pytest.mark.security` (run just those with
   `wl backend test -m security`).
 
@@ -311,10 +317,21 @@ Sign-in, sign-out, and `/me` are in the `auth` area (`routers/auth.py`, `service
   its lifetime and idle timeout, its user active), brings `last_seen_at` up to date at most
   every 5 minutes, and returns the user; otherwise it raises 401 `not_authenticated`. While the
   user must change their password it raises 403 `password_change_required` instead (the forced
-  change). Only `/me` and change-password take `UserPendingPasswordChangeDep`, which lets that
-  user through; sign-out needs no user at all, nor `GET /api/auth/password-policy` (open to
+  change). Only `/me` takes `UserPendingPasswordChangeDep`, which lets that user through
+  (change-password takes its cookie-only twin, `SessionUserPendingDep`, below); sign-out needs no user at all, nor `GET /api/auth/password-policy` (open to
   anyone, DL-91: the requirements, each with its `code`, which is the 422 `type` it prevents,
   a `label`, and its number, from `rules/password_policy.py`). Any other new endpoint takes `SignedInUserDep`.
+- **API tokens** (DL-460, design-doc §4): `SignedInUserDep` and `UserPendingPasswordChangeDep`
+  also accept `Authorization: Bearer <token>` instead of the cookie, finding a live token (not
+  revoked or expired, its user active) and writing `last_used_at` at most once a minute; both at
+  once is 401 `ambiguous_credentials`. `AuthRepository.end_access` (deactivation, admin reset,
+  "sign out everywhere", email change) deletes the sessions and revokes the user's tokens.
+  Endpoints about the sessions themselves take
+  `SessionUserDep` (the session list, "sign out other sessions") or `SessionUserPendingDep`
+  (change-password), which read the cookie only, so a token there is 401. A bearer request with
+  no cookie skips the `Origin` check (DL-471), never the JSON-only check. To try one on the own
+  instance: `uv run wl own admin token create --user <email> --name <name> --days 30`, then
+  `curl -H "Authorization: Bearer <token>" http://localhost:8100/api/auth/me`.
 - **Change password** (`POST /api/auth/change-password`, `current_password` and
   `new_password`): 422 on `current_password` (`incorrect`) or `new_password` (the password
   policy's problems, each its own `type`); on success the session keeps its row but gets a new

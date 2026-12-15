@@ -9,8 +9,9 @@ from app.routers.deps import (
     SESSION_COOKIE,
     AuthServiceDep,
     SessionTokenDep,
+    SessionUserDep,
+    SessionUserPendingDep,
     SettingsDep,
-    SignedInUserDep,
     UserPendingPasswordChangeDep,
 )
 from app.schemas.auth import (
@@ -70,7 +71,7 @@ async def sign_out(response: Response, auth: AuthServiceDep, token: SessionToken
 async def change_password(
     body: ChangePasswordRequest,
     response: Response,
-    user: UserPendingPasswordChangeDep,
+    user: SessionUserPendingDep,
     auth: AuthServiceDep,
     settings: SettingsDep,
     token: SessionTokenDep = None,
@@ -88,7 +89,8 @@ async def change_password(
 
 @router.get("/me", responses=_UNAUTHENTICATED)
 async def get_me(user: UserPendingPasswordChangeDep, auth: AuthServiceDep) -> MeRead:
-    """The signed-in user. 401 `not_authenticated` without a live session."""
+    """The signed-in user, by session or API token. 401 `not_authenticated` without a live
+    one."""
     return await auth.me(user)
 
 
@@ -115,7 +117,7 @@ def _set_session_cookie(response: Response, token: str, settings: Settings) -> N
 
 @sessions_router.get("", responses=_UNAUTHENTICATED)
 async def list_sessions(
-    user: SignedInUserDep, query: SessionQuery, auth: AuthServiceDep, token: SessionTokenDep = None
+    user: SessionUserDep, query: SessionQuery, auth: AuthServiceDep, token: SessionTokenDep = None
 ) -> Page[SessionRead]:
     """Your live sessions, most recently active first, this one marked `is_current`."""
     # The dependency found a live session, so the cookie is there.
@@ -126,7 +128,7 @@ async def list_sessions(
     "/sign-out-others", status_code=status.HTTP_204_NO_CONTENT, responses=_UNAUTHENTICATED
 )
 async def sign_out_other_sessions(
-    user: SignedInUserDep, auth: AuthServiceDep, token: SessionTokenDep = None
+    user: SessionUserDep, auth: AuthServiceDep, token: SessionTokenDep = None
 ) -> None:
     """End every session of yours but this one."""
     await auth.sign_out_others(user, token or "")

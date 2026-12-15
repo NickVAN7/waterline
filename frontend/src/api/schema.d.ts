@@ -99,7 +99,8 @@ export interface paths {
         };
         /**
          * Get Me
-         * @description The signed-in user. 401 `not_authenticated` without a live session.
+         * @description The signed-in user, by session or API token. 401 `not_authenticated` without a live
+         *     one.
          */
         get: operations["get_me_api_auth_me_get"];
         put?: never;

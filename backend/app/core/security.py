@@ -2,9 +2,11 @@
 
 Argon2id hashing is CPU-heavy, so it runs in a worker thread and never blocks the event loop
 (build-plan, "Async rules"). Tokens are 32 random bytes; only their SHA-256 hash is stored.
+API tokens (DL-460) add a readable prefix: `wlt_<6 hex>_<43 URL-safe base64>`.
 """
 
 import hashlib
+import re
 import secrets
 
 from anyio import to_thread
@@ -66,3 +68,31 @@ def hash_token(token: str) -> str:
     """The SHA-256 hex digest stored in place of the token; lookups hash the cookie's token and
     compare digests."""
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+# The prefix (`wlt_` and 6 hex) names the token in lists; the rest is the session-sized secret.
+TOKEN_PREFIX = "wlt_"  # noqa: S105 -- the readable start of every API token, not a secret
+_API_TOKEN = re.compile(r"wlt_[0-9a-f]{6}_[A-Za-z0-9_-]{43}")
+
+
+def generate_api_token() -> tuple[str, str]:
+    """A new API token and its prefix (its first 10 characters)."""
+    prefix = TOKEN_PREFIX + secrets.token_hex(3)
+    return f"{prefix}_{generate_token()}", prefix
+
+
+def parse_api_token(value: str) -> str | None:
+    """The token if it's well-formed, else None."""
+    return value if _API_TOKEN.fullmatch(value) else None
+
+
+_BEARER = "bearer "
+
+
+def bearer_token(authorization: str | None) -> str | None:
+    """The token of an `Authorization: Bearer <token>` header (the scheme in any case, one
+    space), else None: no header, or another scheme. The request guard's exemption and
+    authentication both read the header through this, so they never disagree (DL-471)."""
+    if authorization is None or authorization[: len(_BEARER)].lower() != _BEARER:
+        return None
+    return authorization[len(_BEARER) :]

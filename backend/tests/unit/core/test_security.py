@@ -1,5 +1,6 @@
 """Password hashing and session tokens (design-doc §4, "Slice 1 security checklist")."""
 
+import re
 import threading
 from typing import Any
 
@@ -105,3 +106,69 @@ def test_hash_made_with_weaker_parameters_needs_rehash() -> None:
     weaker = "$argon2id$v=19$m=8,t=1,p=1$c29tZXNhbHQ$ZGFsbHlkYWxseWRhbGx5ZGFsbHk"
 
     assert security.password_needs_rehash(weaker) is True
+
+
+# --- API tokens (DL-460): `wlt_<6 hex>_<43 URL-safe base64>` -------------------------------
+
+
+def test_a_new_api_token_has_the_documented_shape_and_its_prefix_is_its_start() -> None:
+    token, prefix = security.generate_api_token()
+
+    assert re.fullmatch(r"wlt_[0-9a-f]{6}_[A-Za-z0-9_-]{43}", token)
+    assert prefix == token[:10]
+    assert security.parse_api_token(token) == token
+
+
+def test_two_api_tokens_differ() -> None:
+    assert security.generate_api_token()[0] != security.generate_api_token()[0]
+
+
+VALID_SECRET = "A" * 41 + "-_"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        f"wlt_0a1b2c_{VALID_SECRET}",
+        f"wlt_ffffff_{'z' * 43}",
+    ],
+)
+def test_a_well_formed_api_token_parses(value: str) -> None:
+    assert security.parse_api_token(value) == value
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        f"wlx_0a1b2c_{VALID_SECRET}",
+        f"WLT_0a1b2c_{VALID_SECRET}",
+        f"wlt_0A1B2C_{VALID_SECRET}",
+        f"wlt_0a1b2_{VALID_SECRET}",
+        f"wlt_0a1b2c3_{VALID_SECRET}",
+        f"wlt_0a1b2c_{VALID_SECRET[:-1]}",
+        f"wlt_0a1b2c_{VALID_SECRET}a",
+        f"wlt_0a1b2c_{VALID_SECRET[:-1]}=",
+        f"wlt_0a1b2c_{VALID_SECRET[:-1]}.",
+        f"wlt_0a1b2c_{VALID_SECRET}_extra",
+        f"wlt_0a1b2c_{VALID_SECRET}\n",
+        f" wlt_0a1b2c_{VALID_SECRET}",
+        "",
+    ],
+    ids=[
+        "wrong-prefix",
+        "uppercase-prefix",
+        "uppercase-hex",
+        "short-hex",
+        "long-hex",
+        "short-secret",
+        "long-secret",
+        "padding",
+        "bad-character",
+        "extra-segment",
+        "trailing-newline",
+        "leading-space",
+        "empty",
+    ],
+)
+def test_a_malformed_api_token_is_refused(value: str) -> None:
+    assert security.parse_api_token(value) is None
