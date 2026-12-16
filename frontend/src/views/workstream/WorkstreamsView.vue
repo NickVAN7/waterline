@@ -100,6 +100,7 @@ const {
   show,
   dismiss: dismissAlert,
   quiet,
+  reference: failureReference,
 } = useActionFailure()
 const busy = ref<string | null>(null)
 // The row whose action failed, for the alert's dismiss (UI-FBK-13).
@@ -174,6 +175,7 @@ async function act(
             ? `Couldn't ${verb} ${workstream.name}: the workstreams changed. Try again.`
             : `Couldn't ${verb} ${workstream.name}. Try again in a moment.`,
       }),
+      error,
     )
     return false
   } finally {
@@ -252,7 +254,7 @@ async function gone() {
   clearDone()
   failedRow.value = null
   await workstreams.run()
-  await show("That workstream isn't one of the project's any more.")
+  await show("That workstream isn't one of the project's any more.", undefined)
 }
 
 const announcement = computed(() => {
@@ -296,6 +298,7 @@ const announcement = computed(() => {
         v-if="failure"
         ref="failureAlert"
         :key="failures"
+        :reference="failureReference"
         live
         dismissible
         @dismiss="dismiss"
@@ -322,6 +325,7 @@ const announcement = computed(() => {
           :key="workstreams.failures.value"
           :live="workstreams.failures.value > 1"
           thing="the workstreams"
+          :error="workstreams.error.value"
           :pending="workstreams.loading.value"
           @retry="workstreams.retry"
         />

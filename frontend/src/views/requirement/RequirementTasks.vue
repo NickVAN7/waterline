@@ -8,7 +8,7 @@
 // `h3` in the review, beside its other sections).
 import { computed, reactive, ref, useId } from 'vue'
 
-import { api, client } from '@/api/client'
+import { api, ApiError, client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { DEACTIVATED, TASK_STATUS } from '@/app/labels'
 import Badge from '@/components/Badge.vue'
@@ -55,12 +55,16 @@ const taskId = (task: Task) => `${props.projectKey}-TA-${task.number}`
 
 // Each opened task's subtasks: loading until they come; a failure, with its count, kept while
 // Try again runs, so its button stays (pending) and focus with it (UI-FBK-15).
-type Opened = { data?: Subtasks; failures: number; retrying?: boolean }
+type Opened = { data?: Subtasks; failures: number; error?: ApiError; retrying?: boolean }
 const opened = reactive(new Map<number, Opened>())
 const listId = (task: Task) => `${headingId}-subtasks-${task.number}`
 async function load(task: Task) {
   const was = opened.get(task.number)
-  opened.set(task.number, { failures: was?.failures ?? 0, retrying: !!was?.failures })
+  opened.set(task.number, {
+    failures: was?.failures ?? 0,
+    error: was?.error,
+    retrying: !!was?.failures,
+  })
   try {
     const data = await api(
       client.GET('/api/projects/{key}/tasks/{number}/subtasks', {
@@ -68,8 +72,9 @@ async function load(task: Task) {
       }),
     )
     opened.set(task.number, { data, failures: 0 })
-  } catch {
-    opened.set(task.number, { failures: (was?.failures ?? 0) + 1 })
+  } catch (caught) {
+    const error = caught instanceof ApiError ? caught : undefined
+    opened.set(task.number, { failures: (was?.failures ?? 0) + 1, error })
   }
 }
 // Once loaded, Try again has gone: focus goes back to the task's toggle (UI-FBK-15).
@@ -127,6 +132,7 @@ function toggle(task: Task) {
       :key="list.failures.value"
       :live="list.failures.value > 1"
       thing="the tasks"
+      :error="list.error.value"
       :pending="list.loading.value"
       @retry="retry"
     />
@@ -181,6 +187,7 @@ function toggle(task: Task) {
             v-if="opened.get(task.number)?.failures"
             :key="opened.get(task.number)!.failures"
             thing="the subtasks"
+            :error="opened.get(task.number)!.error"
             :pending="!!opened.get(task.number)!.retrying"
             :live="opened.get(task.number)!.failures > 1"
             @retry="retrySubtasks(task)"

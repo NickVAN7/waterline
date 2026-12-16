@@ -26,7 +26,12 @@ const OLD: Row = {
   last_seen_at: '2026-11-03T10:30:00Z',
   is_current: false,
 }
-const SERVER = failed(500, { code: 'internal_error', message: '', details: {} })
+const SERVER = failed(500, {
+  code: 'internal_error',
+  message: '',
+  details: {},
+  request_id: 'abc12345',
+})
 const when = (value: string) =>
   new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
     new Date(value),
@@ -101,6 +106,7 @@ describe('SessionsSection', () => {
     expect(alert.text()).toContain(
       "Couldn't sign out your other sessions. Something went wrong. Try again.",
     )
+    expect(alert.text()).toContain('Reference: abc12345')
     expect(alert.element.contains(document.activeElement)).toBe(true)
     await alert.get('button').trigger('click')
     expect(document.activeElement).toBe(signOut(wrapper).element)

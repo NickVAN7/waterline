@@ -60,6 +60,7 @@ async function showMore() {
       `Couldn't load ${props.thing}. ${
         error.code === NETWORK_ERROR ? FORM_MESSAGES.network : FORM_MESSAGES.generic
       }`,
+      error,
     )
     return
   } finally {
@@ -127,6 +128,7 @@ const dismissFailure = () => failure.dismiss(() => moreButton()?.focus())
         v-if="failure.message.value"
         ref="failureAlert"
         :key="failure.count.value"
+        :reference="failure.reference.value"
         live
         dismissible
         @dismiss="dismissFailure"

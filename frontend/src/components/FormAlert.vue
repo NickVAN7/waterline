@@ -20,7 +20,14 @@ function reload() {
 </script>
 
 <template>
-  <Alert ref="box" :tone="alert.tone" live dismissible @dismiss="$emit('dismiss')">
+  <Alert
+    ref="box"
+    :tone="alert.tone"
+    :reference="alert.reference"
+    live
+    dismissible
+    @dismiss="$emit('dismiss')"
+  >
     {{ alert.message }}
     <template v-if="alert.action" #actions>
       <Button v-if="alert.action === 'retry'" variant="secondary" @click="$emit('retry')"

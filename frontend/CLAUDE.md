@@ -14,7 +14,7 @@ what it holds (DL-317).
   `PasswordRequirements` (DL-91) and the add-person flow's email-shape check (UI-FRM-4, UI-FRM-13).
 - **Errors** (`{code, message, details, request_id}`): 409 → prompt to reload; 404 → `NotFoundView` in
   place; 422 → field errors from `details.fields`; forms use `useFormErrors`, a row or menu
-  action's failure `useActionFailure`. A 401 and a 403
+  action's failure `useActionFailure`; each gets the error, for its reference (UI-FBK-17). A 401 and a 403
   `password_change_required` are the session hook's (`src/app/session.ts`), never a view's.
 - **Rendered markdown** only through `MarkdownView` (markdown-it, raw HTML off, then DOMPurify);
   never `v-html` on anything else; edited only in `MarkdownEditor` (design-doc §3, DL-140,

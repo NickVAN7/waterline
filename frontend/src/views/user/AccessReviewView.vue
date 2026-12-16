@@ -83,6 +83,7 @@ const reasons = (list: (keyof typeof ACCESS_REASON)[]) =>
         :key="review.failures.value"
         :live="review.failures.value > 1"
         thing="the access review"
+        :error="review.error.value"
         :pending="review.loading.value"
         @retry="review.retry"
       />

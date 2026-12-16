@@ -149,7 +149,7 @@ async function place(task: TaskItem, body: Placement, from: 'menu' | 'row') {
     if (!(error instanceof ApiError)) throw error
     if (error.status === 403) emit('refused')
     else if (error.status === 404 || error.status === 422) emit('stale')
-    void failure.show(messageFor(error))
+    void failure.show(messageFor(error), error)
     return
   } finally {
     pending.value = false
@@ -348,6 +348,7 @@ defineExpose({ selectOpen })
       v-if="failure.message.value"
       ref="failureAlert"
       :key="failure.count.value"
+      :reference="failure.reference.value"
       live
       dismissible
       @dismiss="dismiss"

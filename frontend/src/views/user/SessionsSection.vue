@@ -34,6 +34,7 @@ const {
   said,
   show,
   dismiss: dismissAlert,
+  reference: failureReference,
 } = useActionFailure()
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -53,6 +54,7 @@ async function signOutOthers() {
       `Couldn't sign out your other sessions. ${
         error.code === NETWORK_ERROR ? FORM_MESSAGES.network : FORM_MESSAGES.generic
       }`,
+      error,
     )
     // The button stays (blocked or not), so `show` leaves focus there: move it, as before.
     failureAlert.value?.focus()
@@ -67,15 +69,23 @@ const dismiss = () => dismissAlert(() => button.value?.focus())
 <template>
   <section aria-labelledby="sessions-heading" class="flex flex-col gap-4">
     <h2 id="sessions-heading" class="m-0 text-lg font-semibold">Sessions</h2>
-    <Alert v-if="failure" ref="failureAlert" :key="failures" live dismissible @dismiss="dismiss">{{
-      failure
-    }}</Alert>
+    <Alert
+      v-if="failure"
+      ref="failureAlert"
+      :key="failures"
+      :reference="failureReference"
+      live
+      dismissible
+      @dismiss="dismiss"
+      >{{ failure }}</Alert
+    >
     <div :aria-busy="page.loading.value ? 'true' : 'false'" class="flex flex-col gap-3">
       <ErrorState
         v-if="page.error.value"
         :key="page.failures.value"
         :live="page.failures.value > 1 || done !== ''"
         thing="your sessions"
+        :error="page.error.value"
         :pending="page.loading.value"
         @retry="page.retry"
       />

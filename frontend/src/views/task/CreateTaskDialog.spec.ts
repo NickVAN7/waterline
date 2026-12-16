@@ -318,7 +318,10 @@ describe('CreateTaskDialog', () => {
 
   it('says when the requirements fail to load, at the field, and Try again loads them, focus on the field', async () => {
     await openDialog({
-      requirements: [failed(500, { code: 'x', message: '', details: {} }), REQUIREMENTS],
+      requirements: [
+        failed(500, { code: 'x', message: '', details: {}, request_id: 'abc12345' }),
+        REQUIREMENTS,
+      ],
     })
     // The form is there to fill meanwhile; the field says the list failed.
     expect(title()).not.toBeNull()
@@ -328,6 +331,7 @@ describe('CreateTaskDialog', () => {
     expect(document.querySelector('dialog[open]')!.textContent).toContain(
       "The requirements couldn't be loaded.",
     )
+    expect(document.querySelector('dialog[open]')!.textContent).toContain('Reference: abc12345')
     const again = button('Try again')
     again.focus()
 

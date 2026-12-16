@@ -6178,3 +6178,13 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   `frontend/CLAUDE.md`; S4-C6
 - **Source:** owner, Dec 11–12, 2026 (S4-C0, H3 in `docs/reviews/s4/S4-plan.md`; DL-459), started
   Dec 15
+
+### DL-474: The alert for an error no view handled is always in view
+- **Date:** 2026-12-16
+- **Decision:** The app-level alert (UI-FBK-18) is sticky at the top of the window, and shows inside
+  the open dialog while a modal one is open. Opening another page clears it.
+- **Supersedes:** S4-C7's row, R7.1, in part (its place in the page's normal flow, above the layout,
+  where a scrolled page or an open dialog hid it)
+- **Superseded by:** none
+- **Applies to:** ui-design-guide (UI-FBK-18, UI-SHL-1, UI-SHL-3, its tokens and base rules); S4-C7
+- **Source:** owner, Dec 16, 2026 (S4-C7's review: `ui-reviewer`'s two major findings)

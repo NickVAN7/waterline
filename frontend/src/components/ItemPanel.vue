@@ -255,7 +255,7 @@ defineExpose({ open, close, swapped, focusTitle: () => heading.value?.focus() })
     <aside
       v-show="isOpen && wide"
       :aria-label="label"
-      class="sticky top-(--header-height) flex h-(--split-pane-height) shrink-0 self-start"
+      class="sticky top-(--sticky-top) flex h-(--split-pane-height) shrink-0 self-start"
       :style="{ width: `${width / 16}rem` }"
       @keydown.esc="escape"
     >

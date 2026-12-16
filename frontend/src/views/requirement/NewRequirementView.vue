@@ -98,6 +98,7 @@ async function created(requirement: components['schemas']['RequirementRead']) {
           :key="tree.failures.value"
           :live="tree.failures.value > 1"
           thing="the requirements"
+          :error="tree.error.value"
           :pending="tree.loading.value"
           @retry="tree.retry"
         />

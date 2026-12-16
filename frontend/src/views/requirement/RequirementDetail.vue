@@ -195,6 +195,7 @@ const {
   show: showFailure,
   dismiss: dismissAlert,
   quiet: quietFailure,
+  reference: failureReference,
 } = useActionFailure()
 const changing = ref(false)
 const statusMenu = ref<InstanceType<typeof StatusMenu>>()
@@ -251,6 +252,7 @@ async function changeStatus(status: Status) {
         409: reloaded ? CONFLICT : RETRY,
         other: RETRY,
       }),
+      error,
     )
   } finally {
     changing.value = false
@@ -299,7 +301,7 @@ async function editRefused() {
   await reload()
   if (allows(requirement.value, 'requirement.update')) return
   editing.value = false
-  await showFailure("You don't have permission to edit this requirement.")
+  await showFailure("You don't have permission to edit this requirement.", undefined)
 }
 // Gone since it loaded (an edit's save or a delete found it gone): the reload brings the
 // not-found page, whose h1 takes focus on a visit's first page too (UI-SHL-9, TD-90), or the
@@ -381,6 +383,7 @@ async function saveRestriction(number: number, body: RestrictionBody) {
           :key="item.failures.value"
           :live="item.failures.value > 1"
           thing="this requirement"
+          :error="item.error.value"
           :pending="item.loading.value"
           @retry="retry"
         />
@@ -444,6 +447,7 @@ async function saveRestriction(number: number, body: RestrictionBody) {
         v-if="failure"
         ref="failureAlert"
         :key="failures"
+        :reference="failureReference"
         live
         dismissible
         @dismiss="dismiss"

@@ -78,7 +78,13 @@ function announce(text: string) {
 onUnmounted(() => clearTimeout(announcing))
 
 const failure = useActionFailure()
-const { message: failureMessage, count: failures, alert: failureAlert, said: failureSaid } = failure
+const {
+  message: failureMessage,
+  count: failures,
+  alert: failureAlert,
+  said: failureSaid,
+  reference: failureReference,
+} = failure
 const RETRY = "Couldn't change the subtask. Try again in a moment."
 
 // The list again; the task itself when the list says the task is gone.
@@ -123,6 +129,7 @@ async function act(subtask: Subtask, run: () => Promise<void>, control = MENU) {
         404: `${subtaskId(subtask)} isn't there any more.`,
         other: RETRY,
       }),
+      error,
     )
   }
 }
@@ -262,6 +269,7 @@ async function saveRename() {
           404: `${subtaskId(subtask)} isn't there any more.`,
           other: RETRY,
         }),
+        error,
       )
       return
     }
@@ -305,7 +313,10 @@ async function add() {
       // The reload may take the Add form, and an alert in it, away: the section's alert says why.
       failed = null
       await props.reload()
-      await failure.show(`You can't add subtasks to ${props.projectKey}-TA-${props.task.number}.`)
+      await failure.show(
+        `You can't add subtasks to ${props.projectKey}-TA-${props.task.number}.`,
+        error,
+      )
       return
     }
     if (error.status === 404) await reloadList()
@@ -359,6 +370,7 @@ function actions(subtask: Subtask, at: number): MoreAction[] {
       v-if="failureMessage"
       ref="failureAlert"
       :key="failures"
+      :reference="failureReference"
       live
       dismissible
       @dismiss="dismissFailure"
@@ -369,6 +381,7 @@ function actions(subtask: Subtask, at: number): MoreAction[] {
       :key="list.failures.value"
       :live="list.failures.value > 1"
       thing="the subtasks"
+      :error="list.error.value"
       :pending="list.loading.value"
       @retry="retryList"
     />

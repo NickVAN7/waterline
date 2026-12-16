@@ -74,6 +74,7 @@ pairs += [
 for tone in ("success", "warning", "danger", "info", "neutral"):
     pairs += [
         (f"color-tone-{tone}-fg", f"color-tone-{tone}-bg", 4.5, f"{tone} text on fill"),
+        ("color-text-muted", f"color-tone-{tone}-bg", 4.5, f"muted text on {tone} fill"),
         (f"color-tone-{tone}-edge", f"color-tone-{tone}-bg", 3.0, f"{tone} icon/border vs fill"),
         (f"color-tone-{tone}-edge", "color-bg", 3.0, f"{tone} icon/border vs page"),
         (f"color-tone-{tone}-edge", "color-surface", 3.0, f"{tone} icon/border vs panel"),

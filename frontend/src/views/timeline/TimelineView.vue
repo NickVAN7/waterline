@@ -78,6 +78,7 @@ const {
   show,
   dismiss: dismissAlert,
   quiet,
+  reference: failureReference,
 } = useActionFailure()
 const busy = ref<string | null>(null)
 // The row whose action failed, for the alert's dismiss (UI-FBK-13).
@@ -140,6 +141,7 @@ async function act(
                 ? `Couldn't ${verb} ${phase.name}: the Timeline changed. Try again.`
                 : `Couldn't ${verb} ${phase.name}. Try again in a moment.`,
           }),
+      error,
     )
     return false
   } finally {
@@ -206,7 +208,7 @@ async function saved(phase: { name: string }, created: boolean) {
 async function gone() {
   failedRow.value = null
   await phases.run()
-  await show("That phase isn't on the Timeline any more.")
+  await show("That phase isn't on the Timeline any more.", undefined)
 }
 
 const dateCell = (value: string | null) => (value ? calendarDay(value) : null)
@@ -239,6 +241,7 @@ const announcement = computed(() => {
         v-if="failure"
         ref="failureAlert"
         :key="failures"
+        :reference="failureReference"
         live
         dismissible
         @dismiss="dismiss"
@@ -255,6 +258,7 @@ const announcement = computed(() => {
           :key="phases.failures.value"
           :live="phases.failures.value > 1"
           thing="the phases"
+          :error="phases.error.value"
           :pending="phases.loading.value"
           @retry="phases.retry"
         />

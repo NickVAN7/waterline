@@ -485,7 +485,12 @@ describe('MyWorkView', () => {
     it('says a failed change in an alert that takes focus, and its dismiss returns to the star', async () => {
       vi.spyOn(client, 'GET').mockResolvedValue(work(listOf(erp, portal), none(), listOf(erp)))
       vi.spyOn(client, 'PUT').mockResolvedValue(
-        failed(500, { code: 'internal_error', message: '', details: {} }),
+        failed(500, {
+          code: 'internal_error',
+          message: '',
+          details: {},
+          request_id: 'abc12345',
+        }),
       )
       const wrapper = await mountView()
 
@@ -493,6 +498,7 @@ describe('MyWorkView', () => {
       await flushPromises()
 
       const alert = wrapper.get('[role=alert]')
+      expect(alert.text()).toContain('Reference: abc12345')
       expect(alert.text()).toContain(
         "Couldn't change the star on Customer portal. Something went wrong. Try again.",
       )

@@ -100,9 +100,11 @@
   --control-height-sm: 2rem; /* 32px: icon-only buttons, dense rows */
   --control-height: 2.25rem; /* 36px: buttons and inputs */
   --header-height: 3.5rem;
-  --split-pane-height: calc(100dvh - var(--header-height)); /* the side panel beside a list */
+  /* under the sticky header, and the app-level alert above it while one shows (UI-FBK-18) */
+  --sticky-top: calc(var(--alert-clearance, 0px) + var(--header-height));
+  --split-pane-height: calc(100dvh - var(--sticky-top)); /* the side panel beside a list */
   --sidebar-width: 15rem;
-  --sidebar-height: calc(100dvh - var(--header-height)); /* it stays put as the page scrolls */
+  --sidebar-height: calc(100dvh - var(--sticky-top)); /* it stays put as the page scrolls */
   --content-narrow: 48rem; /* forms, settings, dialogs (DL-373) */
   --content-prose: 100ch; /* a guide article's text (DL-373) */
   --docs-card-min: 16.25rem; /* a Documentation card's narrowest width (DL-339) */

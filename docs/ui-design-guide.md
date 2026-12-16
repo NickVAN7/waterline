@@ -162,7 +162,7 @@ The logo's middle blue (`#197bb0`) is 4.8:1 on white and 3.8:1 on the dark page,
 for brand uses and is not an interface token. Error red stays red; the accent is never used for
 errors.
 
-Every foreground/background pair below was checked against its WCAG minimum in both themes (136
+Every foreground/background pair below was checked against its WCAG minimum in both themes (150
 checks, all passing): text, muted text, links, and placeholders on page, panel, and raised
 surfaces; button text on accent and danger; component borders, the focus ring, and the required
 asterisk (danger as text) on all three surfaces; the hover and selected surfaces against text,
@@ -274,9 +274,11 @@ These sit in the same `@theme static` block as §3.1.
   --control-height-sm: 2rem;     /* 32px: icon-only buttons, dense rows */
   --control-height: 2.25rem;     /* 36px: buttons and inputs */
   --header-height: 3.5rem;
-  --split-pane-height: calc(100dvh - var(--header-height)); /* the side panel beside a list */
+  /* under the sticky header, and the app-level alert above it while one shows (UI-FBK-18) */
+  --sticky-top: calc(var(--alert-clearance, 0px) + var(--header-height));
+  --split-pane-height: calc(100dvh - var(--sticky-top)); /* the side panel beside a list */
   --sidebar-width: 15rem;
-  --sidebar-height: calc(100dvh - var(--header-height)); /* it stays put as the page scrolls */
+  --sidebar-height: calc(100dvh - var(--sticky-top)); /* it stays put as the page scrolls */
   --content-narrow: 48rem;       /* forms, settings, dialogs (DL-373) */
   --content-prose: 100ch;        /* a guide article's text (DL-373) */
   --docs-card-min: 16.25rem;     /* a Documentation card's narrowest width (DL-339) */
@@ -311,10 +313,15 @@ smallest allowed text is 14 px, where Tailwind's `text-xs` is 12 px), so Tailwin
 }
 
 html {
-  /* Keeps keyboard focus clear of the sticky header, a sticky selection toolbar (when one is
-     showing), and any visible toasts */
-  scroll-padding-top: calc(var(--header-height) + var(--toolbar-clearance, 0px) + 1rem);
+  /* Keeps keyboard focus clear of the sticky header, an app-level alert and a sticky selection
+     toolbar (when one is showing), and any visible toasts */
+  scroll-padding-top: calc(var(--sticky-top) + var(--toolbar-clearance, 0px) + 1rem);
   scroll-padding-bottom: var(--toast-clearance, 0px);
+}
+
+/* The app-level alert sits at an open dialog's bottom (UI-FBK-18) */
+dialog {
+  scroll-padding-bottom: var(--alert-clearance, 0px);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -439,7 +446,8 @@ Sign-in, forced password change, and the no-access page use a minimal `AuthLayou
 card, no sidebar or org menu, still a `main` landmark and a page title). 403 and 404 views
 render inside the full shell when signed in.
 
-- **UI-SHL-1** The skip link is the first focusable element and moves focus to `main`.
+- **UI-SHL-1** The skip link is the first focusable element (after UI-FBK-18's alert, while it shows)
+  and moves focus to `main`.
 - **UI-SHL-2** Landmarks: one `banner` (header), `nav aria-label="Main"` (My work and the
   project selector), `nav aria-label="Project"` (the selected project's pages), and one
   `main` (`tabindex="-1"` so the skip link can focus it). Nothing meaningful sits outside a
@@ -452,7 +460,8 @@ render inside the full shell when signed in.
   panel's split pane, under the header at `--header-height` (UI-SHL-11), and a guide page's On
   this page nav, under the header from 64 rem wide and 30 rem tall (DL-340), and from 48 rem the
   sidebar, under the header at `--sidebar-height`, scrolling within itself if it's taller (owner,
-  S2 feedback; S3-C0j). Any later sticky
+  S2 feedback; S3-C0j), and the app-level alert, above the header (UI-FBK-18): the layers under the
+  header sit at `--sticky-top`, which counts both. Any later sticky
   element needs the same `scroll-padding` treatment and an end-to-end focus check
   (UI-FBK-10). A table whose header is sticky inside its own scroll region fills it (never
   transparent) and pads the region's `scroll-padding-top` by its height (DL-427).
@@ -812,6 +821,7 @@ render inside the full shell when signed in.
 | 404, whether the page does not exist or the user can't see it | `NotFoundView`, **identical for both** (UI-FBK-14); no redirect | Content area | Focus to the `h1` |
 | Signed in with no memberships left | `NoAccessView` (design-doc §4) | Full page | Focus to the `h1` |
 | A region or page fails to load | `ErrorState` with a Try again button; the rest of the page stays usable (UI-FBK-15) | Where the content would be | Focus unchanged; after a successful retry, to the `h1` |
+| An error no view handled | `Alert`, dismissible, with Reload (UI-FBK-18) | Top of the window, or in the open dialog | `role="alert"`; focus unchanged |
 | Loading | Skeleton (§6.3) | Where the content will be | `aria-busy="true"` |
 | Nothing to show | `EmptyState` (UI-FBK-8) | Where the content would be | None |
 
@@ -963,6 +973,26 @@ render inside the full shell when signed in.
   it goes at the next action or reload. Undo runs the opposite action, whose own message ("Finance
   unarchived.") replaces it without an Undo, and focus goes to the row's ⋯ More actions, or as
   after any action when the row isn't listed. A failed Undo is a row action's failure (UI-FBK-13).
+- **UI-FBK-17** **Error references.** A server error (a status of 500 or more, or an error response
+  the app can't read) shows "Reference: <id>", the request's ID, under the message, small and muted,
+  the ID in the mono font and selected whole by a click, so the owner can find the request in the
+  logs (`wl logs api | grep <id>`). A 4xx or a network failure shows none: its message already says
+  what to do; nor does a success whose body can't be read, whose ID the app doesn't have.
+  `referenceFor(error)` (`src/api/client.ts`) decides; `Alert`'s `reference` draws it. A region
+  passes its error to `ErrorState` (`:error`; `errorReferences.spec.ts` fails on one that doesn't), a
+  form has it from `useFormErrors`, and a row or menu action passes its error to
+  `useActionFailure`'s `show`, `undefined` when there's none. A failure said as text at a field or in
+  a menu, with no `Alert` (a person search, the project selector, the saved filters), shows none.
+- **UI-FBK-18** **An error no view handled** (a bug; `src/app/unhandledErrors.ts`) is one live,
+  dismissible alert on either layout: "Something went wrong. Reload the page if it keeps
+  happening.", with Reload and no reference. It's sticky at the top of the window, above the header,
+  its height added to the sticky layers under it (`--sticky-top`) and to the focus clearance; while a
+  modal dialog is open it's at the bottom of that dialog instead, the page behind being inert, and
+  moves out when the dialog closes (one opened over an alert already showing leaves it behind, until
+  it closes). Focus doesn't move to it, and what has focus scrolls clear of it; Dismiss returns focus where it was when
+  the error came, or to the `h1` (a dialog's title) when that has gone. Opening another page clears it (DL-474). It comes
+  before the skip link and outside the landmarks: the exception to UI-SHL-1 and UI-SHL-2, only while
+  it shows.
 
 ### 6.2 Toasts
 
@@ -1318,7 +1348,7 @@ Shared components live in `src/components/`; each has a spec that calls the axe 
 
 | Check | When | How |
 |---|---|---|
-| Token contrast | In `wl check` (a docs consistency test, TD-61) | `check_contrast.py` reads every `light-dark()` pair and checks it against §3.1's minimums in both themes (140 checks today); a new token pair is added to its list in the same change (UI-TOK-3) |
+| Token contrast | In `wl check` (a docs consistency test, TD-61) | `check_contrast.py` reads every `light-dark()` pair and checks it against §3.1's minimums in both themes (150 checks today); a new token pair is added to its list in the same change (UI-TOK-3) |
 | axe in component tests | Every view and shared component spec | `vitest-axe` through one shared `expectNoA11yViolations()`. Use the tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`. axe-core's only WCAG 2.2 rule, `target-size` (tag `wcag22aa`), is **disabled by default** and must be opted into, so the shared setup proves it is running with a deliberately undersized-target fixture that must fail. axe does not automate Focus Not Obscured (2.4.11), which is why `expectFocusNotObscured()` below exists. jsdom has no layout, so contrast and target size are not really checked here: axe reports contrast as "incomplete" there, so treat `incomplete` as unchecked, not as a pass |
 | axe in end-to-end tests | Every screen each flow visits, **once in light and once in dark** (`colorScheme` emulation) | `@axe-core/playwright` with the same tags. This is where contrast and target size are actually checked |
 | Focus not obscured | A sticky-header fixture (S1-C14), then the shell pages (from S1-C14a), a page with a toast showing, and a table with rows selected | End-to-end helper `expectFocusNotObscured()`: press Tab through the page; after each press, `document.elementFromPoint` at the centre of the focused element's box must return that element or a descendant. With a sticky selection toolbar showing, scroll so a row sits at the top edge and Tab to it; it must not be under the toolbar. Proven able to fail on a test fixture with a sticky header (S1-C14, DL-89) |

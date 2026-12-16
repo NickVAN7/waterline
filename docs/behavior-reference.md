@@ -30,6 +30,15 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
 - An address with an organization's old slug, or a lowercase project key, goes to the project's
   own address. Something you can't see looks exactly like something that doesn't exist.
 
+## Errors
+
+- A failure the app can't explain (a server error) shows a **Reference**: give it to whoever runs
+  Waterline, who finds that request in the server's logs with it. A refusal or a conflict shows
+  none, since its message says what to do; nor does a lost connection, which the logs may not have.
+- "Something went wrong. Reload the page if it keeps happening." means something failed that no
+  screen handles itself. What was on the page stays, so copy anything typed before reloading: Reload
+  loses it.
+
 ## My work
 
 - Its counts and lists span every project you can open. An archived project stays in the project

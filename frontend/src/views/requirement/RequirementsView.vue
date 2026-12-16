@@ -426,6 +426,7 @@ async function panelDeleted(id: string) {
           :key="parents.failures.value"
           live
           thing="the requirements to choose a parent from"
+          :error="parents.error.value"
           :pending="parents.loading.value"
           class="mb-3"
           @retry="startCreate"
@@ -444,6 +445,7 @@ async function panelDeleted(id: string) {
           :key="workstreams.failures.value"
           :live="workstreams.failures.value > 1"
           thing="the workstreams to filter by"
+          :error="workstreams.error.value"
           :pending="workstreams.loading.value"
           class="mb-3"
           @retry="workstreams.retry"
@@ -468,6 +470,7 @@ async function panelDeleted(id: string) {
               :key="tree.failures.value"
               :live="tree.failures.value > 1 || !!tree.data.value"
               thing="the requirements"
+              :error="tree.error.value"
               :pending="tree.loading.value"
               @retry="tree.retry"
             />

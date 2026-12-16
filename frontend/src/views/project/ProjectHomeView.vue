@@ -43,6 +43,7 @@ const {
   show,
   dismiss: dismissAlert,
   quiet: quietFailure,
+  reference: failureReference,
 } = useActionFailure()
 const pending = ref(false)
 const statusMenu = ref<InstanceType<typeof StatusMenu>>()
@@ -96,6 +97,7 @@ async function changeStatus(next: Status) {
         403: "You can't change this project's status.",
         other: "Couldn't change the status. Try again in a moment.",
       }),
+      error,
     )
   } finally {
     pending.value = false
@@ -128,6 +130,7 @@ async function hideGetStarted() {
         403: "You can't hide this project's Get started checklist.",
         other: "Couldn't hide Get started. Try again in a moment.",
       }),
+      error,
     )
   } finally {
     hiding.value = false
@@ -218,6 +221,7 @@ const phaseDates = computed(() => {
           v-if="failure"
           ref="failureAlert"
           :key="failures"
+          :reference="failureReference"
           live
           dismissible
           @dismiss="dismiss"

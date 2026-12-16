@@ -9,7 +9,7 @@
 // star pressed, or, when its row left the list, goes to the star now in its place or the `h1`.
 import { computed, nextTick, onMounted, ref } from 'vue'
 
-import { api, ApiError, client, NETWORK_ERROR } from '@/api/client'
+import { api, ApiError, client, NETWORK_ERROR, referenceFor } from '@/api/client'
 import type { components } from '@/api/schema'
 import { localDay } from '@/app/labels'
 import { focusHeading } from '@/app/routeFocus'
@@ -105,6 +105,7 @@ const {
   alert: starAlert,
   said,
   dismiss,
+  reference: starReference,
 } = useActionFailure()
 let lastStar: { list: string; index: number; id: string } | undefined
 
@@ -136,6 +137,7 @@ async function toggleStar(list: string, project: MyProject, index: number) {
             error.code === NETWORK_ERROR ? FORM_MESSAGES.network : FORM_MESSAGES.generic
           }`
     starFailures.value += 1
+    starReference.value = referenceFor(error)
   }
   // Pending until the reload ends, so a second press can't send the stale state again.
   await load(undefined, true)
@@ -193,6 +195,7 @@ const announcement = computed(() => {
       :key="failures"
       :live="live('page')"
       thing="your work"
+      :error="work.error.value"
       :pending="work.loading.value"
       @retry="retry('page')"
     />
@@ -209,6 +212,7 @@ const announcement = computed(() => {
         v-if="starFailure"
         ref="starAlert"
         :key="starFailures"
+        :reference="starReference"
         live
         dismissible
         @dismiss="dismissStarFailure"

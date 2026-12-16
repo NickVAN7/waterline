@@ -356,6 +356,7 @@ defineExpose({ focus: () => focus('title'), dirty })
       :key="lists.failures.value"
       :live="retried"
       :thing="listsThing"
+      :error="lists.error.value"
       :pending="lists.loading.value"
       @retry="retryLists"
     />

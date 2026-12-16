@@ -391,6 +391,7 @@ const {
   said: showDismissed,
   show: showShowFailure,
   dismiss: dismissShow,
+  reference: showReference,
 } = useActionFailure()
 const showing = ref(false)
 const shownAgain = ref('')
@@ -430,6 +431,7 @@ async function showGetStarted(): Promise<void> {
         403: "You can't show this project's Get started checklist.",
         other: "Couldn't show Get started. Try again in a moment.",
       }),
+      error,
     )
   } finally {
     showing.value = false
@@ -623,6 +625,7 @@ const dismissArchiveAlert = () => dismissToSubmit(archiveErrors, archiveForm)
             v-if="showFailure"
             ref="showFailureAlert"
             :key="showFailures"
+            :reference="showReference"
             live
             dismissible
             @dismiss="dismissShowFailure"

@@ -37,6 +37,7 @@ const props = defineProps<{
   requirements: Item[] | null
   /** How often the list has failed to load (0: it hasn't), and whether it's loading again. */
   requirementsFailures?: number
+  requirementsError?: ApiError
   requirementsPending?: boolean
   /** The pre-filled requirement's name, for its option until (or unless) the list has it. */
   presetName?: string
@@ -258,6 +259,7 @@ defineExpose({
         :key="requirementsFailures"
         :live="retried"
         thing="the requirements"
+        :error="requirementsError"
         :pending="!!requirementsPending"
         @retry="retryRequirements"
       />

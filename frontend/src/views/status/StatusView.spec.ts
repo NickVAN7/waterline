@@ -89,7 +89,7 @@ describe('StatusView', () => {
   it('says the server is not working, in our words, for an answer it cannot read', async () => {
     vi.spyOn(client, 'GET').mockResolvedValue({
       error: undefined,
-      response: new Response('oops', { status: 500 }),
+      response: new Response('oops', { status: 500, headers: { 'X-Request-ID': 'abc12345' } }),
     } as unknown as HealthResult)
     const wrapper = mount(StatusView)
     await flushPromises()
@@ -98,6 +98,7 @@ describe('StatusView', () => {
       "The server isn't working right now. Try again in a few minutes.",
     )
     expect(wrapper.text()).not.toContain('500')
+    expect(wrapper.text()).toContain('Reference: abc12345')
   })
 
   it('leaves an unexpected error to the app instead of showing it as a status', async () => {

@@ -11,6 +11,7 @@ import { useCurrentOrgStore } from '@/stores/currentOrg'
 import { useCurrentUserStore } from '@/stores/currentUser'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { ACME, failed, me, noContent, ok, workspaceEntry } from '@/test/api'
+import { stubResizeObserver } from '@/test/overlay'
 import { project } from '@/test/projects'
 
 import { PAGES } from '@/views/docs/guide'
@@ -49,6 +50,7 @@ async function mountAt(path: string, { signedIn = true, user = me() } = {}) {
 
 afterEach(() => {
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
   mounted?.unmount()
   document.body.innerHTML = ''
   delete document.documentElement.dataset.theme
@@ -206,6 +208,54 @@ describe('the app', () => {
     const { app } = createWaterlineApp(createMemoryHistory())
 
     expect(app.config.globalProperties.$primevue.config.license).toBe('the-owners-key')
+  })
+
+  it.each(['/', '/sign-in'])(
+    'shows an error no view handled above the page at %s; Dismiss says so, focus on the h1 (UI-FBK-18)',
+    async (path) => {
+      stubResizeObserver()
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { root } = await mountAt(path, { signedIn: path === '/' })
+      const before = document.activeElement
+      expect(root.querySelector('[role=alert]')).toBeNull()
+
+      window.dispatchEvent(
+        Object.assign(new Event('unhandledrejection'), { reason: new Error('a bug') }),
+      )
+      await flushPromises()
+
+      const alert = root.querySelector('[role=alert]')!
+      expect(alert.textContent).toContain(
+        'Something went wrong. Reload the page if it keeps happening.',
+      )
+      expect(document.activeElement).toBe(before)
+      const main = root.querySelector('main')!
+      expect(alert.compareDocumentPosition(main)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      await expectNoA11yViolations(root)
+
+      alert.querySelector<HTMLElement>('[aria-label="Dismiss alert"]')!.click()
+      await flushPromises()
+
+      expect(root.querySelector('[role=alert]')).toBeNull()
+      expect(document.activeElement).toBe(root.querySelector('h1'))
+      await vi.waitFor(() => expect(root.textContent).toContain('Alert dismissed'))
+    },
+  )
+
+  it("reloads the page from the unhandled error's Reload", async () => {
+    stubResizeObserver()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { root } = await mountAt('/')
+    const reload = vi.fn()
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, reload })
+    window.dispatchEvent(
+      Object.assign(new Event('unhandledrejection'), { reason: new Error('a bug') }),
+    )
+    await flushPromises()
+
+    root.querySelector<HTMLElement>('[role=alert] button:not([aria-label])')!.click()
+
+    expect(reload).toHaveBeenCalledOnce()
   })
 
   it('resolves the current-user store through the Pinia instance it installs (TD-10)', async () => {

@@ -26,7 +26,12 @@ const TASKS = [
   taskRead(12, 'Old approach', { status: 'cancelled' }),
 ]
 const list = (items = TASKS, truncated = false) => ok({ items, truncated })
-const SERVER = failed(500, { code: 'internal_error', message: '', details: {} })
+const SERVER = failed(500, {
+  code: 'internal_error',
+  message: '',
+  details: {},
+  request_id: 'abc12345',
+})
 const subtask = (number: number, title: string, is_done: boolean): Subtask => ({
   id: taskId(200 + number),
   number,
@@ -193,6 +198,7 @@ describe('RequirementTasks (DL-440)', () => {
     toggle('ERP-TA-4').click()
     await flushPromises()
     expect(document.body.textContent).toContain('the subtasks')
+    expect(document.body.textContent).toContain('Reference: abc12345')
     // The first failure came from opening it: focus stays where it was.
     expect(document.activeElement).toBe(toggle('ERP-TA-4'))
     ;[...document.querySelectorAll('button')]

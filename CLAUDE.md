@@ -7,7 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S4-C6 (Observability: backend) done; next: S4-C7 (Observability: frontend), awaiting the owner's
+S4-C7 (Observability: frontend) done; next: S4-C8 (Test-suite value review), awaiting the owner's
 approval.
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 

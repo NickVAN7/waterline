@@ -534,6 +534,7 @@ const announcement = computed(() => {
         :key="options.failures.value"
         :live="options.failures.value > 1"
         thing="the workstreams, phases, and requirements to filter by"
+        :error="options.error.value"
         :pending="options.loading.value"
         @retry="options.retry"
       />
@@ -550,6 +551,7 @@ const announcement = computed(() => {
             :key="tasks.failures.value"
             :live="tasks.failures.value > 1 || !!tasks.data.value"
             thing="the tasks"
+            :error="tasks.error.value"
             :pending="tasks.loading.value"
             @retry="tasks.retry"
           />

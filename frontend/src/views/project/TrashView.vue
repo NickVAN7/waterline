@@ -114,6 +114,7 @@ const {
   show: showFailure,
   dismiss: dismissAlert,
   quiet,
+  reference: failureReference,
 } = useActionFailure()
 const restoring = ref<string | null>(null)
 // The row whose Restore failed, for the alert's dismiss.
@@ -164,6 +165,7 @@ async function restore(row: Item, index: number) {
         404: `${id} isn't in the Trash any more.`,
         other: `Couldn't restore ${id}. Try again in a moment.`,
       }),
+      error,
     )
   } finally {
     restoring.value = null
@@ -229,6 +231,7 @@ const announcement = computed(() => {
         v-if="failure"
         ref="failureAlert"
         :key="failures"
+        :reference="failureReference"
         live
         dismissible
         @dismiss="dismiss"
@@ -245,6 +248,7 @@ const announcement = computed(() => {
           :key="page.failures.value"
           :live="page.failures.value > 1"
           thing="the trash"
+          :error="page.error.value"
           :pending="page.loading.value"
           @retry="page.retry"
         />

@@ -27,7 +27,7 @@ import WorkspaceNav from '@/views/workspace/WorkspaceNav.vue'
 const store = useCurrentUserStore()
 const nav = useCurrentOrgStore()
 const route = useRoute()
-const { signOut, failed, failures, status, dismiss: dismissAlert } = useSignOut()
+const { signOut, failed, failures, reference, status, dismiss: dismissAlert } = useSignOut()
 
 // Where a list's split pane goes: the column after `main` (ItemPanel, DL-356).
 provide('sidePane', 'side-pane')
@@ -52,7 +52,7 @@ const dismiss = () => dismissAlert(() => userMenu.value?.focus())
       Skip to main content
     </a>
     <header
-      class="z-(--z-header) flex min-h-(--header-height) flex-wrap items-center gap-x-4 gap-y-2 border-b border-border-subtle bg-surface px-4 py-2 sm:sticky sm:top-0 sm:flex-nowrap sm:py-0"
+      class="z-(--z-header) flex min-h-(--header-height) flex-wrap items-center gap-x-4 gap-y-2 border-b border-border-subtle bg-surface px-4 py-2 sm:sticky sm:top-(--alert-clearance,0px) sm:flex-nowrap sm:py-0"
     >
       <button
         v-if="store.me"
@@ -75,7 +75,7 @@ const dismiss = () => dismissAlert(() => userMenu.value?.focus())
         v-if="store.me"
         id="sidebar"
         :class="[
-          'w-full shrink-0 flex-col gap-4 border-r border-border-subtle bg-surface p-4 md:sticky md:top-(--header-height) md:flex md:h-(--sidebar-height) md:w-(--sidebar-width) md:overflow-y-auto',
+          'w-full shrink-0 flex-col gap-4 border-r border-border-subtle bg-surface p-4 md:sticky md:top-(--sticky-top) md:flex md:h-(--sidebar-height) md:w-(--sidebar-width) md:overflow-y-auto',
           menuOpen ? 'flex' : 'hidden',
         ]"
       >
@@ -107,7 +107,15 @@ const dismiss = () => dismissAlert(() => userMenu.value?.focus())
         />
       </div>
       <main id="main" tabindex="-1" class="flex w-full min-w-0 flex-1 flex-col gap-4 p-4 sm:p-6">
-        <Alert v-if="failed" :key="failures" tone="danger" live dismissible @dismiss="dismiss">
+        <Alert
+          v-if="failed"
+          :key="failures"
+          tone="danger"
+          :reference="reference"
+          live
+          dismissible
+          @dismiss="dismiss"
+        >
           {{ failed }}
         </Alert>
         <slot />

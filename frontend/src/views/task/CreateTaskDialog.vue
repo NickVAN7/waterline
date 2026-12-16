@@ -132,6 +132,7 @@ defineExpose({ open })
       :reads-requirements="readsRequirements"
       :requirements="requirements.data.value?.items ?? null"
       :requirements-failures="requirements.error.value ? requirements.failures.value : 0"
+      :requirements-error="requirements.error.value"
       :requirements-pending="requirements.loading.value"
       :preset-name="forRequirement"
       :draft="draft"

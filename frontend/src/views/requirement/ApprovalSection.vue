@@ -151,6 +151,7 @@ const {
   show,
   dismiss: dismissAlert,
   quiet,
+  reference: failureReference,
 } = useActionFailure()
 // The action under way, shown on its own button (UI-FRM-8); the one that failed, for focus on
 // dismissing its alert (UI-FBK-13).
@@ -196,7 +197,7 @@ async function fail(error: unknown, retryText: string, redo: string) {
     await props.reloadRequirement()
     await latest.run()
   }
-  await show(text)
+  await show(text, error)
 }
 
 // What the user may do changed: the page's and the request's, both loaded before focus is looked at.
@@ -357,15 +358,23 @@ const dismiss = () =>
       }}<template v-if="requirement.approved_at">, {{ when(requirement.approved_at) }}</template
       >.
     </p>
-    <Alert v-if="failure" ref="failureAlert" :key="failures" live dismissible @dismiss="dismiss">{{
-      failure
-    }}</Alert>
+    <Alert
+      v-if="failure"
+      ref="failureAlert"
+      :key="failures"
+      :reference="failureReference"
+      live
+      dismissible
+      @dismiss="dismiss"
+      >{{ failure }}</Alert
+    >
     <div :aria-busy="latest.loading.value ? 'true' : 'false'" class="flex flex-col gap-3">
       <ErrorState
         v-if="latest.error.value && !request"
         :key="latest.failures.value"
         :live="latest.failures.value > 1"
         thing="the approval requests"
+        :error="latest.error.value"
         :pending="latest.loading.value"
         @retry="retryLoad"
       />

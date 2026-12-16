@@ -15,10 +15,15 @@
   }
 
   html {
-    /* Keeps keyboard focus clear of the sticky header, a sticky selection toolbar (when one is
-       showing), and any visible toasts */
-    scroll-padding-top: calc(var(--header-height) + var(--toolbar-clearance, 0px) + 1rem);
+    /* Keeps keyboard focus clear of the sticky header, an app-level alert and a sticky
+       selection toolbar (when one is showing), and any visible toasts */
+    scroll-padding-top: calc(var(--sticky-top) + var(--toolbar-clearance, 0px) + 1rem);
     scroll-padding-bottom: var(--toast-clearance, 0px);
+  }
+
+  /* The app-level alert sits at an open dialog's bottom (UI-FBK-18) */
+  dialog {
+    scroll-padding-bottom: var(--alert-clearance, 0px);
   }
 
   body {

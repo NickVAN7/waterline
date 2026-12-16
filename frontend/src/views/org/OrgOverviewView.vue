@@ -118,6 +118,7 @@ const announcement = computed(() => {
         :key="section.page.failures.value"
         :live="section.page.failures.value > 1"
         :thing="section.thing"
+        :error="section.page.error.value"
         :pending="section.page.loading.value"
         @retry="section.page.retry"
       />

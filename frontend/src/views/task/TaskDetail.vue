@@ -132,6 +132,7 @@ const {
   show: showFailure,
   dismiss: dismissAlert,
   quiet: quietFailure,
+  reference: failureReference,
 } = useActionFailure()
 const changing = ref(false)
 const statusMenu = ref<InstanceType<typeof StatusMenu>>()
@@ -186,6 +187,7 @@ async function changeStatus(next: Status) {
         409: reloaded ? CONFLICT : RETRY,
         other: RETRY,
       }),
+      error,
     )
   } finally {
     changing.value = false
@@ -276,7 +278,7 @@ async function editRefused() {
   await reload()
   if (allows(task.value, 'task.update')) return
   editing.value = false
-  await showFailure("You don't have permission to edit this task.")
+  await showFailure("You don't have permission to edit this task.", undefined)
 }
 // Gone since it loaded: the reload brings the not-found page, whose h1 takes focus (UI-SHL-9), or
 // the panel's note, after its title.
@@ -318,6 +320,7 @@ defineExpose({
           :key="item.failures.value"
           :live="item.failures.value > 1"
           thing="this task"
+          :error="item.error.value"
           :pending="item.loading.value"
           @retry="retry"
         />
@@ -376,6 +379,7 @@ defineExpose({
         v-if="failure"
         ref="failureAlert"
         :key="failures"
+        :reference="failureReference"
         live
         dismissible
         @dismiss="dismiss"

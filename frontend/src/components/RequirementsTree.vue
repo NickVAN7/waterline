@@ -84,6 +84,7 @@ const {
   said,
   show,
   dismiss: dismissAlert,
+  reference: failureReference,
 } = useActionFailure()
 const moveMenu = ref<InstanceType<typeof MoveToMenu>>()
 const picker = ref<InstanceType<typeof MovePickerDialog>>()
@@ -218,7 +219,7 @@ async function send(node: Node, move: Omit<Placement, 'seen'>, place: (node: Nod
     )
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
-    void show(messageFor(error))
+    void show(messageFor(error), error)
     if (error.status === 403) emit('refused')
     else if ([404, 409, 422].includes(error.status)) emit('stale')
     return
@@ -525,9 +526,16 @@ const headerPt = { headerCell: { scope: 'col' } }
         />
       </div>
     </div>
-    <Alert v-if="failure" ref="failureAlert" :key="failures" live dismissible @dismiss="dismiss">{{
-      failure
-    }}</Alert>
+    <Alert
+      v-if="failure"
+      ref="failureAlert"
+      :key="failures"
+      :reference="failureReference"
+      live
+      dismissible
+      @dismiss="dismiss"
+      >{{ failure }}</Alert
+    >
     <MovePickerDialog
       ref="picker"
       :fallback-focus="() => moveMenu?.focus()"

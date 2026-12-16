@@ -193,9 +193,13 @@ describe('NewTaskView', () => {
   it('shows an error with Try again when the requirements fail to load, and loads them again', async () => {
     const { wrapper } = await mountAt(
       [CREATOR],
-      [failed(500, { code: 'x', message: '', details: {} }), ok(REQUIREMENTS)],
+      [
+        failed(500, { code: 'x', message: '', details: {}, request_id: 'abc12345' }),
+        ok(REQUIREMENTS),
+      ],
     )
     expect(wrapper.text()).toContain("Couldn't load the requirements")
+    expect(wrapper.text()).toContain('Reference: abc12345')
 
     ;[...document.querySelectorAll<HTMLButtonElement>('main button')]
       .find((b) => b.textContent!.trim() === 'Try again')!
