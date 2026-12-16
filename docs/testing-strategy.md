@@ -59,6 +59,10 @@ tested, what each kind of test is for, and the gates every change passes.
   never see each other's data.
 - Each test database (one per worker, below) is migrated once per session with Alembic (not
   `create_all`), so tests run against the real migrated schema.
+- **The API tests share one app** per test process (S4-C9): FastAPI prepares every route at an app's
+  first request, which took most of each test's time. The `client` fixture gives it the test's own
+  sessions and takes them away after; between tests it has no database. A test that changes the app
+  itself (its routes, settings, or state) makes its own with `create_app`.
 - **In parallel** (DL-100): the backend suite runs under pytest-xdist (`-n auto`, at most 8
   workers), each worker on its own database, `waterline_test_gw<n>`, dropped, recreated, and
   migrated at its start. A run with `-n 0` (a filtered `wl backend test`, mutmut) uses

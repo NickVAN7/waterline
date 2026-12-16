@@ -467,6 +467,19 @@ Entry format:
 - **Fix by:** S4-C21 (closed as accepted if it hasn't recurred; otherwise find the mutant)
 - **Status:** open
 
+### TD-152: The xdist coverage gate's test failed once on a corrupted coverage file
+- **Added:** S4-C9
+- **What:** one `wl check` run (Dec 16, 2026) failed at
+  `test_under_xdist_the_controller_checks_the_combined_data`: its inner run passed all 5,521 tests,
+  then combining their coverage raised `sqlite3.DatabaseError: database disk image is malformed` on
+  the test's own file in `/tmp`, which is held in memory. The test alone passed 8 times straight
+  after. The file wasn't kept
+- **Why:** not reproduced. The workstation lost power or froze twice that day, each time during long
+  test runs, so its hardware is a possible cause, as it is for TD-151's crash; neither is shown
+- **Fix by:** S4-C21 (closed as accepted if it hasn't recurred; at the next failure, copy the
+  `.coverage` file out of `/tmp/pytest-of-*` before running anything else)
+- **Status:** open
+
 ## Resolved
 
 ### TD-1: pre-commit has no frontend or generated-file hooks

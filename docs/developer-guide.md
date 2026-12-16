@@ -1302,7 +1302,7 @@ inside an outer transaction that is always rolled back, so tests never see each 
 | `session` | An `AsyncSession` for arranging and asserting; factories persist through it |
 | `sessionmaker` | Sessions that join the test transaction (`join_transaction_mode="create_savepoint"`): their commits only release savepoints |
 | `connection` / `engine` | The raw connection and the session-scoped test engine |
-| `client` (api/) | An `httpx.AsyncClient` on the real app, whose per-request sessions join the test transaction; built by `api_client(app)` (`tests/support/api.py`) on `https://testserver`, sending `Origin: https://testserver` by default. Build any other client with `api_client` too: httpx won't send the `Secure` session cookie over `http://`, and a mutation without the `Origin` is a 403 |
+| `client` (api/) | An `httpx.AsyncClient` on the real app, one per test process (`shared_app`), whose per-request sessions join the test transaction. A test that changes the app itself makes its own with `create_app`. It's built by `api_client(app)` (`tests/support/api.py`) on `https://testserver`, sending `Origin: https://testserver` by default. Build any other client with `api_client` too: httpx won't send the `Secure` session cookie over `http://`, and a mutation without the `Origin` is a 403 |
 | `settings` | `Settings` from the environment, with API docs on and the session lengths pinned to their defaults |
 
 ```python
