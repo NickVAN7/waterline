@@ -62,8 +62,8 @@ Slice 3's carried-over findings are closed.
 | 5 | The builder agent and the plan's import | `.claude/agents/builder.md` (`model: sonnet`): don't guess, ask through the orchestrator (the owner confirms each answer in the trial), a work log per row checked by `checkpoint-reviewer`, the readiness run; `model:` set on the agents Q3 picks; the task template; the `checkpoint` skill's orchestrator steps; token usage per checkpoint recorded; the orchestrator imports every row into the own instance (those done as done) |
 | 6 | Observability: backend (H3) | Request-ID middleware, `configure_logging`, redaction, access log, event names, `request_id` in the error body (`wl gen-client`), job correlation, Compose log rotation; `security-reviewer` |
 | 7 | Observability: frontend (H4) | `app.config.errorHandler` and `unhandledrejection`; "Reference: …" in error UI; no client error endpoint (Q9: Slice 8 decides); `ui-reviewer` |
-| 8 | Test-suite value review (H5) | Measure `tests/api` (durations, per-test coverage); propose integration tests per user type and the trimmed per-endpoint authz tests; **stops for the owner's approval**; docs only (`docs:`) |
-| 9 | The approved trim (H5) | Only what C8's approval allows: the integration tests added first, then the authz API tests trimmed; spec tests change only as approved |
+| 8 | Test-suite value review (H5) | Measure `tests/api` (durations, per-test coverage); propose how to cut its time; **stops for the owner's approval**; docs only (`docs:`) |
+| 9 | One app for the API tests (H5) | The owner's answer to C8: the API tests' `client` fixture shares one app per test process; no test removed |
 | 10 | Testing-plan gaps (H6) | Hypothesis fuzzing over request schemas (no 500s), in `wl check --full` and CI only (Q10); query-count assertions on list endpoints |
 | 11 | Shared-code cleanup | `useAnnouncer`; one URL-filter picking helper (the two `chosen` copies); slice-number comments re-numbered (DL-455) |
 | 12 | Layout and text | Section spacing and dividers (a guide rule); hint and instruction text removed; A5's `ui-reviewer` checks |
@@ -456,17 +456,18 @@ numbers.
 - **Leaves out:** any test change (C9).
 - **Done when:** the owner approves, changes, or drops the proposal.
 
-## S4-C9 — The approved trim (H5)
+## S4-C9 — One app for the API tests (H5)
 
-- **Kind:** checkpoint
+Re-cut at C8's close from the owner's answer (Dec 16, 2026): the trim this row was planned for is
+dropped, and every test is kept.
+
+- **Kind:** checkpoint, its body naming `chore` (DL-468)
 - **Prerequisites:** C8 approved
-- **Built by:** orchestrator (spec tests are never a builder's)
+- **Built by:** orchestrator
 - **Reviewers:** `checkpoint-reviewer`
-- **Work, requirements, tasks:** what C8's approval says, re-cut at C8's close. The integration
-  tests land before a single authz API test is removed; a removed test is listed with the test
-  that still proves its outcome.
-- **Done when:** `wl check` green; coverage of `app/authz` stays 100%; the record lists every
-  removed test and its replacement.
+- **Work:** the API tests' `client` fixture uses one app per test process, with each test's own
+  database session, and no database between tests.
+- **Done when:** `wl check` green, with every test kept; the record has the time before and after.
 
 ## S4-C10 — Testing-plan gaps (H6)
 
