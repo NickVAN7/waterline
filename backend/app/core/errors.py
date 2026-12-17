@@ -16,7 +16,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -285,10 +285,25 @@ async def operational_error_handler(request: Request, exc: Exception) -> JSONRes
     return response
 
 
+async def unstorable_text_handler(_request: Request, exc: Exception) -> JSONResponse:
+    """Text Postgres can't store, wherever it was sent (a body, a search), is a 422 that names no
+    field: the error doesn't say which. It's a NUL, which the driver refuses, or half of a
+    surrogate pair, which isn't UTF-8 (both are valid in JSON). Any other data error is
+    re-raised, a 500 as if unhandled."""
+    if isinstance(exc, DataError) and "NUL" not in str(exc.orig):
+        raise exc
+    message = "The text has a character that can't be saved. Remove it and try again."
+    return app_error_handler_response(
+        ValidationFailedError.on((), message, "unsupported_character")
+    )
+
+
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, app_error_handler)
     app.add_exception_handler(IntegrityError, integrity_error_handler)
     app.add_exception_handler(OperationalError, operational_error_handler)
+    app.add_exception_handler(DataError, unstorable_text_handler)
+    app.add_exception_handler(UnicodeEncodeError, unstorable_text_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(StarletteHTTPException, http_error_handler)
     app.add_middleware(UnhandledErrorMiddleware)

@@ -329,7 +329,7 @@ halves of the repo. It replaces a `justfile`/Makefile and needs nothing beyond u
   volume and ports, never the dev stack) reached at `localhost`, waits for it to be healthy, seeds
   it with `wl seed --demo` (DL-83; with `demo_seed_enabled` on, DL-90) as CI does, runs Playwright, and tears the stack and its
   volume down, pass or fail. `wl check --full` runs it last, after the other gates. `wl check`,
-  the gate before every commit, leaves out the audit and the end-to-end tests; `wl check --full`
+  the gate before every commit, leaves out the fuzz tests (S4-C10), the audit and the end-to-end tests; `wl check --full`
   is what CI runs (DL-99).
 
 - **Rules:**
@@ -568,7 +568,8 @@ ERP modules (Slices 10+) get their own entries when they're designed.
 
 ### API foundations
 - Consistent error body (`{code, message, details, request_id}`; `request_id` from S4-C6) and handlers for 404 / 403 / 409 / 422, and
-  a 503 with `Retry-After: 1` for a deadlock Postgres broke (S3-C0s; interim for TD-83).
+  a 503 with `Retry-After: 1` for a deadlock Postgres broke (S3-C0s; interim for TD-83), and a 422
+  for text the database can't store (S4-C10).
 - `GET /api/health` (checks database connectivity): 200 with `{status, database}` when healthy;
   when the database is unavailable, 503 with the standard error body (`service_unavailable`).
 - OpenAPI schema exported to a file; the web client is generated from it.
@@ -707,8 +708,8 @@ Every endpoint follows these; the `new-area` skill carries them into later slice
   no drift.
 - GitHub Actions: lint, type check, API tests, web tests, migration checks, generated-client
   freshness, and the supply-chain audit (`wl audit`: dependency advisories and secrets), as
-  parallel jobs (DL-392): `wl backend check` (mutation testing whatever changed), `wl frontend
-  check`, `wl cli check`, `wl audit`, and `wl e2e`, with a last job named `wl check` that passes
+  parallel jobs (DL-392): `wl backend check` (mutation testing whatever changed) with `wl
+  backend fuzz` (S4-C10), `wl frontend check`, `wl cli check`, `wl audit`, and `wl e2e`, with a last job named `wl check` that passes
   only when they all did (the ruleset's required check, DL-27). Together they are `wl check
   --full`, which a CLI test keeps true (DL-99).
 - **Supply-chain policy** (DL-13): any known vulnerability fails. An advisory is ignored only

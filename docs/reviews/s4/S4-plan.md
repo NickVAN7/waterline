@@ -479,7 +479,7 @@ dropped, and every test is kept.
   - R10.1 Hypothesis strategies built from each request schema post to its endpoint as an
     allowed user; any 500 fails. It runs under a `fuzz` marker in `wl check --full` and CI, not in
     `wl check` (Q10).
-  - R10.2 Each list endpoint's API test asserts its query count for 1 and for 20 rows is the same.
+  - R10.2 Each list endpoint's API test asserts its query count for 2 and for 20 rows is the same.
 - **Tasks:** T10.1 a query counter (a SQLAlchemy `before_cursor_execute` listener as a fixture);
   T10.2 the list tests; T10.3 the fuzz tests and marker.
 - **Tests:** the fixture's own test (counts a known query); a sabotage: one N+1 added fails.

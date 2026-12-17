@@ -47,6 +47,7 @@ BACKEND_CHECK = [
     *BACKEND_TEST,
     *BACKEND_MUTATE,
 ]
+BACKEND_FUZZ = ["(cd backend && uv run pytest -m fuzz -n auto --no-cov)"]
 FRONTEND_LINT = ["(cd frontend && npm run lint)", "(cd frontend && npm run typecheck)"]
 FRONTEND_FMT = ["(cd frontend && npm run format)", "(cd frontend && npm run lint:fix)"]
 FRONTEND_TEST = ["(cd frontend && npm run test)"]
@@ -250,6 +251,7 @@ def test_check_full_runs_everything_ci_runs(monkeypatch: pytest.MonkeyPatch) -> 
     assert result.exit_code == 0, result.output
     assert result.stdout.splitlines() == [
         *BACKEND_CHECK,
+        *BACKEND_FUZZ,
         *FRONTEND_CHECK,
         *CLI_CHECK,
         *AUDIT,
@@ -265,7 +267,14 @@ def test_ci_jobs_run_exactly_what_check_full_runs(monkeypatch: pytest.MonkeyPatc
     a green `wl check --full` locally still means a green CI (DL-99)."""
     monkeypatch.setattr(mutation, "is_current", _current)
     *commands, timing = re.findall(r"^\s+run: uv run wl (.+)$", CI.read_text(), re.M)
-    assert commands == ["backend check", "frontend check", "cli check", "audit", "e2e"]
+    assert commands == [
+        "backend check",
+        "backend fuzz",
+        "frontend check",
+        "cli check",
+        "audit",
+        "e2e",
+    ]
     assert timing == "e2e --grep @timing"  # outside the gate (DL-403)
 
     results = [runner.invoke(app, [*command.split(), "--dry-run"]) for command in commands]

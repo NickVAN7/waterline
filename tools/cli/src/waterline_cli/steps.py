@@ -44,6 +44,12 @@ def backend_test(extra: Sequence[str] = ()) -> list[Step]:
     return [step("uv", "run", "pytest", cwd=BACKEND)]
 
 
+def backend_fuzz() -> list[Step]:
+    """The tests that send generated request bodies to the API (S4-C10), which pytest otherwise
+    leaves out (`addopts` in backend/pyproject.toml)."""
+    return [step("uv", "run", "pytest", "-m", "fuzz", "-n", "auto", "--no-cov", cwd=BACKEND)]
+
+
 def backend_mutate() -> list[Step]:
     """Mutation testing over app/rules and app/authz ([tool.mutmut] in backend/pyproject.toml),
     from a clean slate; fails on any mutant not killed (mutmut itself always exits 0)."""

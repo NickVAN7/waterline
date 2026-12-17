@@ -7,8 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S4-C9 (One app for the API tests) done; next: S4-C10 (Testing-plan gaps), awaiting the owner's
-approval.
+S4-C10 (Testing-plan gaps) done; next: S4-C11 (Shared-code cleanup), awaiting the owner's approval.
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)
@@ -41,7 +40,7 @@ The developer CLI from the repo root: `uv run wl <command>` (full list: develope
 section 3).
 
 - `wl check` — the gate before every commit; `wl check --full` adds mutation testing whatever
-  changed, `wl audit`, and `wl e2e`, and is what CI runs (DL-99); `wl check --closing <ID>`
+  changed, `wl backend fuzz`, `wl audit`, and `wl e2e`, and is what CI runs (DL-99); `wl check --closing <ID>`
   first fails on tech debt due at the checkpoint being closed
 - `wl fast` — the inner loop while working (not a gate)
 - `wl up` / `wl down` / `wl logs` — the Compose stack (`wl up` also migrates)

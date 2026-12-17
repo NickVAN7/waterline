@@ -88,6 +88,10 @@ jobs:
       - name: wl backend check
         run: uv run wl backend check
 
+      # Generated request bodies to every endpoint that takes one, the same ones each run (S4-C10).
+      - name: wl backend fuzz
+        run: uv run wl backend fuzz
+
   frontend:
     name: frontend
     runs-on: ubuntu-24.04

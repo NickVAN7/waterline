@@ -118,8 +118,8 @@ def check(
         bool,
         typer.Option(
             "--full",
-            help="Also the supply-chain audit, the end-to-end tests, and mutation testing "
-            "whatever changed. CI runs this.",
+            help="Also the fuzz tests, the supply-chain audit, the end-to-end tests, and mutation "
+            "testing whatever changed. CI runs this.",
         ),
     ] = False,
     closing: Annotated[
@@ -133,8 +133,9 @@ def check(
 ) -> None:
     """Before every commit: lockfiles, client freshness, lint, types, import rules, tests,
     coverage gates, and mutation testing when anything it depends on changed since its last
-    green run. With --full (CI), also the supply-chain audit and, last, the end-to-end tests
-    (DL-99). With --closing <ID> (the `checkpoint` skill), first no open tech debt due at <ID>."""
+    green run. With --full (CI), also the fuzz tests, the supply-chain audit and, last, the
+    end-to-end tests (DL-99). With --closing <ID> (the `checkpoint` skill), first no open tech
+    debt due at <ID>."""
     if closing:
         _check_tech_debt(closing)
     backend_dir = find_repo_root() / steps.BACKEND
@@ -148,6 +149,8 @@ def check(
             fg=typer.colors.YELLOW,
             err=True,
         )
+    if full:
+        run_steps(steps.backend_fuzz(), dry_run=dry_run)
     run_steps(
         [*steps.frontend_check(), *steps.cli_check(), *(_audit_steps() if full else [])],
         dry_run=dry_run,
@@ -453,7 +456,7 @@ def backend_migration(
 
 @backend.command("check")
 def backend_check(dry_run: DryRun = False) -> None:
-    """Everything CI runs, for the backend only."""
+    """Everything CI runs, for the backend only, but the fuzz tests (`wl backend fuzz`)."""
     run_steps(steps.backend_check(), dry_run=dry_run)
 
 
@@ -461,6 +464,12 @@ def backend_check(dry_run: DryRun = False) -> None:
 def backend_test(ctx: typer.Context, dry_run: DryRun = False) -> None:
     """Run backend tests. Extra arguments go to pytest (and skip the coverage gates)."""
     run_steps(steps.backend_test(ctx.args), dry_run=dry_run)
+
+
+@backend.command("fuzz")
+def backend_fuzz(dry_run: DryRun = False) -> None:
+    """Send generated request bodies to every endpoint that takes one; fails on any 500."""
+    run_steps(steps.backend_fuzz(), dry_run=dry_run)
 
 
 @backend.command("mutate")

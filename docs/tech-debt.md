@@ -475,9 +475,23 @@ Entry format:
   the test's own file in `/tmp`, which is held in memory. The test alone passed 8 times straight
   after. The file wasn't kept
 - **Why:** not reproduced. The workstation lost power or froze twice that day, each time during long
-  test runs, so its hardware is a possible cause, as it is for TD-151's crash; neither is shown
+  test runs, so its hardware is a possible cause, as it is for TD-151's crash; neither is shown.
+  At S4-C10 the same day, two `wl check` runs in a row died of a segmentation fault inside the
+  Python interpreter, in unrelated places (xdist's controller, then mutmut). Its processor, an Intel
+  i9-14900K, is a model known to fail this way
 - **Fix by:** S4-C21 (closed as accepted if it hasn't recurred; at the next failure, copy the
   `.coverage` file out of `/tmp/pytest-of-*` before running anything else)
+- **Status:** open
+
+### TD-153: An item number too large for its column is a 500
+- **Added:** S4-C10
+- **What:** `number` in a requirement's or task's URL has no upper limit, but its column is a 32-bit
+  integer, so `GET /api/projects/PMT/requirements/99999999999999` is a 500, as are the routes
+  below it. A subtask's `n` and `revision_number` are probably the same (not tried). The fuzz tests
+  generate bodies, not paths, so they don't see it
+- **Why:** older than S4-C10, outside its row, and reached only by typing such a URL
+  (checkpoint-reviewer, minor)
+- **Fix by:** S4-C21 (one bounded path type in `routers/deps.py`, then `wl gen-client`)
 - **Status:** open
 
 ## Resolved

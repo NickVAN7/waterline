@@ -90,6 +90,14 @@ tested, what each kind of test is for, and the gates every change passes.
     validation.
   - Hypothesis uses a fixed database of examples in CI (`derandomize` in CI profile) so runs are
     reproducible.
+- **Fuzzing** (S4-C10; `backend/tests/api/fuzz/`, marked `fuzz`): for every route with a JSON body
+  in the API's schema (a new one is included by itself; `/api/auth/` is left out), 50 generated
+  bodies, some fitting the schema and some not, sent by someone allowed to call it. Any 5xx fails,
+  and so does a route that refuses a plain valid body (its success path would go untested).
+  `wl backend fuzz` runs it, in `wl check --full` and CI, not in `wl check`.
+- **Query counts** (S4-C10; `backend/tests/api/test_list_query_counts.py`): a list endpoint runs as
+  many queries for 20 rows as for 2. A new list endpoint adds its case there, or a test fails; each
+  row gets its own people, project and links, since rows sharing one hide a query per row.
 - **Concurrency:** truly parallel transactions for number allocation, optimistic locking
   (second save gets 409), the one-active-sprint rule, one pending approval request per
   requirement (the second create gets 422 `pending_exists`, DL-229), and approval completion.
@@ -313,15 +321,17 @@ saying why.
 - **Pre-commit hooks** (local, fast): ruff format and lint, Prettier and ESLint, a check
   that no generated file is hand-edited, and gitleaks on the staged changes.
 - **`wl check`** (the developer CLI; `waterline check` in full) is the gate before every commit:
-  everything CI runs except the supply-chain audit and the end-to-end tests, and mutation testing
+  everything CI runs except the fuzz tests, the supply-chain audit and the end-to-end tests, and
+  mutation testing
   only when something it depends on changed (DL-99). **`wl check --full`** runs everything; CI
   runs its parts as parallel jobs through the CLI, which a CLI test keeps equal to it (DL-392), so
   local and CI can't diverge. A new gate joins `wl check` unless it needs the
-  network or a running stack, which put it in `--full` only (DL-101).
+  network or a running stack, which put it in `--full` only (DL-101); the fuzz tests are there too
+  (S4 plan Q10).
   A distributed backend run with Postgres out of reach stops at once with the test database's
   message, before xdist starts its workers (DL-107).
 - **CI (GitHub Actions)** is the full gate: lint, type checks (pyright, vue-tsc), all backend
-  tests with coverage, mutation testing on `rules/` and `authz/` (from Slice 1, S1-C3),
+  tests with coverage, the fuzz tests, mutation testing on `rules/` and `authz/` (from Slice 1, S1-C3),
   import-linter contracts, migration checks, frontend tests with coverage, generated-client
   freshness, end-to-end tests (from Slice 1), and the supply-chain audit (`wl audit`).
 - **Supply-chain audit** (`wl audit`, part of `wl check --full`; DL-13, DL-99): known

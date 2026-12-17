@@ -5,9 +5,10 @@ a version conflict, 404 for a non-versioned row that's gone)."""
 import logging
 import uuid
 from collections.abc import AsyncIterator
+from typing import Annotated
 
 import pytest
-from fastapi import FastAPI
+from fastapi import Body, FastAPI
 from fastapi.responses import StreamingResponse
 from httpx import AsyncClient
 from sqlalchemy import select, text
@@ -19,7 +20,7 @@ from app.core.db import SessionDep, SessionMaker
 from app.core.errors import ForbiddenError, NotFoundError, register_error_handlers
 from app.models.requirement import Requirement
 from tests.factories.requirement import RequirementFactory
-from tests.support.api import api_client
+from tests.support.api import api_client, body_without_request_id
 from tests.support.models import Document, Widget
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("support_tables")]
@@ -104,6 +105,14 @@ def build_app(sessionmaker: SessionMaker) -> FastAPI:
     @app.get("/lock-timeout")
     async def lock_timeout(session: SessionDep) -> None:
         await session.execute(text("DO $$ BEGIN RAISE EXCEPTION USING ERRCODE = '55P03'; END $$"))
+
+    @app.get("/out-of-range")
+    async def out_of_range(session: SessionDep) -> None:
+        await session.execute(text("SELECT 99999999999::integer"))
+
+    @app.post("/widgets/named")
+    async def create_named(name: Annotated[str, Body(embed=True)], session: SessionDep) -> None:
+        session.add(Widget(name=name))
 
     @app.post("/widgets")
     async def create_widget(name: str, quantity: int) -> dict[str, str]:
@@ -322,6 +331,44 @@ async def test_another_database_error_is_still_a_500(client: AsyncClient) -> Non
     assert response.status_code == 500
     assert response.json()["code"] == "internal_error"
     assert "retry-after" not in response.headers
+
+
+@pytest.mark.parametrize("escaped", [r"\u0000", r"\ud800"])
+async def test_text_the_database_cant_store_is_a_422(
+    client: AsyncClient, sessionmaker: SessionMaker, escaped: str
+) -> None:
+    """A NUL, or half a surrogate pair: valid in JSON (S4-C10's fuzzing). Bug: a 500."""
+    response = await client.post(
+        "/widgets/named",
+        content=f'{{"name": "Widget {escaped}"}}',
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 422
+    assert body_without_request_id(response) == {
+        "code": "validation_error",
+        "message": "The request is invalid.",
+        "details": {
+            "fields": [
+                {
+                    "loc": [],
+                    "message": "The text has a character that can't be saved. "
+                    "Remove it and try again.",
+                    "type": "unsupported_character",
+                }
+            ]
+        },
+    }
+    async with sessionmaker() as session:
+        assert await session.scalar(select(Widget.name)) is None
+
+
+async def test_another_data_error_is_still_a_500(client: AsyncClient) -> None:
+    """Bug: every data error blamed on the caller's text, hiding a missing check."""
+    response = await client.get("/out-of-range")
+
+    assert response.status_code == 500
+    assert response.json()["code"] == "internal_error"
 
 
 async def test_unhandled_exception_is_logged_with_its_traceback(

@@ -75,6 +75,8 @@ addopts = [
     "--maxprocesses", "8",
     "--cov=app",
     "--cov-report=term-missing:skip-covered",
+    # The fuzz tests run on their own: `wl backend fuzz` (S4-C10).
+    "-m", "not fuzz",
 ]
 filterwarnings = ["error"]
 xfail_strict = true
@@ -83,6 +85,7 @@ timeout = 120
 markers = [
     "security: security-relevant behavior (testing-strategy.md, \"Specialized tests\"); run alone with -m security",
     "concurrency(*tables): real commits on separate connections (the `concurrency` fixture); the named tables are truncated afterwards",
+    "fuzz: generated request bodies (`wl backend fuzz`, in `wl check --full`); left out by default, but a `-m` on the command line replaces that, so `-m security` would include one so marked",
 ]
 
 [tool.coverage.run]

@@ -114,7 +114,7 @@ underlying commands instead of running them, and stops at the first failing step
 | Command | Does |
 |---|---|
 | `wl doctor` | Toolchain check: Git, Docker (daemon, Compose), uv, Python 3.14, Node 22, npm, pre-commit hooks (found via `git rev-parse`, so worktrees work; `wl check` fails when `core.hooksPath` is set) |
-| `wl check` | The gate before every commit (DL-99): lockfiles up to date, generated client fresh, lint, format check, types, import rules, tests, coverage gates — backend, then frontend, then CLI, whose first step is the repository's state (DL-391: `core.hooksPath` unset, pre-commit's hook installed, not on `main`) — and mutation testing when anything it depends on changed since its last green run (the backend's `app/`, `tests/`, `pyproject.toml`, or `uv.lock`; the hash is kept in `backend/mutants/inputs.sha256`), saying so when it skips it. `--full` is everything CI runs: mutation testing whatever changed, then `wl audit`, then `wl e2e`. `--closing <ID>` (the `checkpoint` skill's gate) first fails on any open `docs/tech-debt.md` entry whose Fix by starts with `<ID>` (`S4-C1` isn't `S4-C13`, and a re-target's `S4-C9; was S4-C1` is due at S4-C9 only), `--dry-run` included |
+| `wl check` | The gate before every commit (DL-99): lockfiles up to date, generated client fresh, lint, format check, types, import rules, tests, coverage gates — backend, then frontend, then CLI, whose first step is the repository's state (DL-391: `core.hooksPath` unset, pre-commit's hook installed, not on `main`) — and mutation testing when anything it depends on changed since its last green run (the backend's `app/`, `tests/`, `pyproject.toml`, or `uv.lock`; the hash is kept in `backend/mutants/inputs.sha256`), saying so when it skips it. `--full` is everything CI runs: mutation testing whatever changed, the fuzz tests, then `wl audit`, then `wl e2e`. `--closing <ID>` (the `checkpoint` skill's gate) first fails on any open `docs/tech-debt.md` entry whose Fix by starts with `<ID>` (`S4-C1` isn't `S4-C13`, and a re-target's `S4-C9; was S4-C1` is due at S4-C9 only), `--dry-run` included |
 | `wl fast` | The inner loop while working, not a gate: ruff on the changed backend Python, the backend's unit tier (`tests/unit`, no database, one process, no coverage), and `vitest related --run` on the changed files under `frontend/src/`. "Changed" is `git diff --name-only HEAD` plus untracked files git doesn't ignore, deleted ones dropped |
 | `wl e2e [args]` | The Playwright end-to-end tests on their own stack: the Compose project `waterline-e2e` (`docker-compose.e2e.yml`: no published database or API port, the web server on `127.0.0.1:5174`, `DEMO_SEED_ENABLED=true`), cleared of anything an earlier run left, built, seeded with `seed --demo`, tested in the `light` and `dark` projects, and always torn down with its volume. Runs beside the dev stack, but only one `wl e2e` at a time: a second run shares the project, and its first step clears the first run's stack. Extra args go to `playwright test` (e.g. `wl e2e sign-in --project light`) |
 | `wl docs-screenshots` | Regenerate the guide's screenshots (DL-343): the `wl e2e` stack, seeded with `seed --manual-pass` (DL-361), then Playwright through `playwright.screenshots.config.ts`, which saves each shot in `frontend/e2e/screenshots/guide.shot.ts` as light and dark WebP (1440 by 900) in `docs/user-guide/images/`, and always tears the stack down. Run it at slice verification and whenever a UI change affects a shot; a shot removed from the list leaves its files, which `guide.spec.ts` refuses as unused once no page shows them |
@@ -127,6 +127,7 @@ underlying commands instead of running them, and stops at the first failing step
 | `wl test` | All tests with coverage gates |
 | `wl fmt` | ruff format and safe ruff fixes (backend, CLI, and `.claude/hooks/`); Prettier and safe ESLint fixes |
 | `wl backend check\|lint\|test\|fmt` | The same, backend only |
+| `wl backend fuzz` | Generated request bodies to every endpoint that takes one (`pytest -m fuzz`); fails on any 5xx (section 9) |
 | `wl backend mutate` | Mutation testing (mutmut) over `app/rules/` and `app/authz/`, from a clean slate; fails on any mutant not killed (section 9) |
 | `wl backend test <args>` | pytest with `<args>` passed through, e.g. `wl backend test -k health -x`. A filtered run skips coverage (`--no-cov`), since a subset can't meet the gate, and runs in one process (`-n 0`), so `breakpoint()` works; pass `-n auto` to spread it over workers |
 | `wl frontend check\|lint\|test\|fmt` | The same, frontend only (the npm scripts in `frontend/package.json`) |
@@ -261,7 +262,10 @@ Every error response has one body: `{"code": ..., "message": ..., "details": {..
   `details.fields = [{"loc": [...], "message": ..., "type": ...}]`; an unknown route is 404
   `not_found`; a wrong method is 405 `method_not_allowed`; a deadlock Postgres broke (SQLSTATE
   `40P01`) is 503 `service_unavailable` with `Retry-After: 1`, as the request's transaction was
-  rolled back (`operational_error_handler`; interim for TD-83). Any other database error is a 500.
+  rolled back (`operational_error_handler`; interim for TD-83); text the database can't store (a
+  NUL, or half a surrogate pair, both valid in JSON) is 422 `validation_error` with one entry that
+  names no field (`loc: []`, `unsupported_character`; `unstorable_text_handler`). Any other
+  database error is a 500.
 - **Constraint violations** (`app/core/constraint_errors.py`): every unique constraint
   declares, in its `info`, either the field error a user gets when they trigger it,
   `info=user_error("email", "taken", "This email is already in use.")`, or `internal_only()`
@@ -1373,6 +1377,18 @@ between runs and failures are replayed from `.hypothesis/` (gitignored); CI (`CI
 `ci` profile, derandomized. A property over the database (e.g. numbering) runs each example in
 a savepoint it rolls back, with `suppress_health_check=[HealthCheck.function_scoped_fixture]`.
 
+**Fuzz tests** (`wl backend fuzz`; `tests/api/fuzz/test_request_schemas.py`) send each endpoint
+that takes a body 50 generated ones; any 5xx fails, and the message names the route and the
+smallest body that does it. They're marked `fuzz` and `addopts` leaves them out (`-m "not fuzz"`); to
+run one route, `uv run pytest -m fuzz -n 0 --no-cov -k "saved-filters"`. A new route is included by
+itself: give a new path parameter its value in `PATH`, and a new field that names an existing item
+its values in `KNOWN`. If `test_the_route_accepts_a_plain_body` then fails, the route needs more
+than its required fields: add them to `NEEDED`.
+
+**Query counts** (`tests/api/test_list_query_counts.py`): `count_queries(engine)`
+(`tests/support/queries.py`) records the SQL run inside its block. A new list endpoint adds a
+function that adds one row, and its route, to `LISTS`.
+
 **Mutation testing** (`wl backend mutate`; in `wl check` when anything it depends on changed, and always in `wl check --full` and CI, DL-99): mutmut changes `app/rules/`
 and `app/authz/` one small edit at a time (`[tool.mutmut]` in `pyproject.toml`) and runs their
 unit tests against each; every mutant must be killed. On a failure, `uv run mutmut results`
@@ -1499,7 +1515,8 @@ message saying so).
   "Pull requests"; the steps: the `checkpoint` and `slice-end` skills. GitHub enforces them
   (DL-27).
 - **CI** (`.github/workflows/ci.yml`, GitHub Actions) runs `wl check --full`'s parts as parallel
-  jobs on every push to `main` and every pull request (DL-392): `wl backend check`, `wl frontend
+  jobs on every push to `main` and every pull request (DL-392): `wl backend check` with `wl
+  backend fuzz`, `wl frontend
   check`, `wl cli check`, `wl audit`, and `wl e2e`, then a last job named `wl check`, the status
   check the ruleset requires, which passes only when all five did. A sixth job, `timing test (not
   gating)`, runs only the tree's `@timing` test (DL-403) with `continue-on-error`, outside
