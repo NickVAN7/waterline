@@ -65,7 +65,7 @@ TASK_WORK = ListSpec(
 )
 DUE_SOON_DAYS = 7  # "Overdue or due this week" (DL-349)
 FIRST_ITEMS = 10  # the approvals section's items in `GET /api/me/work` (DL-76)
-FIRST_PER_ORG = 5  # each organization's open and hidden projects shown (DL-368)
+FIRST_PER_ORG = 5  # each organization's open projects shown (DL-368)
 
 
 def item(ctx: AuthzContext, project: Project) -> ProjectItem:
@@ -84,6 +84,7 @@ def item(ctx: AuthzContext, project: Project) -> ProjectItem:
         organization_slug=project.organization.slug,
         organization_name=project.organization.name,
         my_access=membership.role if membership else INHERITED_ADMIN,
+        archived=project.archived_at is not None,
     )
 
 
@@ -189,13 +190,12 @@ class MyWorkService:
         return WorkSection[T](available=True, items=items, total=len(items))
 
     async def organizations(self, ctx: AuthzContext) -> list[OrgWork]:
-        """Each organization the user can open a project in, by name, with its first open and
-        hidden projects and their counts (DL-329, DL-330, DL-359). Two queries, however many
-        orgs: the ranks and counts, then the projects shown."""
+        """Each organization the user can open a project in, by name, with its first open
+        projects and its counts (DL-329, DL-330, DL-359); one with none open has no projects. Two
+        queries, however many orgs: the ranks and counts, then the projects shown."""
         projects = ProjectRepository(self.session)
         scope = project_scope(ctx)
         ranks = await projects.ranked_by_org(scope, FIRST_PER_ORG)
-        hidden_ids = {row.id for row in ranks if row.hidden}
         rows = await projects.in_my_work_order(scope, [row.id for row in ranks])
         starred = await projects.favorite_ids(ctx.user_id, [p.id for p in rows])
         counts = {row.id: row for row in ranks}
@@ -209,18 +209,11 @@ class MyWorkService:
                     slug=project.organization.slug,
                     name=project.organization.name,
                     projects=[],
-                    total=0,
-                    hidden=[],
-                    hidden_total=0,
+                    total=row.open_total,
                     listed_total=row.listed_total,
                 )
-            shown = self._row(ctx, project, project.id in starred)
-            if project.id in hidden_ids:
-                org.hidden.append(shown)
-                org.hidden_total = row.group_total
-            else:
-                org.projects.append(shown)
-                org.total = row.group_total
+            if row.open:
+                org.projects.append(self._row(ctx, project, project.id in starred))
         return list(orgs.values())
 
     async def favorites(self, ctx: AuthzContext) -> list[MyProjectItem]:
@@ -236,13 +229,11 @@ class MyWorkService:
 
     @staticmethod
     def _row(ctx: AuthzContext, project: Project, starred: bool) -> MyProjectItem:
-        """A project row on My work, with its star and its allowed actions (DL-306): an
-        archived project's deny `project.favorite`, so it has no star (DL-330)."""
+        """A project row on My work, with its star and its allowed actions (DL-306)."""
         return MyProjectItem(
             **item(ctx, project).model_dump(),
             is_favorite=starred,
             allowed_actions=allowed_actions(ctx, project_target(project)),
-            archived=project.archived_at is not None,
         )
 
     async def approvals(self, ctx: AuthzContext, query: object) -> Page[ApprovalWorkItem]:

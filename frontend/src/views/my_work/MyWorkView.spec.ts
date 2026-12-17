@@ -24,15 +24,13 @@ const none = <T>(): Section<T> => ({ available: true, items: [], total: 0 })
 const UNAVAILABLE = { available: false, items: [], total: 0 }
 const NO_DUE = { available: true, due_soon: 0, overdue: 0 }
 type Org = Schemas['OrgWork']
-/** An org's section: these open projects, with no hidden ones unless given (DL-359). */
+/** An org's section: these open projects (DL-359). */
 const orgWork = (projects: Projects, overrides: Partial<Org> = {}): Org => ({
   id: '0190f0a0-0000-7000-8000-0000000000a1',
   slug: 'acme',
   name: 'Acme Manufacturing',
   projects: projects.items,
   total: projects.total,
-  hidden: [],
-  hidden_total: 0,
   listed_total: projects.total,
   ...overrides,
 })
@@ -170,10 +168,10 @@ describe('MyWorkView', () => {
     const wrapper = await mountView()
 
     const rows = section(wrapper, 'projects').findAll('li')
-    // Each row: the star's place, the name, the key, the access, then the status at the end.
+    // Each row: the star's place, the key, the name, the access, then the status at the end.
     expect(rows.map((li) => li.findAll(':scope > *').map((part) => part.text()))).toEqual([
-      ['', 'ERP project', 'ERP', 'Your access: Viewer', 'Active'],
-      ['', 'PORTAL project', 'PORTAL', 'Your access: Admin (inherited)', 'On hold'],
+      ['', 'ERP', 'ERP project', 'Your access: Viewer', 'Active'],
+      ['', 'PORTAL', 'PORTAL project', 'Your access: Admin (inherited)', 'On hold'],
     ])
     expect(rows[0]!.findAll(':scope > *').at(-1)!.classes()).toContain('ml-auto')
     // One bordered list; the org only in Favorites, the one cross-org list (DL-332).
@@ -633,7 +631,7 @@ describe('MyWorkView', () => {
       vi.spyOn(client, 'GET').mockResolvedValue(
         work(
           orgs(
-            orgWork(list(projectItem('ERP')), { hidden_total: 2 }),
+            orgWork(list(projectItem('ERP')), { total: 3, listed_total: 4 }),
             orgWork(list(projectItem('FIN', { organization_slug: 'bolt' })), BOLT),
           ),
         ),
@@ -642,11 +640,12 @@ describe('MyWorkView', () => {
       const wrapper = await mountView()
 
       expect(section(wrapper, 'org-acme').get('h2').text()).toBe('Acme Manufacturing')
-      expect(section(wrapper, 'org-acme').text()).toContain('3 projects')
+      // Its open projects: neither the one shown nor its list's four.
+      expect(section(wrapper, 'org-acme').get('h2 + span').text()).toBe('3 projects')
       expect(section(wrapper, 'org-bolt').get('h2').text()).toBe('Bolt Foods')
       expect(section(wrapper, 'org-bolt').text()).toContain('1 project')
       expect(wrapper.find('section[aria-labelledby="projects-heading"]').exists()).toBe(false)
-      // Every project of every org, the hidden ones included.
+      // Every open project of every org.
       expect(wrapper.get('p[data-announcement]').text()).toBe(
         '4 projects, 0 approvals waiting for you, 0 tasks assigned to you, 0 tasks waiting for your review',
       )
@@ -701,121 +700,73 @@ describe('MyWorkView', () => {
 
       const all = section(wrapper, 'projects').get('a[href="/acme/projects"]')
       expect(all.text()).toBe('All 14 projects')
-      expect(section(wrapper, 'projects').text()).toContain('Showing 1 of 12')
+      expect(section(wrapper, 'projects').text()).toContain('Showing 1 of 12 projects')
     })
 
-    it('keeps the hidden projects behind a toggle that says how many, and shows them on demand', async () => {
-      const archived = projectItem('OLD', {
-        name: 'Old rollout',
-        status: 'completed',
-        archived: true,
-      })
+    it('has no hidden projects toggle', async () => {
       vi.spyOn(client, 'GET').mockResolvedValue(
-        work(
-          orgs(
-            orgWork(list(projectItem('ERP')), {
-              hidden: [projectItem('DONE', { status: 'completed' }), archived],
-              hidden_total: 12,
-            }),
-          ),
-        ),
-      )
-      const wrapper = await mountView()
-      const toggle = section(wrapper, 'projects')
-        .findAll('button')
-        .find((b) => b.text().includes('hidden'))!
-      const hidden = wrapper.get(`#${toggle.attributes('aria-controls')}`)
-      expect(toggle.text()).toBe('Show 12 hidden projects')
-      expect(toggle.attributes('aria-expanded')).toBe('false')
-      expect(hidden.isVisible()).toBe(false)
-
-      await toggle.trigger('click')
-
-      expect(toggle.text()).toBe('Hide 12 hidden projects')
-      expect(toggle.attributes('aria-expanded')).toBe('true')
-      expect(hidden.isVisible()).toBe(true)
-      expect(hidden.findAll('li a').map((a) => a.text())).toEqual(['DONE project', 'Old rollout'])
-      // An archived one says so, beside its status (DL-330).
-      expect(hidden.findAll('li')[1]!.text()).toContain('Archived')
-      expect(hidden.findAll('li')[0]!.text()).not.toContain('Archived')
-      expect(hidden.text()).toContain('Showing 2 of 12 hidden projects')
-      await expectNoA11yViolations(wrapper)
-    })
-
-    it('shows only the toggle for an org whose projects are all hidden', async () => {
-      vi.spyOn(client, 'GET').mockResolvedValue(
-        work(
-          orgs(
-            orgWork(list(), {
-              hidden: [projectItem('DONE', { status: 'cancelled' })],
-              hidden_total: 1,
-              listed_total: 1,
-            }),
-          ),
-        ),
+        work(orgs(orgWork(list(projectItem('ERP')), { total: 12, listed_total: 14 }))),
       )
 
       const wrapper = await mountView()
 
       const projects = section(wrapper, 'projects')
-      expect(projects.text()).toContain('Show 1 hidden project')
-      expect(projects.findAll('li').filter((li) => li.isVisible())).toHaveLength(0)
-      expect(projects.text()).not.toContain('No projects yet')
-      // Its list shows the cancelled one, so the link stays: only none listed takes it away.
-      expect(projects.get('a[href="/acme/projects"]').text()).toBe('All 1 project')
+      expect(projects.findAll('li')).toHaveLength(1)
+      expect(projects.findAll('button').filter((b) => b.text().includes('hidden'))).toHaveLength(0)
     })
 
-    it("has no All link when the org's list would show nothing: every project there is archived", async () => {
+    it("shows 'Showing 5 of 10 projects' beside 'All 10 projects'", async () => {
+      const five = ['A', 'B', 'C', 'D', 'E'].map((key) => projectItem(key))
       vi.spyOn(client, 'GET').mockResolvedValue(
-        work(
-          orgs(
-            orgWork(list(), {
-              hidden: [projectItem('OLD', { archived: true })],
-              hidden_total: 1,
-              listed_total: 0,
-            }),
-          ),
-        ),
+        work(orgs(orgWork(list(...five), { total: 10, listed_total: 10 }))),
       )
 
       const wrapper = await mountView()
 
-      expect(section(wrapper, 'projects').find('a[href="/acme/projects"]').exists()).toBe(false)
+      const line = section(wrapper, 'projects').get(
+        'div.flex-wrap.items-baseline.gap-x-3:last-child',
+      )
+      expect(line.get('p').text()).toBe('Showing 5 of 10 projects')
+      expect(line.get('a').text()).toBe('All 10 projects')
     })
 
-    it('keeps focus on a star pressed in the hidden list, the list still open after the reload', async () => {
-      const done = projectItem('DONE', {
-        name: 'Done project',
-        status: 'completed',
-        allowed_actions: ['project.favorite'],
-      })
-      const answer = (favorite: boolean) =>
-        work(
-          orgs(
-            orgWork(list(projectItem('ERP', { allowed_actions: ['project.favorite'] })), {
-              hidden: [{ ...done, is_favorite: favorite }],
-              hidden_total: 1,
-            }),
-          ),
-        )
-      const get = vi.spyOn(client, 'GET').mockResolvedValue(answer(false))
-      vi.spyOn(client, 'PUT').mockResolvedValue(noContent())
+    it('shows the key as a badge before the name', async () => {
+      vi.spyOn(client, 'GET').mockResolvedValue(work(list(projectItem('ERP'))))
+
       const wrapper = await mountView()
-      await section(wrapper, 'projects')
-        .findAll('button')
-        .find((b) => b.text().includes('hidden'))!
-        .trigger('click')
-      get.mockResolvedValue(answer(true))
-      const star = () =>
-        section(wrapper, 'projects').get('button[aria-label="Favorite Done project"]')
 
-      ;(star().element as HTMLElement).focus()
-      await star().trigger('click')
-      await flushPromises()
+      const row = section(wrapper, 'projects').get('li')
+      const badge = row.get('.font-mono')
+      expect(badge.text()).toBe('ERP')
+      expect(badge.classes()).toContain('text-tone-neutral-fg')
+      expect(badge.find('svg').exists()).toBe(false)
+      const name = row.get('a')
+      expect(name.classes()).toEqual(expect.arrayContaining(['text-base', 'font-semibold']))
+      expect(
+        badge.element.compareDocumentPosition(name.element) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    })
 
-      expect(star().attributes('aria-pressed')).toBe('true')
-      expect(star().isVisible()).toBe(true)
-      expect(document.activeElement).toBe(star().element)
+    it('says No open projects for an org with none open, its list still linked', async () => {
+      vi.spyOn(client, 'GET').mockResolvedValue(work(orgs(orgWork(list(), { listed_total: 1 }))))
+
+      const wrapper = await mountView()
+
+      const projects = section(wrapper, 'projects')
+      expect(projects.text()).toContain('0 projects')
+      expect(projects.get('p.text-text-muted').text()).toBe('No open projects')
+      expect(projects.findAll('li')).toHaveLength(0)
+      // Its list shows the others, so the link stays: only none listed takes it away.
+      expect(projects.get('a[href="/acme/projects"]').text()).toBe('All 1 project')
+    })
+
+    it("has no All link when the org's list would show nothing: every project there is archived", async () => {
+      vi.spyOn(client, 'GET').mockResolvedValue(work(orgs(orgWork(list(), { listed_total: 0 }))))
+
+      const wrapper = await mountView()
+
+      expect(section(wrapper, 'projects').text()).toContain('No open projects')
+      expect(section(wrapper, 'projects').find('a[href="/acme/projects"]').exists()).toBe(false)
     })
 
     it("keeps focus on a star pressed in a second org's list after the reload", async () => {
@@ -873,7 +824,7 @@ describe('MyWorkView', () => {
     const tiles = (wrapper: Awaited<ReturnType<typeof mountView>>) =>
       section(wrapper, 'summary')
         .findAll('li a')
-        .map((a) => [words([...a.element.children]), a.attributes('href')])
+        .map((a) => [a.element.textContent!.replace(/\s+/g, ' ').trim(), a.attributes('href')])
     // A task row: the link, ID, and project, then each badge and the due date.
     const row = (li: Element) =>
       words([...li.querySelectorAll(':scope > :not(:last-child), :scope > :last-child > *')])
@@ -890,12 +841,24 @@ describe('MyWorkView', () => {
       const wrapper = await mountView()
 
       expect(tiles(wrapper)).toEqual([
-        ['1 approval waiting', '#approvals-heading'],
-        ['3 tasks assigned to you', '#tasks-heading'],
-        ['0 tasks waiting for your review', '#reviews-heading'],
-        ['2 overdue or due this week 1 overdue', '#tasks-heading'],
+        ['Approval waiting, 1', '#approvals-heading'],
+        ['Tasks assigned to you, 3', '#tasks-heading'],
+        ['Tasks waiting for your review, 0', '#reviews-heading'],
+        ['Overdue or due this week, 2, 1 overdue', '#tasks-heading'],
       ])
       await expectNoA11yViolations(wrapper)
+    })
+
+    it('names each tile, then its count', async () => {
+      vi.spyOn(client, 'GET').mockResolvedValue(work(ONE_PROJECT))
+
+      const wrapper = await mountView()
+
+      const link = section(wrapper, 'summary').findAll('li a')[3]!
+      const [text, , count] = [...link.element.children].map((c) => c.textContent)
+      expect(link.text().startsWith('Overdue or due this week')).toBe(true)
+      expect(text).toBe('Overdue or due this week')
+      expect(count).toMatch(/^\d+$/)
     })
 
     it("says which counts it couldn't load, leaving the others", async () => {
@@ -909,9 +872,9 @@ describe('MyWorkView', () => {
       const wrapper = await mountView()
 
       expect(tiles(wrapper).map(([text]) => text)).toEqual([
-        '2 approvals waiting',
+        'Approvals waiting, 2',
         "Couldn't load your tasks",
-        '0 tasks waiting for your review',
+        'Tasks waiting for your review, 0',
       ])
       const due = section(wrapper, 'summary').findAll('li')[3]!
       expect(due.get('strong').text()).toBe("Couldn't load your due dates")
@@ -954,7 +917,7 @@ describe('MyWorkView', () => {
       await flushPromises()
 
       expect(get).toHaveBeenCalledTimes(2)
-      expect(tiles(wrapper)[3]).toEqual(['4 overdue or due this week', '#tasks-heading'])
+      expect(tiles(wrapper)[3]).toEqual(['Overdue or due this week, 4', '#tasks-heading'])
     })
 
     it("moves focus to a tile's section", async () => {

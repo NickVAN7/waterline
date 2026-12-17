@@ -1,13 +1,12 @@
 <script setup lang="ts">
 // One organization's projects on My work (DL-329, DL-330, DL-349, DL-359): its heading (the org's
-// name, or "Projects" when it's the user's only org) with how many projects of it they can open,
-// its first open projects ("Showing 5 of N" past them, DL-368), a "Show N hidden projects" toggle for
-// its completed, cancelled, and archived ones, and "All N projects", its org list, counted as
-// that list counts (all but the archived), left out when that's none.
-import { computed, ref } from 'vue'
+// name, or "Projects" when it's the user's only org) with how many open projects of it they can
+// open, its first open projects ("Showing 5 of N projects" past them, DL-368) with "All N
+// projects", its org list, counted as that list counts (all but the archived), left out when
+// that's none. "No open projects" where the rows would be when it has none.
+import { computed } from 'vue'
 
 import type { components } from '@/api/schema'
-import Button from '@/components/Button.vue'
 import { allows } from '@/composables/allowedActions'
 import { useCurrentOrgStore } from '@/stores/currentOrg'
 
@@ -37,14 +36,9 @@ const linked = computed(
       'org_member.manage',
     ),
 )
-const showHidden = ref(false)
 const projectsCount = (n: number) => (n === 1 ? '1 project' : `${n} projects`)
-const hiddenCount = computed(() =>
-  props.org.hidden_total === 1 ? '1 hidden project' : `${props.org.hidden_total} hidden projects`,
-)
-// Each list's stars are named apart, so focus returns to the right one after a star change.
+// Each org's stars are named apart, so focus returns to the right one after a star change.
 const openList = computed(() => `org-${props.org.id}`)
-const hiddenList = computed(() => `org-${props.org.id}-hidden`)
 </script>
 
 <template>
@@ -63,7 +57,7 @@ const hiddenList = computed(() => `org-${props.org.id}-hidden`)
         >
         <template v-else>{{ heading }}</template>
       </h2>
-      <span class="text-sm text-text-muted">{{ projectsCount(org.total + org.hidden_total) }}</span>
+      <span class="text-sm text-text-muted">{{ projectsCount(org.total) }}</span>
     </div>
     <MyProjectRows
       v-if="org.projects.length"
@@ -72,37 +66,21 @@ const hiddenList = computed(() => `org-${props.org.id}-hidden`)
       :starring="starring"
       @toggle="(project, index) => $emit('toggle', openList, project, index)"
     />
-    <p v-if="org.total > org.projects.length" class="m-0 text-sm text-text-muted">
-      Showing {{ org.projects.length }} of {{ org.total }}
-    </p>
-    <template v-if="org.hidden_total">
-      <!-- The house disclosure, as RevisionCompare's "Show N unchanged lines" (UI-TOK-6). -->
-      <Button
-        variant="ghost"
-        class="self-start"
-        :aria-expanded="showHidden ? 'true' : 'false'"
-        :aria-controls="`${id}-hidden`"
-        @click="showHidden = !showHidden"
-        >{{ showHidden ? 'Hide' : 'Show' }} {{ hiddenCount }}</Button
-      >
-      <div v-show="showHidden" :id="`${id}-hidden`" class="flex flex-col gap-3">
-        <MyProjectRows
-          :projects="org.hidden"
-          :list="hiddenList"
-          :starring="starring"
-          @toggle="(project, index) => $emit('toggle', hiddenList, project, index)"
-        />
-        <p v-if="org.hidden_total > org.hidden.length" class="m-0 text-sm text-text-muted">
-          Showing {{ org.hidden.length }} of {{ org.hidden_total }} hidden projects
-        </p>
-      </div>
-    </template>
-    <!-- None when the org's list would show nothing: every project here is archived (DL-359). -->
-    <RouterLink
-      v-if="org.listed_total"
-      :to="{ name: 'org-projects', params: { orgSlug: org.slug } }"
-      class="inline-flex min-h-(--target-min) items-center self-start text-sm"
-      >All {{ projectsCount(org.listed_total) }}</RouterLink
+    <p v-else class="m-0 text-sm text-text-muted">No open projects</p>
+    <!-- Nothing when the org's list would show nothing: every project here is archived (DL-359). -->
+    <div
+      v-if="org.total > org.projects.length || org.listed_total"
+      class="flex flex-wrap items-baseline gap-x-3"
     >
+      <p v-if="org.total > org.projects.length" class="m-0 text-sm text-text-muted">
+        Showing {{ org.projects.length }} of {{ org.total }} projects
+      </p>
+      <RouterLink
+        v-if="org.listed_total"
+        :to="{ name: 'org-projects', params: { orgSlug: org.slug } }"
+        class="inline-flex min-h-(--target-min) items-center text-sm"
+        >All {{ projectsCount(org.listed_total) }}</RouterLink
+      >
+    </div>
   </section>
 </template>

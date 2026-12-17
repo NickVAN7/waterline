@@ -68,7 +68,7 @@ describe('ProjectSelector', () => {
 
     expect(wrapper.get('button').text()).toContain('Choose a project')
     expect(get).toHaveBeenCalledWith('/api/orgs/{org_id}/projects', {
-      params: { path: { org_id: ACME.id }, query: { limit: 50 } },
+      params: { path: { org_id: ACME.id }, query: { limit: 50, sort: 'name' } },
     })
     const links = [...dialog().querySelectorAll('a')]
     expect(
@@ -218,7 +218,7 @@ describe('ProjectSelector', () => {
     await flushPromises()
 
     expect(get).toHaveBeenLastCalledWith('/api/orgs/{org_id}/projects', {
-      params: { path: { org_id: ACME.id }, query: { limit: 50, q: 'erp' } },
+      params: { path: { org_id: ACME.id }, query: { limit: 50, sort: 'name', q: 'erp' } },
     })
     expect([...dialog().querySelectorAll('li a')].map((a) => a.getAttribute('href'))).toEqual([
       '/acme/projects/PORTAL',
@@ -371,7 +371,7 @@ describe('ProjectSelector', () => {
     const lastMain = calls.filter(([, init]) => !('favorite' in init.params.query)).at(-1)
     expect(lastMain).toEqual([
       '/api/orgs/{org_id}/projects',
-      { params: { path: { org_id: ACME.id }, query: { limit: 50 } } },
+      { params: { path: { org_id: ACME.id }, query: { limit: 50, sort: 'name' } } },
     ])
   })
 
@@ -391,7 +391,7 @@ describe('ProjectSelector', () => {
     const { get } = await openSelector(page(all), [], page([all[3]!, all[1]!]))
 
     expect(get).toHaveBeenCalledWith('/api/orgs/{org_id}/projects', {
-      params: { path: { org_id: ACME.id }, query: { favorite: true, limit: 50 } },
+      params: { path: { org_id: ACME.id }, query: { favorite: true, limit: 50, sort: 'name' } },
     })
     expect(headings()).toEqual(['Favorites', `All projects in ${ACME.name}`])
     const groups = [...dialog().querySelectorAll('[role=group]')].map((g) =>

@@ -856,7 +856,8 @@ render inside the full shell when signed in.
   selected) is explained in text beside the disabled action (UI-TOK-10), from data the screen
   already has (build plan, "Web screens"). Actions the user may not take at all are hidden
   (`allowed_actions`).
-- **UI-FBK-5** **Status is never color alone.** A badge is an icon, text, and a tone. Stored
+- **UI-FBK-5** **Status is never color alone.** A badge is an icon, text, and a tone;
+  one with no meaning beyond its text, as a project's key on My work, is neutral with no icon. Stored
   values map to `{label, tone, icon}` in the single display-mapping module that
   `frontend/CLAUDE.md` already requires for labels. Every badge also has a 1 px border in its
   `-edge` color, which survives forced-colors mode. Mappings (later enums are mapped as each
@@ -870,8 +871,8 @@ render inside the full shell when signed in.
   | `completed` | info | Completed |
   | `cancelled` | neutral | Cancelled |
 
-  An archived project on My work's lists carries **Archived** (neutral, the pause icon) beside
-  its status (DL-330, S3-C0f). An archived workstream, listed with **Show archived** on the
+  An archived project on the org's project list, shown with **Show archived**, carries
+  **Archived** (neutral, the pause icon) beside its status (DL-475). An archived workstream, listed with **Show archived** on the
   Workstreams page, carries the same badge beside its name (DL-444, S3-C27a).
 
   The requirement status (DL-148), with "Approved · modified" for an approved requirement

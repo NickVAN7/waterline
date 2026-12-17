@@ -7,7 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S4-C13 (Shell and navigation) done; next: S4-C14 (My work and the org's project list).
+S4-C14 (My work and the org's project list) done; next: S4-C14a (forms and admin lists).
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)

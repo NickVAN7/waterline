@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // An org's projects (`/{org_slug}/projects`; DL-97): a list over `useListQuery`, so its page and
-// its fixed filters (status, type) are in the URL. New project is in the project selector
-// (UI-SHL-6). A filter change keeps focus on its control and announces the count (UI-TBL-3). An
-// org slug the user doesn't see is the not-found page.
+// its fixed filters (status, type) and Show archived are in the URL. New project is in the project
+// selector (UI-SHL-6). Show archived widens the list, so it isn't a filter: Clear filters leaves
+// it on (DL-420). A filter change keeps focus on its control and announces the count (UI-TBL-3).
+// An org slug the user doesn't see is the not-found page.
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -29,7 +30,7 @@ type Status = components['schemas']['ProjectStatus']
 type Type = components['schemas']['ProjectType']
 
 const router = useRouter()
-const list = useListQuery({ limit: 25, filters: ['status', 'type'] as const })
+const list = useListQuery({ limit: 25, filters: ['status', 'type', 'include_archived'] as const })
 const org = useRouteOrg()
 
 // A filter value the API doesn't know (an old or mistyped link, or an inherited name such as
@@ -42,6 +43,7 @@ const type = computed(() => {
   const value = list.filter.value.type
   return Object.prototype.hasOwnProperty.call(PROJECT_TYPE, value) ? (value as Type) : ''
 })
+const archived = computed(() => list.filter.value.include_archived === 'true')
 const filtering = computed(() => Boolean(status.value || type.value))
 
 const page = useLoad(() =>
@@ -55,6 +57,7 @@ const page = useLoad(() =>
           offset: list.offset.value,
           ...(status.value ? { status: [status.value] } : {}),
           ...(type.value ? { type: [type.value] } : {}),
+          ...(archived.value ? { include_archived: true } : {}),
         },
       },
     }),
@@ -93,7 +96,7 @@ const TYPE_OPTIONS = [
   ...(Object.keys(PROJECT_TYPE) as Type[]).map((value) => ({ value, label: PROJECT_TYPE[value] })),
 ]
 
-function filterBy(name: 'status' | 'type', value: string) {
+function filterBy(name: 'status' | 'type' | 'include_archived', value: string) {
   void router.replace(list.filtered({ [name]: value }))
 }
 
@@ -150,6 +153,18 @@ const announcement = computed(() => {
         :options="TYPE_OPTIONS"
         @update:model-value="filterBy('type', $event)"
       />
+      <label class="ml-auto flex min-h-(--control-height) items-center gap-2 self-end">
+        <input
+          name="include_archived"
+          type="checkbox"
+          class="size-(--target-min) shrink-0"
+          :checked="archived"
+          @change="
+            filterBy('include_archived', ($event.target as HTMLInputElement).checked ? 'true' : '')
+          "
+        />
+        <span>Show archived</span>
+      </label>
     </div>
     <section
       aria-label="Projects"
@@ -172,7 +187,11 @@ const announcement = computed(() => {
           <Button variant="secondary" @click="clearFilters">Clear filters</Button>
         </template>
       </EmptyState>
-      <EmptyState v-else-if="!projects.total" heading="No projects yet">
+      <!-- With Show archived off there may be archived ones, so it doesn't say there are none. -->
+      <EmptyState
+        v-else-if="!projects.total"
+        :heading="archived ? 'No projects yet' : 'No active projects'"
+      >
         {{
           allows(org, 'project.create')
             ? 'Projects created in this organization will appear here. Create one with New project, in the project selector.'

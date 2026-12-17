@@ -44,7 +44,7 @@ describe('OrgOverviewView', () => {
     const { wrapper } = await mountOrgView(OrgOverviewView, '/acme/overview', ['org_member.manage'])
 
     expect(get).toHaveBeenCalledWith('/api/orgs/{org_id}/projects', {
-      params: { path: { org_id: ACME.id }, query: { limit: 25, offset: 0 } },
+      params: { path: { org_id: ACME.id }, query: { limit: 25, offset: 0, sort: 'name' } },
     })
     expect(wrapper.get('h1').text()).toBe('Acme Manufacturing overview')
     // Its trail (DL-327, UI-SHL-14).
@@ -90,7 +90,10 @@ describe('OrgOverviewView', () => {
     const { wrapper } = await mountOrgView(OrgOverviewView, '/acme/overview', ['org_member.manage'])
 
     expect(get).toHaveBeenCalledWith('/api/orgs/{org_id}/projects', {
-      params: { path: { org_id: ACME.id }, query: { limit: 25, offset: 0, archived_only: true } },
+      params: {
+        path: { org_id: ACME.id },
+        query: { limit: 25, offset: 0, sort: 'name', archived_only: true },
+      },
     })
     expect(wrapper.findAll('h2').map((h) => h.text())).toEqual(['Projects', 'Archived projects'])
     const archived = wrapper.get('section[aria-labelledby=overview-archived-heading]')
@@ -114,8 +117,8 @@ describe('OrgOverviewView', () => {
       (call) => (call[1] as unknown as { params: { query: Query } }).params.query,
     )
     expect(queries).toEqual([
-      { limit: 25, offset: 0 },
-      { limit: 25, offset: 25, archived_only: true },
+      { limit: 25, offset: 0, sort: 'name' },
+      { limit: 25, offset: 25, sort: 'name', archived_only: true },
     ])
   })
 

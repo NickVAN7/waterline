@@ -129,6 +129,7 @@ class ProjectItem(BaseModel):
     organization_name: str
     # The user's explicit project role, or `inherited_admin` without one (DL-153).
     my_access: ProjectRole | Literal["inherited_admin"]
+    archived: bool
 
 
 class MemberProject(BaseModel):
@@ -173,14 +174,11 @@ class MyProjectItem(ProjectItem):
 
     is_favorite: bool
     allowed_actions: list[Action]
-    # Archived projects are on My work's organization lists, behind the toggle (DL-330).
-    archived: bool
 
 
 class OrgWork(BaseModel):
     """One organization's section on My work (DL-329, DL-330, DL-349, DL-359): its first open
-    projects (Active, Planning, On hold, each by name) and how many there are, its first hidden
-    ones (Completed, Cancelled, then archived, each by name) and how many, and how many its org
+    projects (Active, Planning, On hold, each by name), how many there are, and how many its org
     list shows (all but the archived)."""
 
     id: uuid.UUID
@@ -188,8 +186,6 @@ class OrgWork(BaseModel):
     name: str
     projects: list[MyProjectItem]
     total: int
-    hidden: list[MyProjectItem]
-    hidden_total: int
     listed_total: int
 
 

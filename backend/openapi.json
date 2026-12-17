@@ -3160,10 +3160,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Comma-separated, `-` for descending: key, name. Default: name",
+              "description": "Comma-separated, `-` for descending: key, name, status. Default: status,name",
               "title": "Sort"
             },
-            "description": "Comma-separated, `-` for descending: key, name. Default: name"
+            "description": "Comma-separated, `-` for descending: key, name, status. Default: status,name"
           },
           {
             "name": "q",
@@ -14125,6 +14125,10 @@
             ],
             "title": "My Access"
           },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
           "is_favorite": {
             "type": "boolean",
             "title": "Is Favorite"
@@ -14135,10 +14139,6 @@
             },
             "type": "array",
             "title": "Allowed Actions"
-          },
-          "archived": {
-            "type": "boolean",
-            "title": "Archived"
           }
         },
         "type": "object",
@@ -14154,9 +14154,9 @@
           "organization_slug",
           "organization_name",
           "my_access",
+          "archived",
           "is_favorite",
-          "allowed_actions",
-          "archived"
+          "allowed_actions"
         ],
         "title": "MyProjectItem",
         "description": "A project on My work (DL-302, DL-306): whether the user starred it, and what they may do\non it, so the star shows only where `project.favorite` is allowed."
@@ -14447,17 +14447,6 @@
             "type": "integer",
             "title": "Total"
           },
-          "hidden": {
-            "items": {
-              "$ref": "#/components/schemas/MyProjectItem"
-            },
-            "type": "array",
-            "title": "Hidden"
-          },
-          "hidden_total": {
-            "type": "integer",
-            "title": "Hidden Total"
-          },
           "listed_total": {
             "type": "integer",
             "title": "Listed Total"
@@ -14470,12 +14459,10 @@
           "name",
           "projects",
           "total",
-          "hidden",
-          "hidden_total",
           "listed_total"
         ],
         "title": "OrgWork",
-        "description": "One organization's section on My work (DL-329, DL-330, DL-349, DL-359): its first open\nprojects (Active, Planning, On hold, each by name) and how many there are, its first hidden\nones (Completed, Cancelled, then archived, each by name) and how many, and how many its org\nlist shows (all but the archived)."
+        "description": "One organization's section on My work (DL-329, DL-330, DL-349, DL-359): its first open\nprojects (Active, Planning, On hold, each by name), how many there are, and how many its org\nlist shows (all but the archived)."
       },
       "OwnProfileUpdate": {
         "properties": {
@@ -15672,6 +15659,10 @@
               }
             ],
             "title": "My Access"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
           }
         },
         "type": "object",
@@ -15686,7 +15677,8 @@
           "organization_id",
           "organization_slug",
           "organization_name",
-          "my_access"
+          "my_access",
+          "archived"
         ],
         "title": "ProjectItem",
         "description": "A project in a list: the org's projects, and My work's projects section."

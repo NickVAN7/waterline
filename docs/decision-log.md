@@ -4136,7 +4136,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   project list; their items stay off My work. Archived rows have no star; completed and cancelled
   rows keep theirs.
 - **Supersedes:** "archived projects are left out" of My work's projects (design-doc §11)
-- **Superseded by:** none
+- **Superseded by:** DL-475 (in part: the hidden projects)
 - **Applies to:** build plan (S3-C0f); design-doc §11 (from S3-C0f)
 - **Source:** owner, Nov 9, 2026 (chat session, UI polish; handoff decision 10)
 
@@ -4497,7 +4497,8 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   status (owner, S3-C0f review). The section replaces `projects`, and `GET /api/me/work/projects` goes. The four spec
   tests pinning the old section are rewritten by `spec-test-writer` (owner-approved).
 - **Supersedes:** none (settles what DL-330 and DL-349 left open)
-- **Superseded by:** DL-368 (in part: 10 becomes 5)
+- **Superseded by:** DL-368 (in part: 10 becomes 5); DL-475 (in part: the hidden projects and the
+  heading's count)
 - **Applies to:** design-doc §11 "My work"; build plan (S3-C0f, the API table)
 - **Source:** owner, Nov 11, 2026 (S3-C0f start)
 
@@ -6188,3 +6189,21 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Superseded by:** none
 - **Applies to:** ui-design-guide (UI-FBK-18, UI-SHL-1, UI-SHL-3, its tokens and base rules); S4-C7
 - **Source:** owner, Dec 16, 2026 (S4-C7's review: `ui-reviewer`'s two major findings)
+
+### DL-475: My work lists open projects only; the org's list has the rest, by status
+- **Date:** 2026-12-17
+- **Decision:** My work's organization sections list open projects only: no **Show N hidden
+  projects**, the API sends none, and the heading counts the open ones. An organization where the
+  user can open projects but none is open keeps its section, saying "No open projects". The
+  completed, cancelled and archived projects are on the org's project list, which orders by
+  status (Active, Planning, On hold, Completed, Cancelled), then name, and has **Show archived**,
+  each archived project marked **Archived**; its **Clear filters** leaves Show archived alone, as
+  DL-420. With Show archived off, an empty list says "No active projects", since there may be
+  archived ones. The project selector and the org overview stay in name order.
+- **Supersedes:** DL-330 and DL-359 in part (the hidden projects and their toggle; the heading's
+  count of every project)
+- **Superseded by:** none
+- **Applies to:** design-doc §11 "My work"; ui-design-guide (the Archived badge); build plan (the
+  API table); behavior reference; screen inventory (S4-C14)
+- **Source:** owner, Dec 12, 2026 (S4-C0, Q24 and Q26 in `docs/reviews/s4/S4-plan.md`) and Dec 17, 2026 (S4-C14's start
+  and review)

@@ -204,7 +204,7 @@ describe('OrgProjectsView', () => {
 
     const { wrapper } = await mountAt('/acme/projects', { ...ACME, allowed_actions: actions })
 
-    expect(wrapper.text()).toContain('No projects yet')
+    expect(wrapper.get('h2').text()).toBe('No active projects')
     expect(wrapper.text()).toContain(text)
   })
 
@@ -271,7 +271,7 @@ describe('OrgProjectsView', () => {
 
     expect(router.currentRoute.value.fullPath).toBe('/acme/projects')
     expect(document.activeElement?.id).toBe('projects-status')
-    expect(wrapper.get('h2').text()).toBe('No projects yet')
+    expect(wrapper.get('h2').text()).toBe('No active projects')
     await expectNoA11yViolations(wrapper)
   })
 
@@ -308,5 +308,118 @@ describe('OrgProjectsView', () => {
     await flushPromises()
 
     expect(wrapper.get('[aria-live=polite]').text()).toBe('1 project')
+  })
+
+  describe('Show archived', () => {
+    const archivedPage = ok({
+      items: [
+        projectItem('OLD', { name: 'Legacy Cleanup', status: 'completed', archived: true }),
+        projectItem('NEW'),
+      ],
+      total: 2,
+      limit: 25,
+      offset: 0,
+    })
+    const showArchived = (wrapper: Awaited<ReturnType<typeof mountAt>>['wrapper']) =>
+      wrapper.get<HTMLInputElement>('input[name=include_archived]')
+
+    it('lists an archived project only with Show archived on', async () => {
+      const get = vi.spyOn(client, 'GET').mockResolvedValue(page(1))
+      const { wrapper, router } = await mountAt('/acme/projects')
+      expect(wrapper.get('label.ml-auto').text()).toBe('Show archived')
+      expect(showArchived(wrapper).element.checked).toBe(false)
+      expect(wrapper.text()).not.toContain('Archived')
+      expect(get).toHaveBeenLastCalledWith('/api/orgs/{org_id}/projects', {
+        params: { path: { org_id: ACME.id }, query: { limit: 25, offset: 0 } },
+      })
+
+      get.mockResolvedValue(archivedPage)
+      await showArchived(wrapper).setValue(true)
+      await flushPromises()
+
+      expect(router.currentRoute.value.fullPath).toBe('/acme/projects?include_archived=true')
+      expect(get).toHaveBeenLastCalledWith('/api/orgs/{org_id}/projects', {
+        params: {
+          path: { org_id: ACME.id },
+          query: { limit: 25, offset: 0, include_archived: true },
+        },
+      })
+      expect(showArchived(wrapper).element.checked).toBe(true)
+      const [old, current] = wrapper.findAll('li')
+      expect(old!.text()).toContain('Legacy Cleanup')
+      expect(old!.text()).toContain('Archived')
+      expect(current!.text()).not.toContain('Archived')
+      expect(current!.text()).toContain('Active')
+
+      get.mockResolvedValue(page(1))
+      await showArchived(wrapper).setValue(false)
+      await flushPromises()
+
+      expect(router.currentRoute.value.fullPath).toBe('/acme/projects')
+      expect(get).toHaveBeenLastCalledWith('/api/orgs/{org_id}/projects', {
+        params: { path: { org_id: ACME.id }, query: { limit: 25, offset: 0 } },
+      })
+      await expectNoA11yViolations(wrapper)
+    })
+
+    it('goes back to the first page when turned on, and keeps its filters', async () => {
+      const get = vi.spyOn(client, 'GET').mockResolvedValue(page(5, 30, 25))
+      const { wrapper } = await mountAt('/acme/projects?type=erp&offset=25')
+
+      await showArchived(wrapper).setValue(true)
+      await flushPromises()
+
+      expect(get).toHaveBeenLastCalledWith('/api/orgs/{org_id}/projects', {
+        params: {
+          path: { org_id: ACME.id },
+          query: { limit: 25, offset: 0, type: ['erp'], include_archived: true },
+        },
+      })
+    })
+
+    it('keeps Show archived on when Clear filters is pressed', async () => {
+      const get = vi.spyOn(client, 'GET').mockResolvedValue(page(0))
+      const { wrapper, router } = await mountAt('/acme/projects?type=general&include_archived=true')
+      expect(wrapper.get('h2').text()).toBe('No projects match Type: General')
+
+      await wrapper
+        .findAll('button')
+        .find((b) => b.text() === 'Clear filters')!
+        .trigger('click')
+      await flushPromises()
+
+      expect(router.currentRoute.value.fullPath).toBe('/acme/projects?include_archived=true')
+      expect(showArchived(wrapper).element.checked).toBe(true)
+      expect(get).toHaveBeenLastCalledWith('/api/orgs/{org_id}/projects', {
+        params: {
+          path: { org_id: ACME.id },
+          query: { limit: 25, offset: 0, include_archived: true },
+        },
+      })
+    })
+
+    it('does not count Show archived as a filter: an empty list says No projects yet', async () => {
+      vi.spyOn(client, 'GET').mockResolvedValue(page(0))
+
+      const { wrapper } = await mountAt('/acme/projects?include_archived=true')
+
+      expect(wrapper.get('h2').text()).toBe('No projects yet')
+      expect(showArchived(wrapper).element.checked).toBe(true)
+    })
+
+    it.each(['1', 'false', 'TRUE'])(
+      'ignores an include_archived value other than true (%s)',
+      async (value) => {
+        const get = vi.spyOn(client, 'GET').mockResolvedValue(page(1))
+
+        const { wrapper } = await mountAt(`/acme/projects?include_archived=${value}`)
+
+        expect(wrapper.findAll('li')).toHaveLength(1)
+        expect(showArchived(wrapper).element.checked).toBe(false)
+        expect(get).toHaveBeenCalledWith('/api/orgs/{org_id}/projects', {
+          params: { path: { org_id: ACME.id }, query: { limit: 25, offset: 0 } },
+        })
+      },
+    )
   })
 })

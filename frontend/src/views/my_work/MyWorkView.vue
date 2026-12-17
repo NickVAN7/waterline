@@ -173,7 +173,7 @@ const announcement = computed(() => {
   if (afterStar.value) return ''
   if (work.loading.value) return 'Loading your work…'
   const { favorites, organizations, approvals, tasks, reviews } = sections.value ?? {}
-  const projects = organizations?.items.reduce((n, org) => n + org.total + org.hidden_total, 0)
+  const projects = organizations?.items.reduce((n, org) => n + org.total, 0)
   return [
     // Said only when there are some: "0 favorite projects" on every load would be noise.
     favorites?.available &&

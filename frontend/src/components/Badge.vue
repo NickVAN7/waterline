@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // A badge: icon, text, and tone together, never color alone (UI-FBK-5). Its words come from the
-// display-mapping module (`src/app/labels.ts`).
+// display-mapping module (`src/app/labels.ts`). The icon is left out only where the text is the
+// meaning itself, as a project's key.
 import type { Tone } from '@/app/labels'
 
 import Icon, { type IconName } from './Icon.vue'
 
-defineProps<{ tone: Tone; icon: IconName }>()
+defineProps<{ tone: Tone; icon?: IconName }>()
 
 const TONES: Record<Tone, string> = {
   neutral: 'border-tone-neutral-edge bg-tone-neutral-bg text-tone-neutral-fg',
@@ -23,6 +24,6 @@ const TONES: Record<Tone, string> = {
       TONES[tone],
     ]"
   >
-    <Icon :name="icon" /><slot />
+    <Icon v-if="icon" :name="icon" /><slot />
   </span>
 </template>

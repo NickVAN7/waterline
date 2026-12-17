@@ -45,9 +45,10 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
 
 ## My work
 
-- Its counts and lists span every project you can open. An archived project stays in the project
-  list, behind **Show hidden projects**, but its requests and tasks leave the counts and lists; a
-  request or task on a project whose content you can no longer see isn't listed. The due counts use your
+- Its counts and lists span every project you can open. Its
+  organization sections list open projects only (one with none says "No open projects"); the
+  completed, cancelled and archived ones are on the organization's project list, the archived
+  ones with **Show archived**. An archived project's requests and tasks leave the counts and lists; a request or task on a project whose content you can no longer see isn't listed. The due counts use your
   browser's date.
 - A requirement's approval request is listed under the approvals waiting for you while you're a
   named approver who hasn't decided, whatever your role on the project (viewers included).
@@ -65,9 +66,9 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
   turning it back on brings everything back.
 - A project's **status** is for information only.
 - **Archived** projects are read-only for everyone until unarchived; nothing is deleted. Only
-  organization owners and admins archive and unarchive. An archived project leaves the project
-  list (it's under Archived projects on the organization's Overview) and My work's counts and
-  lists (its row stays, hidden until shown); its Trash lists items without Restore.
+  organization owners and admins archive and unarchive. An archived project leaves My work,
+  and the project list unless **Show archived** is on (it's also under Archived projects on the
+  organization's Overview); its Trash lists items without Restore.
 - Each settings save sends only the fields you changed, so it never undoes someone else's change
   to another field made since you opened the page.
 

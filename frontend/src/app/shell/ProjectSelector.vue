@@ -36,7 +36,7 @@ const page = useLoad(() =>
     client.GET('/api/orgs/{org_id}/projects', {
       params: {
         path: { org_id: nav.org!.id },
-        query: { limit: PROJECTS_LIMIT, ...(q.value ? { q: q.value } : {}) },
+        query: { limit: PROJECTS_LIMIT, sort: 'name', ...(q.value ? { q: q.value } : {}) },
       },
     }),
   ),
@@ -46,7 +46,10 @@ const page = useLoad(() =>
 const favorites = useLoad(() =>
   api(
     client.GET('/api/orgs/{org_id}/projects', {
-      params: { path: { org_id: nav.org!.id }, query: { favorite: true, limit: PROJECTS_LIMIT } },
+      params: {
+        path: { org_id: nav.org!.id },
+        query: { favorite: true, limit: PROJECTS_LIMIT, sort: 'name' },
+      },
     }),
   ),
 )

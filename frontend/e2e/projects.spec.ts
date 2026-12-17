@@ -128,3 +128,42 @@ test("the org's projects filter by status and type in the URL", async ({ page })
   await expect(page).toHaveURL('/acme/projects')
   await expect(page.getByRole('combobox', { name: 'Status' })).toBeFocused()
 })
+
+test('a completed and an archived project are reachable from All N projects', async ({
+  page,
+}, testInfo) => {
+  const key = `${testInfo.project.name === 'dark' ? 'D' : 'L'}${Date.now().toString(36).slice(-4).toUpperCase()}`
+  await signIn(page, 'olivia')
+  const headers = { Origin: new URL(page.url()).origin }
+  const { orgs } = await (await page.request.get('/api/auth/me')).json()
+  const acme = orgs.find((org: { slug: string }) => org.slug === 'acme')
+  const created = await page.request.post(`/api/orgs/${acme.id}/projects`, {
+    headers,
+    data: { name: `Pilot ${key}`, key, type: 'software' },
+  })
+  expect(created.status()).toBe(201)
+  const completed = await page.request.patch(`/api/projects/${key}`, {
+    headers,
+    data: { status: 'completed' },
+  })
+  expect(completed.status()).toBe(200)
+
+  // My work lists open projects only; the org's list is one link away, completed ones in it.
+  await page.goto('/')
+  await page.getByRole('link', { name: /^All \d+ projects?$/ }).click()
+  await expect(page).toHaveURL('/acme/projects')
+  await expect(page.getByRole('link', { name: `Pilot ${key}` })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Legacy Cleanup' })).toHaveCount(0)
+
+  // Show archived, by keyboard: focus stays, the URL holds it, and the archived project shows it.
+  const toggle = page.getByRole('checkbox', { name: 'Show archived' })
+  await toggle.focus()
+  await page.keyboard.press('Space')
+  await expect(page).toHaveURL('/acme/projects?include_archived=true')
+  await expect(toggle).toBeFocused()
+  await expect(toggle).toBeChecked()
+  const legacy = page.getByRole('listitem').filter({ hasText: 'Legacy Cleanup' })
+  await expect(legacy.getByText('Archived')).toBeVisible()
+  await expect(page.getByRole('link', { name: `Pilot ${key}` })).toBeVisible()
+  await expectNoA11yViolations(page)
+})

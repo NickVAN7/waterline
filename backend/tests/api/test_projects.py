@@ -511,7 +511,34 @@ async def test_the_org_list_hides_archived_projects_unless_asked(
 
     assert [p["key"] for p in live.json()["items"]] == ["PMT"]
     assert [p["key"] for p in every.json()["items"]] == ["ARC", "PMT"]
+    assert [p["archived"] for p in every.json()["items"]] == [True, False]
     assert every.json()["items"][1]["organization_slug"] == "bolt-foods"
+
+
+async def test_the_org_list_is_by_status_then_name_unless_sorted(
+    client: AsyncClient, t: Tenancy
+) -> None:
+    """S4-C14 (Q26). Bug: the statuses in alphabetical order, or names unordered within one."""
+    await admin_of_pmt(client, t)
+    for status in ("cancelled", "completed", "on_hold", "planning", "active"):
+        for name in ("Zinc", "Amber"):
+            await ProjectFactory.create_async(
+                organization=t.org,
+                key=f"{status[:2]}{name[0]}".upper(),
+                name=f"{name} {status}",
+                status=ProjectStatus(status),
+            )
+
+    path = f"/api/orgs/{t.org.id}/projects"
+    default = (await client.get(path)).json()["items"]
+    by_name = (await client.get(path, params={"sort": "name"})).json()["items"]
+
+    # PMT, "Payments", is Planning.
+    assert [p["key"] for p in default] == [
+        *("ACA", "ACZ", "PLA", "PMT", "PLZ", "ONA", "ONZ"),
+        *("COA", "COZ", "CAA", "CAZ"),
+    ]
+    assert [p["name"] for p in by_name] == sorted(p["name"] for p in by_name)
 
 
 async def test_archived_only_lists_the_orgs_archived_projects_alone(
@@ -681,61 +708,36 @@ async def test_my_work_shows_each_orgs_first_five_projects_and_the_total(
     response = await client.get("/api/me/work")
 
     (org,) = response.json()["sections"]["organizations"]["items"]
-    assert (org["slug"], org["total"], org["hidden_total"], org["listed_total"]) == (
-        "bolt-foods",
-        11,
-        1,
-        11,
-    )
+    assert (org["slug"], org["total"], org["listed_total"]) == ("bolt-foods", 11, 11)
     assert [p["key"] for p in org["projects"]] == ["P00", "P01", "P02", "P03", "P04"]
-    # The archived one is on the list, behind the toggle (DL-330), and says so.
-    assert [(p["key"], p["archived"]) for p in org["hidden"]] == [("ARC", True)]
-    assert org["projects"][0]["archived"] is False
 
 
-async def test_an_archived_project_sorts_with_the_archived_whatever_its_status(
+async def test_my_work_counts_open_projects_apart_from_the_completed_and_archived(
     client: AsyncClient, t: Tenancy
 ) -> None:
-    """DL-330, DL-359: hidden is Completed, Cancelled, then archived; an archived Completed
-    project goes with the archived, after a live Cancelled one, not with the Completed."""
+    """S4-C14 (Q24): only open projects are sent. Bug: the total counting the completed one, or
+    an org with nothing open losing its section, and with it the link to its list."""
     pia = await signed_in(client, await UserFactory.create_async())
-    for key, status, archived in (
-        ("ARC", ProjectStatus.COMPLETED, True),
-        ("CAN", ProjectStatus.CANCELLED, False),
-        ("COM", ProjectStatus.COMPLETED, False),
+    shut = await OrganizationFactory.create_async(workspace=t.workspace, name="Aster", slug="aster")
+    for org, key, status, archived in (
+        (t.org, "ACT", ProjectStatus.ACTIVE, False),
+        (t.org, "COM", ProjectStatus.COMPLETED, False),
+        (t.org, "ARC", ProjectStatus.ACTIVE, True),
+        (shut, "CAN", ProjectStatus.CANCELLED, False),
     ):
         project = await ProjectFactory.create_async(
-            organization=t.org,
+            organization=org,
             key=key,
-            name=f"A {key}",
             status=status,
             archived_at=datetime.now(UTC) if archived else None,
         )
         await ProjectMembershipFactory.create_async(project=project, user=pia)
 
-    (org,) = (await client.get("/api/me/work")).json()["sections"]["organizations"]["items"]
+    orgs = (await client.get("/api/me/work")).json()["sections"]["organizations"]["items"]
 
-    assert [p["key"] for p in org["hidden"]] == ["COM", "CAN", "ARC"]
-
-
-async def test_the_archived_come_by_name_alone_whatever_their_status(
-    client: AsyncClient, t: Tenancy
-) -> None:
-    """DL-359 (owner, S3-C0f review): the archived group is in name order only, so an archived
-    Planning "Alpha" comes before an archived Active "Zeta"."""
-    pia = await signed_in(client, await UserFactory.create_async())
-    for key, name, status in (
-        ("ZET", "Zeta", ProjectStatus.ACTIVE),
-        ("ALP", "Alpha", ProjectStatus.PLANNING),
-    ):
-        project = await ProjectFactory.create_async(
-            organization=t.org, key=key, name=name, status=status, archived_at=datetime.now(UTC)
-        )
-        await ProjectMembershipFactory.create_async(project=project, user=pia)
-
-    (org,) = (await client.get("/api/me/work")).json()["sections"]["organizations"]["items"]
-
-    assert [p["key"] for p in org["hidden"]] == ["ALP", "ZET"]
+    assert [
+        (o["slug"], [p["key"] for p in o["projects"]], o["total"], o["listed_total"]) for o in orgs
+    ] == [("aster", [], 0, 1), ("bolt-foods", ["ACT"], 1, 2)]
 
 
 async def test_a_section_whose_query_fails_is_unavailable(

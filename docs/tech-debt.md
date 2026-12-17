@@ -483,6 +483,16 @@ Entry format:
 - **Fix by:** S4-C21 (one bounded path type in `routers/deps.py`, then `wl gen-client`)
 - **Status:** open
 
+### TD-154: A completed or cancelled project can't be starred
+- **Added:** S4-C14
+- **What:** the only star is on My work's project rows, which are open projects only since DL-475. A
+  completed or cancelled project that isn't a favorite can't become one, and a favorite of that
+  kind, once unstarred, can't be starred again. The API still allows both
+- **Why:** it follows from Q24, and another place for the star is outside S4-C14's row. The owner
+  wants one (S4-C14's review, Dec 17, 2026), for example on the org's project list
+- **Fix by:** S4-C15, proposed (it reworks the lists' controls); the owner places it
+- **Status:** open
+
 ## Resolved
 
 ### TD-1: pre-commit has no frontend or generated-file hooks

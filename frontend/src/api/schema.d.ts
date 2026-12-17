@@ -2662,12 +2662,12 @@ export interface components {
             organization_name: string;
             /** My Access */
             my_access: components["schemas"]["ProjectRole"] | "inherited_admin";
+            /** Archived */
+            archived: boolean;
             /** Is Favorite */
             is_favorite: boolean;
             /** Allowed Actions */
             allowed_actions: components["schemas"]["Action"][];
-            /** Archived */
-            archived: boolean;
         };
         /**
          * MyWork
@@ -2788,8 +2788,7 @@ export interface components {
         /**
          * OrgWork
          * @description One organization's section on My work (DL-329, DL-330, DL-349, DL-359): its first open
-         *     projects (Active, Planning, On hold, each by name) and how many there are, its first hidden
-         *     ones (Completed, Cancelled, then archived, each by name) and how many, and how many its org
+         *     projects (Active, Planning, On hold, each by name), how many there are, and how many its org
          *     list shows (all but the archived).
          */
         OrgWork: {
@@ -2806,10 +2805,6 @@ export interface components {
             projects: components["schemas"]["MyProjectItem"][];
             /** Total */
             total: number;
-            /** Hidden */
-            hidden: components["schemas"]["MyProjectItem"][];
-            /** Hidden Total */
-            hidden_total: number;
             /** Listed Total */
             listed_total: number;
         };
@@ -3231,6 +3226,8 @@ export interface components {
             organization_name: string;
             /** My Access */
             my_access: components["schemas"]["ProjectRole"] | "inherited_admin";
+            /** Archived */
+            archived: boolean;
         };
         /**
          * ProjectMemberAdd
@@ -6613,7 +6610,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
-                /** @description Comma-separated, `-` for descending: key, name. Default: name */
+                /** @description Comma-separated, `-` for descending: key, name, status. Default: status,name */
                 sort?: string | null;
                 q?: string | null;
                 include_archived?: boolean;

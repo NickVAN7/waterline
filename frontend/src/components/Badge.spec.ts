@@ -17,4 +17,11 @@ describe('Badge', () => {
     expect(wrapper.classes()).toContain('text-tone-warning-fg')
     await expectNoA11yViolations(wrapper)
   })
+
+  it('renders no icon when none is given', () => {
+    const wrapper = mount(Badge, { props: { tone: 'neutral' }, slots: { default: 'ERP' } })
+
+    expect(wrapper.text()).toBe('ERP')
+    expect(wrapper.find('svg').exists()).toBe(false)
+  })
 })

@@ -38,7 +38,7 @@ from app.models.project import Project, ProjectMembership
 from app.models.user import User
 from app.repositories.base import direct_update, lock_stored_at
 from app.repositories.phase import PhaseRepository
-from app.repositories.project import ProjectRepository
+from app.repositories.project import STATUS_ORDER, ProjectRepository
 from app.repositories.user import UserRepository
 from app.rules.identifiers import normalize_project_key, project_key_problem
 from app.rules.modules import ALL_MODULES, is_available, recommended_modules, seed_modules
@@ -79,10 +79,12 @@ from app.services.user import (
 type ProjectEntity = Project
 
 
-# My work's list, with archived projects on request (DL-181).
+# My work's list, by status then name (S4-C14), with archived projects on request (DL-181).
 ORG_PROJECTS = dataclasses.replace(
     PROJECTS,
     name="OrgProject",
+    sorts={**PROJECTS.sorts, "status": STATUS_ORDER},
+    default_sort=("status", "name"),
     archived_column=Project.archived_at,  # pyright: ignore[reportArgumentType]
     # The project selector's search (TD-38).
     search=(Project.name, Project.key),  # pyright: ignore[reportArgumentType]

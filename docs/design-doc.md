@@ -1657,15 +1657,15 @@ projects section first, by name, archived ones left out, every favorite shown (n
 From S3-C0f (DL-329, DL-330, DL-332 to DL-334, DL-349, DL-359), My work opens with Favorites,
 then a section per organization you can open a project in (by name; its heading left out when
 there's one), in compact rows: its first 5 open projects (Active, Planning, On hold, each by
-name; DL-368) with "Showing 5 of N" past 5, then **Show N hidden projects** revealing the first 5
-of the rest (Completed, Cancelled, each by name, then the archived by name alone), and **All N projects**, N being what
-the org's own list shows (all but the archived; no link when that's none); the heading's count is every project of it you
-can open. Archived projects are on these lists (no star: starring is a mutation), their items
-still left out. Then the approvals waiting for you; the past-decisions section is removed
+name; DL-368), or "No open projects"; then, on one line, "Showing 5 of N projects" past 5 and
+**All N projects**, N being what the org's own list shows (all but the archived; no link when
+that's none); the heading's count is its open projects. From S4-C14 (DL-475) the
+completed, cancelled and archived ones are only on the org's project list, which orders by
+status, then name, and shows the archived ones, marked, with **Show archived**. Then the approvals waiting for you; the past-decisions section is removed
 (DL-333). Summary tiles open the page (DL-349): Approvals waiting, Assigned to you, Waiting for
 your review, and Overdue or due this week (the user's open assigned tasks due before today plus 7
-days, with how many are overdue), each a link to its section in full words ("2 approvals
-waiting"), a zero shown as such. The two task sections follow Approvals: **Assigned to you** and
+days, with how many are overdue), each a link to its section in full words, its count after them ("Approvals
+waiting, 2"), a zero shown as such. The two task sections follow Approvals: **Assigned to you** and
 **Waiting for your review**, priority first, then the earliest due (DL-415), each row opening the
 task, a task due before today marked **Overdue**; a review row also names the task's assignee, or
 says Unassigned (DL-448). Approvals and the two task sections show their

@@ -19,6 +19,7 @@ export function projectItem(key: string, overrides: Partial<Item> = {}): Item {
     organization_slug: ACME.slug,
     organization_name: ACME.name,
     my_access: 'admin',
+    archived: false,
     ...overrides,
   }
 }
@@ -58,7 +59,6 @@ export function myProjectItem(
     ...projectItem(key),
     is_favorite: false,
     allowed_actions: [],
-    archived: false,
     ...overrides,
   }
 }

@@ -24,9 +24,9 @@ and first in the project selector. Select it again to take it off. Only you see 
 ## See your projects
 
 Each organization you belong to has its own section, listing the projects you can open there,
-with your role on each and its status. The projects in progress come first. Completed, cancelled,
-and archived projects are tucked away; **Show hidden projects** under the list shows them. To see every
-project in an organization, follow the link at the end of its section.
+with your role on each and its status. The projects in progress come first. To see every
+project in an organization, the completed and cancelled ones included, follow the link at the end
+of its section. Archived projects are there too: turn on **Show archived**.
 
 ## Decide on approvals
 

@@ -36,7 +36,11 @@ function projectList(archived: boolean) {
       client.GET('/api/orgs/{org_id}/projects', {
         params: {
           path: { org_id: org.value!.id },
-          query: { ...list.params.value, ...(archived ? { archived_only: true } : {}) },
+          query: {
+            ...list.params.value,
+            sort: 'name',
+            ...(archived ? { archived_only: true } : {}),
+          },
         },
       }),
     ),
