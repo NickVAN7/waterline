@@ -314,6 +314,30 @@ test('the theme chosen in account settings applies and stays after a reload (DL-
   await expect(page.getByRole('menuitemradio')).toHaveCount(0)
 })
 
+// The divider comes from the classes alone (UI-SHL-15), so it's checked as drawn.
+test("a settings page's sections are divided, the first one not", async ({ page }) => {
+  await signIn(page, 'olivia')
+  const dividers = (headings: string[]) =>
+    Promise.all(
+      headings.map((name) =>
+        page.getByRole('region', { name, exact: true }).evaluate((section) => {
+          const { borderTopWidth, paddingTop } = getComputedStyle(section)
+          return `${borderTopWidth} ${paddingTop}`
+        }),
+      ),
+    )
+
+  await page.goto('/account')
+  await expect(page.getByRole('heading', { name: 'Saved filters', level: 2 })).toBeVisible()
+  expect(
+    await dividers(['Profile', 'Appearance', 'Password', 'Sessions', 'Saved filters']),
+  ).toEqual(['0px 0px', '1px 24px', '1px 24px', '1px 24px', '1px 24px'])
+
+  await page.goto('/acme/projects/ERP/settings')
+  await expect(page.getByRole('heading', { name: 'Restriction', level: 2 })).toBeVisible()
+  expect(await dividers(['Details', 'Restriction'])).toEqual(['0px 0px', '1px 24px'])
+})
+
 test('account settings save the profile, and change password is its own page', async ({ page }) => {
   await signIn(page, 'casey')
   await page.getByRole('button', { name: /Account menu/ }).click()

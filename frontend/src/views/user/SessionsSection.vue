@@ -67,8 +67,11 @@ const dismiss = () => dismissAlert(() => button.value?.focus())
 </script>
 
 <template>
-  <section aria-labelledby="sessions-heading" class="flex flex-col gap-4">
-    <h2 id="sessions-heading" class="m-0 text-lg font-semibold">Sessions</h2>
+  <section
+    aria-labelledby="sessions-heading"
+    class="flex flex-col gap-4 border-t border-border-subtle pt-6 first-of-type:border-t-0 first-of-type:pt-0"
+  >
+    <h2 id="sessions-heading" class="m-0 text-xl font-semibold">Sessions</h2>
     <Alert
       v-if="failure"
       ref="failureAlert"

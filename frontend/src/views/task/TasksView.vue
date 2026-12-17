@@ -475,48 +475,50 @@ const announcement = computed(() => {
         <Button v-if="allows(loaded, 'task.create')" @click="creating?.open()">New task</Button>
       </ProjectHeader>
       <!-- Tasks' views: the current one marked by more than color (UI-TOK-9). -->
-      <nav aria-label="Task views" class="-mt-3 flex gap-4 border-b border-border-subtle">
-        <RouterLink
-          v-for="tab in TABS"
-          :key="tab.name"
-          :to="{ name: tab.name, params: { key: loaded.key }, query: shared }"
-          :aria-current="tab.name === route.name ? 'page' : undefined"
-          :class="[
-            '-mb-px px-1 pb-2 font-medium',
-            // The bar only on the current tab: forced colors draw a transparent border too (TD-112).
-            tab.name === route.name
-              ? 'border-b-3 border-accent text-text'
-              : 'text-text-muted hover:text-text',
-          ]"
-          >{{ tab.label }}</RouterLink
-        >
-      </nav>
-      <div class="flex flex-wrap items-end gap-4">
-        <FilterBar
-          ref="bar"
-          class="min-w-0 flex-1"
-          search-label="Search tasks"
-          :search="list.filter.value.q"
-          :filters="filters"
-          :values="chosen"
-          :toggle="
-            onBoard
-              ? undefined
-              : { name: SHOW_CLOSED, label: 'Show done and cancelled', checked: showClosed }
-          "
-          :saved="loaded ? { projectId: loaded.id, list: 'tasks' } : undefined"
-          @change="onFilter"
-        />
-        <!-- The board's Change status, Move, and Open, on the filters' line (DL-433). -->
-        <div id="task-actions" class="ml-auto" />
-        <SelectField
-          v-if="!onBoard"
-          id="backlog-order"
-          label="Order"
-          :model-value="order"
-          :options="ORDERS"
-          @update:model-value="setOrder"
-        />
+      <div class="flex flex-col gap-3">
+        <nav aria-label="Task views" class="-mt-3 flex gap-4 border-b border-border-subtle">
+          <RouterLink
+            v-for="tab in TABS"
+            :key="tab.name"
+            :to="{ name: tab.name, params: { key: loaded.key }, query: shared }"
+            :aria-current="tab.name === route.name ? 'page' : undefined"
+            :class="[
+              '-mb-px px-1 pb-2 font-medium',
+              // The bar only on the current tab: forced colors draw a transparent border too (TD-112).
+              tab.name === route.name
+                ? 'border-b-3 border-accent text-text'
+                : 'text-text-muted hover:text-text',
+            ]"
+            >{{ tab.label }}</RouterLink
+          >
+        </nav>
+        <div class="flex flex-wrap items-end gap-4">
+          <FilterBar
+            ref="bar"
+            class="min-w-0 flex-1"
+            search-label="Search tasks"
+            :search="list.filter.value.q"
+            :filters="filters"
+            :values="chosen"
+            :toggle="
+              onBoard
+                ? undefined
+                : { name: SHOW_CLOSED, label: 'Show done and cancelled', checked: showClosed }
+            "
+            :saved="loaded ? { projectId: loaded.id, list: 'tasks' } : undefined"
+            @change="onFilter"
+          />
+          <!-- The board's Change status, Move, and Open, on the filters' line (DL-433). -->
+          <div id="task-actions" class="ml-auto" />
+          <SelectField
+            v-if="!onBoard"
+            id="backlog-order"
+            label="Order"
+            :model-value="order"
+            :options="ORDERS"
+            @update:model-value="setOrder"
+          />
+        </div>
       </div>
       <ErrorState
         v-if="options.error.value"

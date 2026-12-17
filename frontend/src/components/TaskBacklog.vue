@@ -9,7 +9,7 @@
 // scroll region, and one Tab stop in the rows (PrimeVue's own leaves two once scrolled).
 import Column from 'primevue/column'
 import DataTable, { type DataTableRowReorderEvent } from 'primevue/datatable'
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import { ApiError, NETWORK_ERROR, api, client } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -64,7 +64,6 @@ const failure = useActionFailure()
 const failureAlert = failure.alert
 const moveMenu = ref<InstanceType<typeof MoveToMenu>>()
 const picker = ref<InstanceType<typeof MovePickerDialog>>()
-const reasonId = useId()
 
 // A reload draws the rows afresh, unselected, as the board's. One after a refused drag (`stale`)
 // can take the dragged row, which had focus: focus goes to the failure.
@@ -221,7 +220,8 @@ const dismiss = () =>
     if (!props.movable) return focusHeading()
     const row = origin === 'row' ? rowElement(originId) : undefined
     if (row) row.focus()
-    else moveMenu.value?.focus()
+    else if (moveMenu.value) moveMenu.value.focus()
+    else return focusHeading()
   })
 
 function onFocusin(event: FocusEvent) {
@@ -328,15 +328,11 @@ defineExpose({ selectOpen })
   <div ref="root" class="flex min-h-0 flex-1 flex-col gap-3">
     <!-- Deferred: the page's target renders in the same pass as the list. -->
     <Teleport v-if="movable" :to="actionsTo" :disabled="!actionsTo" defer>
-      <div class="flex flex-wrap items-center justify-end gap-3">
-        <span v-if="!selection" :id="reasonId" class="text-sm text-text-muted"
-          >Select a task to move it.</span
-        >
+      <div v-if="selection" class="flex flex-wrap items-center justify-end gap-3">
         <MoveToMenu
           ref="moveMenu"
-          :name="selection ? displayId(selection) : null"
+          :name="displayId(selection)"
           :actions="moveActions"
-          :reason-shown-at="reasonId"
           :pending="pending"
         />
       </div>
@@ -356,7 +352,7 @@ defineExpose({ selectOpen })
     >
     <MovePickerDialog
       ref="picker"
-      :fallback-focus="() => moveMenu?.focus()"
+      :fallback-focus="() => (moveMenu ? moveMenu.focus() : void focusHeading())"
       @chosen="(value: string) => picked(value)"
     />
     <!-- `flex`: the page gives the list its height, and the scroller fills it. -->

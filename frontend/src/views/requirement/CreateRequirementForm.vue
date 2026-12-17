@@ -156,7 +156,6 @@ defineExpose({ values, pending, focus: () => focus('title') })
       v-model="values.parent_id"
       label="Parent"
       :options="parents"
-      help="Leave it at the top level, or nest it under another requirement."
       :error="errors.fieldErrors.value.parent_id"
       @update:model-value="errors.clearField('parent_id')"
     />

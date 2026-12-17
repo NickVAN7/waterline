@@ -130,6 +130,11 @@ const moveButton = () =>
   [...document.querySelectorAll<HTMLButtonElement>('button[aria-haspopup=menu]')].find((b) =>
     b.textContent!.trim().startsWith('Move'),
   )
+// Move shows only once a task is selected (DL-466).
+async function selectFirstRow() {
+  document.querySelector<HTMLElement>('tbody tr[data-task-row]')?.click()
+  await flushPromises()
+}
 const live = () => document.querySelector('main > div > p[aria-live=polite]')?.textContent?.trim()
 const BACKLOG = '/acme/projects/ERP/tasks/backlog'
 const chip = (text: string) =>
@@ -215,10 +220,12 @@ describe('TasksView: the backlog', () => {
 
   it('has the move menu for those who may update tasks, and not for readers', async () => {
     await mountAt(BACKLOG, [MOVER])
+    await selectFirstRow()
     expect(moveButton()).toBeDefined()
     document.body.innerHTML = ''
 
     await mountAt(BACKLOG, [READER])
+    await selectFirstRow()
 
     expect(ids()).toEqual(['ERP-TA-1', 'ERP-TA-2'])
     expect(moveButton()).toBeUndefined()
@@ -490,6 +497,7 @@ describe('TasksView: the backlog', () => {
       expect(listQueries(get)).toEqual([
         { status__not: ['done', 'cancelled'], sort: '-updated_at' },
       ])
+      await selectFirstRow()
       expect(moveButton()).toBeUndefined()
       expect(document.body.textContent).toContain(
         'Sorted by Last updated: choose Manual order to move tasks.',
@@ -511,6 +519,7 @@ describe('TasksView: the backlog', () => {
       const { get } = await mountAt(`${BACKLOG}?sort=rank;drop`)
 
       expect(listQueries(get)[0]).not.toHaveProperty('sort')
+      await selectFirstRow()
       expect(moveButton()).toBeDefined()
     })
   })
@@ -580,6 +589,9 @@ describe('TasksView: the backlog', () => {
     await flushPromises()
 
     expect(get.mock.calls.filter((call) => call[0] === '/api/projects/{key}')).toHaveLength(2)
+    expect(document.querySelector('tbody tr[data-task-row]')!.getAttribute('aria-selected')).toBe(
+      'true',
+    )
     expect(moveButton()).toBeUndefined()
     expect(document.body.textContent).toContain("You don't have permission to move this task.")
   })
@@ -897,6 +909,7 @@ describe('TasksView: the backlog', () => {
 
     it("puts the backlog's Move on the filters' line (DL-435)", async () => {
       await mountAt(BACKLOG, [MOVER])
+      await selectFirstRow()
 
       const actions = document.getElementById('task-actions')!
       expect(

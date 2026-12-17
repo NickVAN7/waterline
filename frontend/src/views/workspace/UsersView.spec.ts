@@ -72,6 +72,14 @@ describe('UsersView', () => {
     expect(router.currentRoute.value.fullPath).toBe('/workspace/users')
   })
 
+  it('has no hint about how people join (R12.2)', async () => {
+    vi.spyOn(client, 'GET').mockResolvedValue(ok(listPage(USERS)))
+
+    const { wrapper } = await mountWorkspaceView(UsersView, '/workspace/users')
+
+    expect(wrapper.text()).not.toContain('People join through Staff')
+  })
+
   it('lists the users by name, with a Role and a Status column (DL-137)', async () => {
     const get = vi.spyOn(client, 'GET').mockResolvedValue(ok(listPage(USERS)))
 

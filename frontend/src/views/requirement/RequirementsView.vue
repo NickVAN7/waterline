@@ -169,10 +169,7 @@ const chosen = computed(() => {
     tasks: () => false,
     ...(allows(loaded.value, 'workstream.view') ? { workstream: (v: string) => UUID.test(v) } : {}),
   }
-  const picked = pickFilters(list.values.value, valid)
-  // None and values never go together (DL-442): a link with both is None.
-  if (picked.workstream__is_null) delete picked.workstream
-  return picked
+  return pickFilters(list.values.value, valid)
 })
 const filtering = computed(() => Object.keys(chosen.value).length > 0)
 

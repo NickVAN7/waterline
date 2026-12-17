@@ -67,6 +67,12 @@ Grep the changed `.vue`, `.ts`, and `.css` files for:
 - Most problems are in what a change fails to do: read whole files, and ask what's missing (a
   focus return, a new keyed alert so a repeat is announced, a reload that removes the focused
   control).
+- A visible sentence telling the user how to work a control ("Select a task to move it.")? It goes:
+  the words stay for screen readers (`sr-only`, tied by `aria-describedby`), or a selection
+  toolbar's action stays hidden until something is selected (UI-TOK-10's exception, DL-466).
+- A hint that repeats its label or heading? It goes; one that states a consequence, a rule, a
+  surprise, or why a field is read-only stays (DL-467).
+- Does every new control have an e2e step that uses it through to its result?
 - Any text truncated with no way to read it? A `title` attribute alone isn't enough.
 - If `tokens.css` changed, work the contrast ratios out in both themes; don't assume. Was the
   pair added to `check_contrast.py`? (UI-TOK-3)

@@ -200,6 +200,15 @@ describe('TaskBoard', () => {
     )
   })
 
+  it('keeps the instructions for screen readers only', async () => {
+    mountBoard()
+    await flushPromises()
+
+    const region = document.querySelector('[role=region]')!
+    const description = document.getElementById(region.getAttribute('aria-describedby')!)!
+    expect(description.classList).toContain('sr-only')
+  })
+
   it('describes the board to a reader as how to open a card, and follows the right', async () => {
     mountBoard(TASKS, false)
     await flushPromises()

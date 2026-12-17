@@ -182,6 +182,7 @@ describe('TaskBacklog', () => {
       'Priority',
       'Assignee',
     ])
+    await select('PMT-TA-1')
     expect(menuButton()).toBeNull()
   })
 
@@ -408,15 +409,15 @@ describe('TaskBacklog', () => {
   })
 
   describe('the Move menu (UI-SVR-6)', () => {
-    it('is blocked with its reason until a task is selected', async () => {
+    it('shows Move only once a task is selected', async () => {
       mountBacklog()
       await flushPromises()
+      expect(menuButton()).toBeNull()
+      expect(document.body.textContent).not.toContain('Select a task to move it.')
 
-      const button = menuButton()!
-      expect(button.getAttribute('aria-disabled')).toBe('true')
-      expect(document.getElementById(button.getAttribute('aria-describedby')!)!.textContent).toBe(
-        'Select a task to move it.',
-      )
+      await select('PMT-TA-1')
+
+      expect(menuButton()!.textContent!.trim()).toBe('Move PMT-TA-1')
     })
 
     it('names the selected task, and gives the first its reasons', async () => {
@@ -621,6 +622,41 @@ describe('TaskBacklog', () => {
 
       await dismissAlert()
 
+      expect(heading).toHaveBeenCalled()
+    })
+
+    it('puts focus on the heading when a reload took the selection, and Move', async () => {
+      const heading = vi.spyOn(routeFocus, 'focusHeading').mockResolvedValue()
+      vi.spyOn(client, 'POST').mockResolvedValue(error(404))
+      mountBacklog()
+      await flushPromises()
+      await select('PMT-TA-3')
+      await choose('Move up')
+      await wrapper.setProps({ tasks: [...TASKS] })
+      await flushPromises()
+
+      await dismissAlert()
+
+      expect(menuButton()).toBeNull()
+      expect(heading).toHaveBeenCalled()
+    })
+
+    it('puts focus on the heading when a reload took Move while its dialog was open', async () => {
+      const heading = vi.spyOn(routeFocus, 'focusHeading').mockResolvedValue()
+      mountBacklog()
+      await flushPromises()
+      await select('PMT-TA-1')
+      await choose('Move after…')
+      await wrapper.setProps({ tasks: [...TASKS] })
+      await flushPromises()
+
+      const cancel = [...document.querySelectorAll<HTMLElement>('dialog[open] button')].find(
+        (b) => b.textContent!.trim() === 'Cancel',
+      )!
+      cancel.click()
+      await flushPromises()
+
+      expect(menuButton()).toBeNull()
       expect(heading).toHaveBeenCalled()
     })
 

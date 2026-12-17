@@ -131,6 +131,12 @@ describe('NewRequirementView', () => {
     await expectNoA11yViolations(wrapper)
   })
 
+  it('has no Parent hint (R12.2)', async () => {
+    const { wrapper } = await mountAt([CREATOR])
+
+    expect(wrapper.text()).not.toContain('Leave it at the top level')
+  })
+
   it('keeps what the dialog held when it was expanded (UI-SHL-12, UI-FRM-13)', async () => {
     await mountAt([CREATOR], [ok(TREE)], {
       draft: {

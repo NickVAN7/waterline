@@ -51,6 +51,11 @@ describe('ErrorState', () => {
     const wrapper = mount(ErrorState, { props: { thing: 'your projects', pending: false, error } })
 
     expect(wrapper.text().includes('Reference: abc12345')).toBe(shown)
+    // The server answered, so the connection isn't what failed.
+    expect(wrapper.text().includes('Check your connection, then try again.')).toBe(!shown)
+    expect(
+      wrapper.text().includes('Something went wrong on the server. Try again in a moment.'),
+    ).toBe(shown)
     await expectNoA11yViolations(wrapper)
   })
 })

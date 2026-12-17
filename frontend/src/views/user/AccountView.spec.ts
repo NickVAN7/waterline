@@ -56,7 +56,7 @@ describe('AccountView', () => {
 
     expect(wrapper.get('h1').text()).toBe('Account settings')
     // Each section's heading; a closed dialog's title isn't one.
-    expect(wrapper.findAll('section > h2').map((h) => h.text())).toEqual([
+    expect(wrapper.findAll('section > h2, section > div > h2').map((h) => h.text())).toEqual([
       'Profile',
       'Appearance',
       'Password',
@@ -71,6 +71,23 @@ describe('AccountView', () => {
     expect(wrapper.find('#new_password').exists()).toBe(false)
     expect(wrapper.get('a[href="/account/password"]').text()).toBe('Change password')
     expect(wrapper.findAll('button').map((b) => b.text())).not.toContain('Sign out')
+    await expectNoA11yViolations(wrapper)
+  })
+
+  it('shows each section under an h2, divided from the one before', async () => {
+    const wrapper = await mountView()
+
+    const sections = wrapper
+      .findAll('section > h2, section > div > h2')
+      .map((h) => h.element.closest('section')!.classList)
+    expect(sections[0]!.contains('first-of-type:border-t-0')).toBe(true)
+    expect(sections.map((classes) => classes.contains('border-t'))).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+    ])
     await expectNoA11yViolations(wrapper)
   })
 

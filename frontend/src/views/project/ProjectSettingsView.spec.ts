@@ -145,6 +145,12 @@ afterEach(() => {
 })
 
 describe('ProjectSettingsView', () => {
+  it('has no Status hint (R12.2)', async () => {
+    const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }))
+
+    expect(wrapper.text()).not.toContain('For information only')
+  })
+
   it('fills the details from the project, saves them, and says so', async () => {
     const shown = project({
       type: 'software',
@@ -692,6 +698,43 @@ describe('ProjectSettingsView', () => {
     await wrapper.get('button[aria-label="Dismiss alert"]').trigger('click')
     await flushPromises()
     expect(document.activeElement).toBe(wrapper.get('h1').element)
+  })
+
+  it('divides each section from the one before', async () => {
+    const first = (wrapper: Wrapper) => wrapper.get('section')
+    const admin = await mountAt(
+      project({
+        allowed_actions: [...ADMIN, 'project.archive'],
+        get_started: {
+          hidden: true,
+          invite_team: false,
+          compile_plan: false,
+          has_requirement: false,
+          has_task: false,
+        },
+      }),
+    )
+    expect(first(admin.wrapper).attributes('aria-labelledby')).toBe('project-details-heading')
+    expect(first(admin.wrapper).classes()).toContain('first-of-type:border-t-0')
+    expect(admin.wrapper.get('[aria-labelledby=project-get-started-heading]').classes()).toContain(
+      'border-t',
+    )
+    expect(admin.wrapper.get('[aria-labelledby=project-restriction-heading]').classes()).toContain(
+      'border-t',
+    )
+    expect(admin.wrapper.get('[aria-labelledby=project-danger-heading]').classes()).not.toContain(
+      'border-t',
+    )
+
+    const raiser = await mountAt(
+      project({ allowed_actions: ['project.view', 'project.raise_restriction'] }),
+    )
+    expect(first(raiser.wrapper).attributes('aria-labelledby')).toBe('project-restriction-heading')
+    expect(first(raiser.wrapper).classes()).toContain('first-of-type:border-t-0')
+    // Its hint right under the heading (UI-SHL-15).
+    expect(raiser.wrapper.get('#project-restriction-heading + p').text()).toContain(
+      "You can raise this project's restriction.",
+    )
   })
 
   it('shows each part only to whoever it is for', async () => {

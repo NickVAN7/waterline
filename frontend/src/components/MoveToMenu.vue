@@ -5,7 +5,8 @@
 // in the disabled tokens with the reason in its label, so the keyboard reaches the reason too
 // (PrimeVue skips a `disabled` item and fades it with opacity; UI-TOK-10). With nothing to move,
 // the button is blocked, tied by `aria-describedby` to the reason its host shows beside its
-// controls (`reasonShownAt`: the tree's one hint for Expand requirement and Move, S3-C0l).
+// controls (`reasonShownAt`: the tree's one hint for Expand requirement and Move, S3-C0l). A host
+// that shows Move only once something is selected (the backlog, DL-466) passes none.
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import { computed, ref, useId } from 'vue'
@@ -15,10 +16,10 @@ import Button from './Button.vue'
 export type MoveAction = { label: string; run: () => void; blockedReason?: string }
 
 const props = defineProps<{
-  // The item's identity, or null with nothing selected (the text at `reasonShownAt` says why).
+  // The item's identity, or null with nothing selected (the text at `reasonShownAt`, if given, says why).
   name: string | null
   actions: MoveAction[]
-  reasonShownAt: string
+  reasonShownAt?: string
   pending?: boolean
 }>()
 

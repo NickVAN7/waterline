@@ -141,9 +141,6 @@ const announcement = computed(() => {
   />
   <div v-else class="flex flex-col gap-6">
     <PageHeader title="Users" :crumbs="[WORKSPACE_CRUMB, { label: 'Users' }]" />
-    <p class="m-0 text-text-muted">
-      People join through Staff or an organization's members; their accounts are managed here.
-    </p>
     <SuccessStatus :message="done" />
     <FilterBar
       ref="bar"

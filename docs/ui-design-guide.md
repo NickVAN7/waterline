@@ -118,6 +118,7 @@ screen-reader pass at slice verification, **R** the `ui-reviewer` agent.
 
 | WCAG | What it means in Waterline | Rules | Checked by |
 |---|---|---|---|
+| 1.3.1 Info and relationships | A settings page's sections each sit under an `h2`, divided the same way on every page | UI-SHL-15 | R |
 | 1.4.1 Use of color | Status, RAG, badges, restriction, selection, and form errors always carry text, an icon, or a shape too; a link in running text is underlined | UI-FBK-5, UI-FRM-5, UI-TOK-9, UI-TOK-13 | R, M |
 | 1.4.3 / 1.4.11 Contrast | Text 4.5:1; component boundaries, icons, and focus ring 3:1, in both themes | UI-TOK-3 | A (browser only), R |
 | 1.4.4 / 1.4.10 / 1.4.12 Resize, reflow, text spacing | rem font sizes; no horizontal page scroll down to 320 CSS px; no fixed heights on text | UI-TOK-4, UI-SHL-7 | M, R |
@@ -254,8 +255,8 @@ These sit in the same `@theme static` block as §3.1.
   --text-xs: 0.875rem;    /* 14px: badges, table meta; the smallest size allowed */
   --text-sm: 0.9375rem;   /* 15px: tables, help text */
   --text-base: 1rem;      /* 16px: body, form fields; an h3 inside an item's section */
-  --text-lg: 1.25rem;     /* 20px: a section h2 in an item's detail (under the panel's xl title), on Account and My work; an h3; lead text */
-  --text-xl: 1.5rem;      /* 24px: a section h2 on settings, overview, access review, and Documentation pages; the side panel's title */
+  --text-lg: 1.25rem;     /* 20px: a section h2 in an item's detail (under the panel's xl title) and on My work; an h3; lead text */
+  --text-xl: 1.5rem;      /* 24px: a section h2 on settings, Account, overview, access review, and Documentation pages; the side panel's title */
   --text-2xl: 2rem;       /* 32px: h1 */
   /* Line height: body 1.5 (`leading-normal`), headings 1.25 (`leading-tight`).
      Weights: 400 body, 500 labels and table headers, 600 headings. */
@@ -383,7 +384,8 @@ dialog {
   `allowed_actions`, DL-232). *Disable with a visible reason* an action that is blocked by
   state (archived project, last owner, no rows selected): `aria-disabled="true"` (the control
   stays focusable), `--color-disabled-bg`, `--color-disabled-text`, `--color-disabled-border`,
-  and the reason as text tied by `aria-describedby`. No `opacity` for disabled. A native
+  and the reason as text tied by `aria-describedby`. Exception: a selection toolbar's action may
+  stay hidden until something is selected (DL-466; not a table's bulk actions, UI-TBL-8). No `opacity` for disabled. A native
   `disabled` attribute is rare: only when a nearby control already explains why. **Pending is
   not a disabled look:** a pending button keeps its colors, shows a spinner and its pending
   label, has a fixed `min-width` at least as wide as its longest label ("Save changes" is
@@ -640,6 +642,13 @@ render inside the full shell when signed in.
     focus; the current crumb in `--color-text`.
   - **Narrow:** under 40rem the middle crumbs fold into a "…" menu button ("Show 2 more levels"),
     the first and last kept; its menu lists them as links and opens with focus in it.
+- **UI-SHL-15** **Page sections** (S4-C12, Q21): on a settings page, each section is a
+  `<section>` with an `h2` at `text-xl font-semibold`; sections are `gap-8` apart; each section
+  after the first rendered one has `border-t border-border-subtle pt-6` (written
+  `border-t border-border-subtle pt-6 first-of-type:border-t-0 first-of-type:pt-0` on every
+  section, so a section hidden by permission never leaves a divider on top); a hint under a
+  heading sits `gap-1` below it (the heading and hint wrapped in `flex flex-col gap-1`). A Danger
+  zone keeps its bordered box (UI-FRM-14) and no divider.
 
 ---
 
@@ -650,7 +659,8 @@ render inside the full shell when signed in.
 - **UI-FRM-2** **Required marking:** a required field's label ends with a **red, bold asterisk**
   in `--color-danger` (at least 6:1 on every surface), marked `aria-hidden="true"`, and the
   control has `aria-required="true"`. A form with any required field starts with the legend
-  "* Required field" (the asterisk drawn the same way). Optional fields are unmarked. Forms use
+  "* Required field" (the asterisk drawn the same way); on Sign in, whose form is the page's only
+  content, it sits `gap-1` under the `h1`, before the form (S4-C12). Optional fields are unmarked. Forms use
   `novalidate`, so our messages replace the browser's pop-ups. The asterisk is red on purpose:
   it is the one place the owner chose danger red for something that is not an error.
 - **UI-FRM-3** **Help text** for a hard rule (a format, a limit, what the field is for when the
@@ -962,8 +972,9 @@ render inside the full shell when signed in.
   says who to ask. A more custom ("fancier") error page is a planned content change; the
   structure here stays.
 - **UI-FBK-15** **A region that fails to load** shows `ErrorState` in place of the content: a
-  danger `Alert` with a "Couldn't load <thing>" title, one sentence ("Your <thing> is fine"
-  when true), and a **Try again** button; no dismiss button. Try again shows a pending state on the
+  danger `Alert` with a "Couldn't load <thing>" title, one sentence, and a **Try again** button; no
+  dismiss button. The sentence is "Something went wrong on the server. Try again in a moment." when
+  the error has a reference (UI-FBK-17), else "Check your connection, then try again.". Try again shows a pending state on the
   button; if it fails again focus stays on it; when it succeeds focus goes to the `h1` (the button
   that had focus is gone).
 - **UI-FBK-16** **Undo** (DL-448, DL-451; Workstreams' Archive only): the success message

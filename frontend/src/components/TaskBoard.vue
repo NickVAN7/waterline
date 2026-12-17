@@ -496,7 +496,7 @@ const dismiss = () => failure.dismiss(returnFocus)
         </div>
       </div>
     </Teleport>
-    <p :id="descriptionId" class="m-0 text-sm text-text-muted">{{ description }}</p>
+    <p :id="descriptionId" class="sr-only">{{ description }}</p>
     <p class="sr-only" aria-live="polite">{{ announcement }}</p>
     <!-- Its own region: a selection said meanwhile doesn't hide it, nor it a selection. -->
     <p class="sr-only" aria-live="polite">{{ failure.said.value }}</p>

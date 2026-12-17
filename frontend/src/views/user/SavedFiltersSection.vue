@@ -147,8 +147,11 @@ function refocus() {
 </script>
 
 <template>
-  <section aria-labelledby="saved-filters" class="flex flex-col gap-4">
-    <h2 id="saved-filters" ref="heading" tabindex="-1" class="m-0 text-lg font-semibold">
+  <section
+    aria-labelledby="saved-filters"
+    class="flex flex-col gap-4 border-t border-border-subtle pt-6 first-of-type:border-t-0 first-of-type:pt-0"
+  >
+    <h2 id="saved-filters" ref="heading" tabindex="-1" class="m-0 text-xl font-semibold">
       Saved filters
     </h2>
     <Alert
