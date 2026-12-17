@@ -3,7 +3,7 @@
 // linking to the requirement, its ID, the revision, and the project; the default slot adds to
 // the end (the decision's badge).
 // shortcut: every item is a requirement's (only requirements are approvable in Slice 2); milestone
-// gates (Slice 4) and test runs (Slice 5) route by `entity_type` when they arrive.
+// gates (Slice 5) and test runs (Slice 6) route by `entity_type` when they arrive.
 defineProps<{
   item: {
     title: string

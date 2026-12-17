@@ -33,7 +33,7 @@ themselves are `docs/ui-design-guide.md`'s, by ID.
 - A style that only a class turns on (a callout's tone) is checked in an e2e by its computed value
   against the token: a spec of the class passes with the style missing (owner, S3-C0j).
 - Announcements: an alert for a new event is a new element (key it on `useFormErrors`'
-  `alertKey`); a repeated live message is cleared and set again after `ANNOUNCE_DELAY_MS`; Retry
+  `alertKey`); a repeated live message is cleared and set again (`useAnnouncer`); Retry
   focuses the control whose action failed before repeating it; a landmark with nothing in it
   isn't rendered (UI-FBK-2, UI-FRM-6, UI-FRM-7, UI-SHL-2; DL-93).
 - An overlay opened by a click on another (a menu item that opens a popover) opens after a

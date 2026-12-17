@@ -97,7 +97,7 @@ services:
       timeout: 5s
       retries: 20
 
-  # Off by default until the job queue has its first real job (Slice 7): it has only `ping`, and
+  # Off by default until the job queue has its first real job (Slice 8): it has only `ping`, and
   # the job tests run their worker in-process, not here (the outside review's Package 4 item 6).
   worker:
     <<: *backend

@@ -52,7 +52,7 @@ class ProjectUpdate(BaseModel):
 class GetStarted(BaseModel):
     """The home's Get started checklist (design-doc §11, DL-201, DL-354), each step ticked from
     the project's data; loose: a step started counts. Start your project's parts are its
-    requirement and its task (a test case joins in Slice 5)."""
+    requirement and its task (a test case joins in Slice 6)."""
 
     hidden: bool
     invite_team: bool
@@ -63,7 +63,7 @@ class GetStarted(BaseModel):
 
 class HomeNumbers(BaseModel):
     """The home's headline numbers (design-doc §11, Q11); untested requirements join in
-    Slice 5."""
+    Slice 6."""
 
     blocked_tasks: int
     pending_approvals: int

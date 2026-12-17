@@ -4,7 +4,7 @@
 // started checklist for its admins (DL-201, DL-354), the current phase (the first active one,
 // DL-449), and the headline numbers, each a link to its filtered list (Q11, DL-449). Loading, the
 // not-found page, and the redirect to the project's own URL are `useProjectPage`'s.
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { ApiError, api, client } from '@/api/client'
@@ -17,7 +17,7 @@ import Icon from '@/components/Icon.vue'
 import StatusMenu from '@/components/StatusMenu.vue'
 import { allows } from '@/composables/allowedActions'
 import { messageFor, useActionFailure } from '@/composables/useActionFailure'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 import NotFoundView from '@/views/errors/NotFoundView.vue'
 
 import ProjectHeader from './ProjectHeader.vue'
@@ -53,20 +53,12 @@ let failedOn: 'status' | 'hide' = 'status'
 
 // What succeeded is said (WCAG 4.1.3): cleared, then set in another task, so the same words are
 // read again (UI-FRM-6).
-const said = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
-function announce(text: string) {
-  clearTimeout(announcing)
-  said.value = ''
-  announcing = setTimeout(() => (said.value = text), ANNOUNCE_DELAY_MS)
-}
+const { said, announce, quiet: quietSaid } = useAnnouncer()
 // A new action: what the last one said is stale, and won't be read again after a reload.
 function quiet() {
-  clearTimeout(announcing)
-  said.value = ''
+  quietSaid()
   quietFailure()
 }
-onUnmounted(() => clearTimeout(announcing))
 
 const statusOptions = (Object.keys(PROJECT_STATUS) as Status[]).map((value) => ({
   value,

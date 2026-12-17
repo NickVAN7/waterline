@@ -318,7 +318,7 @@ export const APPROVAL_DECISION: Record<components['schemas']['ApprovalDecision']
   replaced: { label: 'Replaced', tone: 'neutral', icon: 'pause' },
 }
 
-/** A Trash row's type (design-doc §9; test cases join in Slice 5). */
+/** A Trash row's type (design-doc §9; test cases join in Slice 6). */
 export const TRASH_ITEM_TYPE: Record<components['schemas']['TrashItemType'], string> = {
   requirement: 'Requirement',
   task: 'Task',

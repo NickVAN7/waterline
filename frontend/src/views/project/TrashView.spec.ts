@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { installRouteFocus } from '@/app/routeFocus'
+import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 import { useCurrentUserStore } from '@/stores/currentUser'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, ok } from '@/test/api'
@@ -99,6 +100,7 @@ const restoreButton = (id: string) =>
 
 beforeEach(() => setActivePinia(createPinia()))
 afterEach(() => {
+  vi.useRealTimers()
   document.body.innerHTML = ''
   vi.restoreAllMocks()
 })
@@ -412,6 +414,27 @@ describe('TrashView', () => {
       expect(document.querySelector('[role=alert]')).toBeNull()
       expect(document.activeElement).toBe(restoreButton('ERP-RQ-2'))
       await vi.waitFor(() => expect(wrapper.text()).toContain('Alert dismissed'))
+    })
+
+    // Bug: a success still waiting to be said appears beside the next action's failure.
+    it('a failed restore right after another drops what the first was about to say', async () => {
+      vi.spyOn(client, 'POST')
+        .mockResolvedValueOnce(ok(requirementRead(3, 'Refunds')))
+        .mockResolvedValueOnce(failed(500, { code: 'internal_error', message: '', details: {} }))
+      const { wrapper } = await mountAt(
+        [READER],
+        [page([row(3, 'Refunds'), row(2, 'Payments')]), page([row(2, 'Payments')])],
+      )
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      restoreButton('ERP-RQ-3')!.click()
+      await flushPromises()
+
+      restoreButton('ERP-RQ-2')!.click()
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(ANNOUNCE_DELAY_MS)
+
+      expect(wrapper.text()).toContain("Couldn't restore ERP-RQ-2.")
+      expect(wrapper.text()).not.toContain('Restored ERP-RQ-3.')
     })
 
     it('focuses the h1 when no row is left in its place', async () => {

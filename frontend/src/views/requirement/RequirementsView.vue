@@ -18,7 +18,7 @@
 // Trash filtered to requirements (DL-350). The filter bar (DL-351, DL-441) narrows the tree to its
 // matches, a flat list each with its parent path (DL-442), in the URL (UI-TBL-2); it has no
 // search, since the tree takes no `q`. Export CSV downloads the matches (S3-C14).
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import {
   onBeforeRouteLeave,
   onBeforeRouteUpdate,
@@ -45,12 +45,13 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import FilterBar, { type EnumFilter, type FilterChanges } from '@/components/FilterBar.vue'
+import { pickFilters } from '@/components/filters'
 import ItemPanel from '@/components/ItemPanel.vue'
 import RequirementsTree from '@/components/RequirementsTree.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import { allows } from '@/composables/allowedActions'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 import { useListQuery } from '@/composables/useListQuery'
 import { useLoad } from '@/composables/useLoad'
 import { useMemberNames, UUID } from '@/composables/useMemberNames'
@@ -168,13 +169,7 @@ const chosen = computed(() => {
     tasks: () => false,
     ...(allows(loaded.value, 'workstream.view') ? { workstream: (v: string) => UUID.test(v) } : {}),
   }
-  const picked: Record<string, string[]> = {}
-  for (const [name, values] of Object.entries<string[]>(list.values.value)) {
-    const check = valid[name.replace(/__is_null$/, '')]
-    if (!check) continue
-    const kept = values.filter(name.endsWith('__is_null') ? (v) => v === 'true' : check)
-    if (kept.length) picked[name] = kept
-  }
+  const picked = pickFilters(list.values.value, valid)
   // None and values never go together (DL-442): a link with both is None.
   if (picked.workstream__is_null) delete picked.workstream
   return picked
@@ -350,14 +345,8 @@ function awaitingChanged(number: number, pending: boolean) {
 }
 // Where a deleted requirement went: set in another task once the page is there, so the live region
 // that holds it is read (UI-FRM-6).
-const done = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
-onUnmounted(() => clearTimeout(announcing))
-function sayDeleted(id: string) {
-  clearTimeout(announcing)
-  done.value = ''
-  announcing = setTimeout(() => (done.value = `${id} moved to Trash.`), ANNOUNCE_DELAY_MS)
-}
+const { said: done, announce } = useAnnouncer()
+const sayDeleted = (id: string) => announce(`${id} moved to Trash.`)
 // From the requirement's page: said once, not again on a reload of this entry (the browser keeps
 // the entry's state).
 const arrived = router.options.history.state.deleted as string | undefined

@@ -40,6 +40,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import FilterBar, { type EnumFilter, type FilterChanges } from '@/components/FilterBar.vue'
+import { pickFilters } from '@/components/filters'
 import ItemPanel from '@/components/ItemPanel.vue'
 import SelectField from '@/components/SelectField.vue'
 import Skeleton from '@/components/Skeleton.vue'
@@ -248,21 +249,9 @@ const chosen = computed(() => {
       ]),
     ),
   }
-  const picked: { status?: TaskStatus[]; type?: TaskType[]; priority?: Priority[] } & Record<
-    string,
-    string[]
-  > = {}
-  for (const [name, values] of Object.entries<string[]>(list.values.value)) {
-    const check = allowed[name.replace(/__is_null$/, '')]
-    if (!check) continue
-    // None is `['true']`; anything else there is dropped.
-    const kept = values.filter(name.endsWith('__is_null') ? (v) => v === 'true' : check)
-    if (kept.length) picked[name] = kept
-  }
-  // None and values never go together (DL-442): a link that has both is None, as its chip says,
-  // not the API's nothing.
-  for (const name of PICKED) if (picked[`${name}__is_null`]) delete picked[name]
-  return picked
+  return pickFilters<
+    { status?: TaskStatus[]; type?: TaskType[]; priority?: Priority[] } & Record<string, string[]>
+  >(list.values.value, allowed)
 })
 // A search or a filter, for the empty state: the order and the toggle aren't filters.
 const filtering = computed(() => !!list.filter.value.q || Object.keys(chosen.value).length > 0)

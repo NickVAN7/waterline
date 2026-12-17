@@ -681,7 +681,7 @@ render inside the full shell when signed in.
   region "N fields need attention: Name, Key" (or "1 field needs attention: Name"). An error whose
   `loc` matches no field, and every form-level failure, is a form alert (UI-FRM-7). A field's
   error clears when the user edits it. A repeat of the same announcement is cleared and set
-  again after a short delay in another task (`useFormErrors`' `ANNOUNCE_DELAY_MS`), never in the
+  again after a short delay in another task (`useAnnouncer`, or `useFormErrors` in a form), never in the
   same task, so the browser sees a change and reads it again (DL-93).
 - **UI-FRM-7** **Form-level failures** use the `Alert` component (§6.1, UI-FBK-13) at the top of
   the form, `role="alert"`, with focus moved to it and the user's typed values kept, and plain

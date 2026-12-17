@@ -994,7 +994,7 @@ frontend/src/
                      TaskBacklog (the backlog: DataTable with row reorder, DL-372),
                      DateField and NumberField (PrimeVue's DatePicker and InputNumber on
                      FormField, DL-438)
-  composables/       shared logic: useFormErrors, useActionFailure, useLoad, useListQuery,
+  composables/       shared logic: useFormErrors, useActionFailure, useAnnouncer, useLoad, useListQuery,
                      usePasswordPolicy, useAvailability, useRouteOrg, useSettingsSave,
                      useSignOut, useTheme, usePeopleList,
                      useSplitWidth (the item panel's 80rem split width, DL-383),
@@ -1090,6 +1090,12 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   part of `loc`), moves the rest into the form's alert, and builds the screen-reader
   announcement; other failures get our own wording (`FORM_MESSAGES`: retry for a network error,
   reload for a 409). See `src/views/auth/SignInView.vue`.
+- **What a polite live region says:** `useAnnouncer()`: `announce(text)` clears `said` and sets it
+  after `ANNOUNCE_DELAY_MS`, so a repeat is read again (UI-FRM-6); `quiet()` clears it and cancels
+  one still waiting. A component keeps its own timer only when its logic is more than that (words
+  worked out when the timer fires, a clear at another moment).
+- **A list's URL filters:** `pickFilters(values, valid)` (`src/components/filters.ts`) keeps each
+  field's valid values and its None (`__is_null`, DL-442); each view has its own `valid` table.
 - **Row and menu actions:** `useActionFailure()` holds the action's alert (its `message`, a
   `count` that re-keys it so the same words are read again, its `alert` ref); the caller reloads
   what the failure changed (permissions, the list, the item), then `show(messageFor(status,

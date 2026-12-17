@@ -7,6 +7,7 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { installRouteFocus } from '@/app/routeFocus'
+import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 import { useCurrentUserStore } from '@/stores/currentUser'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, ok, validationFailed } from '@/test/api'
@@ -164,7 +165,10 @@ beforeEach(() => {
   stubResizeObserver()
   stubDialog()
 })
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
 cleanUpAfterEach()
 
 describe('WorkstreamsView', () => {
@@ -703,6 +707,22 @@ describe('WorkstreamsView', () => {
 
       await vi.waitFor(() => expect(document.body.textContent).toContain('Data migration moved'))
       expect(undoButton()).toBeUndefined()
+    })
+
+    // Bug: a success still waiting to be said appears beside the next action's failure.
+    it('a failed archive right after another drops what the first was about to say', async () => {
+      vi.spyOn(client, 'POST')
+        .mockResolvedValueOnce(read({ ...FINANCE, archived: true }))
+        .mockResolvedValueOnce(failed(500, { code: 'internal_error', message: '', details: {} }))
+      await mountAt([MANAGER], [list([FINANCE, DATA]), list([DATA])])
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      await choose('Finance', 'Archive')
+
+      await choose('Data migration', 'Archive')
+      await vi.advanceTimersByTimeAsync(ANNOUNCE_DELAY_MS)
+
+      expect(document.querySelector('[role=alert]')).not.toBeNull()
+      expect(document.body.textContent).not.toContain('Finance archived.')
     })
 
     it('unarchives one shown archived, and focus stays on its row', async () => {

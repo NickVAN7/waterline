@@ -9,7 +9,8 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { ApiError, NETWORK_ERROR, referenceFor } from '@/api/client'
-import { ANNOUNCE_DELAY_MS, FORM_MESSAGES } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
+import { FORM_MESSAGES } from '@/composables/useFormErrors'
 import { useCurrentUserStore } from '@/stores/currentUser'
 
 export function useSignOut() {
@@ -18,17 +19,8 @@ export function useSignOut() {
   const failed = ref('')
   const failures = ref(0)
   const reference = ref<string>()
-  const status = ref('')
+  const { said: status, announce, quiet } = useAnnouncer()
   const pending = ref(false)
-
-  let announcing: ReturnType<typeof setTimeout> | undefined
-
-  // Cleared first and set a moment later, in another task, so a repeat is read again (UI-FRM-6).
-  function announce(text: string): void {
-    clearTimeout(announcing)
-    status.value = ''
-    announcing = setTimeout(() => (status.value = text), ANNOUNCE_DELAY_MS)
-  }
 
   async function signOut(): Promise<void> {
     // A second click while one is in flight is ignored (UI-FRM-8); the menu has no pending button.
@@ -40,8 +32,7 @@ export function useSignOut() {
       await store.signOut()
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
-      clearTimeout(announcing)
-      status.value = ''
+      quiet()
       failures.value += 1
       reference.value = referenceFor(error)
       failed.value = `We couldn't sign you out. ${

@@ -7,7 +7,7 @@
 // Without the action, the list reads done or not by icon and words. A subtask's description waits
 // (TD-145). Subtasks aren't versioned: the last write wins. A refusal asks the host to reload what
 // the user may do (`reload`); a subtask gone since it loaded reloads the list.
-import { computed, nextTick, onUnmounted, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId } from 'vue'
 
 import { api, ApiError, client } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -22,12 +22,8 @@ import Skeleton from '@/components/Skeleton.vue'
 import TextField from '@/components/TextField.vue'
 import { allows } from '@/composables/allowedActions'
 import { messageFor, useActionFailure } from '@/composables/useActionFailure'
-import {
-  ANNOUNCE_DELAY_MS,
-  dismissToSubmit,
-  retryFromSubmit,
-  useFormErrors,
-} from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
+import { dismissToSubmit, retryFromSubmit, useFormErrors } from '@/composables/useFormErrors'
 import { useLoad } from '@/composables/useLoad'
 import { listMoves } from '@/components/listMoves'
 
@@ -67,15 +63,12 @@ const focusMenu = (id: string) =>
   row(id)?.querySelector<HTMLElement>('button[aria-haspopup=menu]')?.focus()
 
 // A change that succeeds is said (WCAG 4.1.3), cleared and set again so a repeat is read.
-const said = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
+const announcer = useAnnouncer()
+const { said } = announcer
 function announce(text: string) {
-  clearTimeout(announcing)
-  said.value = ''
   failure.quiet()
-  announcing = setTimeout(() => (said.value = text), ANNOUNCE_DELAY_MS)
+  announcer.announce(text)
 }
-onUnmounted(() => clearTimeout(announcing))
 
 const failure = useActionFailure()
 const {

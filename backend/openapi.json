@@ -13522,7 +13522,7 @@
           "has_task"
         ],
         "title": "GetStarted",
-        "description": "The home's Get started checklist (design-doc §11, DL-201, DL-354), each step ticked from\nthe project's data; loose: a step started counts. Start your project's parts are its\nrequirement and its task (a test case joins in Slice 5)."
+        "description": "The home's Get started checklist (design-doc §11, DL-201, DL-354), each step ticked from\nthe project's data; loose: a step started counts. Start your project's parts are its\nrequirement and its task (a test case joins in Slice 6)."
       },
       "HTTPValidationError": {
         "properties": {
@@ -13575,7 +13575,7 @@
           "pending_approvals"
         ],
         "title": "HomeNumbers",
-        "description": "The home's headline numbers (design-doc §11, Q11); untested requirements join in\nSlice 5."
+        "description": "The home's headline numbers (design-doc §11, Q11); untested requirements join in\nSlice 6."
       },
       "ItemMove": {
         "properties": {
@@ -18692,7 +18692,7 @@
           "task"
         ],
         "title": "TrashItemType",
-        "description": "What the trash lists (design-doc §9; test cases join in Slice 5)."
+        "description": "What the trash lists (design-doc §9; test cases join in Slice 6)."
       },
       "TypeRecommendation": {
         "properties": {

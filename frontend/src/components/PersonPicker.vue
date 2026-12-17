@@ -29,7 +29,7 @@ import AutoComplete from 'primevue/autocomplete'
 import { computed, nextTick, ref, watch } from 'vue'
 
 import { ApiError } from '@/api/client'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 
 import FormField from './FormField.vue'
 import Icon from './Icon.vue'
@@ -72,8 +72,7 @@ let offset = 0
 const searchFailed = ref(false)
 const SEARCH_FAILED = "Couldn't search. Type again to try again."
 // Its own live message, cleared and set again, so a second failure in a row is announced too.
-const announcement = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
+const { said: announcement, announce: say } = useAnnouncer()
 
 const optionLabel = (option: Option) =>
   isMore(option)
@@ -114,12 +113,6 @@ function changed(next: Option | string | null) {
   // A caller that takes the choice and clears it at once (an approver added to the list) leaves
   // the prop as it was, so the watch never sees it: look again once it has answered.
   void nextTick(() => follow(model.value))
-}
-
-function say(text: string) {
-  announcement.value = ''
-  clearTimeout(announcing)
-  announcing = setTimeout(() => (announcement.value = text), ANNOUNCE_DELAY_MS)
 }
 
 // The latest search: an answer to an earlier one (a page asked for before the text changed)

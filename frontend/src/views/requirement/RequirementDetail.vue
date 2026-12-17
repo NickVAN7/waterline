@@ -25,7 +25,7 @@ import TabList from 'primevue/tablist'
 import TabPanel from 'primevue/tabpanel'
 import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
-import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { api, ApiError, client } from '@/api/client'
@@ -54,7 +54,7 @@ import StatusMenu from '@/components/StatusMenu.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import { allows } from '@/composables/allowedActions'
 import { messageFor, useActionFailure } from '@/composables/useActionFailure'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 import { useLoad } from '@/composables/useLoad'
 import NotFoundView from '@/views/errors/NotFoundView.vue'
 
@@ -202,15 +202,12 @@ const statusMenu = ref<InstanceType<typeof StatusMenu>>()
 
 // A change that succeeds is said (WCAG 4.1.3): cleared, then set in another task, so the same
 // words are read again (UI-FRM-6).
-const said = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
+const announcer = useAnnouncer()
+const { said } = announcer
 function announce(text: string) {
-  clearTimeout(announcing)
-  said.value = ''
   quietFailure()
-  announcing = setTimeout(() => (said.value = text), ANNOUNCE_DELAY_MS)
+  announcer.announce(text)
 }
-onUnmounted(() => clearTimeout(announcing))
 const RETRY = "Couldn't change the status. Try again in a moment."
 const CONFLICT =
   'Someone changed this requirement since you opened it. The page now shows the latest; change the status again if you still need to.'
@@ -239,8 +236,7 @@ async function changeStatus(status: Status) {
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
     // "Changing…" may still be on its timer: a fast failure would bring it back after the alert.
-    clearTimeout(announcing)
-    said.value = ''
+    announcer.quiet()
     // A 403 reloads what the user may do; a 409 reloads the requirement. If that reload fails,
     // the old data is still showing, so the message mustn't say it's the latest. The menu that
     // held focus may be gone with the permission: the alert takes it (UI-FRM-7).

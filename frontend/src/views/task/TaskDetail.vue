@@ -5,7 +5,7 @@
 // Overview; the people under People; the phase, workstream, dates, and times under Planning
 // (`DetailsGroup`s, DL-448, DL-451, each with `TaskFacts`); then its description through `MarkdownView` (UI-MD-1); then its subtasks
 // (`TaskSubtasks`) and a tab strip with History alone (S3-C24, DL-439; Comments joins it in
-// Slice 6). Its header, as the
+// Slice 7). Its header, as the
 // requirement's (DL-325, DL-326): **Edit** (`task.update`), turning title, type, priority,
 // severity, and description into a form in place (DL-263); the **status menu**, its statuses those
 // the task's `allowed_transitions` name (design-doc §5's table, the server deciding) and its own;
@@ -19,7 +19,7 @@ import TabList from 'primevue/tablist'
 import TabPanel from 'primevue/tabpanel'
 import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
-import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 
 import { api, ApiError, client } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -40,7 +40,7 @@ import Skeleton from '@/components/Skeleton.vue'
 import StatusMenu from '@/components/StatusMenu.vue'
 import { allows } from '@/composables/allowedActions'
 import { messageFor, useActionFailure } from '@/composables/useActionFailure'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 import { useLoad } from '@/composables/useLoad'
 import NotFoundView from '@/views/errors/NotFoundView.vue'
 
@@ -139,15 +139,12 @@ const statusMenu = ref<InstanceType<typeof StatusMenu>>()
 
 // A change that succeeds is said (WCAG 4.1.3): cleared, then set in another task, so the same
 // words are read again (UI-FRM-6).
-const said = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
+const announcer = useAnnouncer()
+const { said } = announcer
 function announce(text: string) {
-  clearTimeout(announcing)
-  said.value = ''
   quietFailure()
-  announcing = setTimeout(() => (said.value = text), ANNOUNCE_DELAY_MS)
+  announcer.announce(text)
 }
-onUnmounted(() => clearTimeout(announcing))
 const RETRY = "Couldn't change the status. Try again in a moment."
 const CONFLICT =
   'Someone changed this task since you opened it. The page now shows the latest; change the status again if you still need to.'
@@ -175,8 +172,7 @@ async function changeStatus(next: Status) {
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
     // "Changing…" may still be on its timer: a fast failure would bring it back after the alert.
-    clearTimeout(announcing)
-    said.value = ''
+    announcer.quiet()
     // A 403 reloads what the user may do; a 409 reloads the task. The menu that held focus may be
     // gone with the permission: the alert takes it (UI-FRM-7).
     if (error.status === 403) await reload()
@@ -201,16 +197,11 @@ const dismiss = () =>
 
 // Copy branch name (design-doc §6, DL-408): said beside the button, seen and heard, never a false
 // success; a blocked clipboard shows the name to copy by hand, as the panel's Copy link does.
-const copied = ref('')
-let copying: ReturnType<typeof setTimeout> | undefined
-onUnmounted(() => clearTimeout(copying))
+const { said: copied, announce: sayCopied, quiet: clearCopied } = useAnnouncer()
 // A saved title renames the branch: the note was about the old name.
 watch(
   () => task.value?.branch_name,
-  () => {
-    clearTimeout(copying)
-    copied.value = ''
-  },
+  () => clearCopied(),
 )
 async function copyBranch() {
   const name = task.value!.branch_name
@@ -221,9 +212,7 @@ async function copyBranch() {
   } catch {
     // Blocked or unavailable: `text` says so.
   }
-  clearTimeout(copying)
-  copied.value = ''
-  copying = setTimeout(() => (copied.value = text), ANNOUNCE_DELAY_MS)
+  sayCopied(text)
 }
 
 // ⋯ More actions (DL-325): Change restriction…, for those who may raise or lower it (DL-251, as the

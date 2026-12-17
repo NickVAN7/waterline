@@ -12,7 +12,7 @@
 // stays on the row's actions, or goes to the row now in its place when the row has left the
 // list (UI-FRM-14). A refusal reloads what the user may do (UI-FRM-7). Loading, the not-found
 // page, and the redirect are `useProjectPage`'s.
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { api, ApiError, client } from '@/api/client'
@@ -30,7 +30,7 @@ import Skeleton from '@/components/Skeleton.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import { allows } from '@/composables/allowedActions'
 import { messageFor, useActionFailure } from '@/composables/useActionFailure'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 import { useLoad } from '@/composables/useLoad'
 import ForbiddenView from '@/views/errors/ForbiddenView.vue'
 import NotFoundView from '@/views/errors/NotFoundView.vue'
@@ -82,15 +82,8 @@ const dialog = ref<InstanceType<typeof WorkstreamDialog>>()
 const newButton = ref<InstanceType<typeof Button>>()
 const table = ref<HTMLElement>()
 
-const done = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
-onUnmounted(() => clearTimeout(announcing))
 // A success is shown, and said again when it repeats (UI-FBK-2).
-function say(text: string) {
-  clearTimeout(announcing)
-  done.value = ''
-  announcing = setTimeout(() => (done.value = text), ANNOUNCE_DELAY_MS)
-}
+const { said: done, announce: say, quiet: clearSaid } = useAnnouncer()
 
 const {
   message: failure,
@@ -136,7 +129,7 @@ async function refused(): Promise<boolean> {
 // the next action.
 const undoable = ref<Workstream | null>(null)
 function clearDone() {
-  done.value = ''
+  clearSaid()
   undoable.value = null
 }
 

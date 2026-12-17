@@ -88,7 +88,7 @@ class PhaseRepository:
 
     async def is_referenced(self, phase_id: uuid.UUID) -> bool:
         """Whether any task names the phase, one in the trash too (its foreign key holds).
-        Milestones (Slice 4) and test runs (Slice 5) join here with their `phase_id`."""
+        Milestones (Slice 5) and test runs (Slice 6) join here with their `phase_id`."""
         return bool(
             await self.session.scalar(
                 select(exists().where(Task.phase_id == phase_id)).execution_options(

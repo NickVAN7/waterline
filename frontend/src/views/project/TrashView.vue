@@ -14,7 +14,7 @@
 // the filter removable; the breadcrumb leads back to that list, the requirements' unless it's
 // filtered to tasks (DL-350). Each row is its type's: its ID (`RQ`, `TA`), its Restore and the
 // action that offers it, and the success's link (to its page; DL-440, TD-133).
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { type RouteLocationRaw, useRouter } from 'vue-router'
 
 import { api, ApiError, client } from '@/api/client'
@@ -32,7 +32,7 @@ import Skeleton from '@/components/Skeleton.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import { allows } from '@/composables/allowedActions'
 import { messageFor, useActionFailure } from '@/composables/useActionFailure'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 import { useListQuery } from '@/composables/useListQuery'
 import { useLoad } from '@/composables/useLoad'
 import ForbiddenView from '@/views/errors/ForbiddenView.vue'
@@ -105,7 +105,7 @@ const openRestored = (item: { type: TrashType; number: number }): RouteLocationR
 
 // The restored item, linked from the success (DL-290).
 const restored = ref<{ id: string; type: TrashType; number: number } | null>(null)
-const done = ref('')
+const { said: done, announce: say, quiet: clearSaid } = useAnnouncer()
 const {
   message: failure,
   count: failures,
@@ -119,14 +119,6 @@ const {
 const restoring = ref<string | null>(null)
 // The row whose Restore failed, for the alert's dismiss.
 const failedRow = ref<string | null>(null)
-let announcing: ReturnType<typeof setTimeout> | undefined
-onUnmounted(() => clearTimeout(announcing))
-
-function say(text: string) {
-  clearTimeout(announcing)
-  done.value = ''
-  announcing = setTimeout(() => (done.value = text), ANNOUNCE_DELAY_MS)
-}
 
 async function restore(row: Item, index: number) {
   if (restoring.value) return
@@ -134,7 +126,7 @@ async function restore(row: Item, index: number) {
   restoring.value = row.id
   failure.value = ''
   quiet()
-  done.value = ''
+  clearSaid()
   restored.value = null
   try {
     const params = { path: { key: loaded.value!.key, number: row.number } }

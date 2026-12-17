@@ -7,7 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S4-C10 (Testing-plan gaps) done; next: S4-C11 (Shared-code cleanup), awaiting the owner's approval.
+S4-C11 (Shared-code cleanup) done; next: S4-C12 (Layout and text), awaiting the owner's approval.
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)

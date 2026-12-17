@@ -15,7 +15,7 @@
 // (`reloadRequirement`); only then does it look where focus is (UI-FRM-7). A named approver whose
 // row is pending decides in the decide panel (S2-C20a, DL-284); a decision that ends the request
 // reloads the requirement, whose status it may change (design-doc §6.2).
-import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 
 import { api, ApiError, client } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -34,7 +34,7 @@ import ErrorState from '@/components/ErrorState.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import { allows } from '@/composables/allowedActions'
 import { useActionFailure } from '@/composables/useActionFailure'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 import { useLoad } from '@/composables/useLoad'
 
 import DecidePanel from './DecidePanel.vue'
@@ -133,15 +133,12 @@ const approversOf = (shown: Request): Earlier[] =>
       approver_email,
     }))
 
-const said = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
+const announcer = useAnnouncer()
+const { said } = announcer
 function announce(text: string) {
-  clearTimeout(announcing)
-  said.value = ''
   quiet()
-  announcing = setTimeout(() => (said.value = text), ANNOUNCE_DELAY_MS)
+  announcer.announce(text)
 }
-onUnmounted(() => clearTimeout(announcing))
 
 const {
   message: failure,
@@ -177,8 +174,7 @@ async function keepFocus() {
 // `redo`: what to do again after a 409, in the failed action's own verb (TD-123).
 async function fail(error: unknown, retryText: string, redo: string) {
   if (!(error instanceof ApiError)) throw error
-  clearTimeout(announcing)
-  said.value = ''
+  announcer.quiet()
   failedAct = acting.value
   let text = retryText
   if (error.status === 403) {

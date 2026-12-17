@@ -268,7 +268,7 @@ class RequirementColumn(StrEnum):
 
 
 class TrashItemType(StrEnum):
-    """What the trash lists (design-doc §9; test cases join in Slice 5)."""
+    """What the trash lists (design-doc §9; test cases join in Slice 6)."""
 
     REQUIREMENT = "requirement"
     TASK = "task"
