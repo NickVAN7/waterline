@@ -6,7 +6,9 @@ description: Run an organization's members, projects, and settings.
 ---
 
 Organization owners and admins find their organization's pages in the organization menu, its name
-in the header: **Overview**, **Members**, and **Settings**.
+in the header: **Overview**, **Members**, and **Settings**. The organization's name on
+[My work](/docs/my-work), when you belong to more than one, opens its overview too, as does
+**Organization overview** on its project list.
 
 ![An organization's overview, listing its projects with their key, type, status, and lead, and its archived projects below.](images/org-overview.webp)
 

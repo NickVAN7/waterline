@@ -39,7 +39,8 @@ import { offersModules, recommendedFor } from './modules'
 import ProjectHeader from './ProjectHeader.vue'
 import ProjectPageLoading from './ProjectPageLoading.vue'
 import RestrictionFields from './RestrictionFields.vue'
-import { hasSettings, WHO_TO_ASK } from './settings'
+import ProjectSettingsTabs from './ProjectSettingsTabs.vue'
+import { hasSettings, settingsLink, WHO_TO_ASK } from './settings'
 import { useProjectPage } from './useProjectPage'
 
 type ProjectType = components['schemas']['ProjectType']
@@ -254,7 +255,8 @@ const restrict = useSettingsSave({
 
 function saved(data: Project) {
   project.data.value = data
-  nav.select(data)
+  // Not once My work, or another project, has taken its place (R13.1).
+  if (nav.project?.id === data.id) nav.select(data)
 }
 
 async function saveDetails(): Promise<void> {
@@ -460,7 +462,12 @@ const dismissArchiveAlert = () => dismissToSubmit(archiveErrors, archiveForm)
   <div v-else class="flex flex-col gap-6">
     <ProjectPageLoading :project="project" :title="key.toUpperCase()" :rows="4" @retry="retryLoad">
       <template v-if="loaded">
-        <ProjectHeader :project="loaded" page="settings" :trail="[{ label: 'Settings' }]" />
+        <ProjectHeader
+          :project="loaded"
+          page="settings"
+          :trail="[{ label: 'Settings', to: settingsLink(loaded) }, { label: 'General' }]"
+        />
+        <ProjectSettingsTabs :project="loaded" current="general" />
 
         <div class="flex flex-col gap-8">
           <!-- After a 403 that took the action away, the section stays for its alert (UI-FRM-7). -->

@@ -14,7 +14,7 @@ import { stubDialog } from '@/test/overlay'
 import { project } from '@/test/projects'
 import { listPage } from '@/test/workspace'
 import { withTrailRoutes } from '@/test/router'
-import { trail } from '@/test/trail'
+import { settingsTabs, trail } from '@/test/trail'
 
 import ProjectSettingsView from './ProjectSettingsView.vue'
 
@@ -22,6 +22,7 @@ type Action = components['schemas']['Action']
 type Project = components['schemas']['ProjectRead']
 
 const Page = { template: '<h1>page</h1>' }
+
 const ME = me().user
 const LEAD = '0190f0a0-0000-7000-8000-0000000000d1'
 const ADMIN: Action[] = [
@@ -96,6 +97,9 @@ async function mountAt(shown: Project, next: Project[] = [], pageSize = 200, gui
     routes: withTrailRoutes([
       { path: '/', name: 'my-work', component: Page },
       { path: '/status', name: 'status', component: Page },
+      { path: '/:orgSlug/projects/:key/members', name: 'project-members', component: Page },
+      { path: '/:orgSlug/projects/:key/activity', name: 'project-activity', component: Page },
+      { path: '/:orgSlug/projects/:key/trash', name: 'project-trash', component: Page },
       { path: '/:orgSlug/projects/:key', name: 'project-home', component: Page },
       {
         path: '/:orgSlug/projects/:key/settings',
@@ -145,6 +149,46 @@ afterEach(() => {
 })
 
 describe('ProjectSettingsView', () => {
+  it('shows the project settings tabs with General current', async () => {
+    await mountAt(
+      project({ allowed_actions: [...ADMIN, 'project.view_activity', 'requirement.view'] }),
+    )
+
+    expect(settingsTabs()).toEqual([
+      ['General', '/acme/projects/ERP/settings', 'page'],
+      ['Members', '/acme/projects/ERP/members', null],
+      ['Activity', '/acme/projects/ERP/activity', null],
+      ['Trash', '/acme/projects/ERP/trash', null],
+    ])
+  })
+
+  it.each([
+    ['none, on My work', null],
+    ['another', project({ id: 'another', key: 'PORTAL' })],
+  ])('leaves the project selected since when a late save answers: %s (R13.1)', async (_, next) => {
+    const shown = project({ allowed_actions: ADMIN })
+    const { wrapper } = await mountAt(shown)
+    let answer!: (r: ReturnType<typeof ok>) => void
+    const patch = vi
+      .spyOn(client, 'PATCH')
+      .mockReturnValue(
+        new Promise((resolve) => (answer = resolve)) as ReturnType<typeof client.PATCH>,
+      )
+    await wrapper.get('#project-settings-name').setValue('Billing')
+    wrapper.get('#project-settings-name').element.closest('form')!.requestSubmit()
+    await flushPromises()
+    expect(patch).toHaveBeenCalledOnce()
+    wrapper.unmount()
+    const nav = useCurrentOrgStore()
+    if (next) nav.select(next)
+    else nav.clearProject()
+
+    answer(ok({ ...shown, name: 'Billing' }))
+    await flushPromises()
+
+    expect(nav.project).toEqual(next)
+  })
+
   it('has no Status hint (R12.2)', async () => {
     const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }))
 
@@ -168,8 +212,9 @@ describe('ProjectSettingsView', () => {
       links: [
         ['Acme Manufacturing', '/acme/projects'],
         ['ERP rollout', '/acme/projects/ERP'],
+        ['Settings', '/acme/projects/ERP/settings'],
       ],
-      current: 'Settings',
+      current: 'General',
     })
     expect(document.title).toBe('ERP settings · Waterline')
     expect(wrapper.get<HTMLInputElement>('#project-settings-name').element.value).toBe(

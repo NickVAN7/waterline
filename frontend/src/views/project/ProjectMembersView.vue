@@ -7,12 +7,14 @@
 // (design-doc §3.1). Its admins also open the access review (`project.view_access`). Loading, the
 // not-found page, and the redirect are `useProjectPage`'s.
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import { api, client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { PROJECT_ROLE } from '@/app/labels'
 import { focusHeading } from '@/app/routeFocus'
 import Button from '@/components/Button.vue'
+import MoreActionsMenu from '@/components/MoreActionsMenu.vue'
 import { allows } from '@/composables/allowedActions'
 import NotFoundView from '@/views/errors/NotFoundView.vue'
 import RosterPage from '@/views/roster/RosterPage.vue'
@@ -21,6 +23,8 @@ import type { AddOptions, Roster, RosterListQuery } from '@/views/roster/roster'
 import AddMemberDialog from './AddMemberDialog.vue'
 import ProjectHeader from './ProjectHeader.vue'
 import ProjectPageLoading from './ProjectPageLoading.vue'
+import ProjectSettingsTabs from './ProjectSettingsTabs.vue'
+import { settingsLink } from './settings'
 import { useProjectPage } from './useProjectPage'
 
 type Role = components['schemas']['ProjectRole']
@@ -30,6 +34,7 @@ const WHO_TO_ASK = "Ask one of the project's admins if you need to see its membe
 
 const { key, project, notFound, retry, reload, exportControlled } =
   useProjectPage('project-members')
+const router = useRouter()
 const loaded = computed(() => project.data.value)
 const canManage = computed(() => allows(loaded.value, 'project_member.manage'))
 // The project's workspace, for the add-person form's user check (DL-66); the project read has
@@ -139,20 +144,27 @@ const refused = () => reload()
       @refused="refused"
     >
       <template #header="{ add }">
-        <ProjectHeader :project="loaded" page="members" :trail="[{ label: 'Members' }]">
+        <ProjectHeader
+          :project="loaded"
+          page="members"
+          :trail="[{ label: 'Settings', to: settingsLink(loaded) }, { label: 'Members' }]"
+        >
           <Button v-if="canManage" @click="picker?.open()">Add member</Button>
           <Button v-if="canManage && workspaceId" variant="secondary" @click="add()"
             >Add by email</Button
           >
-          <RouterLink
+          <MoreActionsMenu
             v-if="allows(loaded, 'project.view_access')"
-            :to="{
-              name: 'project-access',
-              params: { orgSlug: $route.params.orgSlug, key: loaded.key },
-            }"
-            >Access review</RouterLink
-          >
+            :name="loaded.name"
+            :actions="[
+              {
+                label: 'Access review',
+                run: () => router.push({ name: 'project-access', params: { key: loaded!.key } }),
+              },
+            ]"
+          />
         </ProjectHeader>
+        <ProjectSettingsTabs :project="loaded" current="members" />
       </template>
       <template #dialogs="{ done, refused: rosterRefused }">
         <!-- Mounted whatever the actions: a 403 reload mustn't take it away while it's open. -->

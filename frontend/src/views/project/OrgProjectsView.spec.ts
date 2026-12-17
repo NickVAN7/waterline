@@ -30,6 +30,7 @@ async function mountAt(path: string, org = ACME) {
     routes: [
       { path: '/', name: 'my-work', component: Page },
       { path: '/status', name: 'status', component: Page },
+      { path: '/:orgSlug/overview', name: 'org-overview', component: Page },
       { path: '/:orgSlug/projects', name: 'org-projects', component: OrgProjectsView },
       { path: '/:orgSlug/projects/:key', name: 'project-home', component: Page },
     ],
@@ -69,6 +70,27 @@ describe('OrgProjectsView', () => {
     expect(useCurrentOrgStore().org?.slug).toBe('acme')
     expect(wrapper.text()).not.toContain('Next page')
     await expectNoA11yViolations(wrapper)
+  })
+
+  it('shows Organization overview for an org admin', async () => {
+    vi.spyOn(client, 'GET').mockResolvedValue(page(1))
+
+    const { wrapper } = await mountAt('/acme/projects', {
+      ...ACME,
+      allowed_actions: ['org_member.manage'],
+    })
+
+    const link = wrapper.findAll('a').find((a) => a.text() === 'Organization overview')!
+    expect(link.attributes('href')).toBe('/acme/overview')
+    await expectNoA11yViolations(wrapper)
+  })
+
+  it("doesn't show Organization overview for a member", async () => {
+    vi.spyOn(client, 'GET').mockResolvedValue(page(1))
+
+    const { wrapper } = await mountAt('/acme/projects')
+
+    expect(wrapper.text()).not.toContain('Organization overview')
   })
 
   it("shows each project's type, with the status last (DL-137)", async () => {

@@ -439,7 +439,6 @@ cover (found in the spike, to be completed per component as it is adopted, UI-ST
 │  Requirements│ content: the whole width beside the sidebar         │
 │  Tasks       │                                                     │
 │  Test cases  │                                                     │
-│  Members     │                                                     │
 │  Settings    │                                                     │
 └──────────────┴─────────────────────────────────────────────────────┘
 ```
@@ -492,8 +491,10 @@ render inside the full shell when signed in.
   Documentation (the landing page), then the guide's groups (a label naming each list) and pages,
   the current one marked as an admin page's is (DL-338; from S3-C0g).
 - **UI-SHL-6** **Project selector and project pages.** The selector is a menu button showing the
-  current project that opens a disclosure popover of **links** (not a Select or listbox),
-  headed by the current org's name (it lists that org's projects only, the first 50); past about
+  current project ("Choose a project" with none, as on My work, which clears it; S4-C13) that opens a disclosure popover of **links** (not a Select or listbox),
+  headed by the current org's name (it lists that org's projects only, the first 50): the user's favorites first in a
+  group headed "Favorites", then "All projects in <org>" with the rest, and one flat list with no
+  favorites or while a filter is typed (S4-C13); past about
   eight projects, a **Filter projects** button shows a filter field and moves focus to it (the org
   menu's the same, shared `LinkPopover`); the selector's filter searches the server, and says
   "Showing 50 of 312" when more match (DL-422), and announces each result in a polite live
@@ -501,18 +502,18 @@ render inside the full shell when signed in.
   underlined) and "New project" (only when allowed; not indented) (DL-137). In the sidebar the
   selector fills its width, its arrow at the end (owner, S2 feedback; S3-C0j). Below it, the selected project's pages
   are links, flat, in this order (DL-202): Home, Requirements, Tasks (Board and Backlog as tabs),
-  Sprints, Timeline, Workstreams (DL-348), Test cases, Test runs, Activity, Members, Settings;
-  Trash isn't listed: each list page whose items can be deleted links it from its header
-  (DL-350). Each
+  Sprints, Timeline, Workstreams (DL-348), Test cases, Test runs, Settings. Settings shows to every
+  member and holds General, Members, Activity and Trash as tabs, each with its own check (DL-470,
+  `ProjectSettingsTabs`); each list page whose items can be deleted also links Trash from its
+  header (DL-350). Each
   appears once its feature is built, and a turned-off or unshipped module's page is left out. A module that isn't
   shipped can't be enabled (DL-136), so a module page appears only once its module has shipped
   and is enabled. **Only the page you are on has `aria-current="page"`**: "All projects" is
   not current while you are inside a project. The page itself still shows a project header
   (name, key in monospace, status badge, lead, or a "No lead" warning badge); there is no
   separate project sub-nav row. From S1-C16 the header shows the lead's name and the selector has "New project"
-  (DL-97); Settings joins the pages at S1-C16a and Members at S1-C16b, each with its page
-  (DL-109). The per-project access review is its own page, `/{org_slug}/projects/{key}/access`,
-  linked from the members page, not a pages item; the members page adds with Add member (the
+  (DL-97). The per-project access review is its own page, `/{org_slug}/projects/{key}/access`,
+  opened from the ⋯ menu of the members page, not a pages item; the members page adds with Add member (the
   picker, primary) and Add by email (secondary) (DL-119).
 - **UI-SHL-7** **Content width:** `main` takes the whole width beside the sidebar (and beside
   the split pane when it's open, UI-SHL-11), with at least 4 (`p-4`) side padding: a page's
@@ -522,7 +523,8 @@ render inside the full shell when signed in.
   and its On this page beside it, is centered in `main` (DL-367, DL-373). Pages reflow down to 320 CSS px with no horizontal page scroll. A wide table scrolls inside its own
   region (`role="region"`, an accessible name, `tabindex="0"`).
 - **UI-SHL-8** **Page structure:** exactly one `h1` per page, in a `PageHeader` that holds the
-  page's primary action(s) on the right (wrapping below at narrow widths); a project page's
+  page's primary action(s) on the right (wrapping below at narrow widths), and may hold a muted detail beside the `h1`,
+  outside it (`after-title`: the org overview's slug; S4-C13); a project page's
   `ProjectHeader` holds them the same way (from S2-C0g, TD-49). Two exceptions: the auth
   card's pages (sign-in, the forced password change): no actions, and a plain `h1` one
   size below the app's name, the card's largest text (`text-xl`; DL-176); and a
@@ -546,8 +548,9 @@ render inside the full shell when signed in.
   review).
 - **UI-SHL-10** **Admin pages.** Organization administration (overview, members, settings) and
   workspace administration (staff, orgs, users, settings) are separate pages. The entry points
-  (DL-137): the org menu in the header (UI-SHL-4) for the current org's pages, and the user
-  menu's "Administration" item for the workspace's, each shown only when `allowed_actions`
+  (DL-137): the org menu in the header (UI-SHL-4) for the current org's pages (and, to its
+  overview, the org's name on My work and **Organization overview** on its project list; S4-C13),
+  and the user menu's "Administration" item for the workspace's, each shown only when `allowed_actions`
   allows it. Each admin area's section nav is in the sidebar (UI-SHL-5; links, with
   `aria-current="page"` on the current one), not in the page, so every page is linkable and its
   list state is in the URL (DL-104): workspace administration at `/workspace/staff`,
@@ -556,7 +559,7 @@ render inside the full shell when signed in.
   `/{org_slug}/overview` (the landing page: the org's details and its projects, each with its
   name, key, type, status, and lead, linking to its settings, its archived projects in a section
   below headed "Archived projects", each marked Archived in place of its status (DL-180; from
-  S2-C0g; S3-C0k), the slug under the title; anyone who opens org admin pages holds inherited
+  S2-C0g; S3-C0k), the slug in parentheses beside the title; anyone who opens org admin pages holds inherited
   project admin, design-doc §5), `/{org_slug}/members`, and
   `/{org_slug}/settings`.
 - **UI-SHL-11** **Opening an item** (a requirement, task, test case, or test run) from a list or
@@ -625,7 +628,8 @@ render inside the full shell when signed in.
   PrimeVue's `Breadcrumb`, flush with the `h1` it sits above) on every page but the top-level
   ones, in place of single back links.
   - **What it holds:** inside an org, Org › Project › Section › Item (the org's crumb, with a
-    building icon, opens its projects; a project page's trail comes from `projectCrumbs`); outside
+    building icon, opens its projects; a project page's trail comes from `projectCrumbs`; Project settings' tabs are
+    `Settings › <tab>`, and Access review `Settings › Members › Access review`, DL-470); outside
     one, its area (`Workspace › Users`, `Account settings › Change password`). An item is its ID,
     in mono, after its ancestors (the read's `ancestors`, root first). My work, Account settings,
     an org's projects, the Documentation landing page (an article under it, from S3-C0g, has

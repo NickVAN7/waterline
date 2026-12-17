@@ -1,4 +1,4 @@
-/** Project settings' gate: who sees Settings in the project pages nav and the page itself. */
+/** Project settings' gate: who sees its General page, and where Settings goes for the others. */
 import { allows } from '@/composables/allowedActions'
 import type { Project } from '@/stores/currentOrg'
 
@@ -14,4 +14,15 @@ export function hasSettings(project: Project | null | undefined): boolean {
     allows(project, 'project.archive') ||
     allows(project, 'project.unarchive')
   )
+}
+
+/**
+ * Where Settings goes (DL-470): General, or Members for whoever General offers nothing. Without
+ * `orgSlug`, the current page's.
+ */
+export function settingsLink(project: Project, orgSlug?: string) {
+  return {
+    name: hasSettings(project) ? 'project-settings' : 'project-members',
+    params: { orgSlug, key: project.key },
+  }
 }

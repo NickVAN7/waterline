@@ -18,7 +18,8 @@ cancelled.
 
 ## Restore a requirement
 
-On the project's **Requirements** page, select **Trash** at the top. It lists deleted
+On the project's **Requirements** page, select **Trash** at the top, or open the **Trash** tab
+under the project's **Settings**. It lists deleted
 requirements; **Type** above the list filters by type. Find the requirement and select
 **Restore**. The children deleted with it come back too.
 

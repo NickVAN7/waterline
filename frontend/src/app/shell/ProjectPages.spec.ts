@@ -10,8 +10,8 @@ import ProjectPages from './ProjectPages.vue'
 
 type Action = components['schemas']['Action']
 
-async function mountWith(allowed: Action[] = ['project.view']) {
-  const router = await testRouter('/')
+async function mountWith(allowed: Action[] = ['project.view'], at = '/') {
+  const router = await testRouter(at)
   const wrapper = mount(ProjectPages, {
     props: { project: project({ allowed_actions: allowed }), orgSlug: 'acme' },
     global: { plugins: [router] },
@@ -21,12 +21,12 @@ async function mountWith(allowed: Action[] = ['project.view']) {
 }
 
 describe('ProjectPages', () => {
-  it('links Home and Members', async () => {
-    const wrapper = await mountWith()
+  it('has no Members or Activity link; Settings goes to Members for a member', async () => {
+    const wrapper = await mountWith(['project.view', 'project.view_activity'])
 
     expect(wrapper.findAll('a').map((a) => [a.text(), a.attributes('href')])).toEqual([
       ['Home', '/acme/projects/ERP'],
-      ['Members', '/acme/projects/ERP/members'],
+      ['Settings', '/acme/projects/ERP/members'],
     ])
     await expectNoA11yViolations(wrapper)
   })
@@ -36,23 +36,34 @@ describe('ProjectPages', () => {
     'project.raise_restriction',
     'project.archive',
     'project.unarchive',
-  ])('links Settings for whoever it offers anything: %s', async (action) => {
+  ])('Settings goes to General for whoever it offers anything: %s', async (action) => {
     const wrapper = await mountWith(['project.view', action])
 
     expect(wrapper.findAll('a').map((a) => [a.text(), a.attributes('href')])).toEqual([
       ['Home', '/acme/projects/ERP'],
-      ['Members', '/acme/projects/ERP/members'],
       ['Settings', '/acme/projects/ERP/settings'],
     ])
   })
 
-  it('links no Members without project.view', async () => {
+  it.each(['settings', 'members', 'activity', 'trash', 'access'])(
+    'marks Settings as the current page on %s',
+    async (page) => {
+      const wrapper = await mountWith(
+        ['project.view', 'project.update'],
+        `/acme/projects/ERP/${page}`,
+      )
+
+      expect(wrapper.findAll('a[aria-current=page]').map((a) => a.text())).toEqual(['Settings'])
+    },
+  )
+
+  it('links no Settings without project.view', async () => {
     const wrapper = await mountWith([])
 
     expect(wrapper.findAll('a').map((a) => a.text())).toEqual(['Home'])
   })
 
-  it('links Requirements, Tasks, Timeline, Workstreams, and Activity, after Home, for whoever may read them, and no Trash (DL-350)', async () => {
+  it('links Requirements, Tasks, Timeline, and Workstreams, after Home, for whoever may read them, and no Trash (DL-350)', async () => {
     const wrapper = await mountWith([
       'project.view',
       'requirement.view',
@@ -69,16 +80,8 @@ describe('ProjectPages', () => {
       ['Tasks', '/acme/projects/ERP/tasks/backlog'],
       ['Timeline', '/acme/projects/ERP/timeline'],
       ['Workstreams', '/acme/projects/ERP/workstreams'],
-      ['Activity', '/acme/projects/ERP/activity'],
-      ['Members', '/acme/projects/ERP/members'],
       ['Settings', '/acme/projects/ERP/settings'],
     ])
     await expectNoA11yViolations(wrapper)
-  })
-
-  it('links no Settings with only project.view', async () => {
-    const wrapper = await mountWith(['project.view'])
-
-    expect(wrapper.findAll('a').map((a) => a.text())).toEqual(['Home', 'Members'])
   })
 })

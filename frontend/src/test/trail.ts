@@ -11,3 +11,11 @@ export function trail(): { links: string[][]; current: string } | null {
     current: nav.querySelector('[aria-current=page]')!.textContent!.trim(),
   }
 }
+
+/** The project settings tabs as a reader meets them: text, href, and whether current. */
+export const settingsTabs = () =>
+  [...document.querySelectorAll('nav[aria-label="Project settings"] a')].map((a) => [
+    a.textContent!.trim(),
+    a.getAttribute('href'),
+    a.getAttribute('aria-current'),
+  ])

@@ -8,6 +8,8 @@ import { computed, ref } from 'vue'
 
 import type { components } from '@/api/schema'
 import Button from '@/components/Button.vue'
+import { allows } from '@/composables/allowedActions'
+import { useCurrentOrgStore } from '@/stores/currentOrg'
 
 import MyProjectRows from './MyProjectRows.vue'
 
@@ -24,6 +26,17 @@ const props = defineProps<{
 }>()
 defineEmits<{ toggle: [list: string, project: MyProject, index: number] }>()
 
+// The name links to the org's overview for its admins; a lone org's "Projects" heading stays plain.
+// `OrgWork` has no allowed actions, so they come from the org's entry in the store.
+const store = useCurrentOrgStore()
+const linked = computed(
+  () =>
+    props.heading === props.org.name &&
+    allows(
+      store.orgs.find((o) => o.id === props.org.id),
+      'org_member.manage',
+    ),
+)
 const showHidden = ref(false)
 const projectsCount = (n: number) => (n === 1 ? '1 project' : `${n} projects`)
 const hiddenCount = computed(() =>
@@ -41,7 +54,15 @@ const hiddenList = computed(() => `org-${props.org.id}-hidden`)
     class="flex flex-col gap-3"
   >
     <div class="flex flex-wrap items-baseline gap-x-3">
-      <h2 :id="`${id}-heading`" class="m-0 text-lg font-semibold">{{ heading }}</h2>
+      <h2 :id="`${id}-heading`" class="m-0 text-lg font-semibold">
+        <RouterLink
+          v-if="linked"
+          :to="{ name: 'org-overview', params: { orgSlug: org.slug } }"
+          class="inline-flex min-h-(--target-min) items-center"
+          >{{ heading }}</RouterLink
+        >
+        <template v-else>{{ heading }}</template>
+      </h2>
       <span class="text-sm text-text-muted">{{ projectsCount(org.total + org.hidden_total) }}</span>
     </div>
     <MyProjectRows

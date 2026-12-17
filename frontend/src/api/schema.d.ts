@@ -652,7 +652,7 @@ export interface paths {
         /**
          * List Projects
          * @description The org's projects the caller can open; archived ones with `include_archived`, or alone
-         *     with `archived_only`.
+         *     with `archived_only`; only those you starred with `favorite`.
          */
         get: operations["list_projects_api_orgs__org_id__projects_get"];
         put?: never;
@@ -6624,6 +6624,8 @@ export interface operations {
                 type?: components["schemas"]["ProjectType"][] | null;
                 type__not?: components["schemas"]["ProjectType"][] | null;
                 type__is_null?: boolean | null;
+                /** @description Only the projects you starred */
+                favorite?: boolean;
             };
             header?: never;
             path: {

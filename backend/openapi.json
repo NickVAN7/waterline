@@ -3110,7 +3110,7 @@
           "project"
         ],
         "summary": "List Projects",
-        "description": "The org's projects the caller can open; archived ones with `include_archived`, or alone\nwith `archived_only`.",
+        "description": "The org's projects the caller can open; archived ones with `include_archived`, or alone\nwith `archived_only`; only those you starred with `favorite`.",
         "operationId": "list_projects_api_orgs__org_id__projects_get",
         "parameters": [
           {
@@ -3314,6 +3314,18 @@
               ],
               "title": "Type  Is Null"
             }
+          },
+          {
+            "name": "favorite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only the projects you starred",
+              "default": false,
+              "title": "Favorite"
+            },
+            "description": "Only the projects you starred"
           }
         ],
         "responses": {

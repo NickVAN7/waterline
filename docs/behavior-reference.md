@@ -24,9 +24,13 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
   another organization there switches it. Its owners and admins (and workspace owners and
   admins) reach the organization's own pages from the same menu.
 - A project's pages appear in the sidebar once you're in it, each only if you may use it: its
-  content pages (Requirements, Tasks, Timeline, Workstreams, Activity, Members) need you to
-  read its content; Settings, to change any of its settings. Trash isn't in the sidebar: it opens from the
-  Requirements and Tasks pages, filtered to that page's type.
+  content pages (Requirements, Tasks, Timeline, Workstreams) need you to read its content.
+  Settings is there for everyone on the project. Its tabs have their own rules: General needs you
+  to be able to change a setting (without that, Settings opens on Members), and Activity and Trash
+  need you to read the project's content. Trash also opens from the Requirements and Tasks pages,
+  filtered to that page's type.
+- My work belongs to no project, so opening it leaves the project you were in; the organization
+  stays.
 - An address with an organization's old slug, or a lowercase project key, goes to the project's
   own address. Something you can't see looks exactly like something that doesn't exist.
 

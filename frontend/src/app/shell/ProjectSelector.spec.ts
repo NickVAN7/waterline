@@ -28,8 +28,13 @@ const many = (n: number) => Array.from({ length: n }, (_, i) => item(`P${i}`, `P
 async function openSelector(
   answer = page([item('ERP', 'ERP rollout'), item('PORTAL', 'Portal')]),
   allowed: components['schemas']['Action'][] = [],
+  favorites = page([]),
 ) {
-  const get = vi.spyOn(client, 'GET').mockResolvedValue(answer)
+  // The favorites load asks `favorite: true`; any other request gets `answer`.
+  const get = vi
+    .spyOn(client, 'GET')
+    .mockImplementation(((_: string, init: { params: { query: { favorite?: boolean } } }) =>
+      Promise.resolve(init.params.query.favorite ? favorites : answer)) as never)
   useCurrentUserStore().me = me({ orgs: [{ ...ACME, allowed_actions: allowed }] })
   const router = await testRouter('/')
   const wrapper = mount(ProjectSelector, {
@@ -207,7 +212,7 @@ describe('ProjectSelector', () => {
     filter.dispatchEvent(new Event('input'))
     await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS - 50)
     // Not on every keystroke.
-    expect(get).toHaveBeenCalledTimes(1)
+    expect(get).toHaveBeenCalledTimes(2)
     await vi.advanceTimersByTimeAsync(100)
     vi.useRealTimers()
     await flushPromises()
@@ -362,9 +367,141 @@ describe('ProjectSelector', () => {
     await wrapper.get('button').trigger('click')
     await flushPromises()
 
-    expect(get).toHaveBeenLastCalledWith('/api/orgs/{org_id}/projects', {
-      params: { path: { org_id: ACME.id }, query: { limit: 50 } },
+    const calls = get.mock.calls as unknown as [string, { params: { query: object } }][]
+    const lastMain = calls.filter(([, init]) => !('favorite' in init.params.query)).at(-1)
+    expect(lastMain).toEqual([
+      '/api/orgs/{org_id}/projects',
+      { params: { path: { org_id: ACME.id }, query: { limit: 50 } } },
+    ])
+  })
+
+  const headings = () =>
+    [...dialog().querySelectorAll('[role=group] > p')].map((p) => p.textContent?.trim())
+  const names = () =>
+    [...dialog().querySelectorAll('li a')].map((a) => a.textContent?.replace(/\s+/g, ' ').trim())
+
+  it('lists favorites first under a Favorites heading', async () => {
+    const all = [
+      item('A', 'Alpha'),
+      item('B', 'Beta'),
+      item('C', 'Gamma'),
+      item('D', 'Delta'),
+      item('E', 'Epsilon'),
+    ]
+    const { get } = await openSelector(page(all), [], page([all[3]!, all[1]!]))
+
+    expect(get).toHaveBeenCalledWith('/api/orgs/{org_id}/projects', {
+      params: { path: { org_id: ACME.id }, query: { favorite: true, limit: 50 } },
     })
+    expect(headings()).toEqual(['Favorites', `All projects in ${ACME.name}`])
+    const groups = [...dialog().querySelectorAll('[role=group]')].map((g) =>
+      [...g.querySelectorAll('li a')].map((a) => a.textContent?.replace(/\s+/g, ' ').trim()),
+    )
+    // Each project once: a favorite isn't in the second group.
+    expect(groups).toEqual([
+      ['Delta D', 'Beta B'],
+      ['Alpha A', 'Gamma C', 'Epsilon E'],
+    ])
+    await expectNoA11yViolations(document.body)
+  })
+
+  it('shows one list without favorites', async () => {
+    await openSelector()
+
+    expect(dialog().querySelector('[role=group]')).toBeNull()
+    expect(names()).toEqual(['ERP rollout ERP', 'Portal PORTAL'])
+    await expectNoA11yViolations(document.body)
+  })
+
+  it('shows the plain list when only the favorites fail to load', async () => {
+    await openSelector(
+      undefined,
+      [],
+      failed(503, { code: 'network_error', message: '', details: {} }) as never,
+    )
+
+    expect(dialog().querySelector('[role=group]')).toBeNull()
+    expect(dialog().querySelector('[role=alert]')).toBeNull()
+    expect(names()).toEqual(['ERP rollout ERP', 'Portal PORTAL'])
+  })
+
+  it('offers no Filter for a short list while the favorites still load', async () => {
+    await openSelector(undefined, [], new Promise(() => {}) as never)
+
+    expect(dialog().textContent).toContain('Loading projects…')
+    expect(dialog().textContent).not.toContain('Filter projects')
+  })
+
+  it('loads the favorites again too on Try again', async () => {
+    const failure = failed(503, { code: 'network_error', message: '', details: {} })
+    const { get } = await openSelector(failure, [], failure as never)
+    const erp = item('ERP', 'ERP rollout')
+    get.mockResolvedValue(page([erp]))
+
+    tryAgain().click()
+    await flushPromises()
+
+    expect(headings()).toEqual(['Favorites'])
+    expect(names()).toEqual(['ERP rollout ERP'])
+  })
+
+  it.each([
+    ['works', page([item('ERP', 'ERP rollout')]), 0],
+    ['fails', failed(503, { code: 'network_error', message: '', details: {} }), 1],
+  ])(
+    'keeps focus on Try again until both loads end, when the projects load first and it %s',
+    async (_, main, alerts) => {
+      const { get } = await openSelector(
+        failed(503, { code: 'network_error', message: '', details: {} }),
+      )
+      let answerFavorites!: (value: unknown) => void
+      get
+        .mockResolvedValueOnce(main as never)
+        .mockReturnValueOnce(new Promise((resolve) => (answerFavorites = resolve)) as never)
+      const retry = tryAgain()
+
+      retry.click()
+      await flushPromises()
+
+      expect(document.activeElement).toBe(retry)
+      expect(retry.textContent!.trim()).toBe('Trying…')
+      // Nothing is announced inside the list while it's busy: a screen reader may hold it back.
+      expect(dialog().querySelector('[role=alert]')).toBeNull()
+
+      answerFavorites(page([]))
+      await flushPromises()
+      expect(dialog().contains(document.activeElement)).toBe(true)
+      expect(dialog().querySelectorAll('[role=alert]')).toHaveLength(alerts)
+    },
+  )
+
+  it("doesn't keep the last opening's favorites when they fail to load again", async () => {
+    const all = [item('A', 'Alpha'), item('B', 'Beta')]
+    const { wrapper, get } = await openSelector(page(all), [], page([all[1]!]))
+    expect(headings()).toHaveLength(2)
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    get
+      .mockResolvedValueOnce(page(all))
+      .mockResolvedValueOnce(failed(503, { code: 'network_error', message: '', details: {} }))
+
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+
+    expect(headings()).toEqual([])
+    expect(names()).toEqual(['Alpha A', 'Beta B'])
+  })
+
+  it('shows one flat list while searching', async () => {
+    const all = many(12)
+    const { get } = await openSelector(page(all), [], page([all[0]!]))
+    expect(headings()).toHaveLength(2)
+
+    await searchFor(get, 'project', page([all[1]!, all[0]!]))
+
+    expect(dialog().querySelector('[role=group]')).toBeNull()
+    expect(names()).toEqual(['Project 1 P1', 'Project 0 P0'])
+    await expectNoA11yViolations(document.body)
   })
 
   it('says so when the org has no projects to show', async () => {

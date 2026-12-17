@@ -20,6 +20,7 @@ import NotFoundView from '@/views/errors/NotFoundView.vue'
 
 import ProjectHeader from './ProjectHeader.vue'
 import ProjectPageLoading from './ProjectPageLoading.vue'
+import { settingsLink } from './settings'
 import { useProjectPage } from './useProjectPage'
 
 const WHO_TO_ASK = "The access review is for the project's admins. Ask one of them if you need it."
@@ -60,6 +61,7 @@ const reasons = (list: (keyof typeof ACCESS_REASON)[]) =>
         :project="loaded"
         page="project access review"
         :trail="[
+          { label: 'Settings', to: settingsLink(loaded) },
           { label: 'Members', to: { name: 'project-members', params: { key: loaded.key } } },
           { label: 'Access review' },
         ]"

@@ -298,17 +298,6 @@ Entry format:
   on the trail, shows it) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
-### TD-114: No e2e opens a popover past eight links from the keyboard
-- **Added:** S3-C0j
-- **What:** the project selector and org menu show a **Filter** button past eight links
-  (UI-SHL-6). Since S3-C33 an e2e opens the selector's from the keyboard (its projects answered
-  by a route); no e2e opens the org menu's, as the overlay trap
-  (`.claude/skills/vue-screen/traps.md`) asks.
-- **Why:** the e2e stack's demo data has no one in more than eight organizations, and the e2e
-  stack counts what `--demo` builds (ui-reviewer, S3-C0j, a coverage gap).
-- **Fix by:** S4-C13 (fixed, S4 plan Q15); was Slice 4 (its first polish row, or the first e2e that needs more organizations) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
 ### TD-115: The org add's projects step shows only the first 200 projects
 - **Added:** S3-C0m
 - **What:** the add-person dialog's **Also add to projects** loads one page of
@@ -950,6 +939,12 @@ Entry format:
 - **Added:** S3-C0i
 - **Status:** resolved in S3-C18 (UI-SVR-3 says both; the board's one Willow icon, the column
   toggle, hidden, and its card menu unused)
+
+### TD-114: No e2e opens a popover past eight links from the keyboard
+- **Added:** S3-C0j
+- **Status:** resolved in S4-C13 (`shell.spec.ts` opens the org menu from the keyboard with nine
+  organizations, the list answered by a route, filters it, and chooses one; S3-C33 covered the
+  project selector's)
 
 ### TD-120: Three code comments still put GitHub in Slice 7
 - **Added:** DC-2026-11-19 (DL-393 moved GitHub to Slice 8)

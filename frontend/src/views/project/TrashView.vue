@@ -11,8 +11,7 @@
 // restore reloads the list, what the user may do with it (UI-FRM-7); a failed one leaves focus on
 // its Restore while that's still there, and the alert's dismiss goes back to it (UI-FBK-13). Loading, the not-found page, and the redirect are `useProjectPage`'s.
 // Reached from each list page's Trash link, filtered to that page's type (`?type=requirement`),
-// the filter removable; the breadcrumb leads back to that list, the requirements' unless it's
-// filtered to tasks (DL-350). Each row is its type's: its ID (`RQ`, `TA`), its Restore and the
+// the filter removable, and from Project settings' Trash tab, where its trail leads back (DL-470). Each row is its type's: its ID (`RQ`, `TA`), its Restore and the
 // action that offers it, and the success's link (to its page; DL-440, TD-133).
 import { computed, nextTick, ref, watch } from 'vue'
 import { type RouteLocationRaw, useRouter } from 'vue-router'
@@ -40,6 +39,8 @@ import NotFoundView from '@/views/errors/NotFoundView.vue'
 
 import ProjectHeader from './ProjectHeader.vue'
 import ProjectPageLoading from './ProjectPageLoading.vue'
+import ProjectSettingsTabs from './ProjectSettingsTabs.vue'
+import { settingsLink } from './settings'
 import { useProjectPage } from './useProjectPage'
 
 type Item = components['schemas']['TrashItem']
@@ -194,16 +195,9 @@ const announcement = computed(() => {
       <ProjectHeader
         :project="loaded"
         page="trash"
-        :trail="[
-          type === 'task'
-            ? { label: 'Tasks', to: { name: 'project-backlog', params: { key: loaded.key } } }
-            : {
-                label: 'Requirements',
-                to: { name: 'project-requirements', params: { key: loaded.key } },
-              },
-          { label: 'Trash' },
-        ]"
+        :trail="[{ label: 'Settings', to: settingsLink(loaded) }, { label: 'Trash' }]"
       />
+      <ProjectSettingsTabs :project="loaded" current="trash" />
       <div role="group" aria-label="Filters" class="flex flex-wrap gap-4">
         <SelectField
           id="trash-type"

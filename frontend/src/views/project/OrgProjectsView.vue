@@ -10,7 +10,7 @@ import { api, client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { PROJECT_STATUS, PROJECT_TYPE } from '@/app/labels'
 import { settlePage } from '@/app/routeFocus'
-import Button from '@/components/Button.vue'
+import Button, { BUTTON_BASE, VARIANTS } from '@/components/Button.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -126,7 +126,14 @@ const announcement = computed(() => {
   <!-- An org the user doesn't see, or one they've lost since `/me` loaded (UI-FBK-14). -->
   <NotFoundView v-if="!org || page.error.value?.status === 404" />
   <div v-else class="flex flex-col gap-6">
-    <PageHeader :title="`${org.name} projects`" />
+    <PageHeader :title="`${org.name} projects`">
+      <RouterLink
+        v-if="allows(org, 'org_member.manage')"
+        :to="{ name: 'org-overview', params: { orgSlug: org.slug } }"
+        :class="[BUTTON_BASE, VARIANTS.secondary]"
+        >Organization overview</RouterLink
+      >
+    </PageHeader>
     <div role="group" aria-label="Filters" class="flex flex-wrap gap-4">
       <SelectField
         id="projects-status"

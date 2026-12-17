@@ -20,6 +20,7 @@ import SuccessStatus from '@/components/SuccessStatus.vue'
 import { useActionFailure } from '@/composables/useActionFailure'
 import { FORM_MESSAGES } from '@/composables/useFormErrors'
 import { useLoad } from '@/composables/useLoad'
+import { useCurrentOrgStore } from '@/stores/currentOrg'
 
 import MyProjectRows from './MyProjectRows.vue'
 import MyWorkSection from './MyWorkSection.vue'
@@ -45,6 +46,9 @@ const PARTS: Part[] = [
   'tasks',
   'reviews',
 ]
+// Opening My work leaves no project selected (UI-SHL-6, R13.1); the org stays.
+useCurrentOrgStore().clearProject()
+
 // The due counts and the Overdue badges are as of the user's day (DL-415), taken at each load.
 const today = ref(localDay())
 const work = useLoad(() => {

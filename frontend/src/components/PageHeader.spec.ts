@@ -29,4 +29,15 @@ describe('PageHeader', () => {
       'H1',
     ])
   })
+
+  it('draws what follows the title beside it, outside the h1', () => {
+    const wrapper = mount(PageHeader, {
+      props: { title: 'Acme overview' },
+      slots: { 'after-title': '<span class="after">(acme)</span>' },
+    })
+
+    expect(wrapper.get('h1').text()).toBe('Acme overview')
+    expect(wrapper.get('h1').find('.after').exists()).toBe(false)
+    expect(wrapper.get('.after').element.previousElementSibling).toBe(wrapper.get('h1').element)
+  })
 })

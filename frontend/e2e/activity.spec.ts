@@ -34,6 +34,10 @@ test('Activity: a change listed, filtered by item and date range, its ID opening
   // From the project navigation: the new task's entry first.
   await page
     .getByRole('navigation', { name: 'Project' })
+    .getByRole('link', { name: 'Settings' })
+    .click()
+  await page
+    .getByRole('navigation', { name: 'Project settings' })
     .getByRole('link', { name: 'Activity' })
     .click()
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()

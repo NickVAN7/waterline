@@ -16,6 +16,10 @@ test("a project's members are added by email and from the picker, changed, remov
   await page.goto('/acme/projects/PORTAL')
   await page
     .getByRole('navigation', { name: 'Project' })
+    .getByRole('link', { name: 'Settings' })
+    .click()
+  await page
+    .getByRole('navigation', { name: 'Project settings' })
     .getByRole('link', { name: 'Members' })
     .click()
 
@@ -82,7 +86,8 @@ test("a project's members are added by email and from the picker, changed, remov
   await expect(row).toContainText('Member')
 
   // The access review: them by their role, and olivia through the org.
-  await page.getByRole('link', { name: 'Access review' }).click()
+  await page.getByRole('button', { name: 'More actions for Customer Portal' }).click()
+  await page.getByRole('menuitem', { name: 'Access review' }).click()
   await expect(
     page.getByRole('heading', { level: 1, name: 'Customer Portal project access review' }),
   ).toBeFocused()
@@ -104,7 +109,9 @@ test("a project member who isn't its admin reads the list, with nothing to chang
     page.getByRole('table', { name: 'Members' }).getByRole('row', { name: /Casey Cole/ }),
   ).toBeVisible()
   await expect(page.getByRole('button', { name: 'Add member' })).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'Access review' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'More actions for Customer Portal' })).toHaveCount(
+    0,
+  )
   await expectNoA11yViolations(page)
   await page.goto('/acme/projects/PORTAL/access')
   await expect(
@@ -116,15 +123,20 @@ test("a project member who isn't its admin reads the list, with nothing to chang
 // Slice 1's "Done when" (build plan): a viewer sees the project but can't change its settings; a
 // workspace admin sees it and has project admin on it. `hana` is a viewer on `PORTAL`, `wendy` the
 // workspace admin, on no project.
-test('a project viewer sees the project but not its settings', async ({ page }) => {
+test('a project viewer sees the project but not its general settings', async ({ page }) => {
   await signIn(page, 'hana')
 
   await page.goto('/acme/projects/PORTAL')
   await expect(page.getByRole('heading', { level: 1, name: 'Customer Portal' })).toBeVisible()
-  const pages = page.getByRole('navigation', { name: 'Project' })
-  // The pages are there (Members), so no Settings among them is a real absence.
-  await expect(pages.getByRole('link', { name: 'Members' })).toBeVisible()
-  await expect(pages.getByRole('link', { name: 'Settings' })).toHaveCount(0)
+  // Settings is there for every member and opens on Members: General is for admins (DL-470).
+  await page
+    .getByRole('navigation', { name: 'Project' })
+    .getByRole('link', { name: 'Settings' })
+    .click()
+  await expect(page).toHaveURL('/acme/projects/PORTAL/members')
+  const tabs = page.getByRole('navigation', { name: 'Project settings' })
+  await expect(tabs.getByRole('link', { name: 'Members' })).toBeVisible()
+  await expect(tabs.getByRole('link', { name: 'General' })).toHaveCount(0)
   await page.goto('/acme/projects/PORTAL/settings')
   await expect(
     page.getByRole('heading', { level: 1, name: "You can't open this page" }),
@@ -140,7 +152,7 @@ test('a workspace admin has project admin on a project they are not on', async (
     page.getByRole('heading', { level: 1, name: 'Customer Portal members' }),
   ).toBeVisible()
   await expect(page.getByRole('button', { name: 'Add member' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Access review' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'More actions for Customer Portal' })).toBeVisible()
   await expect(
     page.getByRole('navigation', { name: 'Project' }).getByRole('link', { name: 'Settings' }),
   ).toBeVisible()

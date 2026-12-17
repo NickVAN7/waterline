@@ -18,8 +18,8 @@ its section.
 
 ## Keep your favorite projects at hand
 
-Select the star on a project's row to add it to **Favorite projects**, at the top of the page.
-Select it again to take it off. Only you see your favorites.
+Select the star on a project's row to add it to **Favorite projects**, at the top of the page,
+and first in the project selector. Select it again to take it off. Only you see your favorites.
 
 ## See your projects
 

@@ -42,6 +42,15 @@ const page = useLoad(() =>
   ),
 )
 
+// The org's starred projects, loaded once per opening (not per search); failing, the plain list shows.
+const favorites = useLoad(() =>
+  api(
+    client.GET('/api/orgs/{org_id}/projects', {
+      params: { path: { org_id: nav.org!.id }, query: { favorite: true, limit: PROJECTS_LIMIT } },
+    }),
+  ),
+)
+
 // What started the load: a typed search's failure is the user's own action, an alert at once
 // (UI-FBK-2); only Try again shows its pending state.
 const searched = ref(false)
@@ -51,11 +60,16 @@ function load() {
   if (nav.org) void page.run()
 }
 
+function loadAll() {
+  load()
+  if (nav.org) void favorites.run()
+}
+
 function opened() {
   q.value = ''
   searched.value = false
   retrying.value = false
-  load()
+  loadAll()
 }
 
 function search(term: string) {
@@ -67,32 +81,56 @@ function search(term: string) {
 
 function tryAgain() {
   retrying.value = true
-  load()
+  if (q.value) load()
+  else loadAll()
 }
+
+const loading = computed(() => page.loading.value || favorites.loading.value)
 
 // Nothing listed while loading, so the last org's projects never show under this one.
 const projects = computed(() =>
-  page.loading.value || page.error.value ? [] : (page.data.value?.items ?? []),
+  loading.value || page.error.value ? [] : (page.data.value?.items ?? []),
 )
 
-// The last load failed, or a Try again after a failure is running.
-const failedOnce = computed(() => page.failures.value > 0)
+// The last load failed, or a Try again after a failure is running, until both its loads end.
+const failedOnce = computed(() => page.failures.value > 0 || (retrying.value && loading.value))
 
 const emptyText = computed(() => {
-  if (page.loading.value) return 'Loading projects…'
+  if (loading.value) return 'Loading projects…'
   return q.value ? 'No projects match.' : 'No projects to show.'
 })
 
+type Project = (typeof projects.value)[number]
+const toLink = (project: Project) => ({
+  id: project.id,
+  label: project.name,
+  detail: project.key,
+  to: {
+    name: 'project-home',
+    params: { orgSlug: project.organization_slug, key: project.key },
+  },
+})
+
+// Favorites first, then the rest without them; none while searching or when their load failed.
+const favoriteLinks = computed(() =>
+  q.value || loading.value || favorites.error.value
+    ? []
+    : (favorites.data.value?.items ?? []).map(toLink),
+)
+const restLinks = computed(() => {
+  const starred = new Set(favoriteLinks.value.map((link) => link.id))
+  return projects.value.filter((project) => !starred.has(project.id)).map(toLink)
+})
+const groups = computed(() =>
+  favoriteLinks.value.length && projects.value.length
+    ? [
+        { label: 'Favorites', links: favoriteLinks.value },
+        { label: `All projects in ${nav.org?.name}`, links: restLinks.value },
+      ]
+    : undefined,
+)
 const links = computed(() =>
-  projects.value.map((project) => ({
-    id: project.id,
-    label: project.name,
-    detail: project.key,
-    to: {
-      name: 'project-home',
-      params: { orgSlug: project.organization_slug, key: project.key },
-    },
-  })),
+  groups.value ? groups.value.flatMap((group) => group.links) : projects.value.map(toLink),
 )
 </script>
 
@@ -104,10 +142,11 @@ const links = computed(() =>
     singular="project"
     wide
     :links="links"
+    :groups="groups"
     :current-id="nav.project?.id"
-    :busy="page.loading.value"
+    :busy="loading"
     search
-    :total="page.loading.value || page.error.value ? undefined : page.data.value?.total"
+    :total="loading || page.error.value ? undefined : page.data.value?.total"
     @open="opened"
     @filter="search"
   >
@@ -120,18 +159,18 @@ const links = computed(() =>
     <template #empty>
       <!-- Kept while Try again runs, so focus stays on it (UI-FBK-15). -->
       <div v-if="failedOnce" class="flex flex-col items-start gap-2">
-        <!-- Keyed on the failures: a failed Try again is a new alert, announced (UI-FBK-2). -->
+        <!-- A failed Try again is a new alert, announced (UI-FBK-2), once the list isn't busy. -->
         <span
           id="project-selector-error"
-          :key="page.failures.value"
-          :role="page.failures.value > 1 || searched ? 'alert' : undefined"
+          :key="`${page.failures.value}-${loading}`"
+          :role="!loading && (page.failures.value > 1 || searched) ? 'alert' : undefined"
         >
           Couldn't load the projects.
         </span>
         <Button
           variant="secondary"
           aria-describedby="project-selector-error"
-          :pending="page.loading.value && retrying"
+          :pending="loading && retrying"
           pending-label="Trying…"
           @click="tryAgain"
         >

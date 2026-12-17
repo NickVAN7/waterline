@@ -52,9 +52,7 @@ describe('OrgOverviewView', () => {
       links: [['Acme Manufacturing', '/acme/projects']],
       current: 'Overview',
     })
-    // The slug under the title, named for a screen reader; no separate Name line (S3-C0k).
     expect(wrapper.find('dl').exists()).toBe(false)
-    expect(wrapper.get('p.font-mono').text()).toBe('Slug: acme')
     const projects = wrapper.get('section[aria-labelledby=overview-projects-heading]')
     expect(projects.findAll('th').map((th) => th.text())).toEqual([
       'Name',
@@ -74,6 +72,16 @@ describe('OrgOverviewView', () => {
       '/acme/projects/PORTAL/settings',
     ])
     await expectNoA11yViolations(wrapper)
+  })
+
+  it('shows the slug in parentheses after the name', async () => {
+    answering(PROJECTS, [])
+
+    const { wrapper } = await mountOrgView(OrgOverviewView, '/acme/overview', ['org_member.manage'])
+
+    // Beside the title, named for a screen reader; no separate Name line (S3-C0k).
+    expect(wrapper.get('span.font-mono').text()).toBe('Slug: (acme)')
+    expect(wrapper.get('h1').text()).toBe('Acme Manufacturing overview')
   })
 
   it('lists the archived projects below, headed "Archived projects", each marked Archived (DL-180, S3-C0k)', async () => {

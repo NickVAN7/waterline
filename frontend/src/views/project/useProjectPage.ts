@@ -4,7 +4,7 @@
  * A project the user can't see is the not-found page, the same as one that doesn't exist
  * (UI-FBK-14). The route sets `meta.settlesItself`: the page settles once the `h1` is there.
  */
-import { computed, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { api, client } from '@/api/client'
@@ -41,10 +41,14 @@ export function useProjectPage(
   const project = useLoad(() =>
     api(client.GET('/api/projects/{key}', { params: { path: { key: key.toUpperCase() } } })),
   )
+  // A page left before its project loads must not select it afterwards (My work clears it).
+  let left = false
+  onBeforeUnmount(() => (left = true))
   const notFound = computed(() => project.error.value?.status === 404)
 
   /** Once loaded: the project's own URL, or it becomes the selected project. False if redirected. */
   async function opened(): Promise<boolean> {
+    if (left) return false
     const loaded = project.data.value
     if (!loaded) return true
     const orgSlug = nav.orgs.find((o) => o.id === loaded.organization_id)?.slug
@@ -79,7 +83,7 @@ export function useProjectPage(
    * page too, since the user acted (UI-SHL-9). False when it has. */
   async function reload(stillShown: () => boolean = () => true): Promise<boolean> {
     await project.run()
-    if (project.data.value) nav.select(project.data.value)
+    if (project.data.value && !left) nav.select(project.data.value)
     if (notFound.value || !stillShown()) {
       await replacedPage()
       return false

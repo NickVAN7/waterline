@@ -16,7 +16,7 @@ import { project } from '@/test/projects'
 import { savedFiltersAsked, savedFiltersQuery } from '@/test/savedFilters'
 import { listPage } from '@/test/workspace'
 import { withTrailRoutes } from '@/test/router'
-import { trail } from '@/test/trail'
+import { settingsTabs, trail } from '@/test/trail'
 
 import ProjectMembersView from './ProjectMembersView.vue'
 
@@ -73,6 +73,9 @@ async function mountAt(shown: Project, rows: Member[], next: Project[] = []) {
     routes: withTrailRoutes([
       { path: '/', name: 'my-work', component: Page },
       { path: '/status', name: 'status', component: Page },
+      { path: '/:orgSlug/projects/:key/settings', name: 'project-settings', component: Page },
+      { path: '/:orgSlug/projects/:key/activity', name: 'project-activity', component: Page },
+      { path: '/:orgSlug/projects/:key/trash', name: 'project-trash', component: Page },
       { path: '/:orgSlug/projects/:key', name: 'project-home', component: Page },
       { path: '/:orgSlug/projects/:key/access', name: 'project-access', component: Page },
       { path: '/workspace/users/:userId/access', name: 'user-access', component: Page },
@@ -91,7 +94,7 @@ async function mountAt(shown: Project, rows: Member[], next: Project[] = []) {
     { global: { plugins: [router, PrimeVue] }, attachTo: document.body },
   )
   await flushPromises()
-  return { wrapper, get }
+  return { wrapper, get, router }
 }
 
 type Wrapper = Awaited<ReturnType<typeof mountAt>>['wrapper']
@@ -141,6 +144,7 @@ describe('ProjectMembersView', () => {
         links: [
           ['Acme Manufacturing', '/acme/projects'],
           ['ERP rollout', '/acme/projects/ERP'],
+          ['Settings', '/acme/projects/ERP/members'],
         ],
         current: 'Members',
       })
@@ -157,6 +161,29 @@ describe('ProjectMembersView', () => {
     },
   )
 
+  it('shows the project settings tabs with Members current', async () => {
+    const actions: Action[] = [
+      'project.view',
+      'project.update',
+      'project.view_activity',
+      'requirement.view',
+    ]
+    await mountAt(project({ allowed_actions: actions }), [member('Ann Lee')])
+
+    expect(settingsTabs()).toEqual([
+      ['General', '/acme/projects/ERP/settings', null],
+      ['Members', '/acme/projects/ERP/members', 'page'],
+      ['Activity', '/acme/projects/ERP/activity', null],
+      ['Trash', '/acme/projects/ERP/trash', null],
+    ])
+  })
+
+  it('shows a plain member no General tab', async () => {
+    await mountAt(project({ allowed_actions: ['project.view'] }), [member('Ann Lee')])
+
+    expect(settingsTabs()).toEqual([['Members', '/acme/projects/ERP/members', 'page']])
+  })
+
   it('offers no adding, row actions, or access review to someone who only sees the project', async () => {
     const { wrapper, get } = await mountAt(project({ allowed_actions: ['project.view'] }), [
       member('Ann Lee'),
@@ -164,7 +191,7 @@ describe('ProjectMembersView', () => {
 
     expect(pageButton(wrapper, 'Add member')).toBeUndefined()
     expect(pageButton(wrapper, 'Add by email')).toBeUndefined()
-    expect(wrapper.find('a[href$="/access"]').exists()).toBe(false)
+    expect(wrapper.find('button[aria-label^="More actions for"]').exists()).toBe(false)
     expect(wrapper.find('tbody button[aria-haspopup=menu]').exists()).toBe(false)
     expect(get).not.toHaveBeenCalledWith('/api/orgs/{org_id}', expect.anything())
   })
@@ -195,19 +222,32 @@ describe('ProjectMembersView', () => {
     )
   })
 
-  it("offers its admins Add member, Add by email, and the project's access review", async () => {
+  it('offers its admins Add member, Add by email, and a ⋯ menu', async () => {
     const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }), [member('Ann Lee')])
 
     expect(pageButton(wrapper, 'Add member')).toBeDefined()
     expect(pageButton(wrapper, 'Add by email')).toBeDefined()
-    expect(wrapper.get('a[href="/acme/projects/ERP/access"]').text()).toBe('Access review')
     // In the header, beside the `h1`, as a page's actions are (TD-49, UI-SHL-8).
     const actions = wrapper.get('header h1 + div')
-    expect(actions.findAll('button, a').map((el) => el.text())).toEqual([
-      'Add member',
-      'Add by email',
-      'Access review',
-    ])
+    expect(
+      actions.findAll('button, a').map((el) => el.attributes('aria-label') ?? el.text()),
+    ).toEqual(['Add member', 'Add by email', 'More actions for ERP rollout'])
+  })
+
+  it('opens Access review from the ⋯ menu', async () => {
+    const { router } = await mountAt(project({ allowed_actions: ADMIN }), [member('Ann Lee')])
+
+    document
+      .querySelector<HTMLButtonElement>('button[aria-label="More actions for ERP rollout"]')!
+      .click()
+    await flushPromises()
+    const items = [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
+    expect(items.map((li) => li.textContent!.trim())).toEqual(['Access review'])
+    items[0]!.querySelector<HTMLElement>('[data-pc-section=itemcontent]')!.click()
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('project-access')
+    expect(router.currentRoute.value.params.key).toBe('ERP')
   })
 
   it('adds by email with join_org once an account from outside the org is confirmed (DL-78)', async () => {

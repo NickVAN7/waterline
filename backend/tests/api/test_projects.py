@@ -876,6 +876,53 @@ async def test_my_work_shows_every_favorite_with_no_cap(client: AsyncClient, t: 
     assert [p["key"] for p in favorites["items"]] == [f"P{n:02d}" for n in range(12)]
 
 
+async def test_the_org_list_with_favorite_holds_only_the_callers_favorites(
+    client: AsyncClient, t: Tenancy
+) -> None:
+    """S4-C13 (R13.2): the project selector's Favorites. Another user's star, an archived
+    favorite, another org's, and one the user can no longer open are left out."""
+    pia = await signed_in(client, await UserFactory.create_async())
+    other = await OrganizationFactory.create_async(workspace=t.workspace)
+    starred = await ProjectFactory.create_async(organization=t.org, key="STR")
+    theirs = await ProjectFactory.create_async(organization=t.org, key="THR")
+    archived = await ProjectFactory.create_async(
+        organization=t.org, key="ARC", archived_at=datetime.now(UTC)
+    )
+    elsewhere = await ProjectFactory.create_async(organization=other, key="ELS")
+    gone = await ProjectFactory.create_async(organization=t.org, key="GNE")
+    for project in (starred, theirs, archived, elsewhere):
+        await ProjectMembershipFactory.create_async(project=project, user=pia)
+    for project in (starred, archived, elsewhere, gone):
+        await star(pia, project)
+    await star(await UserFactory.create_async(), theirs)
+
+    favorites = await client.get(f"/api/orgs/{t.org.id}/projects", params={"favorite": "true"})
+    every = await client.get(
+        f"/api/orgs/{t.org.id}/projects", params={"favorite": "false", "sort": "key"}
+    )
+
+    assert ([p["key"] for p in favorites.json()["items"]], favorites.json()["total"]) == (
+        ["STR"],
+        1,
+    )
+    assert [p["key"] for p in every.json()["items"]] == ["STR", "THR"]
+
+
+async def test_the_org_lists_favorites_can_be_searched(client: AsyncClient, t: Tenancy) -> None:
+    pia = await signed_in(client, await UserFactory.create_async())
+    for key, name in (("INV", "Invoicing"), ("INP", "Intake"), ("PAY", "Invoice payments")):
+        project = await ProjectFactory.create_async(organization=t.org, key=key, name=name)
+        await ProjectMembershipFactory.create_async(project=project, user=pia)
+        if key != "PAY":
+            await star(pia, project)
+
+    response = await client.get(
+        f"/api/orgs/{t.org.id}/projects", params={"favorite": "true", "q": "invoic"}
+    )
+
+    assert [p["key"] for p in response.json()["items"]] == ["INV"]
+
+
 async def test_the_favorites_endpoint_is_gone(client: AsyncClient) -> None:
     """DL-371: favorites are shown in full, so their paging endpoint was removed."""
     await signed_in(client, await UserFactory.create_async())

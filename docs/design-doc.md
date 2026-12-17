@@ -1453,12 +1453,12 @@ see everything in the project. An archived project's trash lists the same items,
 **Trash** (DL-146): a project Trash page, for those who read the project's content
 (`requirement.view`, DL-291), lists deleted items by type (requirements from Slice 2; tasks and
 test cases join in Slices 3 and 6): the item, who deleted it, when, and Restore where
-`allowed_actions` allows it. It isn't in the project's navigation (DL-350; it was last there from
-DL-202 until S3-C0l): every list page whose items can be deleted has a **Trash** link in its
+`allowed_actions` allows it. It's a tab of Project settings (DL-470), not its own entry in the
+project's navigation (DL-350), and every list page whose items can be deleted has a **Trash** link in its
 header (Requirements from S3-C0l, Tasks from S3-C20, Test cases in Slice 6), shown under the same
 check, opening this page filtered to
 that page's type (`?type=task`), the filter removable; the route `…/:key/trash` stays, and its
-breadcrumb leads back to the list. Nothing is purged automatically in v1. After a restore the list
+breadcrumb leads back through Settings. Nothing is purged automatically in v1. After a restore the list
 reloads, so the descendants restored with it leave too, with a status linking to the restored
 item and focus on the row now in its place (DL-290). **Restoring a tree:**
 restoring a requirement also restores the descendants deleted in the same action, identified by

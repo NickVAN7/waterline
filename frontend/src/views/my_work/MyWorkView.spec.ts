@@ -5,8 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { components } from '@/api/schema'
 import { client } from '@/api/client'
 import { expectNoA11yViolations } from '@/test/a11y'
-import { failed, noContent, ok } from '@/test/api'
-import { myProjectItem as projectItem } from '@/test/projects'
+import { useCurrentOrgStore } from '@/stores/currentOrg'
+import { useCurrentUserStore } from '@/stores/currentUser'
+import type { Action } from '@/composables/allowedActions'
+import { ACME, failed, me, noContent, ok } from '@/test/api'
+import { myProjectItem as projectItem, project } from '@/test/projects'
 import { testRouter } from '@/test/router'
 
 import MyWorkView from './MyWorkView.vue'
@@ -104,6 +107,16 @@ afterEach(() => {
 })
 
 describe('MyWorkView', () => {
+  it('clears the selected project when it opens', async () => {
+    vi.spyOn(client, 'GET').mockResolvedValue(work(ONE_PROJECT))
+    const nav = useCurrentOrgStore()
+    nav.select(project())
+
+    await mountView()
+
+    expect(nav.project).toBeNull()
+  })
+
   it('lists the projects the user can open, linked to each, with its count announced', async () => {
     const get = vi.spyOn(client, 'GET').mockResolvedValue(
       work({
@@ -638,6 +651,45 @@ describe('MyWorkView', () => {
         '4 projects, 0 approvals waiting for you, 0 tasks assigned to you, 0 tasks waiting for your review',
       )
       await expectNoA11yViolations(wrapper)
+    })
+
+    const twoOrgs = () =>
+      work(
+        orgs(
+          orgWork(list(projectItem('ERP'))),
+          orgWork(list(projectItem('FIN', { organization_slug: 'bolt' })), BOLT),
+        ),
+      )
+    const asMember = (acmeActions: Action[]) => {
+      useCurrentUserStore().me = me({
+        orgs: [
+          { ...ACME, allowed_actions: acmeActions },
+          { ...ACME, ...BOLT, allowed_actions: [] },
+        ],
+      })
+    }
+
+    it("links the org's name to its overview for its admins", async () => {
+      vi.spyOn(client, 'GET').mockResolvedValue(twoOrgs())
+      asMember(['org_member.manage'])
+
+      const wrapper = await mountView()
+
+      const link = section(wrapper, 'org-acme').get('h2 a')
+      expect(link.text()).toBe('Acme Manufacturing')
+      expect(link.attributes('href')).toBe('/acme/overview')
+      expect(section(wrapper, 'org-bolt').find('h2 a').exists()).toBe(false)
+      await expectNoA11yViolations(wrapper)
+    })
+
+    it("shows the org's name as text for others", async () => {
+      vi.spyOn(client, 'GET').mockResolvedValue(twoOrgs())
+      asMember([])
+
+      const wrapper = await mountView()
+
+      expect(section(wrapper, 'org-acme').find('h2 a').exists()).toBe(false)
+      expect(section(wrapper, 'org-acme').get('h2').text()).toBe('Acme Manufacturing')
     })
 
     it("links to the org's list, counted as that list counts (all but the archived)", async () => {
