@@ -96,6 +96,7 @@ const combobox = ref<
     show: () => void
     focusedOptionIndex: number
     scrollInView: (index: number) => void
+    searchTimeout: ReturnType<typeof setTimeout> | null
   }
 >()
 
@@ -200,9 +201,13 @@ const searchMessage = computed(() => {
 // picker its own choice is highlighted as the list opens, so Tab out of it came straight back. So
 // the highlight is dropped first when it's the choice (choosing it again changes nothing). Out of
 // scope: Tab after arrowing to another option (PrimeVue's, in every picker).
+// Esc also drops PrimeVue's debounced search still to come, which opened the list again after Esc
+// closed it (an answer already on its way doesn't).
 function onKeydownCapture(event: KeyboardEvent) {
   const field = event.target as HTMLElement
   const box = combobox.value
+  if (event.key === 'Escape' && field.id === props.id && box?.searchTimeout)
+    clearTimeout(box.searchTimeout)
   if (props.browse && event.key === 'Tab' && field.id === props.id && box) {
     const highlighted = suggestions.value[box.focusedOptionIndex]
     if (highlighted && !isMore(highlighted) && highlighted.user_id === model.value?.user_id)
@@ -256,7 +261,9 @@ defineExpose({ focus: () => document.getElementById(props.id)?.focus() })
           :append-to="`#${layerId}`"
           scroll-height="none"
           :pt="{
-            list: { id: listId, class: 'max-h-56 overflow-y-auto' },
+            // Not a Tab stop once it scrolls (Chrome makes such a box one): its options are reached
+            // by the arrow keys from the field (`aria-activedescendant`) (S4-C15, TD-155).
+            list: { id: listId, class: 'max-h-56 overflow-y-auto', tabindex: -1 },
             // Wrapped: a requirement's title can be long (UI-FRM-12, WCAG 1.4.10).
             option: { class: 'shrink-0 whitespace-normal wrap-anywhere' },
           }"

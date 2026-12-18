@@ -443,18 +443,6 @@ Entry format:
 - **Fix by:** S4-C21 (one bounded path type in `routers/deps.py`, then `wl gen-client`)
 - **Status:** open
 
-### TD-155: The requirement picker's list was once drawn over the focus in an error e2e
-- **Added:** S4-C15
-- **What:** `errors.spec.ts` › "an unhandled error shows in the open dialog…" failed once in the
-  dark theme: `expectFocusNotObscured` found Shift+Tab's focus on the create-task dialog's
-  requirement list (`create-task-requirement-list`) drawn under something else. It passed in
-  light in the same run and 24 of 24 on `--repeat-each 3` (Dec 18, 2026)
-- **Why:** a flake outside S4-C15's scope (the picker's Tab handling is S4-C14a's fix, b76d7b5);
-  not reproduced, so there is nothing to fix yet
-- **Fix by:** S4-C17, or at its next failure, whichever is first: read the trace for what covered
-  the list
-- **Status:** open
-
 ## Resolved
 
 ### TD-1: pre-commit has no frontend or generated-file hooks
@@ -1054,3 +1042,9 @@ Entry format:
 - **Added:** S4-C14
 - **Status:** resolved in S4-C15 (the owner's choice: a star on the org's project list rows, whose
   `GET /api/orgs/{org_id}/projects` now carries `is_favorite` and `allowed_actions`)
+
+### TD-155: The requirement picker's list was once drawn over the focus in an error e2e
+- **Added:** S4-C15
+- **Status:** resolved in S4-C15's CI fix (the picker's list, scrollable once the run has added
+  enough requirements, was a Tab stop Chrome gives such a box; `tabindex="-1"` on it, its options
+  reached from the field as before)
