@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { client } from '@/api/client'
 import { useCurrentOrgStore } from '@/stores/currentOrg'
 import { useCurrentUserStore } from '@/stores/currentUser'
+import { chooseListSetting, listSetting, listSettingsButton } from '@/test/listSettings'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { ACME, failed, me, ok } from '@/test/api'
 import type { Action } from '@/composables/allowedActions'
@@ -66,7 +67,7 @@ describe('OrgProjectsView', () => {
       '/acme/projects/P1',
       '/acme/projects/P2',
     ])
-    expect(wrapper.get('[aria-live=polite]').text()).toBe('2 projects')
+    expect(wrapper.get('.sr-only[aria-live=polite]').text()).toBe('2 projects')
     expect(useCurrentOrgStore().org?.slug).toBe('acme')
     expect(wrapper.text()).not.toContain('Next page')
     await expectNoA11yViolations(wrapper)
@@ -307,7 +308,7 @@ describe('OrgProjectsView', () => {
     await wrapper.get('#projects-type').setValue('erp')
     await flushPromises()
 
-    expect(wrapper.get('[aria-live=polite]').text()).toBe('1 project')
+    expect(wrapper.get('.sr-only[aria-live=polite]').text()).toBe('1 project')
   })
 
   describe('Show archived', () => {
@@ -320,22 +321,20 @@ describe('OrgProjectsView', () => {
       limit: 25,
       offset: 0,
     })
-    const showArchived = (wrapper: Awaited<ReturnType<typeof mountAt>>['wrapper']) =>
-      wrapper.get<HTMLInputElement>('input[name=include_archived]')
+    type Wrapper = Awaited<ReturnType<typeof mountAt>>['wrapper']
+    const isOn = async (wrapper: Wrapper) => (await listSetting(wrapper)).checked
 
     it('lists an archived project only with Show archived on', async () => {
       const get = vi.spyOn(client, 'GET').mockResolvedValue(page(1))
       const { wrapper, router } = await mountAt('/acme/projects')
-      expect(wrapper.get('label.ml-auto').text()).toBe('Show archived')
-      expect(showArchived(wrapper).element.checked).toBe(false)
+      expect(await listSetting(wrapper)).toEqual({ label: 'Show archived', checked: false })
       expect(wrapper.text()).not.toContain('Archived')
       expect(get).toHaveBeenLastCalledWith('/api/orgs/{org_id}/projects', {
         params: { path: { org_id: ACME.id }, query: { limit: 25, offset: 0 } },
       })
 
       get.mockResolvedValue(archivedPage)
-      await showArchived(wrapper).setValue(true)
-      await flushPromises()
+      await chooseListSetting(wrapper)
 
       expect(router.currentRoute.value.fullPath).toBe('/acme/projects?include_archived=true')
       expect(get).toHaveBeenLastCalledWith('/api/orgs/{org_id}/projects', {
@@ -344,7 +343,8 @@ describe('OrgProjectsView', () => {
           query: { limit: 25, offset: 0, include_archived: true },
         },
       })
-      expect(showArchived(wrapper).element.checked).toBe(true)
+      expect(document.activeElement).toBe(listSettingsButton(wrapper).element)
+      expect(await isOn(wrapper)).toBe(true)
       const [old, current] = wrapper.findAll('li')
       expect(old!.text()).toContain('Legacy Cleanup')
       expect(old!.text()).toContain('Archived')
@@ -352,8 +352,7 @@ describe('OrgProjectsView', () => {
       expect(current!.text()).toContain('Active')
 
       get.mockResolvedValue(page(1))
-      await showArchived(wrapper).setValue(false)
-      await flushPromises()
+      await chooseListSetting(wrapper)
 
       expect(router.currentRoute.value.fullPath).toBe('/acme/projects')
       expect(get).toHaveBeenLastCalledWith('/api/orgs/{org_id}/projects', {
@@ -366,8 +365,7 @@ describe('OrgProjectsView', () => {
       const get = vi.spyOn(client, 'GET').mockResolvedValue(page(5, 30, 25))
       const { wrapper } = await mountAt('/acme/projects?type=erp&offset=25')
 
-      await showArchived(wrapper).setValue(true)
-      await flushPromises()
+      await chooseListSetting(wrapper)
 
       expect(get).toHaveBeenLastCalledWith('/api/orgs/{org_id}/projects', {
         params: {
@@ -389,7 +387,7 @@ describe('OrgProjectsView', () => {
       await flushPromises()
 
       expect(router.currentRoute.value.fullPath).toBe('/acme/projects?include_archived=true')
-      expect(showArchived(wrapper).element.checked).toBe(true)
+      expect(await isOn(wrapper)).toBe(true)
       expect(get).toHaveBeenLastCalledWith('/api/orgs/{org_id}/projects', {
         params: {
           path: { org_id: ACME.id },
@@ -404,7 +402,7 @@ describe('OrgProjectsView', () => {
       const { wrapper } = await mountAt('/acme/projects?include_archived=true')
 
       expect(wrapper.get('h2').text()).toBe('No projects yet')
-      expect(showArchived(wrapper).element.checked).toBe(true)
+      expect(await isOn(wrapper)).toBe(true)
     })
 
     it.each(['1', 'false', 'TRUE'])(
@@ -415,11 +413,108 @@ describe('OrgProjectsView', () => {
         const { wrapper } = await mountAt(`/acme/projects?include_archived=${value}`)
 
         expect(wrapper.findAll('li')).toHaveLength(1)
-        expect(showArchived(wrapper).element.checked).toBe(false)
+        expect(await isOn(wrapper)).toBe(false)
         expect(get).toHaveBeenCalledWith('/api/orgs/{org_id}/projects', {
           params: { path: { org_id: ACME.id }, query: { limit: 25, offset: 0 } },
         })
       },
     )
+  })
+
+  describe('the star (S4-C15, TD-154)', () => {
+    const FAVORITE: Action[] = ['project.favorite']
+    const starPage = (favorite: boolean) =>
+      ok({
+        items: [
+          projectItem('P1', { allowed_actions: FAVORITE, is_favorite: favorite }),
+          projectItem('P2'),
+        ],
+        total: 2,
+        limit: 25,
+        offset: 0,
+      })
+
+    it('shows a star only where project.favorite is allowed, pressed when starred', async () => {
+      vi.spyOn(client, 'GET').mockResolvedValue(starPage(true))
+
+      const { wrapper } = await mountAt('/acme/projects')
+
+      const stars = wrapper.findAll('button[aria-pressed]')
+      expect(stars.map((star) => star.attributes('aria-label'))).toEqual(['Favorite P1 project'])
+      expect(stars[0]!.attributes('aria-pressed')).toBe('true')
+      await expectNoA11yViolations(wrapper.element)
+    })
+
+    it('stars a project, says so, reloads the list and keeps focus on the star', async () => {
+      const get = vi
+        .spyOn(client, 'GET')
+        .mockResolvedValueOnce(starPage(false))
+        .mockResolvedValueOnce(starPage(true))
+      const put = vi.spyOn(client, 'PUT').mockResolvedValue(ok(null))
+      const { wrapper } = await mountAt('/acme/projects')
+
+      await wrapper.get('button[aria-pressed]').trigger('click')
+      await flushPromises()
+
+      expect(put).toHaveBeenCalledWith('/api/projects/{key}/favorite', {
+        params: { path: { key: 'P1' } },
+      })
+      expect(get).toHaveBeenCalledTimes(2)
+      expect(wrapper.text()).toContain('Added P1 project to your favorites.')
+      const star = wrapper.get('button[aria-pressed]')
+      expect(star.attributes('aria-pressed')).toBe('true')
+      expect(document.activeElement).toBe(star.element)
+    })
+
+    it('unstars a starred project with DELETE', async () => {
+      vi.spyOn(client, 'GET')
+        .mockResolvedValueOnce(starPage(true))
+        .mockResolvedValueOnce(starPage(false))
+      const del = vi.spyOn(client, 'DELETE').mockResolvedValue(ok(null))
+      const { wrapper } = await mountAt('/acme/projects')
+
+      await wrapper.get('button[aria-pressed]').trigger('click')
+      await flushPromises()
+
+      expect(del).toHaveBeenCalledWith('/api/projects/{key}/favorite', {
+        params: { path: { key: 'P1' } },
+      })
+      expect(wrapper.text()).toContain('Removed P1 project from your favorites.')
+    })
+
+    it('a refusal shows an alert after the reload, focused, and dismissing it refocuses the star', async () => {
+      vi.spyOn(client, 'GET')
+        .mockResolvedValueOnce(starPage(false))
+        .mockResolvedValueOnce(starPage(false))
+      vi.spyOn(client, 'PUT').mockResolvedValue(
+        failed(403, { code: 'forbidden', message: 'No.', details: {}, request_id: 'r-1' }),
+      )
+      const { wrapper } = await mountAt('/acme/projects')
+
+      await wrapper.get('button[aria-pressed]').trigger('click')
+      await flushPromises()
+
+      const alert = wrapper.get('[role=alert]')
+      expect(alert.text()).toContain("You don't have permission to change the star on P1 project.")
+      expect(alert.element.contains(document.activeElement)).toBe(true)
+      await expectNoA11yViolations(wrapper.element)
+
+      await alert.get('button[aria-label^=Dismiss]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('[role=alert]').exists()).toBe(false)
+      expect(document.activeElement).toBe(wrapper.get('button[aria-pressed]').element)
+    })
+
+    it('a star gone with the reload sends focus to the heading', async () => {
+      vi.spyOn(client, 'GET').mockResolvedValueOnce(starPage(false)).mockResolvedValueOnce(page(1))
+      vi.spyOn(client, 'PUT').mockResolvedValue(ok(null))
+      const { wrapper } = await mountAt('/acme/projects')
+
+      await wrapper.get('button[aria-pressed]').trigger('click')
+      await flushPromises()
+
+      expect(document.activeElement).toBe(wrapper.get('h1').element)
+    })
   })
 })

@@ -1152,7 +1152,7 @@ A user's named filter-bar setup for one list in one project (design-doc §11, "L
 | id | UUID (PK) | |
 | user_id | UUID (FK → user) | the owner; every query is scoped to the caller |
 | project_id | UUID (FK → project) | |
-| list | enum: requirements / tasks / activity / trash / project_members | the project list it filters; the backlog and the board share `tasks` (one task list, `GET …/tasks`) |
+| list | enum: requirements / tasks / activity / project_members | the project list it filters; the backlog and the board share `tasks` (one task list, `GET …/tasks`) |
 | name | varchar | at most 100 characters |
 | query | text | the list's query string as the filter bar puts it in the URL; at most 2,000 characters; checked against the list's declared filters when applied, not when saved |
 | created_at / updated_at | timestamptz | |

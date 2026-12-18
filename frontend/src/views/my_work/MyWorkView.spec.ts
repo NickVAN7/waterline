@@ -9,7 +9,7 @@ import { useCurrentOrgStore } from '@/stores/currentOrg'
 import { useCurrentUserStore } from '@/stores/currentUser'
 import type { Action } from '@/composables/allowedActions'
 import { ACME, failed, me, noContent, ok } from '@/test/api'
-import { myProjectItem as projectItem, project } from '@/test/projects'
+import { project, projectItem } from '@/test/projects'
 import { testRouter } from '@/test/router'
 
 import MyWorkView from './MyWorkView.vue'

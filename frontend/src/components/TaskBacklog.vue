@@ -23,6 +23,7 @@ import Badge from './Badge.vue'
 import Icon from './Icon.vue'
 import MovePickerDialog from './MovePickerDialog.vue'
 import MoveToMenu, { type MoveAction } from './MoveToMenu.vue'
+import SortHeader, { sortState } from './SortHeader.vue'
 import { listMoves } from './listMoves'
 
 type TaskItem = components['schemas']['TaskItem']
@@ -38,9 +39,16 @@ const props = defineProps<{
   opensOnSelect?: boolean
   /** Where the Move menu goes (the page's filter bar line, DL-435); in place without one. */
   actionsTo?: string
+  /** The list's sort ('' for Manual): with it, every column but the handle's sorts (S4-C15). */
+  sort?: string
 }>()
 // `select`: the user chose a row, its number; the page opens it at split widths (DL-432).
-const emit = defineEmits<{ stale: []; refused: []; select: [number: number] }>()
+const emit = defineEmits<{
+  stale: []
+  refused: []
+  select: [number: number]
+  sort: [value: string]
+}>()
 
 const NAME = 'Backlog'
 // Every row is `h-12` (3rem), and the virtual scroller's `itemSize` the same in px, from the
@@ -318,6 +326,38 @@ function onUnselect(event: { data: TaskItem }) {
   emit('select', event.data.number)
 }
 const headerPt = { headerCell: { scope: 'col' } }
+
+// The sortable columns' sorts, ascending then descending (S4-C15).
+const SORTS = {
+  id: ['number', '-number'],
+  status: ['status', '-status'],
+  title: ['title', '-title'],
+  priority: ['priority', '-priority'],
+  assignee: ['assignee', '-assignee'],
+} satisfies Record<string, [string, string]>
+const columnPt = (values: [string, string]) => ({
+  ...cellPt,
+  headerCell: {
+    scope: 'col',
+    'aria-sort': props.sort === undefined ? undefined : sortState(values, props.sort),
+  },
+})
+// The header clicked keeps focus: the handle column comes and goes with Manual, redrawing the row.
+let sortedBy = ''
+function onSort(values: [string, string], value: string) {
+  sortedBy = values[0]
+  emit('sort', value)
+}
+watch(
+  () => props.sort,
+  async () => {
+    const key = sortedBy
+    sortedBy = ''
+    if (!key) return
+    await nextTick()
+    root.value?.querySelector<HTMLElement>(`[data-sort="${key}"]`)?.focus()
+  },
+)
 const cellPt = { bodyCell: { class: 'whitespace-nowrap' } }
 
 // For the page: an opening it cancelled (Keep editing) puts the selection back on the open task.
@@ -373,7 +413,16 @@ defineExpose({ selectOpen })
       <Column v-if="movable" row-reorder :pt="headerPt">
         <template #header><span class="sr-only">Reorder</span></template>
       </Column>
-      <Column header="ID" :pt="{ ...headerPt, ...cellPt }">
+      <Column :pt="columnPt(SORTS.id)">
+        <template #header
+          ><SortHeader
+            v-if="sort !== undefined"
+            label="ID"
+            :values="SORTS.id"
+            :sort="sort"
+            @sort="(value: string) => onSort(SORTS.id, value)"
+          /><template v-else>ID</template></template
+        >
         <!-- The ID opens the task in the page's side panel (`?open=TA-7`, UI-SHL-11); a click
              elsewhere on the row selects it, and only the Tab stop's link is in the Tab order
              after it (DL-264, DL-266), as the tree's. -->
@@ -396,7 +445,16 @@ defineExpose({ selectOpen })
       </Column>
       <!-- Status by the ID: with the side panel open the columns after Title scroll out of view
            (S3-C20's critique). -->
-      <Column header="Status" :pt="{ ...headerPt, ...cellPt }">
+      <Column :pt="columnPt(SORTS.status)">
+        <template #header
+          ><SortHeader
+            v-if="sort !== undefined"
+            label="Status"
+            :values="SORTS.status"
+            :sort="sort"
+            @sort="(value: string) => onSort(SORTS.status, value)"
+          /><template v-else>Status</template></template
+        >
         <template #body="{ data }">
           <Badge :tone="statusOf(data).tone" :icon="statusOf(data).icon">{{
             statusOf(data).label
@@ -406,7 +464,16 @@ defineExpose({ selectOpen })
       <!-- The open task's title bold, as the tree's (DL-324): not the tint alone. While the panel
            is open, titles end in an ellipsis so Priority and Assignee stay in view (S3-C20's
            critique); the whole title is still the text a screen reader reads. -->
-      <Column header="Title" :pt="{ ...headerPt, ...cellPt }">
+      <Column :pt="columnPt(SORTS.title)">
+        <template #header
+          ><SortHeader
+            v-if="sort !== undefined"
+            label="Title"
+            :values="SORTS.title"
+            :sort="sort"
+            @sort="(value: string) => onSort(SORTS.title, value)"
+          /><template v-else>Title</template></template
+        >
         <template #body="{ data }"
           ><span
             :class="{
@@ -417,7 +484,16 @@ defineExpose({ selectOpen })
           ></template
         >
       </Column>
-      <Column header="Priority" :pt="{ ...headerPt, ...cellPt }">
+      <Column :pt="columnPt(SORTS.priority)">
+        <template #header
+          ><SortHeader
+            v-if="sort !== undefined"
+            label="Priority"
+            :values="SORTS.priority"
+            :sort="sort"
+            @sort="(value: string) => onSort(SORTS.priority, value)"
+          /><template v-else>Priority</template></template
+        >
         <template #body="{ data }">
           <Badge
             v-if="priorityOf(data)"
@@ -428,7 +504,16 @@ defineExpose({ selectOpen })
           <template v-else>{{ PRIORITY[(data as TaskItem).priority] }}</template>
         </template>
       </Column>
-      <Column header="Assignee" :pt="{ ...headerPt, ...cellPt }">
+      <Column :pt="columnPt(SORTS.assignee)">
+        <template #header
+          ><SortHeader
+            v-if="sort !== undefined"
+            label="Assignee"
+            :values="SORTS.assignee"
+            :sort="sort"
+            @sort="(value: string) => onSort(SORTS.assignee, value)"
+          /><template v-else>Assignee</template></template
+        >
         <template #body="{ data }">{{ data.assignee_name ?? 'Unassigned' }}</template>
       </Column>
     </DataTable>

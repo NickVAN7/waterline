@@ -50,11 +50,11 @@ from app.schemas.project import (
     HomeNumbers,
     ModuleGuidance,
     ModuleNote,
+    MyProjectItem,
     ProjectAccessEntry,
     ProjectAccessReview,
     ProjectAccessUser,
     ProjectCreate,
-    ProjectItem,
     ProjectRead,
     ProjectUpdate,
     RestrictionUpdate,
@@ -63,7 +63,7 @@ from app.schemas.project import (
 from app.schemas.user import AccessReason
 from app.schemas.workspace import SlugAvailability
 from app.services.approval import ApprovalService
-from app.services.my_work import PROJECTS, page_of
+from app.services.my_work import PROJECTS, starred_item
 from app.services.roster import check_lead
 from app.services.user import (
     ORG_REASONS,
@@ -495,15 +495,18 @@ class ProjectService:
 
     async def list_in_org(
         self, ctx: AuthzContext, org: Organization, query: OrgProjectQuery
-    ) -> Page[ProjectItem]:
+    ) -> Page[MyProjectItem]:
         """The org's projects the caller can open; archived ones with `include_archived`, or
-        alone with `archived_only`; only the caller's favorites with `favorite`."""
+        alone with `archived_only`; only the caller's favorites with `favorite`. Each with its
+        star and allowed actions, for the list's star (S4-C15, TD-154)."""
         statement = self.repository.visible(project_scope(ctx)).where(
             Project.organization_id == org.id
         )
         if query.favorite:
             statement = self.repository.favorites_only(statement, ctx.user_id)
-        return page_of(ctx, await fetch_page(self.session, statement, ORG_PROJECTS, query))
+        page = await fetch_page(self.session, statement, ORG_PROJECTS, query)
+        starred = await self.repository.favorite_ids(ctx.user_id, [p.id for p in page.items])
+        return page.with_items([starred_item(ctx, p, p.id in starred) for p in page.items])
 
     async def key_availability(self, org: Organization, key: str) -> SlugAvailability:
         """Whether `key`, uppercased as create does, could be a new project's key."""

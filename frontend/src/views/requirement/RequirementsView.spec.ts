@@ -203,6 +203,18 @@ describe('RequirementsView', () => {
     },
   )
 
+  it('puts Expand requirement and Move on the filter line (R15.2)', async () => {
+    const { wrapper } = await mountAt([MOVER])
+
+    const target = wrapper.get('#requirement-actions')
+    expect(target.findAll('button').map((b) => b.text())).toEqual(
+      expect.arrayContaining(['Expand requirement', 'Move']),
+    )
+    expect(
+      target.element.previousElementSibling!.previousElementSibling!.getAttribute('aria-label'),
+    ).toBe('Filters')
+  })
+
   it('has no move menu for someone who may only read, but still Expand requirement', async () => {
     const { wrapper } = await mountAt([READER])
 
@@ -211,7 +223,7 @@ describe('RequirementsView', () => {
     expect(wrapper.findAll('button').map((b) => b.text())).toContain('Expand requirement')
   })
 
-  it("ends the filter bar with its Saved filters menu, for this project's requirements list (DL-450)", async () => {
+  it("ends Add filter with its Saved filters group, for this project's requirements list (DL-450, S4-C15)", async () => {
     await mountAt([READER])
 
     await savedFiltersAsked()
@@ -256,6 +268,48 @@ describe('RequirementsView', () => {
     expect(wrapper.get('h3').text()).toBe('No requirements yet')
     expect(wrapper.find('table').exists()).toBe(false)
     await expectNoA11yViolations(wrapper)
+  })
+
+  describe('the match count (R15.5)', () => {
+    const count = () =>
+      document.querySelector('span.whitespace-nowrap.text-text-muted')?.textContent?.trim()
+
+    it("shows '2 requirements' beside the bar once loaded, a context row not counted", async () => {
+      await mountAt(
+        [READER],
+        [ok({ items: [...TREE.items, { ...item(3, 'Tax'), context: true }], truncated: false })],
+      )
+
+      expect(count()).toBe('2 requirements')
+    })
+
+    it("shows '1 requirement' for one", async () => {
+      await mountAt([READER], [ok({ items: [item(1, 'Invoicing')], truncated: false })])
+
+      expect(count()).toBe('1 requirement')
+    })
+
+    it("shows '0 requirements' for an empty list", async () => {
+      await mountAt([READER], [ok({ items: [], truncated: false })])
+
+      expect(count()).toBe('0 requirements')
+    })
+
+    it('shows no count while loading or on error', async () => {
+      await mountAt([READER], [new Promise(() => {})])
+      expect(count()).toBeUndefined()
+      document.body.innerHTML = ''
+
+      await mountAt([READER], [failed(500, { code: 'x', message: '', details: {} })])
+      expect(count()).toBeUndefined()
+    })
+
+    it("shows '3+ requirements' when truncated", async () => {
+      const items = [1, 2, 3].map((n) => item(n, `Req ${n}`))
+      await mountAt([READER], [ok({ items, truncated: true })])
+
+      expect(count()).toBe('3+ requirements')
+    })
   })
 
   it('notes above the tree that it shows only the first 2,000 (DL-159)', async () => {
@@ -1302,15 +1356,14 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
     it('offers Tasks, not Has tasks, in Add filter (DL-442, DL-443)', async () => {
       await mountAt([READER], [ok(MATCHES)])
 
-      ;[...document.querySelectorAll<HTMLButtonElement>('main button')]
-        .find((b) => b.textContent!.trim() === 'Add filter')!
-        .click()
-      await flushPromises()
+      await savedFiltersAsked()
 
+      // The filters, before the separator and the Saved filters group (S4-C15).
+      const filters = document.querySelector('[role=separator]')!
       expect(
-        [...document.querySelectorAll<HTMLElement>('[role=menuitem]')].map((li) =>
-          li.textContent!.trim(),
-        ),
+        [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
+          .filter((li) => li.compareDocumentPosition(filters) & Node.DOCUMENT_POSITION_FOLLOWING)
+          .map((li) => li.textContent!.trim()),
       ).toEqual(['Status', 'Priority', 'Reporter', 'Approval', 'Tasks'])
     })
 

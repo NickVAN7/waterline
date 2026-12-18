@@ -4,10 +4,11 @@
 // project gets the 403 page. The route says which tab:
 // - **Backlog** (`…/tasks/backlog`): the ranked list on `TaskBacklog`, every task not Done or
 //   Cancelled unless **Show done and cancelled** is on; an explicit Status filter decides the
-//   statuses by itself. **Order** is Manual (the rank) or a display sort; drag and the move menu
-//   only in Manual (design-doc §6). A task's ID opens it.
+//   statuses by itself. The order is Manual (the rank) or a display sort, chosen from Add filter's
+//   Sort by group (a chip) or a column header (S4-C15); drag and the move menu only in Manual
+//   (design-doc §6). A task's ID opens it.
 // - **Board** (`…/tasks/board`): `TaskBoard`'s columns, every task but Cancelled (DL-346), in the
-//   project's order; no Status filter (the columns are the statuses), no Order, no toggle. A card,
+//   project's order; no Status filter (the columns are the statuses), no sort, no toggle. A card,
 //   selected, opens with **Open** (DL-431).
 // Both: complete up to 2,000 tasks with a note above them (DL-159); the filter bar searches the
 // title and filters type and priority (DL-419), assignee and reviewer (the project members, and
@@ -30,7 +31,7 @@ import {
 
 import { api, client } from '@/api/client'
 import type { components } from '@/api/schema'
-import { PRIORITY, TASK_STATUS, taskTypeLabel } from '@/app/labels'
+import { PRIORITY, TASK_SORTS, TASK_STATUS, taskTypeLabel } from '@/app/labels'
 import { exportLink } from '@/app/exportLink'
 import { focusHeading } from '@/app/routeFocus'
 import Alert from '@/components/Alert.vue'
@@ -42,7 +43,6 @@ import ErrorState from '@/components/ErrorState.vue'
 import FilterBar, { type EnumFilter, type FilterChanges } from '@/components/FilterBar.vue'
 import { pickFilters } from '@/components/filters'
 import ItemPanel from '@/components/ItemPanel.vue'
-import SelectField from '@/components/SelectField.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import TaskBacklog from '@/components/TaskBacklog.vue'
 import TaskBoard from '@/components/TaskBoard.vue'
@@ -104,19 +104,18 @@ const list = useListQuery({
 const bar = ref<InstanceType<typeof FilterBar>>()
 const onFilter = (changes: FilterChanges) => void router.replace(list.filtered(changes))
 
-// Order: Manual is the rank, the default; the others are display sorts (design-doc §6).
-const ORDERS = [
-  { value: '', label: 'Manual' },
-  { value: 'priority', label: 'Priority' },
-  { value: 'due_date', label: 'Due date' },
-  { value: 'number', label: 'ID' },
-  { value: '-updated_at', label: 'Last updated' },
-]
-// An old link's unknown order is Manual, not sent (it would be the list's 422); the board has none.
+// The order: Manual is the rank, the default; the others are display sorts (design-doc §6, S4-C15).
+const SORT_VALUES = TASK_SORTS.flatMap((field) => field.directions.map((d) => d.value))
+// An old link's unknown sort is Manual, not sent (it would be the list's 422); the board has none.
 const order = computed(() =>
-  !onBoard && ORDERS.some((o) => o.value === list.filter.value.sort) ? list.filter.value.sort : '',
+  !onBoard && SORT_VALUES.includes(list.filter.value.sort ?? '') ? list.filter.value.sort! : '',
 )
-const orderLabel = computed(() => ORDERS.find((o) => o.value === order.value)!.label)
+const orderLabel = computed(() => {
+  const field = TASK_SORTS.find((f) => f.directions.some((d) => d.value === order.value))
+  return field
+    ? `${field.label}, ${field.directions.find((d) => d.value === order.value)!.label}`
+    : ''
+})
 const setOrder = (value: string) => void router.replace(list.filtered({ sort: value }))
 
 const showClosed = computed(() => !onBoard && list.filter.value[SHOW_CLOSED] === 'true')
@@ -433,6 +432,14 @@ function closePanel() {
   else void router.replace(to)
 }
 
+// Beside the filters; the old number stays through a reload, not through a first load or an error.
+const countText = computed(() => {
+  const data = tasks.data.value
+  if (!data || tasks.error.value) return ''
+  const n = data.items.length
+  return `${n.toLocaleString()}${data.truncated ? '+' : ''} ${n === 1 && !data.truncated ? 'task' : 'tasks'}`
+})
+
 const announcement = computed(() => {
   if (project.loading.value && !loaded.value) return 'Loading the project…'
   // On every load, a filter change's too: the count it then says may not have changed (UI-TBL-3).
@@ -506,18 +513,14 @@ const announcement = computed(() => {
                 : { name: SHOW_CLOSED, label: 'Show done and cancelled', checked: showClosed }
             "
             :saved="loaded ? { projectId: loaded.id, list: 'tasks' } : undefined"
+            :sort="onBoard ? undefined : { fields: TASK_SORTS, value: order }"
             @change="onFilter"
           />
+          <span v-if="countText" class="pb-2 text-sm whitespace-nowrap text-text-muted">{{
+            countText
+          }}</span>
           <!-- The board's Change status, Move, and Open, on the filters' line (DL-433). -->
           <div id="task-actions" class="ml-auto" />
-          <SelectField
-            v-if="!onBoard"
-            id="backlog-order"
-            label="Order"
-            :model-value="order"
-            :options="ORDERS"
-            @update:model-value="setOrder"
-          />
         </div>
       </div>
       <ErrorState
@@ -573,7 +576,7 @@ const announcement = computed(() => {
                 ? 'Tasks added to this project show here, in a column for each status; cancelled ones are left off.'
                 : showClosed
                   ? "Tasks added to this project show here, in the project's order."
-                  : 'Done and cancelled tasks are hidden: turn on Show done and cancelled to see them.'
+                  : 'Done and cancelled tasks are hidden: turn on Show done and cancelled in List settings to see them.'
             }}
           </EmptyState>
           <template v-else>
@@ -582,7 +585,7 @@ const announcement = computed(() => {
               a search or a filter.
             </Alert>
             <p v-if="movable && order" class="m-0 text-sm text-text-muted">
-              Sorted by {{ orderLabel }}: choose Manual order to move tasks.
+              Sorted by {{ orderLabel }}: remove the sort to move tasks.
             </p>
             <TaskBoard
               v-if="onBoard"
@@ -604,9 +607,11 @@ const announcement = computed(() => {
                 :project-key="loaded.key"
                 :tasks="tasks.data.value.items"
                 :movable="movable && !order"
+                :sort="order"
                 :open-number="panelNumber"
                 :opens-on-select="wide"
                 actions-to="#task-actions"
+                @sort="setOrder"
                 @stale="tasks.run"
                 @refused="reloadProject"
                 @select="onSelect"

@@ -40,6 +40,8 @@ const props = defineProps<{
   movable: boolean
   openNumber?: number | null
   filtered?: boolean
+  // The page's element (a selector) for Expand requirement and Move, on its filter line.
+  actionsTo?: string
 }>()
 // The move menu, unless the tree is filtered.
 const canMove = computed(() => props.movable && !props.filtered)
@@ -91,6 +93,8 @@ const picker = ref<InstanceType<typeof MovePickerDialog>>()
 const root = ref<HTMLElement>()
 const expandedKeys = ref<Record<string, boolean>>({})
 let wasFiltered = false
+// The `?open=` requirement is revealed on the first load only; a filtered first load spends it.
+let openRevealed = false
 // Set by the page when Clear runs: the next unfiltered load moves focus to the match kept selected.
 // Any other way back to unfiltered (Remove, Back) reveals and selects it, focus left alone.
 let focusOnClear = false
@@ -119,6 +123,13 @@ watch(
     wasFiltered = !!props.filtered
     const focusing = cleared && focusOnClear
     if (!props.filtered) focusOnClear = false
+    if (!openRevealed) {
+      openRevealed = true
+      const opened = props.filtered
+        ? undefined
+        : everyNode(nodes.value).find((n) => n.data.number === props.openNumber)
+      if (opened) void reveal(opened, () => false)
+    }
     const found = kept ? locate(nodes.value, kept) : null
     if (!found) return
     selectionKeys.value = { [kept!]: true }
@@ -491,40 +502,43 @@ const headerPt = { headerCell: { scope: 'col' } }
   <div ref="root" class="flex flex-col gap-3">
     <!-- Right-aligned over the table, with one hint for both buttons before them (S3-C0l). -->
     <div class="flex flex-wrap items-center justify-end gap-3">
-      <span
-        v-if="expandBlocked && !filtered"
-        :id="expandReasonId"
-        class="text-sm text-text-muted"
-        >{{ expandBlocked }}</span
-      >
       <p v-if="movable && filtered" class="m-0 text-sm text-text-muted" role="status">
         Moving is off while the tree is filtered: clear the filters to move requirements.
       </p>
       <!-- In the controls row: an empty item here adds no gap above the tree. -->
       <p class="m-0 text-sm" aria-live="polite">{{ expandNote }}</p>
       <p class="sr-only" aria-live="polite">{{ said }}</p>
-      <!-- Together, so a narrow tree wraps the hint first; they part only below their own width
-           (320px, UI-SHL-7). -->
-      <div class="flex flex-wrap items-center justify-end gap-3">
-        <Button
-          v-if="!filtered"
-          variant="secondary"
-          :pending="expanding"
-          pending-label="Expanding…"
-          :blocked="Boolean(expandBlocked)"
-          :aria-describedby="expandBlocked ? expandReasonId : undefined"
-          @click="expandRequirement"
-          >Expand requirement</Button
-        >
-        <MoveToMenu
-          v-if="canMove"
-          ref="moveMenu"
-          :name="selected ? displayId(selected[0][selected[1]]!.data) : null"
-          :actions="actions"
-          :reason-shown-at="expandReasonId"
-          :pending="pending"
-        />
-      </div>
+      <!-- Deferred: the page's target renders in the same pass as the tree. -->
+      <Teleport v-if="!filtered || canMove" :to="actionsTo" :disabled="!actionsTo" defer>
+        <!-- Together, so a narrow tree wraps the hint first; they part only below their own width
+             (320px, UI-SHL-7). -->
+        <div class="flex flex-wrap items-center justify-end gap-3">
+          <span
+            v-if="expandBlocked && !filtered"
+            :id="expandReasonId"
+            class="text-sm text-text-muted"
+            >{{ expandBlocked }}</span
+          >
+          <Button
+            v-if="!filtered"
+            variant="secondary"
+            :pending="expanding"
+            pending-label="Expanding…"
+            :blocked="Boolean(expandBlocked)"
+            :aria-describedby="expandBlocked ? expandReasonId : undefined"
+            @click="expandRequirement"
+            >Expand requirement</Button
+          >
+          <MoveToMenu
+            v-if="canMove"
+            ref="moveMenu"
+            :name="selected ? displayId(selected[0][selected[1]]!.data) : null"
+            :actions="actions"
+            :reason-shown-at="expandReasonId"
+            :pending="pending"
+          />
+        </div>
+      </Teleport>
     </div>
     <Alert
       v-if="failure"

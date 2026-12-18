@@ -952,8 +952,8 @@ render inside the full shell when signed in.
   system admins who have no workspace role listed last (DL-183, DL-188; from S2-C0j); the
   per-person access review shows system admin as text too (DL-189, from S2-C0j). **Deactivated
   users are left out** of every picker and of the member and user lists (org members, project
-  members, workspace staff and users); that scope's admins get a "Show deactivated" toggle, last in
-  those lists' filter bar (UI-TBL-10, DL-419), in the URL like any list filter (UI-TBL-2), which mixes deactivated people in
+  members, workspace staff and users); that scope's admins get a "Show deactivated" toggle, in
+  those lists' List settings menu (UI-TBL-10, DL-419, S4-C15), in the URL like any list filter (UI-TBL-2), which mixes deactivated people in
   (with only deactivated people, the "nothing yet" empty state, and for those admins one
   sentence pointing to the checkbox, DL-297), and the badge and Status column apply there (DL-200, DL-295, DL-297; the built Slice 1
   lists change in S2-C21a, DL-238). The lead picker keeps a current lead who has been
@@ -1118,11 +1118,19 @@ Decided in screen-inventory step 5; restated so the reviewer has one list.
   not values: its popover holds **From** and **To** date fields, each optional and inclusive, and
   says the days are UTC, its chip naming the range ("Date: Dec 1 – Dec 7", "Date: from Dec 1";
   DL-446); and a 32×32 **Remove <filter> filter** button; **Clear**, only while a search or a filter is
-  set, which leaves the toggle alone (DL-420); and the list's widening toggle last ("Show
-  deactivated"), which is not a chip. On a project list, a **Saved filters** menu button ends the
-  line: the list's saved filters (choosing one replaces the bar's setup), **Save current
-  filters…** (a name dialog; disabled, with its reason, while nothing is set), and **Manage saved
-  filters**, a link to Account settings (DL-450). Everything is in the URL
+  set, which leaves the toggle alone (DL-420); and the list's widening toggle ("Show
+  deactivated") last, as a checkbox item (`menuitemcheckbox`) in a **List settings** menu (an icon
+  button, `more`), not a chip (S4-C15). On a project list, Add filter's menu ends with a **Saved
+  filters** group after a separator: the list's saved filters (choosing one replaces the bar's
+  setup), **Save current filters…** (a name dialog; disabled, with its reason, while nothing is
+  set), and **Manage saved filters**, a link to Account settings (DL-450, S4-C15). A list with
+  display sorts (the backlog) has a **Sort by** group before it, each item named "Sort by
+  <field>" apart from the filter of the same name; the sort in use is a chip ("Sort: Priority,
+  highest first") whose popover holds Sort by and Direction radios and whose remove button goes
+  back to the manual order; Clear resets it, and a saved filter keeps it (S4-C15). Each of the
+  backlog's column headers but the handle's is one sort button (UI-TBL-2): its name once and an
+  icon always shown (both arrows, muted, unsorted; one arrow sorted), sorting one way, then the
+  other, then back to the manual order, focus staying on it (S4-C15). Everything is in the URL
   (UI-TBL-2), and the count is announced (UI-TBL-3). Focus never drops when a control goes:
   Remove moves it to Add filter, Clear to the search field (Add filter without one), and closing a chip just added with
   no value to Add filter; a chip being edited stays until its popover closes. A list narrowed to

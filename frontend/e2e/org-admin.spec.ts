@@ -111,7 +111,8 @@ test("the members table's columns are fixed, and scroll in their region on a nar
   await expect(table).toHaveCSS('table-layout', 'fixed')
   await expect(table.locator('colgroup > col')).toHaveCount(4)
 
-  await page.getByRole('checkbox', { name: 'Show deactivated' }).check()
+  await page.getByRole('button', { name: 'List settings' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Show deactivated' }).click()
   await expect(page).toHaveURL(/deactivated/)
   await expectNoA11yViolations(page)
 

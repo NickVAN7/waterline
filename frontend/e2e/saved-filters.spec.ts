@@ -21,11 +21,14 @@ test('a saved filter reapplies, and is deleted in Account settings', async ({ pa
   await page.goto(`/acme/projects/${KEY}/tasks/backlog`)
   const search = page.getByRole('searchbox', { name: 'Search tasks' })
   await search.fill(stamp)
-  await expect(page.getByText('1 task', { exact: true })).toBeAttached()
+  await expect(page.locator('p[aria-live="polite"]', { hasText: /^1 task$/ })).toBeAttached()
 
-  // Saved under a name, from the bar's menu.
-  const menu = page.getByRole('button', { name: 'Saved filters' })
+  // Saved under a name, from the Saved filters group at the end of Add filter's menu (S4-C15).
+  const menu = page.getByRole('button', { name: 'Add filter' })
   await menu.click()
+  await expect(
+    page.getByRole('menu', { name: 'Add filter' }).getByText('Saved filters', { exact: true }),
+  ).toBeVisible()
   await expectNoA11yViolations(page)
   await page.getByRole('menuitem', { name: 'Save current filters…' }).click()
   const dialog = page.getByRole('dialog', { name: 'Save current filters' })

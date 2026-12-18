@@ -1151,7 +1151,11 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   (DL-446). A cursor feed's no-results state goes in `CursorFeed`'s `empty` slot. A filter type
   other than these joins with the list that first declares one (DL-419). See `src/views/roster/RosterPage.vue`, `src/views/task/TasksView.vue` for the
   person and reference filters, and `src/views/activity/ActivityView.vue` for the date filter on
-  a feed.
+  a feed. A list with display sorts passes `sort` (`{ fields, value }`, the fields from
+  `labels.ts`, as `TASK_SORTS`): the bar adds a Sort by group to Add filter and shows the sort in
+  use as a chip; Clear resets it, and a saved filter keeps it (S4-C15). A widening toggle
+  (`toggle`) is a checkbox item in the bar's List settings menu (`ListSettingsMenu`), at its
+  end; a list without a bar uses that menu on its own, as `OrgProjectsView.vue` does.
 - **A success with no other visible trace** (a saved profile) shows `SuccessStatus` under the
   form's buttons, which is visible and polite.
 - **Allowed actions:** `allows(entity, 'project.create')` (`@/composables/allowedActions`)

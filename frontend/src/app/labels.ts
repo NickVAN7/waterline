@@ -229,7 +229,7 @@ export const PROJECT_ROLE: Record<ProjectRole, string> = {
 }
 
 /** The user's own access to a project in a list (DL-153): their role, or admin by inheritance. */
-export const MY_ACCESS: Record<components['schemas']['ProjectItem']['my_access'], string> = {
+export const MY_ACCESS: Record<components['schemas']['MyProjectItem']['my_access'], string> = {
   ...PROJECT_ROLE,
   inherited_admin: 'Admin (inherited)',
 }
@@ -459,6 +459,34 @@ export const SAVED_FILTER_LIST: Record<components['schemas']['SavedFilterList'],
   requirements: 'Requirements',
   tasks: 'Tasks',
   activity: 'Activity',
-  trash: 'Trash',
   project_members: 'Members',
 }
+
+/** A list's sort: a field and its two directions, each a `sort` value and how it reads (S4-C15). */
+export type SortField = {
+  label: string
+  directions: [{ value: string; label: string }, { value: string; label: string }]
+}
+const both = (key: string, label: string, first: string, second: string): SortField => ({
+  label,
+  directions: [
+    { value: key, label: first },
+    { value: `-${key}`, label: second },
+  ],
+})
+/** The backlog's sorts, as Add filter's Sort by group lists them (S4-C15); Manual is no sort. */
+export const TASK_SORTS: SortField[] = [
+  both('priority', 'Priority', 'highest first', 'lowest first'),
+  both('due_date', 'Due date', 'earliest first', 'latest first'),
+  both('number', 'ID', 'lowest first', 'highest first'),
+  {
+    label: 'Last updated',
+    directions: [
+      { value: '-updated_at', label: 'newest first' },
+      { value: 'updated_at', label: 'oldest first' },
+    ],
+  },
+  both('status', 'Status', 'workflow order', 'reverse'),
+  both('title', 'Title', 'A to Z', 'Z to A'),
+  both('assignee', 'Assignee', 'A to Z', 'Z to A'),
+]

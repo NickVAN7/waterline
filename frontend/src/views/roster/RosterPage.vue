@@ -274,7 +274,7 @@ const announcement = computed(() => {
       >
         {{
           canShowDeactivated && !showDeactivated
-            ? 'Deactivated people aren’t listed here. To include them, select Show deactivated.'
+            ? 'Deactivated people aren’t listed here. To include them, select Show deactivated in List settings.'
             : 'People added here will appear in this list.'
         }}
       </EmptyState>

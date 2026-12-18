@@ -196,7 +196,7 @@ describe('ActivityView', () => {
     await expectNoA11yViolations(wrapper)
   })
 
-  it("ends the filter bar with its Saved filters menu, for this project's activity list (DL-450)", async () => {
+  it("ends Add filter with its Saved filters group, for this project's activity list (DL-450, S4-C15)", async () => {
     await mountAt([READER], [feed([])])
 
     await savedFiltersAsked()

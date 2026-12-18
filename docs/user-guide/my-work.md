@@ -20,13 +20,16 @@ its section.
 
 Select the star on a project's row to add it to **Favorite projects**, at the top of the page,
 and first in the project selector. Select it again to take it off. Only you see your favorites.
+The organization's full project list has the star too, on completed and cancelled projects as
+well.
 
 ## See your projects
 
 Each organization you belong to has its own section, listing the projects you can open there,
 with your role on each and its status. The projects in progress come first. To see every
 project in an organization, the completed and cancelled ones included, follow the link at the end
-of its section. Archived projects are there too: turn on **Show archived**.
+of its section. Archived projects are there too: open **List settings** (**⋯**) and choose **Show
+archived**.
 
 ## Decide on approvals
 

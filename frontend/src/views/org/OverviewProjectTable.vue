@@ -7,7 +7,7 @@ import { NO_LEAD, PROJECT_ARCHIVED, PROJECT_STATUS, PROJECT_TYPE } from '@/app/l
 import Badge from '@/components/Badge.vue'
 
 defineProps<{
-  projects: components['schemas']['ProjectItem'][]
+  projects: components['schemas']['MyProjectItem'][]
   orgSlug: string
   labelledBy: string
   archived?: boolean

@@ -38,7 +38,7 @@ from app.repositories.base import write_ranks
 from app.repositories.phase import PhaseRepository
 from app.repositories.project import ProjectRepository
 from app.repositories.requirement import RequirementRepository
-from app.repositories.task import PRIORITY_ORDER, TaskRepository
+from app.repositories.task import ASSIGNEE_NAME, PRIORITY_ORDER, STATUS_ORDER, TaskRepository
 from app.repositories.user import UserRepository
 from app.repositories.workstream import WorkstreamRepository
 from app.rules.branch_name import branch_name
@@ -85,6 +85,10 @@ TASKS = ListSpec(
         "priority": PRIORITY_ORDER,
         "due_date": Task.due_date,  # pyright: ignore[reportArgumentType]
         "updated_at": Task.updated_at,  # pyright: ignore[reportArgumentType]
+        # The backlog's sortable columns (S4-C15).
+        "status": STATUS_ORDER,
+        "title": Task.title,  # pyright: ignore[reportArgumentType]
+        "assignee": ASSIGNEE_NAME,
     },
     default_sort=("rank",),
     # The backlog's search (DL-425).

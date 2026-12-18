@@ -322,16 +322,6 @@ Entry format:
 - **Fix by:** S4-C21; was Slice 4 (its tech-debt review), or sooner when `wl audit` shows a fixed release: still none at S3-C33 (4.0.7 is the latest) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
-### TD-117: A shared `?open=` link leaves the open item's row hidden in a collapsed tree
-- **Added:** S3-C0o (Impeccable's critique, P2)
-- **What:** the tree loads with only the top level open, so a requirement under collapsed parents,
-  opened by its `?open=RQ-<n>` link, has no visible row: none of its marks (Open, bold, the bar)
-  show, and nothing places it in the tree.
-- **Why:** expanding the item's ancestors on load (the read's `ancestors` has them) is new tree
-  behavior, outside S3-C0o's scope (owner, Nov 18).
-- **Fix by:** S4-C15; was Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
 ### TD-118: The requirement's full page has no line-length cap at wide widths
 - **Added:** S3-C0o (Impeccable's critique, P2)
 - **What:** `main` has no width cap (DL-360), so at 1920px the details list's two columns sit
@@ -396,17 +386,6 @@ Entry format:
 - **Fix by:** S4-C17; was Slice 4 (its tech-debt review: the owner picks the row) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
-### TD-147: A refused day typed just before Esc may go unsaid
-- **Added:** S3-C28
-- **What:** the filter bar says a refused day (not a day, or To before From) in its polite
-  region; typed and then closed with Esc, without Tab, the popover's close may cancel that
-  announcement (`onHide` clears a pending `say`), or it may be said after the fields have gone.
-  The chip keeps the range in use either way; which happens is unverified
-- **Why:** ui-reviewer's second-pass note on S3-C28; low impact, and settling it needs an e2e and
-  a choice of wording ("Date unchanged.")
-- **Fix by:** S4-C15; was Slice 4 (its tech-debt review) (owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
 ### TD-148: Saved filters show the first 200 only
 - **Added:** S3-C32
 - **What:** Account settings' Saved filters asks for one page of 200, the API's page limit, and
@@ -416,15 +395,6 @@ Entry format:
   (as TD-98)
 - **Fix by:** Slice 9 (the operations screen), or sooner when someone has more than 200: page
   the Account table (`Pagination`, `useListQuery`) and give the menu a search
-- **Status:** open
-
-### TD-149: The `trash` saved-filter list has no screen
-- **Added:** S3-C32
-- **What:** `saved_filter.list` takes `trash` (schema doc, enum, label), but Trash has no filter
-  bar, so no screen saves or applies a Trash filter; the API accepts one
-- **Why:** kept for when Trash gets the filter bar, so that needs no migration (owner, S3-C32
-  review, DL-450)
-- **Fix by:** S4-C15 (the value dropped, S4 plan Q17); was Slice 4 (its tech-debt review: re-targeted to the checkpoint that gives Trash the filter bar, or the value dropped) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-150: Raising a project's restriction updates its items one row at a time
@@ -473,14 +443,16 @@ Entry format:
 - **Fix by:** S4-C21 (one bounded path type in `routers/deps.py`, then `wl gen-client`)
 - **Status:** open
 
-### TD-154: A completed or cancelled project can't be starred
-- **Added:** S4-C14
-- **What:** the only star is on My work's project rows, which are open projects only since DL-475. A
-  completed or cancelled project that isn't a favorite can't become one, and a favorite of that
-  kind, once unstarred, can't be starred again. The API still allows both
-- **Why:** it follows from Q24, and another place for the star is outside S4-C14's row. The owner
-  wants one (S4-C14's review, Dec 17, 2026), for example on the org's project list
-- **Fix by:** S4-C15, proposed (it reworks the lists' controls); the owner places it
+### TD-155: The requirement picker's list was once drawn over the focus in an error e2e
+- **Added:** S4-C15
+- **What:** `errors.spec.ts` › "an unhandled error shows in the open dialog…" failed once in the
+  dark theme: `expectFocusNotObscured` found Shift+Tab's focus on the create-task dialog's
+  requirement list (`create-task-requirement-list`) drawn under something else. It passed in
+  light in the same run and 24 of 24 on `--repeat-each 3` (Dec 18, 2026)
+- **Why:** a flake outside S4-C15's scope (the picker's Tab handling is S4-C14a's fix, b76d7b5);
+  not reproduced, so there is nothing to fix yet
+- **Fix by:** S4-C17, or at its next failure, whichever is first: read the trace for what covered
+  the list
 - **Status:** open
 
 ## Resolved
@@ -946,6 +918,11 @@ Entry format:
   organizations, the list answered by a route, filters it, and chooses one; S3-C33 covered the
   project selector's)
 
+### TD-117: A shared `?open=` link leaves the open item's row hidden in a collapsed tree
+- **Added:** S3-C0o (Impeccable's critique, P2)
+- **Status:** resolved in S4-C15 (on the tree's first load, `RequirementsTree` opens the ancestors of
+  the `openNumber` node; a reload, Clear included, reveals nothing)
+
 ### TD-120: Three code comments still put GitHub in Slice 7
 - **Added:** DC-2026-11-19 (DL-393 moved GitHub to Slice 8)
 - **Status:** resolved in S3-C0r: the three say Slice 8, the spec test's comment with the
@@ -1060,3 +1037,20 @@ Entry format:
 ### TD-146: The tasks and requirements lists check a link's filter values with `in`
 - **Added:** S3-C28
 - **Status:** resolved in S3-C33: own-key checks (`Object.prototype.hasOwnProperty.call`), and an ESLint rule (`app/own-keys-of-label-maps`) refusing `in` on a CONSTANT_CASE map
+
+### TD-147: A refused day typed just before Esc may go unsaid
+- **Added:** S3-C28
+- **Status:** resolved in S4-C15: the e2e found it unsaid (Esc closes the popover before the field
+  takes the text, and the close cancelled a pending announcement); the bar now says "<Filter>
+  filter unchanged: enter a date as YYYY-MM-DD." when a refused day is in a field as it closes
+  (the owner's choice), in `activity.spec.ts` and `FilterBar.spec.ts`
+
+### TD-149: The `trash` saved-filter list has no screen
+- **Added:** S3-C32
+- **Status:** resolved in S4-C15 (the value dropped, S4 plan Q17: a migration deletes any saved
+  filter on it and removes it from `ck_saved_filter_list`; the enum, label and schema doc lose it)
+
+### TD-154: A completed or cancelled project can't be starred
+- **Added:** S4-C14
+- **Status:** resolved in S4-C15 (the owner's choice: a star on the org's project list rows, whose
+  `GET /api/orgs/{org_id}/projects` now carries `is_favorite` and `allowed_actions`)

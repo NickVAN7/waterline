@@ -12,18 +12,25 @@ what comes next.
 ## Browse the backlog
 
 Open **Tasks** in the project's sidebar. The **Backlog** lists the tasks that aren't done or
-cancelled, in the project's order. To see those too, turn on **Show done and cancelled**.
+cancelled, in the project's order. To see those too, open **List settings** (**⋯**, at the end
+of the filters) and choose **Show done and cancelled**.
 
 Search by title, or choose **Add filter** to narrow the list by **Status**, **Type**,
 **Priority**, **Assignee**, **Reviewer**, **Workstream**, **Phase**, or **Requirement**. For a
 person, choose **Me** or add anyone on the project with **Add a person**. A filter shows the tasks
 that match any of the values you tick. **None**, first in the list, finds the tasks with no one
-(or nothing) set, such as the unassigned ones. **Order** sorts the list by priority, due date, ID, or last update; choose
-**Manual** to go back to the project's order.
+(or nothing) set, such as the unassigned ones.
 
-To use the same filters again, choose **Saved filters**, then **Save current filters…**, and give
-them a name. Next time, pick that name from **Saved filters**. The requirements, activity, and
-members lists have the same menu; rename or delete saved filters in your account settings.
+To sort the list, choose **Add filter**, then a field under **Sort by**: priority, due date, ID,
+last update, status, title, or assignee. The sort shows as a chip beside the filters: open it to
+change the field or the direction, or remove it to go back to the project's order. You can also
+select a column's heading: once to sort by it, again for the other direction, and a third time to
+go back. **Clear** removes the sort with the search and the filters.
+
+To use the same filters again, choose **Add filter**, then **Save current filters…** under
+**Saved filters**, and give them a name; the sort is saved with them. Next time, pick that name
+from the same group. The requirements, activity, and members lists have the same group; rename or
+delete saved filters in your account settings.
 
 Select a task to read it in a side panel beside the list. On a smaller screen, where the panel
 covers the list, selecting a task only selects it: select its ID to read it.
@@ -90,9 +97,9 @@ requirement is filled in for you, and the new task opens in the backlog.
 
 ## Put the tasks in order
 
-In **Manual** order, select a task's row and choose **Move**: to the top, up, down, to the bottom,
-or after another task. You can also drag a row by its handle. Sorted any other way, the order
-can't change: choose **Manual** first.
+In the project's order, with no sort, select a task's row and choose **Move**: to the top, up,
+down, to the bottom, or after another task. You can also drag a row by its handle. While the list
+is sorted, the order can't change: remove the sort first.
 
 > [!TIP]
 > A filtered list still moves: a task goes next to the task you place it beside, in the project's

@@ -20,9 +20,9 @@ from app.schemas.project import (
     MemberCandidate,
     MemberProject,
     ModuleGuidance,
+    MyProjectItem,
     ProjectAccessReview,
     ProjectCreate,
-    ProjectItem,
     ProjectMemberAdd,
     ProjectMemberCreate,
     ProjectMemberRead,
@@ -103,9 +103,10 @@ async def list_projects(
     query: ProjectQuery,
     ctx: AuthzContextDep,
     session: SessionDep,
-) -> Page[ProjectItem]:
+) -> Page[MyProjectItem]:
     """The org's projects the caller can open; archived ones with `include_archived`, or alone
-    with `archived_only`; only those you starred with `favorite`."""
+    with `archived_only`; only those you starred with `favorite`. Each with `is_favorite` and
+    `allowed_actions`."""
     return await ProjectService(session).list_in_org(ctx, org, query)
 
 

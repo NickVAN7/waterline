@@ -155,13 +155,29 @@ test('a completed and an archived project are reachable from All N projects', as
   await expect(page.getByRole('link', { name: `Pilot ${key}` })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Legacy Cleanup' })).toHaveCount(0)
 
-  // Show archived, by keyboard: focus stays, the URL holds it, and the archived project shows it.
-  const toggle = page.getByRole('checkbox', { name: 'Show archived' })
-  await toggle.focus()
-  await page.keyboard.press('Space')
+  // The org's list stars a project in place (S4-C15, TD-154): pressed, said, focus kept on it.
+  const star = page.getByRole('button', { name: `Favorite Pilot ${key}` })
+  await expect(star).toHaveAttribute('aria-pressed', 'false')
+  await star.click()
+  await expect(page.getByText(`Added Pilot ${key} to your favorites.`)).toBeVisible()
+  await expect(star).toHaveAttribute('aria-pressed', 'true')
+  await expect(star).toBeFocused()
+
+  // Show archived, by keyboard, in List settings (S4-C15): focus back on the button, the URL holds
+  // it, the item is checked, and the archived project shows it.
+  const settings = page.getByRole('button', { name: 'List settings' })
+  await settings.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menu', { name: 'List settings' })).toBeFocused()
+  const toggle = page.getByRole('menuitemcheckbox', { name: 'Show archived' })
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
   await expect(page).toHaveURL('/acme/projects?include_archived=true')
-  await expect(toggle).toBeFocused()
-  await expect(toggle).toBeChecked()
+  await expect(settings).toBeFocused()
+  await settings.click()
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await page.keyboard.press('Escape')
   const legacy = page.getByRole('listitem').filter({ hasText: 'Legacy Cleanup' })
   await expect(legacy.getByText('Archived')).toBeVisible()
   await expect(page.getByRole('link', { name: `Pilot ${key}` })).toBeVisible()

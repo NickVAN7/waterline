@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { client } from '@/api/client'
 import type { components } from '@/api/schema'
+import { chooseListSetting, listSetting, listSettingsButton } from '@/test/listSettings'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, noContent, ok } from '@/test/api'
 import { stubDialog, stubResizeObserver } from '@/test/overlay'
@@ -181,11 +182,9 @@ describe('UsersView', () => {
       'workspace.view',
       'workspace_staff.manage',
     ])
-    const box = wrapper.get<HTMLInputElement>('input[name=include_deactivated]')
-    expect(box.element.labels?.[0]?.textContent?.trim()).toBe('Show deactivated')
+    expect(await listSetting(wrapper)).toEqual({ label: 'Show deactivated', checked: false })
 
-    await box.setValue(true)
-    await flushPromises()
+    await chooseListSetting(wrapper)
 
     expect(router.currentRoute.value.fullPath).toBe('/workspace/users?include_deactivated=true')
     expect(get).toHaveBeenLastCalledWith('/api/workspaces/{workspace_id}/users', {
@@ -245,7 +244,7 @@ describe('UsersView', () => {
       '/workspace/users?include_deactivated=true',
     )
 
-    expect(wrapper.find('input[name=include_deactivated]').exists()).toBe(false)
+    expect(listSettingsButton(wrapper).exists()).toBe(false)
     expect(get).toHaveBeenCalledWith('/api/workspaces/{workspace_id}/users', {
       params: {
         path: { workspace_id: WORKSPACE_ID },

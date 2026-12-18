@@ -89,6 +89,20 @@ test('Activity: a change listed, filtered by item and date range, its ID opening
   ).toBeVisible()
   await expect(page.locator('section ol > li', { hasText: id })).toHaveCount(0)
 
+  // A refused day typed and closed with Esc (TD-147): the chip keeps the last valid range, and
+  // the refusal is said once the popover has gone (the owner, S4-C15).
+  const chip = page.getByRole('button', { name: /^Date: / })
+  const kept = await chip.innerText()
+  await chip.click()
+  await to.fill('2026-13-45')
+  await page.keyboard.press('Escape')
+  await expect(chip).toHaveText(kept)
+  await expect(
+    page.locator('[aria-live="polite"]', {
+      hasText: 'Date filter unchanged: enter a date as YYYY-MM-DD.',
+    }),
+  ).toHaveCount(1)
+
   // Its ID opens the task.
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
   await page.locator('section ol > li', { hasText: id }).getByRole('link', { name: id }).click()

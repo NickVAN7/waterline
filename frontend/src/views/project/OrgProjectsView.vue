@@ -7,18 +7,23 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
-import { api, client } from '@/api/client'
+import { api, client, referenceFor } from '@/api/client'
 import type { components } from '@/api/schema'
 import { PROJECT_STATUS, PROJECT_TYPE } from '@/app/labels'
-import { settlePage } from '@/app/routeFocus'
+import { focusHeading, settlePage } from '@/app/routeFocus'
+import { sendStar } from '@/app/star'
+import Alert from '@/components/Alert.vue'
 import Button, { BUTTON_BASE, VARIANTS } from '@/components/Button.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
+import ListSettingsMenu from '@/components/ListSettingsMenu.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import Pagination from '@/components/Pagination.vue'
 import SelectField from '@/components/SelectField.vue'
 import Skeleton from '@/components/Skeleton.vue'
+import SuccessStatus from '@/components/SuccessStatus.vue'
 import { allows } from '@/composables/allowedActions'
+import { useActionFailure } from '@/composables/useActionFailure'
 import { useListQuery } from '@/composables/useListQuery'
 import { useLoad } from '@/composables/useLoad'
 import { useRouteOrg } from '@/composables/useRouteOrg'
@@ -74,6 +79,51 @@ watch(
 list.returnWhenEmpty(page.data)
 
 const projects = computed(() => page.data.value)
+
+// A project's star (S4-C15, TD-154): the list reloads after it, pending on the star meanwhile, and
+// focus goes back to it, or to the alert, shown after the reload: the project may have gone (DL-303).
+type Project = components['schemas']['MyProjectItem']
+const starring = ref('')
+const starred = ref('')
+const {
+  message: starFailure,
+  count: starFailures,
+  alert: starAlert,
+  said,
+  dismiss,
+  reference: starReference,
+} = useActionFailure()
+let lastStar = ''
+
+async function toggleStar(project: Project) {
+  // One star change at a time, through its reload: a second press would send stale state.
+  if (starring.value) return
+  lastStar = project.id
+  starring.value = project.id
+  starFailure.value = ''
+  starred.value = ''
+  const sent = await sendStar(project)
+  if ('done' in sent) starred.value = sent.done
+  else {
+    starFailure.value = sent.failed
+    starFailures.value += 1
+    starReference.value = referenceFor(sent.error)
+  }
+  await page.run()
+  starring.value = ''
+  await nextTick()
+  if (page.error.value) return
+  if (starFailure.value) starAlert.value?.focus()
+  else await refocusStar()
+}
+
+// The star pressed if it's still listed; otherwise the `h1`.
+async function refocusStar() {
+  const star = document.querySelector<HTMLElement>(`[data-star="${lastStar}"]`)
+  if (star) star.focus()
+  else await focusHeading()
+}
+const dismissStarFailure = () => dismiss(refocusStar)
 
 // The no-match heading names the filters (UI-FBK-8): "No projects match Status: On hold".
 const noMatch = computed(() => {
@@ -153,19 +203,25 @@ const announcement = computed(() => {
         :options="TYPE_OPTIONS"
         @update:model-value="filterBy('type', $event)"
       />
-      <label class="ml-auto flex min-h-(--control-height) items-center gap-2 self-end">
-        <input
-          name="include_archived"
-          type="checkbox"
-          class="size-(--target-min) shrink-0"
+      <div class="ml-auto flex self-end">
+        <ListSettingsMenu
+          label="Show archived"
           :checked="archived"
-          @change="
-            filterBy('include_archived', ($event.target as HTMLInputElement).checked ? 'true' : '')
-          "
+          @change="filterBy('include_archived', $event ? 'true' : '')"
         />
-        <span>Show archived</span>
-      </label>
+      </div>
     </div>
+    <SuccessStatus :message="starred" />
+    <Alert
+      v-if="starFailure"
+      ref="starAlert"
+      :key="starFailures"
+      :reference="starReference"
+      live
+      dismissible
+      @dismiss="dismissStarFailure"
+      >{{ starFailure }}</Alert
+    >
     <section
       aria-label="Projects"
       :aria-busy="page.loading.value ? 'true' : 'false'"
@@ -199,7 +255,12 @@ const announcement = computed(() => {
         }}
       </EmptyState>
       <template v-else>
-        <ProjectList :projects="projects.items" with-type />
+        <ProjectList
+          :projects="projects.items"
+          with-type
+          :starring="starring"
+          @toggle="toggleStar"
+        />
         <Pagination
           v-if="projects.total > list.limit"
           :offset="list.offset.value"
@@ -212,5 +273,6 @@ const announcement = computed(() => {
     </section>
     <!-- Outside the busy region, where a screen reader holds changes back until it's done. -->
     <p class="sr-only" aria-live="polite">{{ announcement }}</p>
+    <p class="sr-only" aria-live="polite">{{ said }}</p>
   </div>
 </template>

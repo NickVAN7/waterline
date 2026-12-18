@@ -245,6 +245,14 @@ const announcement = computed(() => {
   return count === 1 ? '1 requirement matches' : `${count} requirements match`
 })
 
+// Beside the filters: the matches, not their context; the old number stays through a reload.
+const countText = computed(() => {
+  const data = tree.data.value
+  if (!data || tree.error.value) return ''
+  const n = data.items.filter((item) => !item.context).length
+  return `${n.toLocaleString()}${data.truncated ? '+' : ''} ${n === 1 && !data.truncated ? 'requirement' : 'requirements'}`
+})
+
 // What the user may do, again: the project gone (404) or its content closed to them (the
 // export-control gate answers content with 404 too) replaces this page. The user acted here, so
 // focus goes to the new page's h1 even on the visit's first page, where a navigation's settling
@@ -417,15 +425,22 @@ async function panelDeleted(id: string) {
           class="mb-3"
           @retry="startCreate"
         />
-        <FilterBar
-          ref="bar"
-          class="mb-3"
-          :filters="filters"
-          :values="chosen"
-          :saved="loaded ? { projectId: loaded.id, list: 'requirements' } : undefined"
-          @change="onFilter"
-          @cleared="treeView?.clearing()"
-        />
+        <div class="mb-3 flex flex-wrap items-end gap-4">
+          <FilterBar
+            ref="bar"
+            class="min-w-0 flex-1"
+            :filters="filters"
+            :values="chosen"
+            :saved="loaded ? { projectId: loaded.id, list: 'requirements' } : undefined"
+            @change="onFilter"
+            @cleared="treeView?.clearing()"
+          />
+          <span v-if="countText" class="pb-2 text-sm whitespace-nowrap text-text-muted">{{
+            countText
+          }}</span>
+          <!-- Expand requirement and Move, on the filters' line (DL-433). -->
+          <div id="requirement-actions" class="ml-auto" />
+        </div>
         <ErrorState
           v-if="workstreams.error.value"
           :key="workstreams.failures.value"
@@ -497,6 +512,7 @@ async function panelDeleted(id: string) {
                 :movable="allows(loaded, 'requirement.update')"
                 :open-number="panelNumber"
                 :filtered="tree.data.value.filtered"
+                actions-to="#requirement-actions"
                 @stale="tree.run"
                 @refused="reloadProject"
               />

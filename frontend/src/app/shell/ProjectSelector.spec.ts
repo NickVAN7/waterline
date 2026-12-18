@@ -17,7 +17,7 @@ import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 
 import ProjectSelector from './ProjectSelector.vue'
 
-type Item = components['schemas']['ProjectItem']
+type Item = components['schemas']['MyProjectItem']
 
 const item = (key: string, name: string): Item => projectItem(key, { id: `project-${key}`, name })
 

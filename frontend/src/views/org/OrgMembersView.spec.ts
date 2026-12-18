@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { client } from '@/api/client'
 import type { components } from '@/api/schema'
+import { listSetting } from '@/test/listSettings'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { choosePerson } from '@/test/picker'
 import { ACME, failed, me, noContent, ok, PASSWORD_POLICY, validationFailed } from '@/test/api'
@@ -130,9 +131,7 @@ describe('OrgMembersView', () => {
 
     const { wrapper } = await mountOrgView(OrgMembersView, '/acme/members', [...ADMIN])
 
-    expect(wrapper.get('label:has(input[name=include_deactivated])').text()).toBe(
-      'Show deactivated',
-    )
+    expect(await listSetting(wrapper)).toEqual({ label: 'Show deactivated', checked: false })
   })
 
   it('offers each row only the roster actions its allowed_actions carry', async () => {

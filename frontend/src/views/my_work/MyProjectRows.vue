@@ -9,7 +9,7 @@ import { MY_ACCESS, PROJECT_STATUS } from '@/app/labels'
 import Badge from '@/components/Badge.vue'
 import { allows } from '@/composables/allowedActions'
 
-import FavoriteStar from './FavoriteStar.vue'
+import FavoriteStar from '@/components/FavoriteStar.vue'
 
 type MyProject = components['schemas']['MyProjectItem']
 

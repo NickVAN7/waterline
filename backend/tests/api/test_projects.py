@@ -910,6 +910,41 @@ async def test_the_org_list_with_favorite_holds_only_the_callers_favorites(
     assert [p["key"] for p in every.json()["items"]] == ["STR", "THR"]
 
 
+async def test_the_org_list_says_which_projects_the_caller_starred_and_may_star(
+    client: AsyncClient, t: Tenancy
+) -> None:
+    """S4-C15 (TD-154): each row's `is_favorite` is the caller's own star, a completed project's
+    too, and `allowed_actions` carries `project.favorite` where the star may change, never on an
+    archived one."""
+    pia = await signed_in(client, await UserFactory.create_async())
+    done = await ProjectFactory.create_async(
+        organization=t.org, key="DON", status=ProjectStatus.COMPLETED
+    )
+    plain = await ProjectFactory.create_async(organization=t.org, key="PLN")
+    archived = await ProjectFactory.create_async(
+        organization=t.org, key="ARC", archived_at=datetime.now(UTC)
+    )
+    for project in (done, plain, archived):
+        await ProjectMembershipFactory.create_async(project=project, user=pia)
+    await star(pia, done)
+    await star(await UserFactory.create_async(), plain)
+
+    response = await client.get(
+        f"/api/orgs/{t.org.id}/projects", params={"sort": "key", "include_archived": "true"}
+    )
+
+    rows = {p["key"]: p for p in response.json()["items"]}
+    assert {key: p["is_favorite"] for key, p in rows.items()} == {
+        "ARC": False,
+        "DON": True,
+        "PLN": False,
+    }
+    # An archived project's star is denied (a management action), so it isn't offered.
+    assert "project.favorite" not in rows["ARC"]["allowed_actions"]
+    assert "project.favorite" in rows["DON"]["allowed_actions"]
+    assert "project.favorite" in rows["PLN"]["allowed_actions"]
+
+
 async def test_the_org_lists_favorites_can_be_searched(client: AsyncClient, t: Tenancy) -> None:
     pia = await signed_in(client, await UserFactory.create_async())
     for key, name in (("INV", "Invoicing"), ("INP", "Intake"), ("PAY", "Invoice payments")):

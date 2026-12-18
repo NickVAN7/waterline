@@ -19,8 +19,8 @@ export function isDay(text: string) {
 // an Add filter menu of the list's
 // declared filters, a chip per filter in use (its button opens a popover of its values; a named
 // remove button), Clear while a search or a filter is set, and the list's
-// toggle last ("Show deactivated"; not a chip, since it widens the list; Clear leaves it alone,
-// DL-420). One type size throughout, the form fields' (`--text-base`). It holds no state of its
+// toggle last, in its List settings menu ("Show deactivated"; not a chip, since it widens the list;
+// Clear leaves it alone, DL-420; S4-C15). One type size throughout, the form fields' (`--text-base`). It holds no state of its
 // own beyond the typing and a filter just added: the URL does (`useListQuery`), so the host passes the
 // current values and applies the `change` it emits (`query.filtered`). A filter has no operator:
 // it is any of the values ticked (`name`, DL-442). One whose value may be unset (a person, a
@@ -30,18 +30,21 @@ export function isDay(text: string) {
 // date filter (`date`) is a range, not values (DL-446): From and To, each optional and inclusive,
 // sent as the API's exclusive `<name>__gt` and `<name>__lt` (the day before From, the day after
 // To), its days the server's UTC days (DL-416). Other types join with their first lists (DL-419). A
-// project list's bar ends with its Saved filters menu (`saved`, DL-450): what the bar shows is
-// what it saves, and applying one replaces it.
+// project list's Add filter menu ends with its saved filters (`saved`, DL-450, S4-C15): what the
+// bar shows is what it saves, and applying one replaces it. A list with display sorts (`sort`, the
+// backlog's) has a Sort by group before them, and the sort in use as a chip: its popover picks the
+// field and the direction, its remove button goes back to Manual; Clear resets it too (S4-C15).
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import Popover from 'primevue/popover'
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
-import { calendarDay } from '@/app/labels'
+import { calendarDay, type SortField } from '@/app/labels'
 import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 
 import DateField from './DateField.vue'
 import Icon from './Icon.vue'
+import ListSettingsMenu from './ListSettingsMenu.vue'
 import PersonPicker, { type Person, type PersonPage } from './PersonPicker.vue'
 import SavedFiltersMenu, { type SavedFilterTarget } from './SavedFiltersMenu.vue'
 
@@ -75,6 +78,8 @@ const props = defineProps<{
   toggle?: { name: string; label: string; checked: boolean }
   /** A project list's saved filters (DL-450): its project and list; none on people lists. */
   saved?: SavedFilterTarget
+  /** The list's display sorts and the one in use (`sort`, '' for Manual), S4-C15. */
+  sort?: { fields: SortField[]; value: string }
 }>()
 // `cleared`: Clear (or the list's Clear filters) ran, for a host that acts on it (the tree, DL-443).
 const emit = defineEmits<{ change: [changes: FilterChanges]; cleared: [] }>()
@@ -179,13 +184,67 @@ function chipText(filter: EnumFilter) {
   return labels.length ? `${filter.label}: ${labels.join(', ')}` : filter.label
 }
 
-const addItems = computed<MenuItem[]>(() =>
-  addable.value.map((filter) => ({
-    label: filter.label,
-    command: () => void startFilter(filter),
-  })),
+const savedMenu = ref<InstanceType<typeof SavedFiltersMenu>>()
+const addItems = computed<MenuItem[]>(() => {
+  const groups: MenuItem[][] = [
+    addable.value.map((filter) => ({
+      label: filter.label,
+      command: () => void startFilter(filter),
+    })),
+  ]
+  if (props.sort)
+    groups.push([
+      {
+        label: 'Sort by',
+        // The field in use is listed too, "(current)", `aria-disabled`, doing nothing (DL-395):
+        // chosen again it would reverse a sort in its second direction. A click closes the menu
+        // without putting focus back (a key does): back on Add filter, as the saved filters'.
+        items: props.sort.fields.map((field) => {
+          const current = sorted.value?.field === field
+          const label = `${field.label}${current ? ' (current)' : ''}`
+          return {
+            label,
+            // Named apart from the filter of the same name: a group's heading isn't announced.
+            ariaLabel: `Sort by ${label}`,
+            current,
+            command: () => {
+              addButton.value?.focus()
+              if (!current) setSort(field.directions[0].value)
+            },
+          }
+        }),
+      },
+    ])
+  if (savedMenu.value?.group) groups.push([savedMenu.value.group])
+  return groups
+    .filter((group) => group.length)
+    .flatMap((group, index) => (index ? [{ separator: true }, ...group] : group))
+})
+
+// --- The sort (S4-C15) ------------------------------------------------------------------------
+
+// The sort in use: its field and direction, none for Manual (or a value the list doesn't have).
+const sorted = computed(() => {
+  for (const field of props.sort?.fields ?? []) {
+    const direction = field.directions.findIndex((d) => d.value === props.sort!.value)
+    if (direction >= 0) return { field, direction }
+  }
+  return undefined
+})
+const sortText = computed(() =>
+  sorted.value
+    ? `Sort: ${sorted.value.field.label}, ${sorted.value.field.directions[sorted.value.direction]!.label}`
+    : '',
 )
+const sortOpen = ref(false)
+const setSort = (value: string) => emit('change', { sort: value })
+function removeSort() {
+  setSort('')
+  if (addButton.value) addButton.value.focus()
+  else focusAdd = true
+}
 function toggleAdd(event: Event) {
+  savedMenu.value?.load()
   addMenu.value?.toggle(event)
 }
 
@@ -202,10 +261,18 @@ async function startFilter(filter: EnumFilter) {
 
 const popoverId = `${id}-filter`
 
+function openSort(event: Event) {
+  editing.value = undefined
+  sortOpen.value = true
+  popover.value?.show(event, chipButtons.value.sort!)
+}
+
 function open(filter: EnumFilter, event?: Event) {
+  sortOpen.value = false
   found.value = ''
   editing.value = filter
   if (filter.date) {
+    typing.from = typing.to = ''
     typedDays.value = { from: fromDay(filter) || null, to: toDay(filter) || null }
     dayErrors.value = { from: '', to: '' }
   }
@@ -240,6 +307,13 @@ function onNone(filter: EnumFilter, event: Event) {
 // What the fields hold, as typed: a day that isn't one stays in its field with its error, and the
 // list keeps its last good range.
 const typedDays = ref<{ from: string | null; to: string | null }>({ from: null, to: null })
+// The text in the fields as typed: a field takes it only on blur, which Esc skips (TD-147).
+const typing = { from: '', to: '' }
+function onTyping(event: Event) {
+  const input = event.target as HTMLInputElement
+  if (input.id === `${id}-from`) typing.from = input.value
+  else if (input.id === `${id}-to`) typing.to = input.value
+}
 const dayErrors = ref({ from: '', to: '' })
 const AS_DAY = 'Enter a date as YYYY-MM-DD, or pick it.'
 const OUT_OF_ORDER = {
@@ -248,6 +322,8 @@ const OUT_OF_ORDER = {
 }
 function onDay(filter: EnumFilter, end: 'from' | 'to', value: string | null) {
   typedDays.value[end] = value
+  // A day taken (typed, or picked, which types nothing) replaces what was typed.
+  if (!value || isDay(value)) typing[end] = ''
   // A refused day is said too: its error shows on blur, after focus has moved on.
   if (value && !isDay(value)) {
     dayErrors.value[end] = AS_DAY
@@ -382,10 +458,22 @@ async function onShow() {
 }
 
 async function onHide() {
+  if (sortOpen.value) {
+    sortOpen.value = false
+    const active = document.activeElement
+    if (active !== document.body && !isInPopover() && active !== chipButtons.value.sort) return
+    await nextTick()
+    // Back to the chip; a sort gone back to Manual has no chip, so to Add filter.
+    ;(chipButtons.value.sort ?? addButton.value)?.focus()
+    return
+  }
   const filter = editing.value
   editing.value = undefined
   // A find result typed just before closing isn't said after the popover has gone.
   clearTimeout(saying)
+  // A day refused as the popover closes (Esc, before the field took it) is said, not dropped.
+  if (filter?.date && Object.values(typing).some((text) => text.trim() && !isDay(text.trim())))
+    say(`${filter.label} filter unchanged: enter a date as YYYY-MM-DD.`)
   // Focus in the popover, dropped, or back on the chip (PrimeVue's Escape): it's ours to place.
   const active = document.activeElement
   const focusWasInside =
@@ -426,13 +514,13 @@ function remove(filter: EnumFilter) {
 // --- Clear and the toggle -------------------------------------------------------------------
 
 // A search or a filter: Clear leaves the toggle alone, so it never hides people (DL-420).
-const anything = computed(() => !!props.search || filters.value.some(inUse))
+const anything = computed(() => !!props.search || filters.value.some(inUse) || !!sorted.value)
 
 async function clear() {
   clearTimeout(timer)
   typed.value = sent = ''
   added.value = ''
-  const changes: FilterChanges = { q: '' }
+  const changes: FilterChanges = { q: '', ...(props.sort ? { sort: '' } : {}) }
   for (const filter of filters.value) Object.assign(changes, cleared(filter))
   emit('change', changes)
   emit('cleared')
@@ -444,8 +532,7 @@ async function clear() {
   else focusAdd = true
 }
 
-function onToggle(event: Event) {
-  const checked = (event.target as HTMLInputElement).checked
+function onToggle(checked: boolean) {
   emit('change', { [props.toggle!.name]: checked ? 'true' : '' })
 }
 
@@ -463,12 +550,13 @@ const parameters = computed(() => {
     multi.add(filter.name)
     if (filter.empty) single.add(`${filter.name}__is_null`)
   }
+  if (props.sort) single.add('sort')
   if (props.toggle) single.add(props.toggle.name)
   return { multi, single }
 })
 
-/** A setup as a query string, in the bar's order: the search, each filter's values, the toggle;
- * '' for nothing set. */
+/** A setup as a query string, in the bar's order: the search, each filter's values, the sort,
+ * the toggle; '' for nothing set. */
 function setupOf(get: (name: string) => string[]) {
   const query = new URLSearchParams()
   const one = (name: string) => get(name)[0] ?? ''
@@ -485,6 +573,7 @@ function setupOf(get: (name: string) => string[]) {
     if (filter.empty && get(`${filter.name}__is_null`).includes('true'))
       query.append(`${filter.name}__is_null`, 'true')
   }
+  if (props.sort && one('sort')) query.append('sort', one('sort'))
   if (props.toggle && one(props.toggle.name) === 'true') query.append(props.toggle.name, 'true')
   return query.toString()
 }
@@ -494,9 +583,11 @@ const setup = computed(() =>
   setupOf((name) =>
     name === 'q'
       ? [props.search ?? '']
-      : name === props.toggle?.name
-        ? [props.toggle.checked ? 'true' : '']
-        : (values.value[name] ?? []),
+      : name === 'sort'
+        ? [sorted.value ? props.sort!.value : '']
+        : name === props.toggle?.name
+          ? [props.toggle.checked ? 'true' : '']
+          : (values.value[name] ?? []),
   ),
 )
 
@@ -529,8 +620,19 @@ function applySaved(saved: string) {
 // The list's empty state offers Clear filters through the bar (UI-FBK-8).
 defineExpose({ clear })
 
-// PrimeVue sets `aria-level`, which a menu item may not have (axe `aria-allowed-attr`).
-const menuPt = { item: () => ({ 'aria-level': undefined }) }
+// PrimeVue sets `aria-level`, which a menu item may not have (axe `aria-allowed-attr`); a blocked
+// item stays focusable, `aria-disabled` in the disabled tokens (as `MoreActionsMenu`'s), and the
+// sort in use is `aria-disabled` too, in the text color (as `StatusMenu`'s current status).
+const menuPt = {
+  item: ({ context }: { context: { item: MenuItem } }) => ({
+    'aria-level': undefined,
+    'aria-disabled': context.item.blocked || context.item.current ? 'true' : undefined,
+    ...(context.item.ariaLabel ? { 'aria-label': context.item.ariaLabel } : {}),
+  }),
+  itemContent: ({ context }: { context: { item: MenuItem } }) => ({
+    class: context.item.blocked ? 'text-disabled-text' : undefined,
+  }),
+}
 </script>
 
 <template>
@@ -550,7 +652,7 @@ const menuPt = { item: () => ({ 'aria-level': undefined }) }
     </div>
     <template v-if="filters.length">
       <button
-        v-if="addable.length"
+        v-if="addable.length || saved"
         ref="addButton"
         type="button"
         aria-haspopup="menu"
@@ -600,6 +702,32 @@ const menuPt = { item: () => ({ 'aria-level': undefined }) }
         </button>
       </span>
     </template>
+    <span
+      v-if="sorted"
+      class="inline-flex max-w-full items-center rounded-md border border-border bg-bg"
+    >
+      <button
+        :ref="(el) => (chipButtons.sort = el as HTMLButtonElement | null)"
+        type="button"
+        aria-haspopup="dialog"
+        :aria-expanded="sortOpen ? 'true' : 'false'"
+        :aria-controls="sortOpen ? popoverId : undefined"
+        class="inline-flex min-h-(--control-height) max-w-full items-center gap-1 rounded-l-md px-3 text-left text-text hover:bg-hover"
+        @click="openSort($event)"
+      >
+        <span class="break-words">{{ sortText }}</span
+        ><Icon name="chevron-down" />
+      </button>
+      <button
+        type="button"
+        aria-label="Remove sort"
+        title="Remove"
+        class="inline-flex size-(--control-height-sm) items-center justify-center rounded-r-md text-text-muted hover:bg-hover hover:text-text"
+        @click="removeSort"
+      >
+        <Icon name="x" />
+      </button>
+    </span>
     <button
       v-if="anything"
       type="button"
@@ -608,23 +736,17 @@ const menuPt = { item: () => ({ 'aria-level': undefined }) }
     >
       Clear
     </button>
-    <label v-if="toggle" class="ml-auto flex items-center gap-2">
-      <input
-        :name="toggle.name"
-        type="checkbox"
-        class="size-(--target-min) shrink-0"
-        :checked="toggle.checked"
-        @change="onToggle"
-      />
-      <span>{{ toggle.label }}</span>
-    </label>
+    <div v-if="toggle" class="ml-auto flex">
+      <ListSettingsMenu :label="toggle.label" :checked="toggle.checked" @change="onToggle" />
+    </div>
     <SavedFiltersMenu
       v-if="saved"
-      :class="toggle ? undefined : 'ml-auto'"
+      ref="savedMenu"
       :project-id="saved.projectId"
       :list="saved.list"
       :setup="setup"
       :expect="savedSetup"
+      :focus-back="() => addButton?.focus()"
       @apply="applySaved"
     />
     <!-- Outside the popover, so it's there before the find field's first result. -->
@@ -632,11 +754,43 @@ const menuPt = { item: () => ({ 'aria-level': undefined }) }
     <Popover
       :id="popoverId"
       ref="popover"
-      :aria-label="editing ? `${editing.label} filter` : 'Filter'"
+      :aria-label="sortOpen ? 'Sort' : editing ? `${editing.label} filter` : 'Filter'"
       @show="onShow"
       @hide="onHide"
     >
-      <div v-if="editing?.date" class="flex w-64 max-w-full flex-col gap-3">
+      <div v-if="sortOpen && sorted" class="flex w-64 max-w-full flex-col gap-3">
+        <fieldset class="m-0 flex flex-col gap-1 border-0 p-0">
+          <legend class="mb-1 font-medium">Sort by</legend>
+          <label v-for="field in sort!.fields" :key="field.label" class="flex items-center gap-2">
+            <input
+              type="radio"
+              :name="`${id}-sort-field`"
+              class="size-(--target-min) shrink-0"
+              :checked="field === sorted.field"
+              @change="setSort(field.directions[0].value)"
+            />
+            <span>{{ field.label }}</span>
+          </label>
+        </fieldset>
+        <fieldset class="m-0 flex flex-col gap-1 border-0 p-0">
+          <legend class="mb-1 font-medium">Direction</legend>
+          <label
+            v-for="(direction, index) in sorted.field.directions"
+            :key="direction.value"
+            class="flex items-center gap-2"
+          >
+            <input
+              type="radio"
+              :name="`${id}-sort-direction`"
+              class="size-(--target-min) shrink-0"
+              :checked="index === sorted.direction"
+              @change="setSort(direction.value)"
+            />
+            <span>{{ direction.label[0]!.toUpperCase() + direction.label.slice(1) }}</span>
+          </label>
+        </fieldset>
+      </div>
+      <div v-else-if="editing?.date" class="flex w-64 max-w-full flex-col gap-3" @input="onTyping">
         <fieldset class="m-0 flex flex-col gap-3 border-0 p-0">
           <legend class="mb-1 font-medium">{{ editing.label }}</legend>
           <DateField

@@ -3,6 +3,7 @@ import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { client } from '@/api/client'
+import { TASK_SORTS } from '@/app/labels'
 import type { components } from '@/api/schema'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, ok, validationFailed } from '@/test/api'
@@ -12,7 +13,8 @@ import { listPage } from '@/test/workspace'
 
 import FilterBar, { type EnumFilter } from './FilterBar.vue'
 
-// The saved filters of a project list's bar (DL-450), through the bar that hosts the menu.
+// The saved filters of a project list's bar (DL-450), a group at the end of its Add filter menu
+// (S4-C15), through the bar that hosts them.
 
 type SavedFilter = components['schemas']['SavedFilterRead']
 
@@ -68,9 +70,17 @@ type Bar = Awaited<ReturnType<typeof mountBar>>['wrapper']
 
 const changes = (wrapper: Bar) => wrapper.emitted('change')?.map(([c]) => c) ?? []
 const menuButton = (wrapper: Bar) =>
-  wrapper.findAll('button').find((b) => b.text() === 'Saved filters')
+  wrapper.findAll('button').find((b) => b.text() === 'Add filter')
 const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
 const itemTexts = () => menuItems().map((li) => li.textContent!.trim())
+// The menu's group heading and the items after it, in order.
+const savedGroup = () => {
+  const heading = document.querySelector<HTMLElement>('[data-pc-section=submenulabel]')
+  const after: string[] = []
+  for (let li = heading?.nextElementSibling; li; li = li.nextElementSibling)
+    if (li.getAttribute('role') === 'menuitem') after.push(li.textContent!.trim())
+  return { heading: heading?.textContent?.trim(), items: after }
+}
 async function openMenu(wrapper: Bar) {
   await menuButton(wrapper)!.trigger('click')
   await flushPromises()
@@ -104,11 +114,15 @@ describe('Saved filters menu', () => {
   it('is only on a project list: a bar without `saved` has none', async () => {
     const { wrapper } = await mountBar({ saved: undefined })
 
-    expect(menuButton(wrapper)).toBeUndefined()
+    await openMenu(wrapper)
+
+    expect(itemTexts()).toEqual(['Status', 'Assignee'])
+    expect(savedGroup().heading).toBeUndefined()
     expect(get).not.toHaveBeenCalled()
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Saved filters')).toBe(false)
   })
 
-  it("lists the list's saved filters, loaded when first opened", async () => {
+  it("lists the list's saved filters under Add filter's filters, loaded when first opened", async () => {
     const { wrapper } = await mountBar()
     expect(get).not.toHaveBeenCalled()
 
@@ -117,12 +131,35 @@ describe('Saved filters menu', () => {
     expect(get).toHaveBeenCalledWith('/api/me/saved-filters', {
       params: { query: { project_id: ['p-pmt'], list: ['tasks'], limit: 200 } },
     })
-    expect(itemTexts()).toEqual([
-      'Open bugs',
-      'Save current filters… (nothing set to save yet)',
-      'Manage saved filters',
-    ])
+    expect(itemTexts().slice(0, 2)).toEqual(['Status', 'Assignee'])
+    expect(document.querySelectorAll('[role=separator]')).toHaveLength(2)
+    expect(savedGroup()).toEqual({
+      heading: 'Saved filters',
+      items: [
+        'Open bugs',
+        'Save current filters… (nothing set to save yet)',
+        'Manage saved filters',
+      ],
+    })
+    // A group's heading isn't announced: each saved filter is named as one.
+    expect(
+      menuItems()
+        .find((li) => li.textContent!.trim() === 'Open bugs')!
+        .getAttribute('aria-label'),
+    ).toBe('Saved filter: Open bugs')
     await expectNoA11yViolations(wrapper)
+  })
+
+  it('keeps Add filter, with the saved filters alone, once every filter is in use', async () => {
+    const { wrapper } = await mountBar({
+      filters: [STATUS],
+      values: { status: ['todo'] },
+    })
+
+    await openMenu(wrapper)
+
+    expect(itemTexts()).toEqual(['Open bugs', 'Save current filters…', 'Manage saved filters'])
+    expect(savedGroup().heading).toBe('Saved filters')
   })
 
   it('applying one replaces the setup, dropping a parameter the list no longer has', async () => {
@@ -203,14 +240,14 @@ describe('Saved filters menu', () => {
 
     await openMenu(wrapper)
 
-    expect(itemTexts()[0]).toBe('No saved filters for this list yet')
+    expect(savedGroup().items[0]).toBe('No saved filters for this list yet')
   })
 
   it('offers to load them again when they fail to load', async () => {
     get.mockResolvedValueOnce(failed(500, { code: 'internal', message: 'x', details: {} }))
     const { wrapper } = await mountBar()
     await openMenu(wrapper)
-    expect(itemTexts()[0]).toBe("Couldn't load your saved filters. Try again")
+    expect(savedGroup().items[0]).toBe("Couldn't load your saved filters. Try again")
 
     await choose("Couldn't load your saved filters. Try again")
 
@@ -227,6 +264,30 @@ describe('Saved filters menu', () => {
     await choose('Save current filters… (nothing set to save yet)')
     expect(document.querySelector('dialog[open]')).toBeNull()
     expect(post).not.toHaveBeenCalled()
+  })
+
+  it("saves the bar's sort, and applying one with none goes back to Manual (S4-C15)", async () => {
+    post.mockResolvedValue(ok(saved('By due', ''), 201))
+    get.mockResolvedValue(ok(listPage([saved('Plain', 'status=todo')])))
+    const { wrapper } = await mountBar({
+      toggle: undefined,
+      sort: { fields: TASK_SORTS, value: '-due_date' },
+    })
+    await openMenu(wrapper)
+    await choose('Save current filters…')
+    const field = document.querySelector<HTMLInputElement>('#saved-filter-name')!
+    field.value = 'By due'
+    field.dispatchEvent(new Event('input'))
+    field.form!.requestSubmit()
+    await flushPromises()
+    expect(post.mock.calls[0]![1].body.query).toBe('sort=-due_date')
+
+    await openMenu(wrapper)
+    await choose('Plain')
+
+    expect(changes(wrapper)).toEqual([
+      { status: ['todo'], assignee_id: [], q: '', assignee_id__is_null: '', sort: '' },
+    ])
   })
 
   it("saves the bar's search, filters, and toggle under the name given", async () => {

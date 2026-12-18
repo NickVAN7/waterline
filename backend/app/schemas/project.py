@@ -169,8 +169,9 @@ class WorkSection[T](BaseModel):
 
 
 class MyProjectItem(ProjectItem):
-    """A project on My work (DL-302, DL-306): whether the user starred it, and what they may do
-    on it, so the star shows only where `project.favorite` is allowed."""
+    """A project on My work (DL-302, DL-306) or the org's project list (S4-C15): whether the user
+    starred it, and what they may do on it, so the star shows only where `project.favorite` is
+    allowed."""
 
     is_favorite: bool
     allowed_actions: list[Action]

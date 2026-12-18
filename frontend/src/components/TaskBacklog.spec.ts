@@ -689,3 +689,59 @@ describe('TaskBacklog', () => {
     })
   })
 })
+
+describe('TaskBacklog: sortable columns (S4-C15)', () => {
+  const headers = () => [...document.querySelectorAll<HTMLElement>('thead th')]
+
+  it('has plain headers, none sortable, without a sort', async () => {
+    mountBacklog()
+    await flushPromises()
+
+    expect(document.querySelectorAll('thead th button')).toHaveLength(0)
+    expect(document.querySelectorAll('thead th[aria-sort]')).toHaveLength(0)
+    expect(headers().map((th) => th.textContent!.trim())).toEqual([
+      'Reorder',
+      'ID',
+      'Status',
+      'Title',
+      'Priority',
+      'Assignee',
+    ])
+  })
+
+  it('makes every column but the handle one sort button, its name once, aria-sort on its header', async () => {
+    wrapper = mount(TaskBacklog, {
+      props: { projectKey: 'PMT', tasks: TASKS, movable: false, sort: '-priority' },
+      global: { plugins: [PrimeVue, router], stubs: { transition: false } },
+      attachTo: document.body,
+    })
+    await flushPromises()
+
+    expect(headers().map((th) => [th.textContent!.trim(), th.getAttribute('aria-sort')])).toEqual([
+      ['ID', 'none'],
+      ['Status', 'none'],
+      ['Title', 'none'],
+      ['Priority', 'descending'],
+      ['Assignee', 'none'],
+    ])
+    expect(headers().every((th) => th.querySelectorAll('button').length === 1)).toBe(true)
+    await expectNoA11yViolations(wrapper)
+
+    headers()
+      .find((th) => th.textContent!.trim() === 'Priority')!
+      .querySelector('button')!
+      .click()
+    headers()
+      .find((th) => th.textContent!.trim() === 'Title')!
+      .querySelector('button')!
+      .click()
+    await wrapper.setProps({ sort: 'priority' })
+    headers()
+      .find((th) => th.textContent!.trim() === 'Priority')!
+      .querySelector('button')!
+      .click()
+
+    // Descending, again: Manual; unsorted Title: ascending; ascending, again: descending.
+    expect(wrapper.emitted('sort')).toEqual([[''], ['title'], ['-priority']])
+  })
+})

@@ -28,7 +28,8 @@ search for the person to be its first admin and lead.
 The project selector lists the organization's projects, your favorites first. In a long list, select **Filter
 projects** and type part of a name or key to search them all. **All projects**, below the list,
 opens the organization's project list, active projects first, which you can narrow by status and
-type. Turn on **Show archived** to see the archived projects too.
+type. To see the archived projects too, open **List settings** (**⋯**) and choose **Show
+archived**.
 
 ## A project's home
 

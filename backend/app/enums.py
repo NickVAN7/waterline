@@ -335,5 +335,4 @@ class SavedFilterList(StrEnum):
     REQUIREMENTS = "requirements"
     TASKS = "tasks"
     ACTIVITY = "activity"
-    TRASH = "trash"
     PROJECT_MEMBERS = "project_members"

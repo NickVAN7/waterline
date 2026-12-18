@@ -14,7 +14,7 @@ from app.authz.authorize import allowed_actions
 from app.authz.context import AuthzContext
 from app.authz.scoping import content_scope, project_scope
 from app.authz.target import project_target
-from app.core.lists import Filter, FilterType, ListSpec, Page, PageResult, fetch_page, order_by
+from app.core.lists import Filter, FilterType, ListSpec, Page, fetch_page, order_by
 from app.enums import ProjectStatus, ProjectType
 from app.models.approval import Approval, ApprovalRequest
 from app.models.project import Project
@@ -88,9 +88,14 @@ def item(ctx: AuthzContext, project: Project) -> ProjectItem:
     )
 
 
-def page_of(ctx: AuthzContext, page: PageResult[Project]) -> Page[ProjectItem]:
-    """A page of projects as list rows."""
-    return page.with_items([item(ctx, p) for p in page.items])
+def starred_item(ctx: AuthzContext, project: Project, starred: bool) -> MyProjectItem:
+    """A project row with its star and its allowed actions (DL-306): My work's, and the org's
+    project list's (S4-C15, TD-154)."""
+    return MyProjectItem(
+        **item(ctx, project).model_dump(),
+        is_favorite=starred,
+        allowed_actions=allowed_actions(ctx, project_target(project)),
+    )
 
 
 def approval_item(row: Approval) -> ApprovalWorkItem:
@@ -213,7 +218,7 @@ class MyWorkService:
                     listed_total=row.listed_total,
                 )
             if row.open:
-                org.projects.append(self._row(ctx, project, project.id in starred))
+                org.projects.append(starred_item(ctx, project, project.id in starred))
         return list(orgs.values())
 
     async def favorites(self, ctx: AuthzContext) -> list[MyProjectItem]:
@@ -225,16 +230,7 @@ class MyWorkService:
             ctx.user_id,
         )
         rows = (await self.session.scalars(statement.order_by(*order_by(PROJECTS, None)))).all()
-        return [self._row(ctx, p, True) for p in rows]
-
-    @staticmethod
-    def _row(ctx: AuthzContext, project: Project, starred: bool) -> MyProjectItem:
-        """A project row on My work, with its star and its allowed actions (DL-306)."""
-        return MyProjectItem(
-            **item(ctx, project).model_dump(),
-            is_favorite=starred,
-            allowed_actions=allowed_actions(ctx, project_target(project)),
-        )
+        return [starred_item(ctx, p, True) for p in rows]
 
     async def approvals(self, ctx: AuthzContext, query: object) -> Page[ApprovalWorkItem]:
         """The caller's pending approvals in projects whose content they can see, oldest request

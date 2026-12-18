@@ -8,6 +8,7 @@ import { client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { installRouteFocus } from '@/app/routeFocus'
 import { useCurrentUserStore } from '@/stores/currentUser'
+import { listSetting, listSettingsButton } from '@/test/listSettings'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { ACME, failed, me, noContent, ok, PASSWORD_POLICY, validationFailed } from '@/test/api'
 import { stubDialog, stubResizeObserver } from '@/test/overlay'
@@ -200,7 +201,7 @@ describe('ProjectMembersView', () => {
     expect(get).not.toHaveBeenCalledWith('/api/orgs/{org_id}', expect.anything())
   })
 
-  it("ends the filter bar with its Saved filters menu, for this project's members list (DL-450)", async () => {
+  it("ends Add filter with its Saved filters group, for this project's members list (DL-450, S4-C15)", async () => {
     await mountAt(project({ allowed_actions: ['project.view'] }), [member('Ann Lee')])
 
     await savedFiltersAsked()
@@ -216,14 +217,12 @@ describe('ProjectMembersView', () => {
     const viewer = await mountAt(project({ allowed_actions: ['project.view'] }), [
       member('Ann Lee'),
     ])
-    expect(viewer.wrapper.find('input[name=include_deactivated]').exists()).toBe(false)
+    expect(listSettingsButton(viewer.wrapper).exists()).toBe(false)
     viewer.wrapper.unmount()
 
     const admin = await mountAt(project({ allowed_actions: ADMIN }), [member('Ann Lee')])
 
-    expect(admin.wrapper.get('label:has(input[name=include_deactivated])').text()).toBe(
-      'Show deactivated',
-    )
+    expect(await listSetting(admin.wrapper)).toEqual({ label: 'Show deactivated', checked: false })
   })
 
   it('has one Add member button, opening the email dialog', async () => {
