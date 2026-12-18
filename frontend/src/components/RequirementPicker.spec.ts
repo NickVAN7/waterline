@@ -52,6 +52,38 @@ describe('RequirementPicker (TD-143)', () => {
     expect(field().value).toBe('ERP-RQ-12 Refunds by card')
   })
 
+  it('lets Tab leave while its choice is highlighted, not pulling focus back', async () => {
+    mountPicker()
+    const next = document.body.appendChild(document.createElement('button'))
+    await openPicker('req')
+    // Its choice, "None", highlighted (in a browser it is as the list opens).
+    field().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown' }))
+    await flushPromises()
+    expect(
+      document.getElementById(field().getAttribute('aria-activedescendant')!)?.textContent,
+    ).toBe('None')
+
+    // The browser moves focus on after the keydown; PrimeVue's choice on Tab would take it back.
+    field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', bubbles: true }))
+    next.focus()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    await flushPromises()
+
+    expect(document.activeElement).toBe(next)
+  })
+
+  it("doesn't select its text once focus has moved on, which in a browser takes focus back", async () => {
+    mountPicker()
+    const next = document.body.appendChild(document.createElement('button'))
+    const select = vi.spyOn(HTMLInputElement.prototype, 'select')
+
+    field().focus()
+    next.focus()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(select).not.toHaveBeenCalled()
+  })
+
   it('finds one by its ID', async () => {
     mountPicker()
 

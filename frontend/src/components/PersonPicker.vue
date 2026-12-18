@@ -196,8 +196,18 @@ const searchMessage = computed(() => {
 // (UI-FRM-14, TD-137). With the list closed, only PrimeVue's cancel is turned off (in capture, then
 // restored on the way out): the key still reaches what's around the picker, a popover's Esc, an
 // edit form's own `.prevent`, or the dialog. Out of scope: Esc while the list is open (PrimeVue's).
+// PrimeVue's Tab chooses the highlighted option, then takes focus back to the field: in a browse
+// picker its own choice is highlighted as the list opens, so Tab out of it came straight back. So
+// the highlight is dropped first when it's the choice (choosing it again changes nothing). Out of
+// scope: Tab after arrowing to another option (PrimeVue's, in every picker).
 function onKeydownCapture(event: KeyboardEvent) {
   const field = event.target as HTMLElement
+  const box = combobox.value
+  if (props.browse && event.key === 'Tab' && field.id === props.id && box) {
+    const highlighted = suggestions.value[box.focusedOptionIndex]
+    if (highlighted && !isMore(highlighted) && highlighted.user_id === model.value?.user_id)
+      box.focusedOptionIndex = -1
+  }
   if (
     event.key === 'Escape' &&
     field.id === props.id &&
@@ -210,9 +220,11 @@ function onKeydown(event: KeyboardEvent) {
     delete (event as { preventDefault?: unknown }).preventDefault
 }
 
-// After the click that focused it has put the caret where it was pressed.
+// After the click that focused it has put the caret where it was pressed; only while it still has
+// focus, since `select()` on a field that lost it takes focus back (a quick Tab came straight back).
 function selectText(event: Event) {
-  if (props.browse) setTimeout(() => (event.target as HTMLInputElement).select())
+  const field = event.target as HTMLInputElement
+  if (props.browse) setTimeout(() => document.activeElement === field && field.select())
 }
 
 defineExpose({ focus: () => document.getElementById(props.id)?.focus() })
