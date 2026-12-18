@@ -1188,7 +1188,10 @@ alternative.**
   backlog is PrimeVue DataTable with row reorder and its virtual scroller, through our own
   wrapper, which follows UI-SVR-5 (the server decides each move) and UI-SVR-6 (the move menu
   outside the table), names the virtual scroller as the scroll region (UI-TBL-1), and keeps one
-  tab stop in the rows (DL-372, after S3-C0i's spike). The choice for each Task and Requirements list is written in
+  tab stop in the rows (DL-372, after S3-C0i's spike). Its page fits the viewport under the
+  header (the route's `fitsViewport`): the list fills what the header, tabs and filters leave, at
+  least `min-h-80`, so only the list scrolls and its sticky header, whose column buttons take
+  focus, never sits under the app's (S4-C15, the owner). The choice for each Task and Requirements list is written in
   `screen-inventory.md` when that screen is specified, and **one list never ships with two
   implementations**. (The Oct 10 spike did not decide the per-list split; that is the owner's call
   per list.)

@@ -453,7 +453,9 @@ const announcement = computed(() => {
 <template>
   <NotFoundView v-if="notFound || (tasks.error.value?.status === 404 && allowed)" />
   <ForbiddenView v-else-if="loaded && !allowed" :who-to-ask="whoToAsk(WHO_TO_ASK)" />
-  <div v-else class="flex flex-col gap-6">
+  <!-- The backlog fits the viewport under the header (its route's `fitsViewport`): the list fills
+       what the header, tabs and filters leave, so the page doesn't scroll, only the list (S4-C15). -->
+  <div v-else :class="['flex flex-col gap-6', onBoard ? '' : 'min-h-0 flex-1']">
     <ProjectPageLoading
       v-if="!loaded"
       :project="project"
@@ -532,11 +534,11 @@ const announcement = computed(() => {
         :pending="options.loading.value"
         @retry="options.retry"
       />
-      <div class="flex items-start">
+      <div :class="['flex items-start', onBoard ? '' : 'min-h-0 flex-1']">
         <section
           aria-labelledby="tasks-heading"
           :aria-busy="tasks.loading.value && !tasks.data.value ? 'true' : 'false'"
-          class="flex min-w-0 flex-1 flex-col gap-3"
+          :class="['flex min-w-0 flex-1 flex-col gap-3', onBoard ? '' : 'min-h-0 self-stretch']"
         >
           <!-- Not "Backlog": the list's own scroll region inside it is named that (UI-TBL-1). -->
           <h2 id="tasks-heading" class="sr-only">Tasks</h2>
@@ -600,8 +602,9 @@ const announcement = computed(() => {
               @refused="reloadProject"
               @open="onBoardOpen"
             />
-            <!-- The height the backlog's scroller fills (`scroll-height="flex"`). -->
-            <div v-else class="flex h-(--split-pane-height) min-h-80 flex-col">
+            <!-- The height the backlog's scroller fills (`scroll-height="flex"`): the rest of the
+                 viewport; at least `min-h-80`, so a short window scrolls the page instead. -->
+            <div v-else class="flex min-h-80 flex-1 flex-col">
               <TaskBacklog
                 ref="backlogRef"
                 :project-key="loaded.key"

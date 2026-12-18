@@ -443,6 +443,20 @@ Entry format:
 - **Fix by:** S4-C21 (one bounded path type in `routers/deps.py`, then `wl gen-client`)
 - **Status:** open
 
+### TD-155: An error e2e finds the create-task dialog's focus covered, now and then
+- **Added:** S4-C15
+- **What:** `errors.spec.ts` › "an unhandled error shows in the open dialog…" (a 1024×480
+  viewport) fails now and then, in dark, only in a full `wl e2e` (never alone: 40/40 on
+  `--repeat-each 5`): `expectFocusNotObscured` finds a control of the create-task dialog covered
+  on Shift+Tab: first its requirement list (made not a Tab stop in S4-C15's fix), since then a
+  Priority radio (1 of 2 full runs, Dec 18, 2026). What covers it isn't known yet: a full run that
+  logged the covering element passed
+- **Why:** intermittent and data-dependent (the dark pass runs after the light one's data); not
+  this row's screens, and it failed the same way in S4-C14a's CI before its fix
+- **Fix by:** S4-C17, or at its next CI failure, whichever is first: log what covers the control
+  (the helper's `elementFromPoint` hit) in a full run
+- **Status:** open
+
 ## Resolved
 
 ### TD-1: pre-commit has no frontend or generated-file hooks
@@ -1042,9 +1056,3 @@ Entry format:
 - **Added:** S4-C14
 - **Status:** resolved in S4-C15 (the owner's choice: a star on the org's project list rows, whose
   `GET /api/orgs/{org_id}/projects` now carries `is_favorite` and `allowed_actions`)
-
-### TD-155: The requirement picker's list was once drawn over the focus in an error e2e
-- **Added:** S4-C15
-- **Status:** resolved in S4-C15's CI fix (the picker's list, scrollable once the run has added
-  enough requirements, was a Tab stop Chrome gives such a box; `tabindex="-1"` on it, its options
-  reached from the field as before)

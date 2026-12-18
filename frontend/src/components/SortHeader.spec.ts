@@ -1,5 +1,5 @@
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { expectNoA11yViolations } from '@/test/a11y'
 
@@ -34,29 +34,6 @@ describe('SortHeader (S4-C15, UI-TBL-2)', () => {
       expect(wrapper.emitted('sort')).toEqual([[next]])
     },
   )
-
-  // A sticky header's button the page left under the app's sticky header (S4-C15, CI): focus
-  // scrolls the page by the overlap, past its scroll padding, and only when there is one.
-  it.each([
-    [10, -70],
-    [120, undefined],
-  ])('focused at y=%i under 80px of scroll padding, scrolls the page by %s', async (top, by) => {
-    document.documentElement.style.scrollPaddingTop = '80px'
-    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
-    const wrapper = mount(SortHeader, {
-      props: { label: 'Priority', values: VALUES, sort: '' },
-      attachTo: document.body,
-    })
-    const button = wrapper.get('button').element
-    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue({ top } as DOMRect)
-
-    button.focus()
-    await new Promise(requestAnimationFrame)
-
-    expect(scrollBy.mock.calls).toEqual(by === undefined ? [] : [[{ top: by }]])
-    document.documentElement.style.scrollPaddingTop = ''
-    scrollBy.mockRestore()
-  })
 
   it("gives the th's aria-sort", () => {
     expect(sortState(VALUES, 'priority')).toBe('ascending')

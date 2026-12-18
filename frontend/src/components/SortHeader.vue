@@ -19,19 +19,6 @@ const emit = defineEmits<{ sort: [value: string] }>()
 const state = computed(() => props.values.indexOf(props.sort))
 const next = () =>
   emit('sort', state.value === 0 ? props.values[1] : state.value === 1 ? '' : props.values[0])
-
-// Focus scrolls only the list's region to a button in its sticky header: with the page scrolled,
-// the header can stay under the app's sticky one (UI-SHL-3, WCAG 2.4.11). Once the browser has
-// scrolled, the page moves by whatever is left above its scroll padding, the line every other
-// focus target clears.
-function clearStickyHeader(event: FocusEvent) {
-  const button = event.currentTarget as HTMLElement
-  requestAnimationFrame(() => {
-    const clearance = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0
-    const overlap = clearance - button.getBoundingClientRect().top
-    if (overlap > 0) window.scrollBy({ top: -overlap })
-  })
-}
 </script>
 
 <script lang="ts">
@@ -47,7 +34,6 @@ export function sortState(values: [string, string], sort: string) {
     :data-sort="values[0]"
     class="-mx-1 inline-flex min-h-(--target-min) items-center gap-1 rounded-md px-1 font-semibold text-text hover:bg-hover"
     @click="next"
-    @focus="clearStickyHeader"
   >
     {{ label
     }}<Icon
