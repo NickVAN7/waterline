@@ -102,7 +102,7 @@ describe('StaffView', () => {
     expect(wrapper.findAll('tbody tr')[2]!.get('td').text()).toBe('Dee Gone · Deactivated')
   })
 
-  it('offers Add person only to those who may manage the staff', async () => {
+  it('offers Add member only to those who may manage the staff', async () => {
     staffAnswers()
 
     const admin = await mountWorkspaceView(StaffView, '/workspace/staff', [
@@ -110,7 +110,7 @@ describe('StaffView', () => {
       'workspace_staff.manage',
     ])
     const button = (w: typeof admin.wrapper) =>
-      w.findAll('button').find((b) => b.text() === 'Add person')
+      w.findAll('button').find((b) => b.text() === 'Add member')
     expect(button(admin.wrapper)?.exists()).toBe(true)
     admin.wrapper.unmount()
 
@@ -385,7 +385,7 @@ describe('StaffView', () => {
       )) as never)
     await wrapper
       .findAll('button')
-      .find((b) => b.text() === 'Add person')!
+      .find((b) => b.text() === 'Add member')!
       .trigger('click')
     await flushPromises()
 
@@ -394,7 +394,7 @@ describe('StaffView', () => {
     await flushPromises()
     await wrapper
       .findAll('button')
-      .find((b) => b.text() === 'Add person' && b.element.closest('dialog'))!
+      .find((b) => b.text() === 'Add member' && b.element.closest('dialog'))!
       .trigger('click')
     await flushPromises()
 
@@ -422,7 +422,7 @@ describe('StaffView', () => {
     ])
     await wrapper
       .findAll('button')
-      .find((b) => b.text() === 'Add person')!
+      .find((b) => b.text() === 'Add member')!
       .trigger('click')
     await flushPromises()
 

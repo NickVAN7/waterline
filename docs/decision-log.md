@@ -1578,7 +1578,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   members page offers two add buttons: Add member (the picker, primary) and Add by email (the
   email-first form, secondary).
 - **Supersedes:** none (confirms S1-C16b's choices within its row)
-- **Superseded by:** none
+- **Superseded by:** DL-476, in part (the members page's two add buttons)
 - **Applies to:** ui-design-guide UI-SHL-6; the `ui-reviewer` agent's project pages check
 - **Source:** chat session (owner, Oct 21, 2026, at the S1-C16b review)
 
@@ -6207,3 +6207,22 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   API table); behavior reference; screen inventory (S4-C14)
 - **Source:** owner, Dec 12, 2026 (S4-C0, Q24 and Q26 in `docs/reviews/s4/S4-plan.md`) and Dec 17, 2026 (S4-C14's start
   and review)
+
+### DL-476: One Add member on a project, by email first; a settings Save waits for a change
+- **Date:** 2026-12-17
+- **Decision:** (1) A project's members page has one add button, **Add member**, opening the
+  email-first dialog; that dialog's **Add current <org slug> member** opens the picker over the
+  organization's members and the workspace's staff instead. The button and both dialogs are named
+  "Add member", on the org's and the staff's pages too. (2) Account's Profile, Workspace settings,
+  Organization settings and Project settings' Details block Save until a field differs from what's
+  saved, with "No changes to save" beside it (UI-TOK-10). (3) The add-member dialog's
+  new-account step no longer shows "No account has this email yet. Create one:", but keeps it for
+  screen readers, read with Name (UI-FRM-14, DL-118; owner, S4-C14a review). (4) Account's
+  Sessions is closed by default, last; the workspace Users list mutes a deactivated user's row,
+  its Status in plain text. (5) A picker's options wrap, for long requirement titles (owner,
+  S4-C14a review).
+- **Supersedes:** DL-119 in part (the members page's two add buttons)
+- **Superseded by:** none
+- **Applies to:** ui-design-guide (UI-SHL-6, UI-SHL-15, UI-TOK-10, UI-FBK-6); the user guide (S4-C14a)
+- **Source:** owner, Dec 12, 2026 (S4-C0, Q25 (a) and R14.4, R14.6, R14.7 in
+  `docs/reviews/s4/S4-plan.md`); (3) and (5) owner, Dec 17, 2026 (S4-C14a review)

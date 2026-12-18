@@ -13,7 +13,6 @@ import { api, client } from '@/api/client'
 import { WORKSPACE_CRUMB } from '@/app/crumbs'
 import { ACTIVE, DEACTIVATED, orgMembershipText, USER, workspaceRoleText } from '@/app/labels'
 import { focusHeading, replacedPage, settlePage } from '@/app/routeFocus'
-import Badge from '@/components/Badge.vue'
 import Button from '@/components/Button.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
@@ -219,6 +218,7 @@ const announcement = computed(() => {
                 v-for="user in page.data.value.items"
                 :key="user.id"
                 class="border-b border-border-subtle"
+                :class="[!user.is_active && 'text-text-muted']"
               >
                 <td class="p-2 break-words">{{ user.name }}</td>
                 <td class="p-2 break-words">{{ user.email }}</td>
@@ -239,10 +239,7 @@ const announcement = computed(() => {
                   </ul>
                 </td>
                 <td class="p-2">
-                  <Badge v-if="!user.is_active" :tone="DEACTIVATED.tone" :icon="DEACTIVATED.icon">{{
-                    DEACTIVATED.label
-                  }}</Badge>
-                  <template v-else>{{ ACTIVE }}</template>
+                  {{ user.is_active ? ACTIVE : DEACTIVATED.label }}
                 </td>
                 <td v-if="withActions" class="p-2 text-right">
                   <RowActions :name="user.name" :actions="actionsFor(user)" />

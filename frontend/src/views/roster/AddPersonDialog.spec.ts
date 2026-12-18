@@ -70,7 +70,7 @@ describe('AddPersonDialog: email first (UI-FRM-13, DL-66)', () => {
   it('asks for the email and role first, role defaulting to Member', async () => {
     const { wrapper } = await openDialog()
 
-    expect(wrapper.get('h2').text()).toBe('Add a person')
+    expect(wrapper.get('h2').text()).toBe('Add member')
     expect(document.activeElement?.id).toBe('add-email')
     expect(wrapper.get<HTMLSelectElement>('#add-role').element.value).toBe('member')
     await expectNoA11yViolations(wrapper)
@@ -85,7 +85,7 @@ describe('AddPersonDialog: email first (UI-FRM-13, DL-66)', () => {
     expect(wrapper.text()).toContain('An account already exists for ann@acme.example. Add them?')
     // A confirmation step starts on Back (DL-117).
     expect(document.activeElement?.textContent?.trim()).toBe('Back')
-    await button(wrapper, 'Add person').trigger('click')
+    await button(wrapper, 'Add member').trigger('click')
     await flushPromises()
     expect(roster.add).toHaveBeenCalledWith('ann@acme.example', 'member', {
       joinOrg: false,
@@ -108,7 +108,7 @@ describe('AddPersonDialog: email first (UI-FRM-13, DL-66)', () => {
     )
     await continueWith(wrapper, 'ann@acme.example')
 
-    await button(wrapper, 'Add person').trigger('click')
+    await button(wrapper, 'Add member').trigger('click')
     await flushPromises()
 
     expect(wrapper.get('#add-email-error').text()).toBe('They are already on the staff.')
@@ -121,7 +121,9 @@ describe('AddPersonDialog: email first (UI-FRM-13, DL-66)', () => {
 
     await continueWith(wrapper, 'new@acme.example')
 
-    expect(wrapper.text()).toContain('No account has this email yet.')
+    expect(button(wrapper, 'Create account')).toBeTruthy()
+    // Not shown (R14.6), only read with Name (DL-118).
+    expect(wrapper.get('#add-create-what').classes()).toContain('sr-only')
     // Editable here, so a mistyped email is fixed on this step (UI-FRM-13, DL-137).
     expect(wrapper.get<HTMLInputElement>('#add-email').element.value).toBe('new@acme.example')
     expect(document.activeElement?.id).toBe('add-name')
@@ -227,7 +229,7 @@ describe('AddPersonDialog: email first (UI-FRM-13, DL-66)', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('No account has this email yet.')
+    expect(button(wrapper, 'Create account')).toBeTruthy()
     expect(wrapper.get('#add-email-error').text()).toBe('That email is taken.')
     expect(document.activeElement?.id).toBe('add-email')
   })
@@ -354,14 +356,14 @@ describe('AddPersonDialog: email first (UI-FRM-13, DL-66)', () => {
     expect(document.activeElement?.id).toBe('add-username')
   })
 
-  it('keeps focus in the confirm step on Retry, on Add person', async () => {
+  it('keeps focus in the confirm step on Retry, on Add member', async () => {
     userCheck(true)
     const { wrapper, roster } = await openDialog()
     roster.add.mockRejectedValueOnce(
       new ApiError(503, { code: 'network_error', message: '', details: {} }),
     )
     await continueWith(wrapper, 'ann@acme.example')
-    await button(wrapper, 'Add person').trigger('click')
+    await button(wrapper, 'Add member').trigger('click')
     await flushPromises()
     let focusedAtRetry: HTMLElement | null = null
     roster.add.mockImplementationOnce(() => {
@@ -372,7 +374,7 @@ describe('AddPersonDialog: email first (UI-FRM-13, DL-66)', () => {
     await button(wrapper, 'Retry').trigger('click')
     await flushPromises()
 
-    expect((focusedAtRetry as HTMLElement | null)?.textContent?.trim()).toBe('Add person')
+    expect((focusedAtRetry as HTMLElement | null)?.textContent?.trim()).toBe('Add member')
   })
 
   it('takes a role the server refuses back to step 1, under the role', async () => {
@@ -403,14 +405,14 @@ describe('AddPersonDialog: email first (UI-FRM-13, DL-66)', () => {
       new ApiError(503, { code: 'network_error', message: '', details: {} }),
     )
     await continueWith(wrapper, 'ann@acme.example')
-    await button(wrapper, 'Add person').trigger('click')
+    await button(wrapper, 'Add member').trigger('click')
     await flushPromises()
 
     await wrapper.get('button[aria-label="Dismiss alert"]').trigger('click')
     await flushPromises()
 
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-    expect(document.activeElement?.textContent?.trim()).toBe('Add person')
+    expect(document.activeElement?.textContent?.trim()).toBe('Add member')
   })
 
   it('tells the page on a 403, so it reloads what the user may do (UI-FRM-7)', async () => {
@@ -419,7 +421,7 @@ describe('AddPersonDialog: email first (UI-FRM-13, DL-66)', () => {
     roster.add.mockRejectedValue(new ApiError(403, { code: 'forbidden', message: '', details: {} }))
     await continueWith(wrapper, 'ann@acme.example')
 
-    await button(wrapper, 'Add person').trigger('click')
+    await button(wrapper, 'Add member').trigger('click')
     await flushPromises()
 
     expect(wrapper.emitted('refused')).toHaveLength(1)
@@ -438,7 +440,7 @@ describe('AddPersonDialog on a project (DL-78, design-doc §3.1)', () => {
       }),
     )
     await continueWith(wrapper, 'out@else.example')
-    await button(wrapper, 'Add person').trigger('click')
+    await button(wrapper, 'Add member').trigger('click')
     await flushPromises()
 
     expect(wrapper.text()).toContain(
@@ -461,7 +463,7 @@ describe('AddPersonDialog on a project (DL-78, design-doc §3.1)', () => {
     const { wrapper, roster } = await openDialog({ exportControlled: true })
     await continueWith(wrapper, 'ann@acme.example')
 
-    const add = button(wrapper, 'Add person')
+    const add = button(wrapper, 'Add member')
     expect(add.attributes('aria-disabled')).toBe('true')
     expect(wrapper.get(`#${add.attributes('aria-describedby')}`).text()).toBe(
       'Check the box to continue.',
@@ -472,7 +474,7 @@ describe('AddPersonDialog on a project (DL-78, design-doc §3.1)', () => {
     await expectNoA11yViolations(wrapper)
 
     await wrapper.get('input[type=checkbox]').setValue(true)
-    await button(wrapper, 'Add person').trigger('click')
+    await button(wrapper, 'Add member').trigger('click')
     await flushPromises()
     expect(roster.add).toHaveBeenCalledWith('ann@acme.example', 'member', {
       joinOrg: false,
@@ -554,7 +556,7 @@ describe('AddPersonDialog on a project (DL-78, design-doc §3.1)', () => {
     await continueWith(wrapper, 'bob@acme.example')
 
     expect(wrapper.get<HTMLInputElement>('input[type=checkbox]').element.checked).toBe(false)
-    await button(wrapper, 'Add person').trigger('click')
+    await button(wrapper, 'Add member').trigger('click')
     await flushPromises()
     expect(roster.add).not.toHaveBeenCalled()
   })
@@ -570,7 +572,7 @@ describe('AddPersonDialog on a project (DL-78, design-doc §3.1)', () => {
       }),
     )
     await continueWith(wrapper, 'out@else.example')
-    await button(wrapper, 'Add person').trigger('click')
+    await button(wrapper, 'Add member').trigger('click')
     await flushPromises()
 
     const ids = (document.activeElement as HTMLElement).getAttribute('aria-describedby')!.split(' ')
@@ -588,7 +590,7 @@ describe('AddPersonDialog on a project (DL-78, design-doc §3.1)', () => {
     )
     await continueWith(wrapper, 'ann@acme.example')
     await wrapper.get('input[type=checkbox]').setValue(true)
-    await button(wrapper, 'Add person').trigger('click')
+    await button(wrapper, 'Add member').trigger('click')
     await flushPromises()
 
     await wrapper.get('input[type=checkbox]').setValue(false)
@@ -645,7 +647,7 @@ describe('AddPersonDialog on a project (DL-78, design-doc §3.1)', () => {
       )
       await continueWith(wrapper, 'ann@acme.example')
 
-      await button(wrapper, 'Add person').trigger('click')
+      await button(wrapper, 'Add member').trigger('click')
       await flushPromises()
 
       expect(wrapper.emitted('refused')).toHaveLength(1)
@@ -661,7 +663,7 @@ describe('AddPersonDialog on a project (DL-78, design-doc §3.1)', () => {
     )
     await continueWith(wrapper, 'ann@acme.example')
 
-    await button(wrapper, 'Add person').trigger('click')
+    await button(wrapper, 'Add member').trigger('click')
     await flushPromises()
 
     expect(wrapper.emitted('refused')).toBeUndefined()
@@ -691,7 +693,7 @@ describe("AddPersonDialog: an org's projects on the last step (Q12g, DL-379)", (
     const { wrapper, roster } = await openDialog(onOrg())
     await continueWith(wrapper, 'ann@acme.example')
 
-    expect(wrapper.get('legend').text()).toBe('Also add to projects')
+    expect(wrapper.get('legend').text()).toBe('Add to projects')
     // Back reads the question, which says the projects are there (DL-118).
     expect(wrapper.get('#add-confirm-what').text()).toContain(
       "You can also add them to some of the organization's projects, below.",
@@ -700,7 +702,7 @@ describe("AddPersonDialog: an org's projects on the last step (Q12g, DL-379)", (
     expect(wrapper.get<HTMLSelectElement>('#add-project-p-pay-role').element.value).toBe('member')
     await wrapper.get('#add-project-p-pay-role').setValue('admin')
     await expectNoA11yViolations(wrapper)
-    await button(wrapper, 'Add person').trigger('click')
+    await button(wrapper, 'Add member').trigger('click')
     await flushPromises()
 
     expect(roster.add).toHaveBeenCalledWith('ann@acme.example', 'member', {
@@ -721,7 +723,7 @@ describe("AddPersonDialog: an org's projects on the last step (Q12g, DL-379)", (
     await continueWith(wrapper, 'ann@acme.example')
 
     await projectBox(wrapper, 'Secure').setValue(true)
-    const add = button(wrapper, 'Add person')
+    const add = button(wrapper, 'Add member')
     expect(add.attributes('aria-disabled')).toBe('true')
     expect(wrapper.get(`#${add.attributes('aria-describedby')}`).text()).toBe(
       'Confirm each export-controlled project to continue.',
@@ -734,7 +736,7 @@ describe("AddPersonDialog: an org's projects on the last step (Q12g, DL-379)", (
       .findAll('input[type=checkbox]')
       .find((i) => i.element.closest('label')!.textContent!.includes("Secure's export-controlled"))!
       .setValue(true)
-    expect(button(wrapper, 'Add person').attributes('aria-disabled')).toBeUndefined()
+    expect(button(wrapper, 'Add member').attributes('aria-disabled')).toBeUndefined()
   })
 
   it("clears the projects' confirmations on Back, another person, keeping the picks", async () => {
@@ -828,7 +830,7 @@ describe("AddPersonDialog: an org's projects on the last step (Q12g, DL-379)", (
     await continueWith(wrapper, 'ann@acme.example')
     await projectBox(wrapper, 'Payments').setValue(true)
 
-    await button(wrapper, 'Add person').trigger('click')
+    await button(wrapper, 'Add member').trigger('click')
     await flushPromises()
 
     expect(wrapper.text()).toContain(
@@ -875,13 +877,13 @@ describe("AddPersonDialog: an org's projects on the last step (Q12g, DL-379)", (
     await continueWith(wrapper, 'ann@acme.example')
     await projectBox(wrapper, 'Payments').setValue(true)
 
-    await button(wrapper, 'Add person').trigger('click')
+    await button(wrapper, 'Add member').trigger('click')
     await flushPromises()
 
     expect(roster.add).toHaveBeenCalledOnce()
     expect(memberProjects).toHaveBeenCalledTimes(2)
     expect(wrapper.text()).toContain("I confirm this person is authorized for Payments's")
-    expect(button(wrapper, 'Add person').attributes('aria-disabled')).toBe('true')
+    expect(button(wrapper, 'Add member').attributes('aria-disabled')).toBe('true')
     // Said in the step's polite region, and gone once the user changes the choices.
     const note = wrapper.get('fieldset p[aria-live=polite]')
     expect(note.text()).toBe('Payments is now export-controlled: confirm it in the list.')
@@ -894,6 +896,6 @@ describe("AddPersonDialog: an org's projects on the last step (Q12g, DL-379)", (
     const { wrapper } = await openDialog()
     await continueWith(wrapper, 'ann@acme.example')
 
-    expect(wrapper.text()).not.toContain('Also add to projects')
+    expect(wrapper.text()).not.toContain('Add to projects')
   })
 })

@@ -9,6 +9,7 @@ import type { components } from '@/api/schema'
 import { installRouteFocus } from '@/app/routeFocus'
 import { useCurrentOrgStore } from '@/stores/currentOrg'
 import { useCurrentUserStore } from '@/stores/currentUser'
+import { openPicker } from '@/test/picker'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, ok } from '@/test/api'
 import { stubDialog, stubResizeObserver, stubWidth } from '@/test/overlay'
@@ -1228,10 +1229,7 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
       await flushPromises()
 
       expect(query(get)).toBeUndefined()
-      const options = [...document.querySelectorAll('dialog[open] select option')].map(
-        (o) => o.textContent,
-      )
-      expect(options).toContain('ERP-RQ-3 Reporting')
+      expect(await openPicker('create-requirement-parent')).toContain('ERP-RQ-3 Reporting')
     })
 
     it("says so when a filtered tree's parents can't load, and opens no dialog", async () => {

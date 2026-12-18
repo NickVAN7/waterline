@@ -106,6 +106,11 @@ const pageButton = (wrapper: Wrapper, text: string) =>
   wrapper.findAll('button').find((b) => b.text() === text && !b.element.closest('dialog'))
 const openDialog = (wrapper: Wrapper) =>
   wrapper.findAll('dialog').find((d) => d.attributes('open') !== undefined)!
+/** A button in the open dialog (the page's own buttons may share its name). */
+const dialogButton = (wrapper: Wrapper, text: string) =>
+  openDialog(wrapper)
+    .findAll('button')
+    .find((b) => b.text() === text)
 
 async function rowAction(wrapper: Wrapper, row: number, item: string) {
   await wrapper.findAll('tbody tr')[row]!.get('button[aria-haspopup=menu]').trigger('click')
@@ -190,7 +195,6 @@ describe('ProjectMembersView', () => {
     ])
 
     expect(pageButton(wrapper, 'Add member')).toBeUndefined()
-    expect(pageButton(wrapper, 'Add by email')).toBeUndefined()
     expect(wrapper.find('button[aria-label^="More actions for"]').exists()).toBe(false)
     expect(wrapper.find('tbody button[aria-haspopup=menu]').exists()).toBe(false)
     expect(get).not.toHaveBeenCalledWith('/api/orgs/{org_id}', expect.anything())
@@ -222,16 +226,32 @@ describe('ProjectMembersView', () => {
     )
   })
 
-  it('offers its admins Add member, Add by email, and a ⋯ menu', async () => {
+  it('has one Add member button, opening the email dialog', async () => {
     const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }), [member('Ann Lee')])
 
-    expect(pageButton(wrapper, 'Add member')).toBeDefined()
-    expect(pageButton(wrapper, 'Add by email')).toBeDefined()
+    expect(pageButton(wrapper, 'Add by email')).toBeUndefined()
     // In the header, beside the `h1`, as a page's actions are (TD-49, UI-SHL-8).
     const actions = wrapper.get('header h1 + div')
     expect(
       actions.findAll('button, a').map((el) => el.attributes('aria-label') ?? el.text()),
-    ).toEqual(['Add member', 'Add by email', 'More actions for ERP rollout'])
+    ).toEqual(['Add member', 'More actions for ERP rollout'])
+    await pageButton(wrapper, 'Add member')!.trigger('click')
+    await flushPromises()
+    expect(openDialog(wrapper).get('h2').text()).toBe('Add member')
+    expect(openDialog(wrapper).find('#add-email').exists()).toBe(true)
+  })
+
+  it('Add current acme member opens the picker, focus on its title', async () => {
+    const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }), [member('Ann Lee')])
+    await pageButton(wrapper, 'Add member')!.trigger('click')
+    await flushPromises()
+
+    await dialogButton(wrapper, 'Add current acme member')!.trigger('click')
+    await flushPromises()
+
+    expect(openDialog(wrapper).find('#add-email').exists()).toBe(false)
+    expect(openDialog(wrapper).get('h2').text()).toBe('Add member')
+    expect(document.activeElement).toBe(openDialog(wrapper).get('h2').element)
   })
 
   it('opens Access review from the ⋯ menu', async () => {
@@ -264,14 +284,14 @@ describe('ProjectMembersView', () => {
         ]),
       )
       .mockResolvedValue(ok(member('Out Side'), 201))
-    await pageButton(wrapper, 'Add by email')!.trigger('click')
+    await pageButton(wrapper, 'Add member')!.trigger('click')
     await flushPromises()
     await wrapper.get('#add-email').setValue('out@else.example')
     await wrapper.get('#add-role').setValue('member')
     await openDialog(wrapper).get('form').trigger('submit')
     await flushPromises()
 
-    await button(wrapper, 'Add person')!.trigger('click')
+    await dialogButton(wrapper, 'Add member')!.trigger('click')
     await flushPromises()
     await button(wrapper, 'Add to both')!.trigger('click')
     await flushPromises()
@@ -289,14 +309,14 @@ describe('ProjectMembersView', () => {
       [member('Ann Lee')],
     )
     const post = vi.spyOn(client, 'POST').mockResolvedValue(ok(member('Out Side'), 201))
-    await pageButton(wrapper, 'Add by email')!.trigger('click')
+    await pageButton(wrapper, 'Add member')!.trigger('click')
     await flushPromises()
     await wrapper.get('#add-email').setValue('out@else.example')
     await openDialog(wrapper).get('form').trigger('submit')
     await flushPromises()
 
     await openDialog(wrapper).get('input[type=checkbox]').setValue(true)
-    await button(wrapper, 'Add person')!.trigger('click')
+    await dialogButton(wrapper, 'Add member')!.trigger('click')
     await flushPromises()
 
     expect((post.mock.calls[0]![1] as { body: unknown }).body).toEqual({
@@ -414,7 +434,7 @@ describe('ProjectMembersView', () => {
       [member('Ann Lee')],
     )
     const post = vi.spyOn(client, 'POST').mockResolvedValue(ok(member('Jane Doe'), 201))
-    await pageButton(wrapper, 'Add by email')!.trigger('click')
+    await pageButton(wrapper, 'Add member')!.trigger('click')
     await flushPromises()
     await wrapper.get('#add-email').setValue('new@acme.example')
     await openDialog(wrapper).get('form').trigger('submit')
@@ -455,6 +475,8 @@ describe('ProjectMembersView', () => {
     pageButton(wrapper, 'Add member')!.element.focus()
     await pageButton(wrapper, 'Add member')!.trigger('click')
     await flushPromises()
+    await dialogButton(wrapper, 'Add current acme member')!.trigger('click')
+    await flushPromises()
     await choosePerson('add-member-person', 'ann')
 
     await openDialog(wrapper).get('form').trigger('submit')
@@ -462,7 +484,7 @@ describe('ProjectMembersView', () => {
 
     expect(reads()).toBe(before + 1)
     expect(pageButton(wrapper, 'Add member')).toBeUndefined()
-    expect(openDialog(wrapper).get('h2').text()).toBe('Add a member')
+    expect(openDialog(wrapper).get('h2').text()).toBe('Add member')
     expect(document.activeElement?.closest('[role="alert"]')).not.toBeNull()
     await openDialog(wrapper)
       .findAll('button')
@@ -487,18 +509,18 @@ describe('ProjectMembersView', () => {
         },
       ]),
     )
-    await pageButton(wrapper, 'Add by email')!.trigger('click')
+    await pageButton(wrapper, 'Add member')!.trigger('click')
     await flushPromises()
     await wrapper.get('#add-email').setValue('out@else.example')
     await openDialog(wrapper).get('form').trigger('submit')
     await flushPromises()
     expect(openDialog(wrapper).find('input[type=checkbox]').exists()).toBe(false)
 
-    await button(wrapper, 'Add person')!.trigger('click')
+    await dialogButton(wrapper, 'Add member')!.trigger('click')
     await flushPromises()
 
     expect(openDialog(wrapper).find('input[type=checkbox]').exists()).toBe(true)
-    expect(button(wrapper, 'Add person')!.attributes('aria-disabled')).toBe('true')
+    expect(dialogButton(wrapper, 'Add member')!.attributes('aria-disabled')).toBe('true')
   })
 
   it('adds without the confirmation once a refusal says export control was removed (DL-116)', async () => {
@@ -519,17 +541,17 @@ describe('ProjectMembersView', () => {
         ]),
       )
       .mockResolvedValue(ok(member('Out Side'), 201))
-    await pageButton(wrapper, 'Add by email')!.trigger('click')
+    await pageButton(wrapper, 'Add member')!.trigger('click')
     await flushPromises()
     await wrapper.get('#add-email').setValue('out@else.example')
     await openDialog(wrapper).get('form').trigger('submit')
     await flushPromises()
     await openDialog(wrapper).get('input[type=checkbox]').setValue(true)
-    await button(wrapper, 'Add person')!.trigger('click')
+    await dialogButton(wrapper, 'Add member')!.trigger('click')
     await flushPromises()
     expect(openDialog(wrapper).find('input[type=checkbox]').exists()).toBe(false)
 
-    await button(wrapper, 'Add person')!.trigger('click')
+    await dialogButton(wrapper, 'Add member')!.trigger('click')
     await flushPromises()
 
     expect((post.mock.calls[1]![1] as { body: unknown }).body).toEqual({

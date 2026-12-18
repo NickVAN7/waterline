@@ -74,8 +74,10 @@ const props = defineProps<{
    * 404 is the 403 page, as a 403 always is.
    */
   hidden?: boolean
+  /** A project's second way to add: the add dialog's button for it, and `switch` when pressed. */
+  switchLabel?: string
 }>()
-const emit = defineEmits<{ refused: [] }>()
+const emit = defineEmits<{ refused: []; switch: [] }>()
 
 const store = useCurrentUserStore()
 const router = useRouter()
@@ -223,7 +225,7 @@ const announcement = computed(() => {
   <div v-else class="flex flex-col gap-6">
     <slot name="header" :add="() => adder?.open()">
       <PageHeader :title="title" :crumbs="crumbs">
-        <Button v-if="canAdd" @click="adder?.open()">Add person</Button>
+        <Button v-if="canAdd" @click="adder?.open()">Add member</Button>
       </PageHeader>
     </slot>
     <SuccessStatus :message="done" />
@@ -340,8 +342,10 @@ const announcement = computed(() => {
       ref="adder"
       :roster="roster"
       :fallback-focus="focusHeading"
+      :switch-label="switchLabel"
       @done="finished"
       @refused="forbidden"
+      @switch="emit('switch')"
     />
     <ChangeRoleDialog
       ref="roleChanger"

@@ -99,9 +99,8 @@ const loaded = computed(() => project.data.value)
 // project loaded since (another section's save, a background reload), whose newer values the form
 // doesn't show and would undo (TD-56).
 let detailsBase: Project | undefined
-function fillDetails(data: Project) {
-  detailsBase = data
-  values.value = {
+function detailsValues(data: Project): typeof values.value {
+  return {
     name: data.name,
     description: data.description ?? '',
     type: data.type,
@@ -109,6 +108,13 @@ function fillDetails(data: Project) {
     lead_id: data.lead_id ?? '',
     enabled_modules: [...data.enabled_modules],
   }
+}
+// What's saved, in the form's shape, for Save blocked until a field differs (R14.4).
+const detailsSaved = ref({ ...values.value, enabled_modules: [] as ProjectModule[] })
+function fillDetails(data: Project) {
+  detailsBase = data
+  values.value = detailsValues(data)
+  detailsSaved.value = detailsValues(data)
 }
 function fillRestriction(data: Project) {
   restriction.value = {
@@ -234,6 +240,7 @@ async function focusRestriction(target: string) {
 
 const details = useSettingsSave({
   values,
+  saved: () => detailsSaved.value,
   form: detailsForm,
   errors: detailsErrors,
   focus: focusDetails,
@@ -595,8 +602,20 @@ const dismissArchiveAlert = () => dismissToSubmit(archiveErrors, archiveForm)
                   />
                 </div>
               </details>
-              <div>
-                <Button type="submit" :pending="details.pending.value">Save settings</Button>
+              <div class="flex flex-wrap items-center gap-3">
+                <Button
+                  type="submit"
+                  :pending="details.pending.value"
+                  :blocked="details.unchanged.value"
+                  :aria-describedby="details.unchanged.value ? 'details-unchanged' : undefined"
+                  >Save settings</Button
+                >
+                <span
+                  v-if="details.unchanged.value"
+                  id="details-unchanged"
+                  class="text-sm text-text-muted"
+                  >No changes to save</span
+                >
               </div>
               <SuccessStatus :message="details.done.value" />
               <p class="sr-only" aria-live="polite">

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // A project's members (`/{org_slug}/projects/{key}/members`; build plan, "The project members
 // API"), on the shared roster page. Anyone who sees the project reads the list (`project.view`);
-// its admins (`project_member.manage`) add from the picker or by email (an account from outside
+// its admins (`project_member.manage`) add by email, or from the picker (an account from outside
 // the org joins it too, `join_org`, DL-78), change roles, and remove, with no last-admin guard
 // (DL-71). On an export-controlled project every add confirms the person is authorized
 // (design-doc §3.1). Its admins also open the access review (`project.view_access`). Loading, the
 // not-found page, and the redirect are `useProjectPage`'s.
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { api, client } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -35,6 +35,7 @@ const WHO_TO_ASK = "Ask one of the project's admins if you need to see its membe
 const { key, project, notFound, retry, reload, exportControlled } =
   useProjectPage('project-members')
 const router = useRouter()
+const route = useRoute()
 const loaded = computed(() => project.data.value)
 const canManage = computed(() => allows(loaded.value, 'project_member.manage'))
 // The project's workspace, for the add-person form's user check (DL-66); the project read has
@@ -94,7 +95,7 @@ const roster = computed<Roster>(() => ({
     ),
 }))
 
-// For its admins, the workspace comes first, so Add by email (and its dialog) appears only once
+// For its admins, the workspace comes first, so Add member (and its dialog) appears only once
 // the user check can run; a failure of either is the list's error, with Try again.
 async function list(query: RosterListQuery<components['schemas']['ProjectRole']>) {
   if (canManage.value && !workspaceId.value) {
@@ -141,7 +142,9 @@ const refused = () => reload()
       :who-to-ask="WHO_TO_ASK"
       :saved="{ projectId: loaded.id, list: 'project_members' }"
       hidden
+      :switch-label="`Add current ${route.params.orgSlug} member`"
       @refused="refused"
+      @switch="picker?.open()"
     >
       <template #header="{ add }">
         <ProjectHeader
@@ -149,10 +152,7 @@ const refused = () => reload()
           page="members"
           :trail="[{ label: 'Settings', to: settingsLink(loaded) }, { label: 'Members' }]"
         >
-          <Button v-if="canManage" @click="picker?.open()">Add member</Button>
-          <Button v-if="canManage && workspaceId" variant="secondary" @click="add()"
-            >Add by email</Button
-          >
+          <Button v-if="canManage && workspaceId" @click="add()">Add member</Button>
           <MoreActionsMenu
             v-if="allows(loaded, 'project.view_access')"
             :name="loaded.name"

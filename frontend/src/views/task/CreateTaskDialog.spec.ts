@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { client } from '@/api/client'
 import type { components } from '@/api/schema'
+import { choosePerson, pickerOptions } from '@/test/picker'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, ok } from '@/test/api'
 import { stubDialog, stubResizeObserver } from '@/test/overlay'
@@ -60,7 +61,7 @@ async function openDialog(
 const path = () => router.currentRoute.value.fullPath
 const title = () => document.querySelector<HTMLInputElement>('#create-task-title')!
 const type = () => document.querySelector<HTMLSelectElement>('#create-task-type')!
-const requirement = () => document.querySelector<HTMLSelectElement>('#create-task-requirement')
+const requirement = () => document.querySelector<HTMLInputElement>('#create-task-requirement')
 const options = (select: HTMLSelectElement) =>
   [...select.options].map((o) => [o.value, o.textContent!.trim()])
 const button = (label: string) =>
@@ -102,11 +103,7 @@ describe('CreateTaskDialog', () => {
       'Data',
       'Training',
     ])
-    expect(options(requirement()!)).toEqual([
-      ['', 'None'],
-      [requirementId(1), 'ERP-RQ-1 Invoicing'],
-      [requirementId(2), 'ERP-RQ-2 Vendor master'],
-    ])
+    expect(requirement()!.value).toBe('None')
     // No assignee: it's set on the task (DL-434).
     expect(document.querySelector('dialog[open]')!.textContent).not.toContain('Assignee')
     await expectNoA11yViolations(document.body)
@@ -124,8 +121,7 @@ describe('CreateTaskDialog', () => {
     await fillTitle('Post the ledger')
     type().value = 'bug'
     type().dispatchEvent(new Event('change'))
-    requirement()!.value = requirementId(2)
-    requirement()!.dispatchEvent(new Event('change'))
+    await choosePerson('create-task-requirement', 'vendor')
 
     await submit()
 
@@ -159,10 +155,9 @@ describe('CreateTaskDialog', () => {
   it("lands on the backlog from a requirement, its requirement pre-filled, sending none if it's cleared", async () => {
     await openDialog({ at: '/acme/projects/ERP/requirements/2' }, requirementId(2))
     const post = vi.spyOn(client, 'POST').mockResolvedValue(CREATED)
-    expect(requirement()!.value).toBe(requirementId(2))
+    expect(requirement()!.value).toBe('ERP-RQ-2 Vendor master')
     await fillTitle('Post the ledger')
-    requirement()!.value = ''
-    requirement()!.dispatchEvent(new Event('change'))
+    await choosePerson('create-task-requirement', 'none')
 
     await submit()
 
@@ -192,8 +187,7 @@ describe('CreateTaskDialog', () => {
       'For ERP-RQ-2 Vendor master',
     )
     // Chosen None, it isn't for that requirement any more.
-    requirement()!.value = ''
-    requirement()!.dispatchEvent(new Event('change'))
+    await choosePerson('create-task-requirement', 'none')
     await flushPromises()
     expect(document.querySelector('dialog[open]')!.textContent).not.toContain('For ERP-RQ-2')
   })
@@ -202,11 +196,8 @@ describe('CreateTaskDialog', () => {
     await openDialog({ requirements: [new Promise(() => {})] }, requirementId(2))
 
     expect(document.activeElement).toBe(title())
-    expect(requirement()!.value).toBe(requirementId(2))
-    expect(options(requirement()!)).toEqual([
-      ['', 'None'],
-      [requirementId(2), 'Loading…'],
-    ])
+    expect(requirement()!.value).toBe('Loading…')
+    expect(requirement()!.disabled).toBe(true)
     expect(document.querySelector('dialog[open]')!.textContent).toContain(
       'Loading the requirements…',
     )
@@ -292,14 +283,13 @@ describe('CreateTaskDialog', () => {
       failed(404, { code: 'not_found', message: '', details: {} }),
     )
     await fillTitle('Post the ledger')
-    requirement()!.value = requirementId(1)
-    requirement()!.dispatchEvent(new Event('change'))
+    await choosePerson('create-task-requirement', 'invoicing')
 
     await submit()
 
     expect(wrapper.emitted('stale')).toHaveLength(1)
     expect(get).toHaveBeenCalledTimes(2)
-    expect(requirement()!.value).toBe('')
+    expect(requirement()!.value).toBe('None')
     expect(document.activeElement).toBe(requirement())
     expect(document.querySelector('dialog[open]')!.textContent).toContain(
       "The requirement you chose isn't there any more.",
@@ -338,12 +328,12 @@ describe('CreateTaskDialog', () => {
     again.click()
     await flushPromises()
 
-    expect(options(requirement()!)).toEqual([
-      ['', 'None'],
-      [requirementId(1), 'ERP-RQ-1 Invoicing'],
-      [requirementId(2), 'ERP-RQ-2 Vendor master'],
-    ])
     expect(document.activeElement).toBe(requirement())
+    expect(pickerOptions('create-task-requirement')).toEqual([
+      'None',
+      'ERP-RQ-1 Invoicing',
+      'ERP-RQ-2 Vendor master',
+    ])
     expect(document.querySelector('dialog[open]')!.textContent).not.toContain("Couldn't load")
   })
 
@@ -388,6 +378,6 @@ describe('CreateTaskDialog', () => {
     )
     await flushPromises()
 
-    expect(options(requirement()!)[1]).toEqual([requirementId(9), 'ERP-RQ-9 Past the cap'])
+    expect(requirement()!.value).toBe('ERP-RQ-9 Past the cap')
   })
 })

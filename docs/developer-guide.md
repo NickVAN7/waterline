@@ -988,7 +988,8 @@ frontend/src/
                      NameSlugSettings, FilterBar (a list's search, filters, and toggle,
                      UI-TBL-10),
                      CursorFeed (a cursor-paged feed with "Show more", UI-TBL-9),
-                     PersonPicker (the searchable people combobox, DL-422),
+                     PersonPicker (the searchable people combobox, DL-422) and
+                     RequirementPicker over it (a form's requirements, searched locally),
                      TaskBoard and TaskCard (the board, the only SVAR import, UI-SVR-4),
                      StatusMenu (an item's Change status menu, DL-395),
                      TaskBacklog (the backlog: DataTable with row reorder, DL-372),
@@ -1016,8 +1017,8 @@ frontend/src/
                      overlay.ts (`stubResizeObserver`, `stubDialog`, `stubWidth`), router.ts,
                      workspace.ts
                      (`mountWorkspaceView`, `mountSignedIn`), org.ts (`mountOrgView`,
-                     `mountOrgPages`), picker.ts (`choosePerson`, `typeInPicker`: a
-                     `PersonPicker`, by its id)
+                     `mountOrgPages`), picker.ts (`choosePerson`, `typeInPicker`,
+                     `openPicker`: a `PersonPicker` or `RequirementPicker`, by its id)
 frontend/e2e/        Playwright specs; support/ (a11y.ts, demo.ts)
 ```
 

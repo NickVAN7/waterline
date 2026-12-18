@@ -8,6 +8,7 @@ import { client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { installRouteFocus } from '@/app/routeFocus'
 import { useCurrentUserStore } from '@/stores/currentUser'
+import { openPicker } from '@/test/picker'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, ok } from '@/test/api'
 import { stubDialog, stubResizeObserver } from '@/test/overlay'
@@ -74,7 +75,7 @@ async function mountAt(
 
 const title = () => document.querySelector<HTMLInputElement>('#create-task-title')!
 const type = () => document.querySelector<HTMLSelectElement>('#create-task-type')!
-const requirement = () => document.querySelector<HTMLSelectElement>('#create-task-requirement')!
+const requirement = () => document.querySelector<HTMLInputElement>('#create-task-requirement')!
 async function submit() {
   document.querySelector<HTMLFormElement>('main form')!.requestSubmit()
   await flushPromises()
@@ -108,7 +109,7 @@ describe('NewTaskView', () => {
     expect(document.activeElement).toBe(wrapper.get('h1').element)
     expect(title().value).toBe('')
     expect(type().value).toBe('feature')
-    expect([...requirement().options].map((o) => o.text)).toEqual(['None', 'ERP-RQ-1 Invoicing'])
+    expect(requirement().value).toBe('None')
     await expectNoA11yViolations(wrapper)
   })
 
@@ -126,7 +127,7 @@ describe('NewTaskView', () => {
 
     expect(title().value).toBe('Post the ledger')
     expect(type().value).toBe('bug')
-    expect(requirement().value).toBe(requirementId(1))
+    expect(requirement().value).toBe('ERP-RQ-1 Invoicing')
   })
 
   it('creates it and is replaced by the tab it came from with it open, so Back goes there', async () => {
@@ -206,7 +207,7 @@ describe('NewTaskView', () => {
       .click()
     await flushPromises()
 
-    expect([...requirement().options].map((o) => o.text)).toEqual(['None', 'ERP-RQ-1 Invoicing'])
+    expect(await openPicker('create-task-requirement')).toEqual(['None', 'ERP-RQ-1 Invoicing'])
   })
 
   it('becomes the not-found page when a create finds the project gone', async () => {
@@ -232,7 +233,8 @@ describe('NewTaskView', () => {
       },
     })
 
-    expect([...requirement().options].map((o) => o.text)).toEqual([
+    expect(requirement().value).toBe('Not in the list')
+    expect(await openPicker('create-task-requirement')).toEqual([
       'None',
       'Not in the list',
       'ERP-RQ-1 Invoicing',

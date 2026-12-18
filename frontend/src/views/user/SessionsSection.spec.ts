@@ -53,6 +53,25 @@ afterEach(() => {
 })
 
 describe('SessionsSection', () => {
+  it('is closed by default, its summary counting the sessions', async () => {
+    const { wrapper } = await mountWith([THIS, OLD])
+
+    const details = wrapper.get('details')
+    expect((details.element as HTMLDetailsElement).open).toBe(false)
+    expect(details.get('summary').text()).toBe('Sessions (2)')
+  })
+
+  it('opens to show the sessions', async () => {
+    const { wrapper } = await mountWith([THIS, OLD])
+
+    // jsdom neither toggles <details> on a click nor hides closed content: this proves the list
+    // is inside the details element (opening is the browser's own <details> behavior).
+    ;(wrapper.get('details').element as HTMLDetailsElement).open = true
+    await flushPromises()
+
+    expect(wrapper.get('details').findAll('li')).toHaveLength(2)
+  })
+
   it('lists each session by device, marks this one, and shows when each signed in and was last active (DL-298, DL-299, DL-301)', async () => {
     const { wrapper, get } = await mountWith([THIS, OLD])
 

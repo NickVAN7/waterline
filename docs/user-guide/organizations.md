@@ -19,7 +19,7 @@ listed below. Open a project's settings from here to change it or unarchive it.
 
 ## Add and manage members
 
-**Members** works like the workspace's staff list: **Add person** adds someone by email, and each
+**Members** works like the workspace's staff list: **Add member** adds someone by email, and each
 row offers **Change role** and **Remove from organization**. Removing someone also removes them
 from the organization's projects, unless you choose otherwise.
 

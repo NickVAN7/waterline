@@ -1594,8 +1594,9 @@ describe('RequirementView', () => {
 
       addTask()!.click()
       await flushPromises()
-      const select = document.querySelector<HTMLSelectElement>('#create-task-requirement')!
-      expect(select.value).toBe(REFUNDS.id)
+      expect(document.querySelector<HTMLInputElement>('#create-task-requirement')!.value).toBe(
+        'ERP-RQ-7 Refunds',
+      )
       const title = document.querySelector<HTMLInputElement>('#create-task-title')!
       title.value = 'Refund by card'
       title.dispatchEvent(new Event('input'))

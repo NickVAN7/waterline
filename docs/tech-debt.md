@@ -300,7 +300,7 @@ Entry format:
 
 ### TD-115: The org add's projects step shows only the first 200 projects
 - **Added:** S3-C0m
-- **What:** the add-person dialog's **Also add to projects** loads one page of
+- **What:** the add-person dialog's **Add to projects** loads one page of
   `GET …/member-projects` at the list cap (200, `MAX_LIMIT`), by name; an org with more live
   projects can't pick the rest there, and nothing says so. They can still be added from each
   project's Members.
@@ -378,16 +378,6 @@ Entry format:
   which can leave open tasks off it (the note above it says to narrow it)
 - **Why:** no v1 project is near 2,000 tasks; the owner kept every Done task until sprints (DL-430)
 - **Fix by:** Slice 5 (sprints give the board its cut-off)
-- **Status:** open
-
-### TD-143: A requirement is chosen from a native select of up to 2,000
-- **Added:** S3-C22 (Impeccable critique)
-- **What:** the create-task form's Requirement and the create-requirement form's Parent are native
-  selects over the whole requirements list, each label "KEY-RQ-n Title", so the browser's
-  type-ahead finds a requirement only by its key and number, not its title
-- **Why:** the requirement forms' pattern, kept for both; a searchable picker is a new control for
-  these fields (PersonPicker's pattern, DL-422), so the owner's
-- **Fix by:** S4-C14a (C14 split at S4-C0, owner, Dec 14); was Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-144: No screen reassigns a requirement's or a task's reporter
@@ -1061,6 +1051,11 @@ Entry format:
 - **Added:** S3-C20a (checkpoint-reviewer note)
 - **Status:** resolved in S3-C33 (a `chore:` commit): `wl review-copy --with-env` drops the
   source's `WATERLINE_TEST_DATABASE` line before naming the copy's own
+
+### TD-143: A requirement is chosen from a native select of up to 2,000
+- **Added:** S3-C22 (Impeccable critique)
+- **Status:** resolved in S4-C14a: the task forms' Requirement and the create-requirement form's
+  Parent are `RequirementPicker`, searched by key, number, or title
 
 ### TD-146: The tasks and requirements lists check a link's filter values with `in`
 - **Added:** S3-C28

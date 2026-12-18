@@ -446,7 +446,7 @@ describe('TaskView', () => {
       expect(field<HTMLSelectElement>('#edit-task-type').value).toBe('bug')
       expect(field<HTMLSelectElement>('#edit-task-severity').value).toBe('s2')
       // The facts that stay as they are, in the grid beside the fields (F17).
-      expect(wrapper.text()).toContain('Vendor master')
+      expect(facts().map(([term]) => term)).toEqual(['Restriction', 'Reporter'])
       expect(button('Change status')).toBeUndefined()
       await expectNoA11yViolations(wrapper)
     })
@@ -607,7 +607,7 @@ describe('TaskView', () => {
 
       expect(field<HTMLInputElement>('edit-task-assignee_id').value).toBe('Ana Ruiz')
       expect(field<HTMLInputElement>('edit-task-reviewer_id').value).toBe('')
-      expect(field<HTMLSelectElement>('edit-task-requirement_id').value).toBe(requirementId(3))
+      expect(field<HTMLInputElement>('edit-task-requirement_id').value).toMatch(/^ERP-RQ-3 /)
       expect(field<HTMLSelectElement>('edit-task-phase_id').value).toBe(taskId(40))
       // The archived one is kept while it's the task's, named so; only live ones are offered.
       expect(optionsOf('edit-task-workstream_id')).toEqual([
@@ -667,7 +667,7 @@ describe('TaskView', () => {
       assignee.dispatchEvent(new Event('input'))
       await flushPromises()
       await choose('edit-task-phase_id', taskId(41))
-      await choose('edit-task-requirement_id', '')
+      await choosePerson('edit-task-requirement_id', 'none')
       const due = field<HTMLInputElement>('edit-task-due_date')
       due.value = '2026-12-20'
       due.dispatchEvent(new Event('input'))

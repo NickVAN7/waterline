@@ -356,10 +356,10 @@ test('the theme chosen in account settings applies and stays after a reload (DL-
 // The divider comes from the classes alone (UI-SHL-15), so it's checked as drawn.
 test("a settings page's sections are divided, the first one not", async ({ page }) => {
   await signIn(page, 'olivia')
-  const dividers = (headings: string[]) =>
+  const dividers = (headings: (string | RegExp)[]) =>
     Promise.all(
       headings.map((name) =>
-        page.getByRole('region', { name, exact: true }).evaluate((section) => {
+        page.getByRole('region', { name, exact: typeof name === 'string' }).evaluate((section) => {
           const { borderTopWidth, paddingTop } = getComputedStyle(section)
           return `${borderTopWidth} ${paddingTop}`
         }),
@@ -369,7 +369,7 @@ test("a settings page's sections are divided, the first one not", async ({ page 
   await page.goto('/account')
   await expect(page.getByRole('heading', { name: 'Saved filters', level: 2 })).toBeVisible()
   expect(
-    await dividers(['Profile', 'Appearance', 'Password', 'Sessions', 'Saved filters']),
+    await dividers(['Profile', 'Appearance', 'Password', 'Saved filters', /^Sessions \(\d+\)$/]),
   ).toEqual(['0px 0px', '1px 24px', '1px 24px', '1px 24px', '1px 24px'])
 
   await page.goto('/acme/projects/ERP/settings')
@@ -385,8 +385,14 @@ test('account settings save the profile, and change password is its own page', a
   await expect(page.getByRole('menu')).toHaveCount(0)
   await expect(page).toHaveURL('/account')
   await expect(page.getByRole('heading', { level: 1, name: 'Account settings' })).toBeFocused()
-  // Saved unchanged, so the shared demo account stays as other tests expect it.
-  await page.getByRole('button', { name: 'Save profile' }).click()
+  const save = page.getByRole('button', { name: 'Save profile' })
+  await expect(save).toHaveAttribute('aria-disabled', 'true')
+  await expect(page.getByText('No changes to save')).toBeVisible()
+  // A space at the end of the name, which the server trims, so the shared demo account stays as
+  // other tests expect it.
+  const name = page.getByRole('textbox', { name: 'Name', exact: true })
+  await name.fill((await name.inputValue()) + ' ')
+  await save.click()
   await expect(page.getByText('Profile saved.')).toBeVisible()
   await expectNoA11yViolations(page)
 

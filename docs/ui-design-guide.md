@@ -382,7 +382,8 @@ dialog {
 - **UI-TOK-10** **Disabled and pending.** *Hide* an action the user may never take (a permission
   denial, or a state that rules it out for good, such as a decided request's Cancel;
   `allowed_actions`, DL-232). *Disable with a visible reason* an action that is blocked by
-  state (archived project, last owner, no rows selected): `aria-disabled="true"` (the control
+  state (archived project, last owner, no rows selected, a settings form with no
+  changes to save: DL-476): `aria-disabled="true"` (the control
   stays focusable), `--color-disabled-bg`, `--color-disabled-text`, `--color-disabled-border`,
   and the reason as text tied by `aria-describedby`. Exception: a selection toolbar's action may
   stay hidden until something is selected (DL-466; not a table's bulk actions, UI-TBL-8). No `opacity` for disabled. A native
@@ -513,8 +514,9 @@ render inside the full shell when signed in.
   (name, key in monospace, status badge, lead, or a "No lead" warning badge); there is no
   separate project sub-nav row. From S1-C16 the header shows the lead's name and the selector has "New project"
   (DL-97). The per-project access review is its own page, `/{org_slug}/projects/{key}/access`,
-  opened from the ⋯ menu of the members page, not a pages item; the members page adds with Add member (the
-  picker, primary) and Add by email (secondary) (DL-119).
+  opened from the ⋯ menu of the members page, not a pages item; the members page has one
+  Add member (by email first), whose dialog's **Add current <org slug> member** opens the picker
+  instead (DL-476).
 - **UI-SHL-7** **Content width:** `main` takes the whole width beside the sidebar (and beside
   the split pane when it's open, UI-SHL-11), with at least 4 (`p-4`) side padding: a page's
   header, lists, tables, and card grids span it (DL-360). A form or settings page keeps its form
@@ -652,7 +654,9 @@ render inside the full shell when signed in.
   `border-t border-border-subtle pt-6 first-of-type:border-t-0 first-of-type:pt-0` on every
   section, so a section hidden by permission never leaves a divider on top); a hint under a
   heading sits `gap-1` below it (the heading and hint wrapped in `flex flex-col gap-1`). A Danger
-  zone keeps its bordered box (UI-FRM-14) and no divider.
+  zone keeps its bordered box (UI-FRM-14) and no divider. A section closed by default (Account's
+  Sessions, DL-476) keeps its `<section>`, its `h2` inside the `<summary>` of a `<details>`, the
+  rest after it in `mt-4 flex flex-col gap-4`.
 
 ---
 
@@ -756,7 +760,9 @@ render inside the full shell when signed in.
   `<fieldset>` with a `<legend>`; a single checkbox's label is to its right. Use radios for
   three or four choices on a page, and a Select for more fixed choices, or for fixed choices in a
   dialog's form (type, role, priority; DL-259). Use the combobox only
-  where the user must search people or orgs; a people picker is the shared `PersonPicker`, which
+  where the user must search people, orgs, or requirements (`RequirementPicker`, from S4-C14a: by
+  key, number, or title, "None" among its options; the value changes only when an option is
+  chosen); a people picker is the shared `PersonPicker`, which
   opens its list on focus and searches the server as the user types (DL-137, DL-422);
   past a full page, a muted last row says "<n> more matches, click to expand", and choosing it
   adds the next page, its first person the active option (DL-423). Choosing
@@ -779,7 +785,7 @@ render inside the full shell when signed in.
 - **UI-FRM-14** **Dialogs:** native `<dialog>` opened with `showModal()`, so Esc closes and the
   page behind is inert (focus stays in the dialog; the browser's Tab may cycle through its own
   UI, which is expected). Initial focus goes to the first field in a form dialog, or to its
-  title when that field opens a list on focus (Add a member's picker, DL-378; `ModalDialog`'s
+  title when that field opens a list on focus (a project's Add member picker, DL-378; `ModalDialog`'s
   `startOnTitle`); a confirmation
   dialog starts on its Cancel button, even when it holds a field such as a confirm checkbox
   (DL-115), and a confirmation step inside a dialog (an existing account, joining the
@@ -940,7 +946,8 @@ render inside the full shell when signed in.
   project's (design-doc §3.1, DL-265). A "Deactivated" neutral badge follows a deactivated
   user's name everywhere it appears, except in a people list (a roster, an access review), where
   the row's text is muted and "· Deactivated" follows the name (`PersonName`; owner, S3-C0k), and
-  the workspace users list, where it is in the Status column (DL-137, from S2-C0g), and whose Role column shows the workspace role and system
+  the workspace users list, where the row's text is muted and the Status column reads "Deactivated"
+  as plain text, no badge (DL-137, from S2-C0g; DL-476, from S4-C14a), and whose Role column shows the workspace role and system
   admin as text ("Owner, System admin", "System admin", "Admin"), or "User" for neither, with
   system admins who have no workspace role listed last (DL-183, DL-188; from S2-C0j); the
   per-person access review shows system admin as text too (DL-189, from S2-C0j). **Deactivated
@@ -1345,6 +1352,7 @@ Shared components live in `src/components/`; each has a spec that calls the axe 
 | `DateField`, `NumberField` | Built on `FormField` over PrimeVue's `DatePicker` and `InputNumber` (DL-438): a date passed as the API's `YYYY-MM-DD` string, never through `toISOString()` (as UI-SVR-8), from S3-C23a |
 | `PasswordRequirements` | The live requirements list under a new-password field (UI-FRM-10, DL-91), from S1-C14a |
 | `PersonPicker` | The searchable people combobox (UI-FRM-12, DL-422), on the caller's server search; a failed search says so at the field (UI-FRM-7), from S3-C17 |
+| `RequirementPicker` | `PersonPicker` over a form's own list of requirements, searched by key, number, or title (UI-FRM-12), from S4-C14a |
 | `Alert` | Tone, icon, text, optional actions, optional dismiss (UI-FBK-13); `role="alert"` only per UI-FBK-2 |
 | `Badge`, `Banner` | Driven by the mapping module (UI-FBK-5, UI-FBK-6); banners are not dismissible |
 | `ModalDialog`, `ConfirmDialog` | Native `<dialog>`; UI-FRM-14. A confirmation is a `ModalDialog` whose Cancel is marked `data-autofocus`; `ConfirmDialog` is a promise-based one (S1-C16a) |

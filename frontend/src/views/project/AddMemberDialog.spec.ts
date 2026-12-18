@@ -57,7 +57,7 @@ describe('AddMemberDialog: the picker', () => {
   it('starts on its title, the list closed, with a labelled combobox and the role at Member (S3-C0l)', async () => {
     const { wrapper } = await openDialog()
 
-    expect(wrapper.get('h2').text()).toBe('Add a member')
+    expect(wrapper.get('h2').text()).toBe('Add member')
     // Not the picker, whose list opens on focus (DL-137).
     expect(document.activeElement).toBe(wrapper.get('h2').element)
     expect(document.querySelector('[role=listbox]')).toBeNull()

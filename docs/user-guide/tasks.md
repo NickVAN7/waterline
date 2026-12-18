@@ -80,7 +80,8 @@ listed.
 ## Add a task
 
 Choose **New task** above the list or the board. Give it a **Title**, and choose its **Type**,
-**Priority**, and the **Requirement** it delivers, if any; describe it if that helps. **Open as a
+**Priority**, and the **Requirement** it delivers, if any: type part of its ID or title to find it.
+Describe the task if that helps. **Open as a
 full page** gives you more room, keeping what you typed. Select **Create task**: it opens beside
 the list. Its assignee is set on the task once it's created.
 

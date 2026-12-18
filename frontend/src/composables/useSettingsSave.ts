@@ -3,14 +3,17 @@
  * and focus on the first empty field, the pending state and its status, the success message, and
  * a failed save's errors. After a 403, or a refusal for a changed export control or member list
  * (DL-116, DL-120), the page's data is reloaded: the form keeps what was typed if they still may
- * save, or goes read-only with its alert focused (UI-FRM-7).
+ * save, or goes read-only with its alert focused (UI-FRM-7). `unchanged` is true while the values are
+ * what's saved, for a Save blocked until something changes (UI-TOK-10, R14.4).
  */
-import { ref, type Ref } from 'vue'
+import { computed, ref, type Ref } from 'vue'
 
 import { dismissToSubmit, refetchNeeded, type useFormErrors } from './useFormErrors'
 
 export function useSettingsSave<F extends string, V extends object>(options: {
   values: Ref<V>
+  /** What's saved, in the form's own shape; without it `unchanged` is always false. */
+  saved?: () => V
   /** The form: a dismissed alert returns focus to its submit button. */
   form: Ref<HTMLFormElement | undefined>
   errors: ReturnType<typeof useFormErrors<F>>
@@ -18,10 +21,13 @@ export function useSettingsSave<F extends string, V extends object>(options: {
   /** Reloads the page's data; resolves whether the user may still save. */
   reload: () => Promise<boolean>
 }) {
-  const { values, form, errors, focus, reload } = options
+  const { values, saved, form, errors, focus, reload } = options
   const pending = ref(false)
   const status = ref('')
   const done = ref('')
+  const unchanged = computed(
+    () => !!saved && JSON.stringify(values.value) === JSON.stringify(saved()),
+  )
 
   /** `required` holds the required fields' values; `request` saves and resolves the success
    * message ('' for none, when the page moves and says it there). */
@@ -60,5 +66,5 @@ export function useSettingsSave<F extends string, V extends object>(options: {
   /** The alert dismissed: focus goes back to the submit button, or the `h1` (UI-FBK-13). */
   const dismissed = () => dismissToSubmit(errors, form)
 
-  return { pending, status, done, save, edited, dismissed }
+  return { pending, status, done, unchanged, save, edited, dismissed }
 }

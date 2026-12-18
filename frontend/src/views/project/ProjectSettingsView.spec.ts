@@ -189,6 +189,32 @@ describe('ProjectSettingsView', () => {
     expect(nav.project).toEqual(next)
   })
 
+  it('blocks Save until a field changes', async () => {
+    const shown = project({ allowed_actions: ADMIN })
+    const { wrapper } = await mountAt(shown)
+    vi.spyOn(client, 'PATCH').mockResolvedValue(ok(project({ ...shown, name: 'Billing' })))
+    const blocked = () => button(wrapper, 'Save settings').attributes('aria-disabled') === 'true'
+
+    expect(blocked()).toBe(true)
+    expect(wrapper.get('#details-unchanged').text()).toBe('No changes to save')
+    expect(button(wrapper, 'Save settings').attributes('aria-describedby')).toBe(
+      'details-unchanged',
+    )
+
+    await wrapper.get('#project-settings-name').setValue('Billing')
+    expect(blocked()).toBe(false)
+    expect(wrapper.find('#details-unchanged').exists()).toBe(false)
+    expect(button(wrapper, 'Save settings').attributes('aria-describedby')).toBeUndefined()
+
+    await wrapper.get('#project-settings-name').setValue(shown.name)
+    expect(blocked()).toBe(true)
+
+    await wrapper.get('#project-settings-name').setValue('Billing')
+    await submitForm(wrapper, 0)
+    expect(wrapper.text()).toContain('Settings saved.')
+    expect(blocked()).toBe(true)
+  })
+
   it('has no Status hint (R12.2)', async () => {
     const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }))
 

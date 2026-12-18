@@ -77,7 +77,7 @@ const THEMES: { value: ThemeChoice; label: string }[] = [
         >Change password</RouterLink
       >
     </section>
-    <SessionsSection />
     <SavedFiltersSection />
+    <SessionsSection />
   </div>
 </template>

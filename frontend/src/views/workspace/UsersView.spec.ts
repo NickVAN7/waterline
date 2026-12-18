@@ -125,6 +125,18 @@ describe('UsersView', () => {
     await expectNoA11yViolations(wrapper)
   })
 
+  it("shows a deactivated user's row muted, its status 'Deactivated'", async () => {
+    vi.spyOn(client, 'GET').mockResolvedValue(ok(listPage(USERS)))
+
+    const { wrapper } = await mountWorkspaceView(UsersView, '/workspace/users')
+
+    const [active, deactivated] = wrapper.findAll('tbody tr')
+    expect(deactivated!.classes()).toContain('text-text-muted')
+    expect(active!.classes()).not.toContain('text-text-muted')
+    expect(deactivated!.findAll('td')[4]!.text()).toBe('Deactivated')
+    expect(deactivated!.findAll('td')[4]!.find('svg').exists()).toBe(false)
+  })
+
   it("lists each user's orgs under their role: the org, its role, their projects (S3-C0k)", async () => {
     const pia: Row = {
       ...USERS[2]!,

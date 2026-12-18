@@ -35,6 +35,7 @@ import PersonPicker, {
   type PersonPage,
   remaining,
 } from '@/components/PersonPicker.vue'
+import RequirementPicker from '@/components/RequirementPicker.vue'
 import SelectField from '@/components/SelectField.vue'
 import TextField from '@/components/TextField.vue'
 import { allows } from '@/composables/allowedActions'
@@ -390,13 +391,14 @@ defineExpose({ focus: () => focus('title'), dirty })
           :error="errors.fieldErrors.value.severity"
           @update:model-value="errors.clearField('severity')"
         />
-        <SelectField
+        <RequirementPicker
           v-if="readsRequirements"
           :id="`${PREFIX}-requirement_id`"
           v-model="values.requirement_id"
           label="Requirement"
           :options="requirementOptions"
           :help="listsHelp ?? 'The requirement this task delivers, if any.'"
+          :disabled="!lists.data.value && !lists.error.value"
           :error="errors.fieldErrors.value.requirement_id"
           @update:model-value="errors.clearField('requirement_id')"
         />

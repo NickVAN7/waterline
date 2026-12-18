@@ -37,7 +37,8 @@ spreadsheet. Parents shown only for context are left out.
 ## Create a requirement
 
 1. Select **New requirement** at the top of the page.
-2. Give it a **Title**, then pick its **Priority** and **Parent**.
+2. Give it a **Title**, then pick its **Priority** and **Parent**: type part of
+   the parent's ID or title to find it.
 3. Fill in the **Description**. It starts from your project type's template, which includes an
    **Acceptance Criteria** heading: write the criteria as a numbered list. **Preview** shows how
    it will read. A requirement's or task's ID in the text, like `PORTAL-RQ-7` or `PORTAL-TA-3`,
