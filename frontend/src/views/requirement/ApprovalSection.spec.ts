@@ -273,6 +273,36 @@ describe('ApprovalSection', () => {
     expect(dialogOpen()).toBeNull()
   })
 
+  // Bug: a rejected requirement's approval actions hidden with no reason, or still taken (R16.7,
+  // owner Dec 18: shown blocked with the reason, UI-TOK-10; the server refuses them anyway).
+  it.each(['Request approval', 'Approve by hand'])(
+    'blocks %s on a rejected requirement, saying why',
+    async (name) => {
+      mountSection(requirement({ status: 'rejected' }), null)
+      await flushPromises()
+
+      const blocked = button(name)!
+      expect(blocked.getAttribute('aria-disabled')).toBe('true')
+      expect(
+        document.getElementById(blocked.getAttribute('aria-describedby')!)!.textContent,
+      ).toContain("A rejected requirement can't be approved: change its status first.")
+      blocked.click()
+      await flushPromises()
+      expect(dialogOpen()).toBeNull()
+      expect(document.querySelector('[role=alertdialog]')).toBeNull()
+    },
+  )
+
+  it('keeps Cancel request on a rejected requirement with a request pending, the rest blocked', async () => {
+    mountSection(requirement({ status: 'rejected' }), request({ flagged: true }))
+    await flushPromises()
+
+    expect(order()).toEqual(['Cancel request', 'Approve by hand'])
+    expect(button('Cancel request')!.hasAttribute('aria-disabled')).toBe(false)
+    expect(button('Approve by hand')!.getAttribute('aria-disabled')).toBe('true')
+    expect(text()).toContain("A rejected requirement can't be approved: change its status first.")
+  })
+
   it.each([
     [
       'approved, not edited since',
@@ -585,13 +615,13 @@ describe('ApprovalSection', () => {
       )
   const divider = () => document.querySelector('span[aria-hidden="true"].border-l')
 
-  it('makes Request approval the primary, with Approve by hand quiet after a divider', async () => {
+  it('makes Request approval the primary, with Approve by hand outlined after a divider', async () => {
     mountSection(requirement(), null)
     await flushPromises()
 
     expect(order()).toEqual(['Request approval', 'Approve by hand'])
     expect(variantOf('Request approval')).toBe('primary')
-    expect(variantOf('Approve by hand')).toBe('ghost')
+    expect(variantOf('Approve by hand')).toBe('secondary')
     expect(divider()).not.toBeNull()
   })
 

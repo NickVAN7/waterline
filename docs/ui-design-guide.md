@@ -592,10 +592,13 @@ render inside the full shell when signed in.
   - **Header:** the item's ID (mono) and status badge, with **Awaiting approval** beside it
     while a request is pending (DL-386); then the title, the panel's heading, a type size above
     its sections (`text-xl` in the panel, `text-2xl` on the page; F15, DL-396), described by the
-    ID and status so they're read as it takes focus, with **Open full page**, **Copy link**, and **Close** after it
-    on its row, in reading and Tab order (icon buttons, each with an accessible name and a
-    tooltip; DL-387); then **Edit**, **Change status**, and **⋯ More actions** (its danger items
-    after a separator, the menu hidden when empty), and the item's fields under labelled
+    ID and status so they're read as it takes focus. **Open full page**, **Copy link**, and
+    **Close** come first, one right-aligned row above the ID and the title, in reading and Tab
+    order, so Shift+Tab from the focused title reaches Close (icon buttons, each with an
+    accessible name and a tooltip; DL-469); then one **Actions** menu (icon `menu`): **Edit**, the
+    statuses as the status menu lists them, and the other actions, each group after a separator
+    (its danger items after another, the menu hidden when empty; `ItemActionsMenu`, R16.8), and
+    the item's fields under labelled
     headings (`DetailsGroup`, an `h3` each over a two-column definition list, under a hidden
     "Details" `h2`, `ItemDetails`, beside Description's; DL-448, DL-451, DL-452):
     **Overview** (a task's Type, Priority, a bug's Severity, Requirement, and Restriction;
@@ -803,8 +806,8 @@ render inside the full shell when signed in.
   that each save on their own (project settings' **Save settings** and **Save restriction**)
   gives each form's submit the primary tone (DL-377). A section's actions follow the same rule:
   its next step is its one primary (the Approval section's Request approval, Re-request, or an
-  approver's Approve), an exceptional path is a quiet `ghost` button after a divider (Approve by
-  hand), and a blocked action comes after the ones that can be taken, its reason beside it (F14).
+  approver's Approve), an exceptional path is a `secondary` (outlined) button after a divider
+  (Approve by hand, DL-469), and a blocked action comes after the ones that can be taken, its reason beside it (F14).
   A submit button is
   `type="submit"` and Enter submits; every other button is `type="button"`. Navigation is a
   link, an action is a button. Don't disable a submit button because the form is invalid: users
@@ -1372,7 +1375,8 @@ Shared components live in `src/components/`; each has a spec that calls the axe 
 | `EmptyState`, `ErrorState`, `ForbiddenView`, `NotFoundView`, `NoAccessView` | §6.1, UI-FBK-8, UI-FBK-14, UI-FBK-15 |
 | `DataTable`, `SelectionToolbar`, `Pagination` | §7 |
 | `TaskBoard`, `TaskCard`, `MoveToMenu` | The SVAR Kanban wrapper, its card's content, and the non-drag "Move to…" menu it shares with `RequirementsTree` and `TaskBacklog` (UI-SVR-4, UI-SVR-6); `TaskBoard` and any DataGrid wrapper are the only files that import `@svar-ui/*`, from S3-C18 |
-| `StatusMenu` | An item's "Change status" menu, the current status listed and marked (DL-395): the requirement's and the board's card's (shared from S3-C18) |
+| `StatusMenu` | A "Change status" menu, the current status listed and marked (DL-395): the board's card's (S3-C18) |
+| `ItemActionsMenu` | An item's one **Actions** menu (icon `menu`): Edit, the statuses as `StatusMenu` lists them, and ⋯'s actions, each group after a separator; the task's and the requirement's, in the panel and on the page (S4-C16, R16.8) |
 | `RequirementsTree` | The PrimeVue TreeTable wrapper for the requirement tree, with `MoveToMenu` (DL-174; UI-SVR-5, UI-SVR-6); one Tab stop for the rows, and only the focused row's ID link after it (DL-266); filtered, a flat list whose rows carry their parent path under the title, set apart by a lead-in "Under" at `--text-xs`, muted, IDs in mono, under the row's title in medium weight (DL-442, DL-443) |
 | `TaskBacklog` | The PrimeVue DataTable wrapper for the backlog, with row reorder, its virtual scroller, and `MoveToMenu` (DL-372; UI-SVR-2, UI-SVR-5, UI-SVR-6): the scroller a named scroll region, one Tab stop for the rows (the first drawn row once the focused one scrolls away), each row's place in the whole list (`aria-rowcount`, `aria-rowindex`), and the selection announced (from S3-C19) |
 | `ScheduleChart`, `ScheduleTable` (V2) | SVAR Gantt wrapper and the table that always stands beside it (§7.2, UI-SVR-9) |

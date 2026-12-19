@@ -8,8 +8,8 @@
 // Slice 7). Its header, as the
 // requirement's (DL-325, DL-326): **Edit** (`task.update`), turning title, type, priority,
 // severity, and description into a form in place (DL-263); the **status menu**, its statuses those
-// the task's `allowed_transitions` name (design-doc §5's table, the server deciding) and its own;
-// and **Copy branch name**. On the page the ID and status go under the `h1`, in the panel in its top
+// the task's `allowed_transitions` name (design-doc §5's table, the server deciding) and its own.
+// On the page the ID and status go under the `h1`, in the panel in its top
 // row. What it shows is told to its host (`changed`), so the list follows a change made in the
 // panel. A refused change asks the host to reload what the user may do (`reloadProject`, false when
 // the user may no longer read it); `focusHeading` is where focus goes when the control that had it
@@ -28,16 +28,15 @@ import { ARCHIVED_BANNER, PRIORITY, SEVERITY, TASK_STATUS, taskTypeLabel } from 
 import { replacedPage, settlePage, syncTitle } from '@/app/routeFocus'
 import Alert from '@/components/Alert.vue'
 import Badge from '@/components/Badge.vue'
-import Button from '@/components/Button.vue'
 import DetailsGroup from '@/components/DetailsGroup.vue'
 import ItemDetails from '@/components/ItemDetails.vue'
 import ErrorState from '@/components/ErrorState.vue'
+import ItemActionsMenu from '@/components/ItemActionsMenu.vue'
 import ItemHistory from '@/components/ItemHistory.vue'
 import MarkdownView from '@/components/MarkdownView.vue'
-import MoreActionsMenu, { type MoreAction } from '@/components/MoreActionsMenu.vue'
+import type { MoreAction } from '@/components/MoreActionsMenu.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import Skeleton from '@/components/Skeleton.vue'
-import StatusMenu from '@/components/StatusMenu.vue'
 import { allows } from '@/composables/allowedActions'
 import { messageFor, useActionFailure } from '@/composables/useActionFailure'
 import { useAnnouncer } from '@/composables/useAnnouncer'
@@ -135,7 +134,7 @@ const {
   reference: failureReference,
 } = useActionFailure()
 const changing = ref(false)
-const statusMenu = ref<InstanceType<typeof StatusMenu>>()
+const actionsMenu = ref<InstanceType<typeof ItemActionsMenu>>()
 
 // A change that succeeds is said (WCAG 4.1.3): cleared, then set in another task, so the same
 // words are read again (UI-FRM-6).
@@ -190,30 +189,10 @@ async function changeStatus(next: Status) {
   }
 }
 
-const dismiss = () =>
-  dismissAlert(() =>
-    allows(task.value, 'task.update') ? statusMenu.value?.focus() : props.focusHeading(),
-  )
-
-// Copy branch name (design-doc §6, DL-408): said beside the button, seen and heard, never a false
-// success; a blocked clipboard shows the name to copy by hand, as the panel's Copy link does.
-const { said: copied, announce: sayCopied, quiet: clearCopied } = useAnnouncer()
-// A saved title renames the branch: the note was about the old name.
-watch(
-  () => task.value?.branch_name,
-  () => clearCopied(),
-)
-async function copyBranch() {
-  const name = task.value!.branch_name
-  let text = `Couldn't copy the branch name. It's ${name}.`
-  try {
-    await navigator.clipboard.writeText(name)
-    text = 'Branch name copied.'
-  } catch {
-    // Blocked or unavailable: `text` says so.
-  }
-  sayCopied(text)
-}
+// The menu's button, or the heading when the menu has nothing to show (the inputs the header passes it).
+const hasActions = computed(() => allows(task.value, 'task.update') || moreActions.value.length > 0)
+const focusActions = () => (hasActions.value ? actionsMenu.value?.focus() : props.focusHeading())
+const dismiss = () => dismissAlert(focusActions)
 
 // ⋯ More actions (DL-325): Change restriction…, for those who may raise or lower it (DL-251, as the
 // requirement's); an empty menu isn't shown.
@@ -241,7 +220,6 @@ async function saveRestriction(number: number, body: RestrictionBody) {
 const editing = ref(false)
 // Edit mode's heading, in place of the title the form holds (F17, DL-395).
 const editingTitle = computed(() => `Editing ${id.value}`)
-const editButton = ref<InstanceType<typeof Button>>()
 const editForm = ref<InstanceType<typeof EditTaskForm>>()
 async function edit() {
   failure.value = ''
@@ -249,12 +227,11 @@ async function edit() {
   await nextTick()
   await editForm.value?.focus()
 }
-// Back to the page, focus on Edit, or on the h1 when Edit has gone with the permission.
+// Back to the page, focus on Actions, or on the h1 when the menu has nothing to show.
 async function closeEdit() {
   editing.value = false
   await nextTick()
-  if (editButton.value) editButton.value.focus()
-  else await props.focusHeading()
+  await focusActions()
 }
 async function edited(saved: Task) {
   item.data.value = saved
@@ -286,6 +263,22 @@ defineExpose({
   dirty: computed(() => (editing.value && !!editForm.value?.dirty) || !!subtasks.value?.dirty),
   editing,
 })
+
+// The bottom tabs' bar: a border on the current one only, so forced colors show it there and
+// nowhere else (a transparent border is drawn too; UI-TOK-9, TD-112). It sits on Aura's line under
+// the list: the list clips, so a bar pulled over the line would lose a pixel. `font-normal` undoes
+// Aura's tab weight (600), which left the others bolder than the current one.
+const tabPt = {
+  root: ({ context }: { context: { active: boolean } }) => ({
+    class: [
+      'px-3',
+      // The bar's 3 px come out of the current one's padding, so every label sits level.
+      context.active
+        ? 'border-b-3 border-accent pb-2.25 font-medium text-text'
+        : 'pb-3 font-normal text-text-muted hover:text-text',
+    ],
+  }),
+}
 </script>
 
 <template>
@@ -331,31 +324,19 @@ defineExpose({
               : { title: editing ? editingTitle : task.title, crumbs, tabTitle: id }
           "
         >
-          <Button
-            v-if="!editing && allows(task, 'task.update')"
-            ref="editButton"
-            variant="secondary"
-            @click="edit"
-            >Edit</Button
-          >
-          <StatusMenu
-            v-if="!editing && allows(task, 'task.update')"
-            ref="statusMenu"
-            :name="id"
-            :status="task.status"
-            :options="statusOptions"
+          <ItemActionsMenu
+            v-if="!editing"
+            ref="actionsMenu"
+            :on-edit="allows(task, 'task.update') ? edit : undefined"
+            :statuses="
+              allows(task, 'task.update')
+                ? { status: task.status, options: statusOptions }
+                : undefined
+            "
+            :more="moreActions"
             :pending="changing"
             @change="(next) => changeStatus(next as Status)"
           />
-          <Button v-if="!editing" variant="secondary" @click="copyBranch">Copy branch name</Button>
-          <MoreActionsMenu v-if="!editing" :name="id" :actions="moreActions" />
-          <p
-            v-if="!editing"
-            aria-live="polite"
-            :class="['m-0 text-sm text-text-muted', { 'sr-only': !copied }]"
-          >
-            {{ copied }}
-          </p>
         </component>
         <div v-if="!inPanel" class="flex flex-wrap items-center gap-3">
           <span class="font-mono text-text-muted">{{ id }}</span>
@@ -454,8 +435,16 @@ defineExpose({
       <!-- As the requirement's, on the page and in the panel, opening on History; the tab isn't in
            the URL (DL-268, DL-269). -->
       <Tabs v-model:value="tab" class="border-t border-border-subtle pt-6">
-        <TabList :pt="{ content: { 'aria-label': 'About this task' } }">
-          <Tab value="history">History</Tab>
+        <TabList
+          :pt="{
+            content: {
+              'aria-label': 'About this task',
+              class: 'flex gap-6',
+            },
+            activeBar: 'hidden',
+          }"
+        >
+          <Tab :pt="tabPt" value="history">History</Tab>
         </TabList>
         <TabPanels class="px-0 pb-0">
           <TabPanel value="history">

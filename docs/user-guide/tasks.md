@@ -58,15 +58,14 @@ reported it), and **Planning** (its phase, workstream, dates, estimate, and time
 description. A requirement's or task's ID in a
 description links to it.
 
-Select **Edit** to change its **Title**, **Type**, **Priority**, **Assignee**, **Reviewer**,
+Select **Actions**, then **Edit**, to change its **Title**, **Type**, **Priority**, **Assignee**, **Reviewer**,
 **Requirement**, **Phase**, **Workstream**, **Start date**, **Due date**, **Estimate**, **Time
 taken**, **Severity** (for a defect), or **Description**, then **Save**. Each field is in the
 group its value was in. Type a date, or pick it
 from the calendar beside it; leave a field empty to clear it. The assignee and reviewer are
-people who can change the project's tasks. The reporter stays as it is. To move it along, choose **Change status**: it lists only the
-statuses you can move it to. **Copy branch name** copies a branch name for the task to paste into
-git. To change who may see it as restricted, choose **⋯ More actions**, then **Change
-restriction…**: members can raise a task's restriction; only the project's admins can lower it,
+people who can change the project's tasks. The reporter stays as it is. To move it along, open **Actions**: it lists only the
+statuses you can move it to. To change who may see it as restricted, choose **Actions**, then
+**Change restriction…**: members can raise a task's restriction; only the project's admins can lower it,
 and never below the project's own.
 
 > [!WARNING]

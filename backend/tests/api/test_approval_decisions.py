@@ -272,6 +272,21 @@ async def test_completion_moves_only_a_draft_to_approved(
     )
 
 
+async def test_a_pending_request_on_a_rejected_requirement_can_still_be_decided(
+    client: AsyncClient, session: AsyncSession, t: Tenancy
+) -> None:
+    """§6.2: only a new approval is refused on a rejected requirement (R16.7); a completed
+    request still records its approval and leaves the status. Bug: the decision refused."""
+    item, (rev1,) = await requirement(t, status=RequirementStatus.REJECTED)
+    ivy = await viewer(t, "Ivy Moss")
+    request = await request_on(t, rev1, item, (ivy, PENDING))
+    await sign_in_as(client, ivy)
+
+    assert await decide(client, request, "approved") == 200
+
+    assert await approval_state(session, item) == (RequirementStatus.REJECTED, rev1.id, ivy.id)
+
+
 async def test_an_approved_reopen_round_updates_the_approval(
     client: AsyncClient, session: AsyncSession, t: Tenancy
 ) -> None:

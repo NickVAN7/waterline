@@ -61,9 +61,10 @@ const MOVER = project({
 
 /** Mounts the page at `at`; `trees`, `projects`, and `requirements` (one's read) answer the GETs
  * in turn, the last one repeating. */
-// The panel's title: just before its icon buttons, on their row (DL-387).
+// The panel's title: after its icon buttons' row and the meta line (DL-469).
 const panelTitle = () =>
-  document.querySelector('button[aria-label="Close"]')!.parentElement!.previousElementSibling!
+  document.querySelector('button[aria-label="Close"]')!.parentElement!.nextElementSibling!
+    .nextElementSibling!
 
 async function mountAt(
   projects: Project[],
@@ -158,6 +159,17 @@ async function moveUp(title: string) {
   await flushPromises()
   ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
     .find((li) => li.textContent!.trim() === 'Move up')!
+    .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
+    .click()
+  await flushPromises()
+}
+
+// The open requirement's Actions menu (R16.8): open it, choose an item.
+async function panelAction(label: string) {
+  document.querySelector<HTMLButtonElement>('button[aria-label="Actions"]')!.click()
+  await flushPromises()
+  ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
+    .find((li) => li.textContent!.trim() === label)!
     .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
     .click()
   await flushPromises()
@@ -716,15 +728,7 @@ describe('RequirementsView', () => {
       await mountAt([MOVER], [ok(TREE)], { requirements: [ok(UPDATABLE)] })
       await openFromTree(2)
 
-      panel()!
-        .querySelector<HTMLButtonElement>('button[aria-label="Change status of ERP-RQ-2"]')!
-        .click()
-      await flushPromises()
-      ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
-        .find((li) => li.textContent!.trim() === 'In progress')!
-        .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
-        .click()
-      await flushPromises()
+      await panelAction('In progress')
 
       const row = idLink(2).closest('tr')!
       expect(row.textContent).toContain('Card payments')
@@ -775,7 +779,7 @@ describe('RequirementsView', () => {
       expect(idLink(2).closest('tr')!.textContent).toContain('Awaiting approval')
       expect(idLink(1).closest('tr')!.textContent).not.toContain('Awaiting approval')
       // And in the panel's header, beside its status (DL-386, F13).
-      const panelTop = panelTitle().parentElement!.previousElementSibling!
+      const panelTop = panelTitle().previousElementSibling!
       expect(panelTop.textContent).toContain('Awaiting approval')
     })
 
@@ -802,8 +806,7 @@ describe('RequirementsView', () => {
     it("Esc in its edit form is the form's, so the panel keeps what was typed", async () => {
       await mountAt([MOVER], [ok(TREE)], { requirements: [ok(UPDATABLE)] })
       await openFromTree(2)
-      inPanel('Edit')!.click()
-      await flushPromises()
+      await panelAction('Edit')
       const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
 
       document.querySelector('#edit-requirement-title')!.dispatchEvent(esc)
@@ -839,15 +842,7 @@ describe('RequirementsView', () => {
       })
       await openFromTree(2)
 
-      panel()!
-        .querySelector<HTMLButtonElement>('button[aria-label="Change status of ERP-RQ-2"]')!
-        .click()
-      await flushPromises()
-      ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
-        .find((li) => li.textContent!.trim() === 'In progress')!
-        .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
-        .click()
-      await flushPromises()
+      await panelAction('In progress')
 
       expect(panel()).toBeNull()
       expect(wrapper.get('h1').text()).toBe("You can't open this page")
@@ -863,13 +858,7 @@ describe('RequirementsView', () => {
       )
       await openFromTree(2)
 
-      inPanel('More actions for ERP-RQ-2')!.click()
-      await flushPromises()
-      ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
-        .find((li) => li.textContent!.trim() === 'Delete…')!
-        .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
-        .click()
-      await flushPromises()
+      await panelAction('Delete…')
       // The delete dialog, over the panel.
       const confirm = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1)!
       // The panel's opener doesn't take focus on the way, to be read out and then removed.
@@ -927,8 +916,7 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
     await flushPromises()
   }
   async function editTitle(text: string) {
-    named('Edit').click()
-    await flushPromises()
+    await panelAction('Edit')
     const field = document.querySelector<HTMLInputElement>('#edit-requirement-title')!
     field.value = text
     field.dispatchEvent(new Event('input'))
@@ -1011,8 +999,7 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
   it('an edit with nothing changed closes without asking', async () => {
     await mountAt([MOVER], [ok(TREE)], { requirements: [ok(PAYMENTS)] })
     await openFromTree(2)
-    named('Edit').click()
-    await flushPromises()
+    await panelAction('Edit')
 
     named('Close').click()
     await flushPromises()
@@ -1048,8 +1035,7 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
   ])('a change to %s alone asks before Close', async (_, change) => {
     await mountAt([MOVER], [ok(TREE)], { requirements: [ok(PAYMENTS)] })
     await openFromTree(2)
-    named('Edit').click()
-    await flushPromises()
+    await panelAction('Edit')
     await change()
 
     named('Close').click()
@@ -1065,8 +1051,7 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
     const heading = () => panelTitle().textContent!.trim()
     const title = heading()
 
-    named('Edit').click()
-    await flushPromises()
+    await panelAction('Edit')
     expect(heading()).toBe('Editing ERP-RQ-2')
     ;[
       ...document.querySelectorAll<HTMLButtonElement>(

@@ -297,49 +297,47 @@ defineExpose({ open, close, swapped, focusTitle: () => heading.value?.focus() })
   </dialog>
   <Teleport defer :to="`#${wide ? wideId : narrowId}`">
     <div v-if="isOpen" ref="content" class="flex flex-col gap-4 p-6">
+      <!-- The icon buttons first, then the meta line and the title, in reading and Tab order:
+           Shift+Tab from the focused title reaches Close (DL-469). -->
+      <div class="flex justify-end gap-1">
+        <RouterLink
+          v-if="fullPage"
+          :to="fullPage"
+          aria-label="Open full page"
+          title="Open full page"
+          :class="iconButton"
+          ><Icon name="external"
+        /></RouterLink>
+        <button
+          type="button"
+          aria-label="Copy link"
+          title="Copy link"
+          :class="iconButton"
+          @click="copy"
+        >
+          <Icon name="link" />
+        </button>
+        <button
+          type="button"
+          aria-label="Close"
+          title="Close"
+          :class="iconButton"
+          @click="emit('dismiss')"
+        >
+          <Icon name="x" />
+        </button>
+      </div>
       <!-- Read with the title as it takes focus (its description): it comes before it. -->
       <div :id="metaId" class="flex flex-wrap items-center gap-3"><slot name="meta" /></div>
-      <!-- The title, then its icon buttons, in reading and Tab order: Tab from the focused title
-           reaches them (DL-387). -->
-      <div class="flex items-start justify-between gap-3">
-        <h2
-          :id="titleId"
-          ref="heading"
-          tabindex="-1"
-          :aria-describedby="metaId"
-          class="m-0 min-w-0 text-xl leading-tight font-semibold break-words"
-        >
-          {{ title }}
-        </h2>
-        <div class="flex shrink-0 items-center gap-1">
-          <RouterLink
-            v-if="fullPage"
-            :to="fullPage"
-            aria-label="Open full page"
-            title="Open full page"
-            :class="iconButton"
-            ><Icon name="external"
-          /></RouterLink>
-          <button
-            type="button"
-            aria-label="Copy link"
-            title="Copy link"
-            :class="iconButton"
-            @click="copy"
-          >
-            <Icon name="link" />
-          </button>
-          <button
-            type="button"
-            aria-label="Close"
-            title="Close"
-            :class="iconButton"
-            @click="emit('dismiss')"
-          >
-            <Icon name="x" />
-          </button>
-        </div>
-      </div>
+      <h2
+        :id="titleId"
+        ref="heading"
+        tabindex="-1"
+        :aria-describedby="metaId"
+        class="m-0 min-w-0 text-xl leading-tight font-semibold break-words"
+      >
+        {{ title }}
+      </h2>
       <!-- Visually hidden while empty, so it takes no space (F18), but always there: a live region
            that appears with its words isn't read. -->
       <p class="m-0 text-sm" :class="{ 'sr-only': !said }" aria-live="polite">{{ said }}</p>

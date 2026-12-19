@@ -27,10 +27,10 @@ test('an admin deletes a requirement with its child, and restores both from Tras
   const child = await create(`Partial refunds ${stamp}`, parent.id)
   const parentId = `${KEY}-RQ-${parent.number}`
 
-  // Delete, from the keyboard through ⋯ More actions (DL-326): the dialog starts on Cancel, and
+  // Delete, from the keyboard through the Actions menu (DL-326): the dialog starts on Cancel, and
   // asks about the child.
   await page.goto(`/globex/projects/${KEY}/requirements/${parent.number}`)
-  await page.getByRole('button', { name: `More actions for ${parentId}` }).focus()
+  await page.getByRole('button', { name: 'Actions', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('menu')).toBeFocused()
   // Delete… is the menu's last item, after a separator.
@@ -115,7 +115,7 @@ test('an admin deletes a requirement with its tasks, and restores one task', asy
   await expectNoA11yViolations(page)
 
   // Delete…, its tasks deleted too.
-  await page.getByRole('button', { name: `More actions for ${requirementId}` }).click()
+  await page.getByRole('button', { name: 'Actions', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Delete…' }).click()
   const dialog = page.getByRole('dialog', { name: `Delete ${requirementId}?` })
   const tasks = dialog.getByRole('group', { name: 'Its tasks (2)' })

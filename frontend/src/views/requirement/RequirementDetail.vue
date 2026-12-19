@@ -48,9 +48,9 @@ import ItemDetails from '@/components/ItemDetails.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import MarkdownView from '@/components/MarkdownView.vue'
 import CreateTaskDialog from '@/views/task/CreateTaskDialog.vue'
-import MoreActionsMenu, { type MoreAction } from '@/components/MoreActionsMenu.vue'
+import type { MoreAction } from '@/components/MoreActionsMenu.vue'
 import PageHeader from '@/components/PageHeader.vue'
-import StatusMenu from '@/components/StatusMenu.vue'
+import ItemActionsMenu from '@/components/ItemActionsMenu.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import { allows } from '@/composables/allowedActions'
 import { messageFor, useActionFailure } from '@/composables/useActionFailure'
@@ -198,7 +198,7 @@ const {
   reference: failureReference,
 } = useActionFailure()
 const changing = ref(false)
-const statusMenu = ref<InstanceType<typeof StatusMenu>>()
+const actionsMenu = ref<InstanceType<typeof ItemActionsMenu>>()
 
 // A change that succeeds is said (WCAG 4.1.3): cleared, then set in another task, so the same
 // words are read again (UI-FRM-6).
@@ -255,12 +255,12 @@ async function changeStatus(status: Status) {
   }
 }
 
-const dismiss = () =>
-  dismissAlert(() =>
-    allows(requirement.value, 'requirement.update')
-      ? statusMenu.value?.focus()
-      : props.focusHeading(),
-  )
+// The menu's button, or the heading when the menu has nothing to show (the inputs the header passes it).
+const hasActions = computed(
+  () => allows(requirement.value, 'requirement.update') || moreActions.value.length > 0,
+)
+const focusActions = () => (hasActions.value ? actionsMenu.value?.focus() : props.focusHeading())
+const dismiss = () => dismissAlert(focusActions)
 
 const editing = ref(false)
 // Edit mode's heading, in place of the title the form holds (F17, DL-395).
@@ -271,7 +271,6 @@ function awaitingChanged(pending: boolean) {
   awaiting.value = pending
   emit('awaiting', pending)
 }
-const editButton = ref<InstanceType<typeof Button>>()
 const editForm = ref<InstanceType<typeof EditRequirementForm>>()
 async function edit() {
   failure.value = ''
@@ -279,12 +278,11 @@ async function edit() {
   await nextTick()
   await editForm.value?.focus()
 }
-// Back to the page, focus on Edit, or on the h1 when Edit has gone with the permission.
+// Back to the page, focus on Actions, or on the h1 when the menu has nothing to show.
 async function closeEdit() {
   editing.value = false
   await nextTick()
-  if (editButton.value) editButton.value.focus()
-  else await props.focusHeading()
+  await focusActions()
 }
 async function edited(saved: Requirement) {
   item.data.value = saved
@@ -315,7 +313,6 @@ function approvalChanged(saved: Requirement) {
 
 const restricting = ref<InstanceType<typeof RestrictionDialog>>()
 const deleting = ref<InstanceType<typeof DeleteRequirementDialog>>()
-const moreMenu = ref<InstanceType<typeof MoreActionsMenu>>()
 const addingTask = ref<InstanceType<typeof CreateTaskDialog>>()
 // Add task found this requirement gone: reloading it now would take away the dialog the user is
 // in, so it waits for the dialog to close, then goes as an edit does (`editGone`).
@@ -355,6 +352,22 @@ async function saveRestriction(number: number, body: RestrictionBody) {
       body,
     }),
   )
+}
+
+// The bottom tabs' bar: a border on the current one only, so forced colors show it there and
+// nowhere else (a transparent border is drawn too; UI-TOK-9, TD-112). It sits on Aura's line under
+// the list: the list clips, so a bar pulled over the line would lose a pixel. `font-normal` undoes
+// Aura's tab weight (600), which left the others bolder than the current one.
+const tabPt = {
+  root: ({ context }: { context: { active: boolean } }) => ({
+    class: [
+      'px-3',
+      // The bar's 3 px come out of the current one's padding, so every label sits level.
+      context.active
+        ? 'border-b-3 border-accent pb-2.25 font-medium text-text'
+        : 'pb-3 font-normal text-text-muted hover:text-text',
+    ],
+  }),
 }
 </script>
 
@@ -403,20 +416,20 @@ async function saveRestriction(number: number, body: RestrictionBody) {
               : { title: editing ? editingTitle : requirement.title, crumbs, tabTitle: id }
           "
         >
-          <Button
-            v-if="!editing && allows(requirement, 'requirement.update')"
-            ref="editButton"
-            variant="secondary"
-            @click="edit"
-            >Edit</Button
-          >
-          <StatusMenu
-            v-if="!editing && allows(requirement, 'requirement.update')"
-            ref="statusMenu"
-            :name="id"
-            :status="requirement.status"
-            :options="statusOptions"
-            note="Approved is set by an approval."
+          <ItemActionsMenu
+            v-if="!editing"
+            ref="actionsMenu"
+            :on-edit="allows(requirement, 'requirement.update') ? edit : undefined"
+            :statuses="
+              allows(requirement, 'requirement.update')
+                ? {
+                    status: requirement.status,
+                    options: statusOptions,
+                    note: 'Approved is set by an approval.',
+                  }
+                : undefined
+            "
+            :more="moreActions"
             :pending="changing"
             @change="(status) => changeStatus(status as Status)"
           />
@@ -427,7 +440,6 @@ async function saveRestriction(number: number, body: RestrictionBody) {
             @click="addingTask?.open(requirement.id, `${id} ${requirement.title}`)"
             >Add task</Button
           >
-          <MoreActionsMenu v-if="!editing" ref="moreMenu" :name="id" :actions="moreActions" />
         </component>
         <div v-if="!inPanel" class="flex flex-wrap items-center gap-3">
           <span class="font-mono text-text-muted">{{ id }}</span>
@@ -548,10 +560,18 @@ async function saveRestriction(number: number, body: RestrictionBody) {
       <!-- Below the details and description, on the page and in the panel, opening on History; the
            tab isn't in the URL (DL-268, DL-269). -->
       <Tabs v-model:value="tab" class="border-t border-border-subtle pt-6">
-        <TabList :pt="{ content: { 'aria-label': 'About this requirement' } }">
-          <Tab value="history">History</Tab>
-          <Tab value="revisions">Revisions</Tab>
-          <Tab v-if="allows(requirement, 'task.view')" value="tasks">Tasks</Tab>
+        <TabList
+          :pt="{
+            content: {
+              'aria-label': 'About this requirement',
+              class: 'flex gap-6',
+            },
+            activeBar: 'hidden',
+          }"
+        >
+          <Tab :pt="tabPt" value="history">History</Tab>
+          <Tab :pt="tabPt" value="revisions">Revisions</Tab>
+          <Tab v-if="allows(requirement, 'task.view')" :pt="tabPt" value="tasks">Tasks</Tab>
         </TabList>
         <TabPanels class="px-0 pb-0">
           <TabPanel value="history">

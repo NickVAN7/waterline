@@ -138,6 +138,16 @@ async function selectFirstRow() {
 }
 const live = () => document.querySelector('main > div > p[aria-live=polite]')?.textContent?.trim()
 const BACKLOG = '/acme/projects/ERP/tasks/backlog'
+// The open task's Actions menu (R16.8): open it, choose an item.
+async function panelAction(label: string) {
+  document.querySelector<HTMLButtonElement>('button[aria-label="Actions"]')!.click()
+  await flushPromises()
+  ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
+    .find((li) => li.textContent!.trim() === label)!
+    .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
+    .click()
+  await flushPromises()
+}
 const chip = (text: string) =>
   [...document.querySelectorAll('button[aria-haspopup=dialog]')].find(
     (b) => b.textContent!.trim() === text,
@@ -898,10 +908,7 @@ describe('TasksView: the backlog', () => {
       stubWidth(true)
       const editable = read(2, 'Tax codes', { allowed_actions: ['task.view', 'task.update'] })
       const { router } = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], { tasks: [ok(editable)] })
-      ;[...document.querySelectorAll<HTMLButtonElement>('main button')]
-        .find((b) => b.textContent!.trim() === 'Edit')!
-        .click()
-      await flushPromises()
+      await panelAction('Edit')
       const title = document.querySelector<HTMLInputElement>('#edit-task-title')!
       title.value = 'Tax codes, changed'
       title.dispatchEvent(new Event('input'))
@@ -925,10 +932,7 @@ describe('TasksView: the backlog', () => {
       const mounted = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], {
         tasks: [ok(editable), ok(read(1, 'Invoice run'))],
       })
-      ;[...document.querySelectorAll<HTMLButtonElement>('main button')]
-        .find((b) => b.textContent!.trim() === 'Edit')!
-        .click()
-      await flushPromises()
+      await panelAction('Edit')
       const title = document.querySelector<HTMLInputElement>('#edit-task-title')!
       title.value = 'Tax codes, changed'
       title.dispatchEvent(new Event('input'))
@@ -1211,15 +1215,7 @@ describe('TasksView: the backlog', () => {
       vi.spyOn(client, 'PATCH').mockResolvedValue(
         ok({ ...editable, status: 'blocked', version: 2 }),
       )
-      ;[...document.querySelectorAll<HTMLButtonElement>('dialog[open] button')]
-        .find((b) => b.textContent!.trim().startsWith('Change status'))!
-        .click()
-      await flushPromises()
-      ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
-        .find((li) => li.textContent!.trim() === 'Blocked')!
-        .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
-        .click()
-      await flushPromises()
+      await panelAction('Blocked')
 
       expect(listQueries(get)).toHaveLength(2)
     })
@@ -1227,10 +1223,7 @@ describe('TasksView: the backlog', () => {
     it('asks before closing the panel over unsaved edits (DL-323)', async () => {
       const editable = read(2, 'Tax codes', { allowed_actions: ['task.view', 'task.update'] })
       const { router } = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], { tasks: [ok(editable)] })
-      ;[...document.querySelectorAll<HTMLButtonElement>('dialog[open] button')]
-        .find((b) => b.textContent!.trim() === 'Edit')!
-        .click()
-      await flushPromises()
+      await panelAction('Edit')
       expect(document.querySelector('dialog[open] h2')!.textContent!.trim()).toBe(
         'Editing ERP-TA-2',
       )
@@ -1251,10 +1244,7 @@ describe('TasksView: the backlog', () => {
     it('names the tab when switching to the board would discard the edits', async () => {
       const editable = read(2, 'Tax codes', { allowed_actions: ['task.view', 'task.update'] })
       const { router } = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], { tasks: [ok(editable)] })
-      ;[...document.querySelectorAll<HTMLButtonElement>('dialog[open] button')]
-        .find((b) => b.textContent!.trim() === 'Edit')!
-        .click()
-      await flushPromises()
+      await panelAction('Edit')
       const title = document.querySelector<HTMLInputElement>('#edit-task-title')!
       title.value = 'Tax codes, changed'
       title.dispatchEvent(new Event('input'))

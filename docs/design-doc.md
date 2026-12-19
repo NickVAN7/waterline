@@ -1046,7 +1046,11 @@ requirement approval.
 - An **approval request** names one or more approvers; each gets one `approval` row. A
   requirement request is bound to a specific revision. At most one request per entity is
   pending at a time: another is a 422 `pending_exists` (DL-225), checked with the requirement
-  locked, so two at once can't both pass (DL-229). Only a pending request can be cancelled or
+  locked, so two at once can't both pass (DL-229). A `rejected` requirement takes no new
+  approval: a request or an approval by hand is a 422 `rejected`, checked with it locked; its
+  read still offers both, since a status can change back (not ruled out for good, DL-232), and
+  the Approval section shows them blocked with the reason (UI-TOK-10); a request already pending
+  is still cancelled or decided (S4-C16, R16.7). Only a pending request can be cancelled or
   decided (otherwise a 422 `not_pending`; a request's read offers Cancel only while it's
   pending, and Decide only while the caller's own row is, DL-231, DL-233), and a deleted requirement's requests are a 404, as its history is (DL-228,
   DL-230).
@@ -1167,7 +1171,9 @@ requirement approval.
   convention).
 - Its phase, sprint, milestone, workstream, and requirement must belong to the same project
   (service-layer check).
-- **Copy branch name:** a task offers its branch name to copy: the lowercase task ID plus a
+- **Branch name:** the API gives each task a branch name (`branch_name`; its **Copy branch
+  name** button was removed in S4-C16, and Slice 9 brings it back with the repository link,
+  DL-469): the lowercase task ID plus a
   slug of the title (e.g. `wtl-ta-45-sign-in-throttling`), which branch auto-detection (§12)
   matches. The slug is the title lowercased, accents removed (é → e), and every run of other
   characters one hyphen, cut to 50 characters with no hyphen at either end; a title with

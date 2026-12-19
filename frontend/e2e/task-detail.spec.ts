@@ -55,7 +55,8 @@ test('a task: opened by selecting it, its page, Edit, and Change status', async 
   await expectNoA11yViolations(page)
 
   // Edit: the title, saved, the page renamed.
-  await page.getByRole('button', { name: 'Edit' }).click()
+  await page.getByRole('button', { name: 'Actions', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
   await expect(
     page.getByRole('heading', { level: 1, name: `Editing ERP-TA-${number}` }),
   ).toBeVisible()
@@ -87,7 +88,7 @@ test('a task: opened by selecting it, its page, Edit, and Change status', async 
   await expect(
     page.getByRole('heading', { level: 1, name: `Ledger posted ${stamp}` }),
   ).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Edit' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Actions', exact: true })).toBeFocused()
   const fact = (term: string) =>
     page.locator('main dl > div', { has: page.getByText(term, { exact: true }) })
   await expect(fact('Assignee')).toContainText('Ben')
@@ -98,7 +99,7 @@ test('a task: opened by selecting it, its page, Edit, and Change status', async 
   await expect(fact('Estimate')).toContainText('5')
 
   // Change status: In progress (the badge under the h1, not the live region saying so).
-  await page.getByRole('button', { name: /^Change status/ }).click()
+  await page.getByRole('button', { name: 'Actions', exact: true }).click()
   await page.getByRole('menuitem', { name: 'In progress' }).click()
   await expect(page.locator('main header').getByText('Status: In progress')).toBeVisible()
   await page.reload()
@@ -122,7 +123,8 @@ test.describe('below 80rem, the panel a modal dialog', () => {
     const dialog = page.getByRole('dialog', { name: `Calendar ${stamp}` })
     await expect(dialog).toBeVisible()
 
-    await dialog.getByRole('button', { name: 'Edit' }).click()
+    await dialog.getByRole('button', { name: 'Actions', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Edit' }).click()
     // Named "Editing ERP-TA-n" now (F17).
     const editing = page.getByRole('dialog', { name: `Editing ERP-TA-${number}` })
     const start = editing.getByRole('combobox', { name: 'Start date', exact: true })
@@ -151,8 +153,9 @@ test.describe('below 80rem, the panel a modal dialog', () => {
     await page.goto(`/acme/projects/ERP/tasks/backlog?open=TA-${number}`)
     await page
       .getByRole('dialog', { name: `Assignee ${stamp}` })
-      .getByRole('button', { name: 'Edit' })
+      .getByRole('button', { name: 'Actions', exact: true })
       .click()
+    await page.getByRole('menuitem', { name: 'Edit' }).click()
     const editing = page.getByRole('dialog', { name: `Editing ERP-TA-${number}` })
     const assignee = editing.getByRole('combobox', { name: 'Assignee' })
     await assignee.focus()

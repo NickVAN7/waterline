@@ -117,7 +117,7 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
   the next load.
 - **Edits and versions.** A changed title or description is saved as a new revision, with its
   change note; a priority change alone isn't. Someone else's save in between refuses yours, and
-  reloading drops what you typed, so copy it first. While you edit, Change status and the
+  reloading drops what you typed, so copy it first. While you edit, the Actions menu and the
   Approval section wait. Status can be set to anything but Approved, which only an approval sets.
 - **Approved · modified** means the requirement is Approved and has changed since its approved
   revision.
@@ -135,6 +135,9 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
   A rejected re-opened round (on an Approved requirement unchanged since) sends it back to Draft.
 - **Approve by hand** records a sign-off made outside Waterline, with you as the approver, and
   cancels any pending request.
+- A **Rejected** requirement takes no new approval until its status changes: Request approval
+  and Approve by hand show blocked, the reason beside them; a request pending when it was
+  rejected can still be decided or cancelled, but not re-requested (R16.7).
 - Cancelling a request, or archiving the project, ends it: decisions already made stay on
   record. After a rejection or a re-request, the next request starts from the same approvers,
   leaving out (and naming) anyone who can no longer be named.

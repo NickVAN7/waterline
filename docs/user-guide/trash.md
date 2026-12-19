@@ -12,7 +12,7 @@ removed from the Trash automatically.
 
 ## Delete a requirement
 
-Open the requirement, then **More actions** and **Delete…**. If it has children, choose whether
+Open the requirement, then **Actions** and **Delete…**. If it has children, choose whether
 they move up to its parent or go to the Trash with it. Any pending approval request on it is
 cancelled.
 

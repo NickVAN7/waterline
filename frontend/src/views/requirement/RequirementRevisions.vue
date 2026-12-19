@@ -3,8 +3,8 @@
 // each with its number, author (the "Deactivated" badge, DL-160), date, and change note, a
 // cursor feed ("Show more", UI-TBL-9); and the compare, From and To picking any two. They default
 // to the approved revision against the current one when it's "Approved · modified"
-// (`approvedRevisionNumber`, DL-280), otherwise the current one against the one before; a revision's
-// "Compare revision N with revision N-1" picks it against the one before. The older one is always From.
+// (`approvedRevisionNumber`, DL-280), otherwise the current one against the one before. The box
+// starts hidden; "Compare revisions" opens and closes it. The older one is always From.
 // Revision numbers run 1, 2, 3… with no gaps (design-doc §6.1), so every number up to the
 // newest is a choice, loaded or not.
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
@@ -84,9 +84,10 @@ const compareId = useId()
 const compareHeading = ref<HTMLElement>()
 const focusCompare = () => compareHeading.value?.focus()
 
-async function compareWithPrevious(revisionNumber: number) {
-  from.value = String(revisionNumber - 1)
-  to.value = String(revisionNumber)
+const open = ref(false)
+async function toggleCompare() {
+  open.value = !open.value
+  if (!open.value) return
   await nextTick()
   focusCompare()
 }
@@ -97,9 +98,17 @@ const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', tim
 <template>
   <div class="flex flex-col gap-6">
     <h2 class="sr-only">Revisions</h2>
+    <Button
+      v-if="newest > 1"
+      variant="secondary"
+      class="self-start"
+      :aria-expanded="open"
+      @click="toggleCompare"
+      >Compare revisions</Button
+    >
     <!-- Compare, kept (Q12e), set apart from the list in its own box (S3-C0l). -->
     <section
-      v-if="newest > 1"
+      v-if="newest > 1 && open"
       :aria-labelledby="compareId"
       class="flex flex-col gap-4 rounded-lg border border-border-subtle p-4"
     >
@@ -121,7 +130,7 @@ const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', tim
         :focus-heading="focusCompare"
       />
     </section>
-    <p v-else-if="newest === 1" class="m-0 text-text-muted">
+    <p v-if="newest === 1" class="m-0 text-text-muted">
       There's only one revision, so there's nothing to compare yet.
     </p>
     <section class="flex flex-col gap-3">
@@ -138,30 +147,26 @@ const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', tim
         @loaded="loaded"
       >
         <template #item="{ item: revision }">
-          <p class="m-0">
-            <span class="font-medium">Revision {{ revision.revision_number }}</span> by
-            {{ revision.created_by_name
-            }}<template v-if="!revision.created_by_is_active"
-              >{{ ' '
-              }}<Badge :tone="DEACTIVATED.tone" :icon="DEACTIVATED.icon">{{
-                DEACTIVATED.label
-              }}</Badge></template
+          <div class="flex flex-wrap items-baseline gap-x-2">
+            <p class="m-0">
+              <span class="font-medium">Revision {{ revision.revision_number }}</span> by
+              {{ revision.created_by_name
+              }}<template v-if="!revision.created_by_is_active"
+                >{{ ' '
+                }}<Badge :tone="DEACTIVATED.tone" :icon="DEACTIVATED.icon">{{
+                  DEACTIVATED.label
+                }}</Badge></template
+              >
+            </p>
+            <time
+              :datetime="revision.created_at"
+              class="ml-auto text-sm whitespace-nowrap text-text-muted"
+              >{{ timeFormat.format(new Date(revision.created_at)) }}</time
             >
-          </p>
-          <time :datetime="revision.created_at" class="text-sm text-text-muted">{{
-            timeFormat.format(new Date(revision.created_at))
-          }}</time>
+          </div>
           <p class="m-0" :class="{ 'text-text-muted': !revision.change_note }">
             {{ revision.change_note || 'No change note.' }}
           </p>
-          <Button
-            v-if="revision.revision_number > 1"
-            variant="ghost"
-            class="self-start"
-            @click="compareWithPrevious(revision.revision_number)"
-            >Compare revision {{ revision.revision_number }} with revision
-            {{ revision.revision_number - 1 }}</Button
-          >
         </template>
       </CursorFeed>
     </section>

@@ -80,15 +80,16 @@ describe('ItemPanel below 80rem', () => {
     await expectNoA11yViolations(wrapper)
   })
 
-  // DL-387 (F16): Tab from the focused title reaches the buttons. Bug: the buttons before the
-  // title in the DOM, reachable only with Shift+Tab.
-  it('puts the icon buttons after the title, in reading and Tab order', async () => {
+  // DL-469 (1): the buttons first, so Shift+Tab from the focused title reaches Close.
+  it('puts Open full page, Copy link and Close above the title, in that Tab order', async () => {
     await mountPanel()
 
     const follows = (a: Node, b: Node) =>
       !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-    for (const name of ['Open full page', 'Copy link', 'Close'])
-      expect(follows(heading(), button(name))).toBe(true)
+    const names = ['Open full page', 'Copy link', 'Close']
+    for (const name of names) expect(follows(button(name), heading())).toBe(true)
+    expect(follows(button(names[0]!), button(names[1]!))).toBe(true)
+    expect(follows(button(names[1]!), button(names[2]!))).toBe(true)
     expect(follows(document.querySelector('dialog span')!, heading())).toBe(true)
   })
 

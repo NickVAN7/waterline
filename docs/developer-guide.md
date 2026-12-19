@@ -991,7 +991,9 @@ frontend/src/
                      PersonPicker (the searchable people combobox, DL-422) and
                      RequirementPicker over it (a form's requirements, searched locally),
                      TaskBoard and TaskCard (the board, the only SVAR import, UI-SVR-4),
-                     StatusMenu (an item's Change status menu, DL-395),
+                     StatusMenu (the board card's Change status menu, DL-395),
+                     ItemActionsMenu (an item's one Actions menu: Edit, the statuses, and
+                     ⋯'s actions, R16.8),
                      TaskBacklog (the backlog: DataTable with row reorder, DL-372),
                      DateField and NumberField (PrimeVue's DatePicker and InputNumber on
                      FormField, DL-438)
@@ -1231,7 +1233,7 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   once it has closed. So every way out goes through the page's `onBeforeRouteUpdate` and
   `onBeforeRouteLeave`, which ask **Discard your changes?** (`ConfirmDialog` with `navigates`)
   while the item's `dirty` is true. The item's view is shared with its full page
-  (`RequirementDetail`, with `inPanel`; its ⋯ menu is `MoreActionsMenu`, its fields in the forms
+  (`RequirementDetail`, with `inPanel`; its Actions menu is `ItemActionsMenu`, its fields in the forms
   `RequirementFields`), and tells the list what it shows (`changed`), so the list updates its row
   in place (`RequirementsTree`'s `update()`; the tree's data is a shallow ref) and marks the open
   row (`openNumber`). Specs set the width with `stubWidth(wide)` (`@/test/overlay`; jsdom has no
