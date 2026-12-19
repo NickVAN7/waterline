@@ -11,7 +11,8 @@ Open the menu with your name at the top right and choose **Account settings**.
 
 ## Change your profile
 
-Change your **Name** or **Username**, then select **Save profile**. To change your email, ask an
+Change your **Name** or **Username**, then select **Save profile**, which is available once
+something has changed. To change your email, ask an
 administrator.
 
 ## Choose light or dark
@@ -30,8 +31,8 @@ in.
 
 ## Sign out of other browsers
 
-**Sessions** lists every browser you're signed in on. **Sign out other sessions** signs out all of
-them except the one you're using.
+**Sessions**, at the end of the page, is closed until you select it. It lists every browser you're
+signed in on. **Sign out other sessions** signs out all of them except the one you're using.
 
 > [!TIP]
 > To sign out of this browser, open the menu with your name and choose **Sign out**.

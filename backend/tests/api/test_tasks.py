@@ -324,7 +324,7 @@ async def test_each_declared_filter_narrows_the_list(
         ({"limit": "10"}, "limit"),
         ({"offset": "0"}, "offset"),
         ({"state": "todo"}, "state"),
-        ({"sort": "title"}, "sort"),
+        ({"sort": "reporter"}, "sort"),
     ],
 )
 async def test_paging_an_unknown_parameter_or_sort_is_a_422(
@@ -353,6 +353,26 @@ async def test_the_list_sorts_by_rank_number_priority_due_date_and_updated_at(
     assert await numbers(client, sort="priority") == [2, 4, 3, 1]
     assert await numbers(client, sort="-priority") == [1, 3, 4, 2]
     assert await numbers(client, sort="due_date,number") == [2, 4, 1, 3]
+
+
+async def test_the_list_sorts_by_status_title_and_assignee_both_ways(
+    client: AsyncClient, t: Tenancy, member: User
+) -> None:
+    """The backlog's sortable columns (S4-C15): status in the workflow's order (not its text),
+    the title, and the assignee by name, unassigned last ascending; each also descending."""
+    ann = await UserFactory.create_async(name="Ann Archer")
+    zed = await UserFactory.create_async(name="Zed Zimmer")
+    await task(t, 1, "i0", status=TaskStatus.DONE, title="Beta", assignee=zed)
+    await task(t, 2, "i1", status=TaskStatus.TODO, title="delta", assignee=None)
+    await task(t, 3, "i2", status=TaskStatus.BLOCKED, title="Alpha", assignee=ann)
+    await task(t, 4, "i3", status=TaskStatus.IN_PROGRESS, title="Gamma", assignee=member)
+
+    assert await numbers(client, sort="status") == [2, 4, 3, 1]
+    assert await numbers(client, sort="-status") == [1, 3, 4, 2]
+    assert await numbers(client, sort="title") == [3, 1, 2, 4]
+    assert await numbers(client, sort="-title") == [4, 2, 1, 3]
+    assert await numbers(client, sort="assignee") == [3, 4, 1, 2]
+    assert await numbers(client, sort="-assignee") == [2, 1, 4, 3]
 
 
 async def test_the_list_cap_is_2000(member: User) -> None:

@@ -63,8 +63,9 @@ async function focus(target: 'name' | 'slug' | 'alert') {
   else (target === 'name' ? nameField : slugField).value?.focus()
 }
 
-const { pending, status, done, save, edited, dismissed } = useSettingsSave({
+const { pending, status, done, unchanged, save, edited, dismissed } = useSettingsSave({
   values,
+  saved: () => ({ name: data.value?.name ?? '', slug: data.value?.slug ?? '' }),
   form: formElement,
   errors,
   focus,
@@ -114,6 +115,7 @@ const retry = retryFromSubmit(formElement, submit)
       :key="page.failures.value"
       :live="page.failures.value > 1"
       :thing="thing"
+      :error="page.error.value"
       :pending="page.loading.value"
       @retry="page.retry"
     />
@@ -158,8 +160,17 @@ const retry = retryFromSubmit(formElement, submit)
         @update:model-value="edited('slug')"
       />
       <p class="m-0 text-sm" aria-live="polite">{{ availability }}</p>
-      <div>
-        <Button type="submit" :pending="pending">Save settings</Button>
+      <div class="flex flex-wrap items-center gap-3">
+        <Button
+          type="submit"
+          :pending="pending"
+          :blocked="unchanged"
+          :aria-describedby="unchanged ? 'name-slug-unchanged' : undefined"
+          >Save settings</Button
+        >
+        <span v-if="unchanged" id="name-slug-unchanged" class="text-sm text-text-muted"
+          >No changes to save</span
+        >
       </div>
       <SuccessStatus :message="done" />
       <p class="sr-only" aria-live="polite">{{ errors.announcement.value || status }}</p>

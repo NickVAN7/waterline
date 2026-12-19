@@ -25,9 +25,11 @@ search for the person to be its first admin and lead.
 
 ## Find a project
 
-The project selector lists the organization's projects. In a long list, select **Filter
+The project selector lists the organization's projects, your favorites first. In a long list, select **Filter
 projects** and type part of a name or key to search them all. **All projects**, below the list,
-opens the organization's project list, which you can narrow by status and type.
+opens the organization's project list, active projects first, which you can narrow by status and
+type. To see the archived projects too, open **List settings** (**⋯**) and choose **Show
+archived**.
 
 ## A project's home
 
@@ -44,7 +46,8 @@ Project admins change the project's status from the menu beside its name.
 
 ## Change a project's settings
 
-Open **Settings** in the sidebar under the project.
+Open **Settings** in the sidebar under the project. **General** holds the project's own settings;
+**Members**, **Activity**, and **Trash** are beside it.
 
 | Part | Who can do this |
 |---|---|

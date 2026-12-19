@@ -2,7 +2,7 @@
 // The create-requirement form (design-doc §6; S2-C17a, S2-C18a), in the dialog and on its full
 // page (UI-SHL-12): the title, the description in the markdown editor pre-filled with the project
 // type's template (DL-149) unless a draft carries what was typed, the priority, and the parent (the
-// top level, or any requirement in the tree). No restriction fields: a new requirement starts at
+// top level, or any requirement in the tree, searched by ID or title). No restriction fields: a new requirement starts at
 // the project's level (DL-251). `created` hands over the new requirement, for its page to open
 // (DL-250). A 403 tells the page (`refused`), which reloads what the user may do; a 404 means the
 // chosen parent is gone, so the page reloads the tree (`stale`) and the parent field says so
@@ -13,7 +13,7 @@ import { api, ApiError, client } from '@/api/client'
 import type { components } from '@/api/schema'
 import Button from '@/components/Button.vue'
 import FormAlert from '@/components/FormAlert.vue'
-import SelectField from '@/components/SelectField.vue'
+import RequirementPicker from '@/components/RequirementPicker.vue'
 import { dismissToSubmit, retryFromSubmit, useFormErrors } from '@/composables/useFormErrors'
 
 import RequirementFields from './RequirementFields.vue'
@@ -57,7 +57,7 @@ const errors = useFormErrors({
 
 const alertBox = ref<InstanceType<typeof FormAlert>>()
 const fields = ref<InstanceType<typeof RequirementFields>>()
-const parentField = ref<InstanceType<typeof SelectField>>()
+const parentField = ref<InstanceType<typeof RequirementPicker>>()
 const formElement = ref<HTMLFormElement>()
 
 // Computed once per list, not on every keystroke (up to 2,000 options).
@@ -150,13 +150,12 @@ defineExpose({ values, pending, focus: () => focus('title') })
       :errors="errors.fieldErrors.value"
       @edit="errors.clearField"
     />
-    <SelectField
+    <RequirementPicker
       :id="`${PREFIX}-parent`"
       ref="parentField"
       v-model="values.parent_id"
       label="Parent"
       :options="parents"
-      help="Leave it at the top level, or nest it under another requirement."
       :error="errors.fieldErrors.value.parent_id"
       @update:model-value="errors.clearField('parent_id')"
     />

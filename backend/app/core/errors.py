@@ -1,5 +1,5 @@
-"""HTTP error responses in the standard `{code, message, details}` shape (build-plan, "API
-foundations").
+"""HTTP error responses in the standard `{code, message, details, request_id}` shape (build-plan,
+"API foundations").
 
 Services and repositories raise an `AppError` subclass; the handlers registered here turn it,
 FastAPI's request validation errors, and Starlette's own HTTP errors (unknown route, wrong
@@ -16,26 +16,34 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from app.core.request_context import request_id, route_template
 
 logger = logging.getLogger(__name__)
 
 
 class ErrorBody(BaseModel):
     """The body of every error response. `details` depends on `code` (e.g. `fields` for
-    `validation_error`)."""
+    `validation_error`). `request_id` is the response's `X-Request-ID`."""
 
     code: str
     message: str
     details: dict[str, Any]
+    request_id: str
 
 
 def error_body(
     code: str, message: str, details: dict[str, object] | None = None
 ) -> dict[str, object]:
-    return {"code": code, "message": message, "details": details or {}}
+    return {
+        "code": code,
+        "message": message,
+        "details": details or {},
+        "request_id": request_id.get(),
+    }
 
 
 def error_response(
@@ -175,11 +183,13 @@ async def integrity_error_handler(request: Request, exc: Exception) -> JSONRespo
         # traceback's statement text, can hold the clashing value (a token's hash, an email).
         diag = getattr(exc.orig, "diag", None)
         logger.error(
-            "Unmapped constraint violation (%s: %s) on %s %s",
-            name,
-            getattr(diag, "message_primary", None),
-            request.method,
-            request.url.path,
+            "error.unmapped_constraint",
+            extra={
+                "constraint": name,
+                "pg_message": getattr(diag, "message_primary", None),
+                "method": request.method,
+                "route": route_template(request.scope),
+            },
         )
         return error_response(
             status.HTTP_500_INTERNAL_SERVER_ERROR, AppError.code, AppError.message
@@ -247,7 +257,10 @@ class UnhandledErrorMiddleware:
         except Exception:
             if started:
                 raise
-            logger.exception("Unhandled error on %s %s", scope["method"], scope["path"])
+            logger.exception(
+                "error.unhandled",
+                extra={"method": scope["method"], "route": route_template(scope)},
+            )
             response = error_response(
                 status.HTTP_500_INTERNAL_SERVER_ERROR, AppError.code, AppError.message
             )
@@ -264,16 +277,33 @@ async def operational_error_handler(request: Request, exc: Exception) -> JSONRes
     exc = cast(OperationalError, exc)
     if getattr(exc.orig, "sqlstate", None) != DEADLOCK_DETECTED:
         raise exc
-    logger.warning("Deadlock on %s %s", request.method, request.url.path)
+    logger.warning(
+        "db.deadlock", extra={"method": request.method, "route": route_template(request.scope)}
+    )
     response = app_error_handler_response(ServiceUnavailableError())
     response.headers["Retry-After"] = "1"
     return response
+
+
+async def unstorable_text_handler(_request: Request, exc: Exception) -> JSONResponse:
+    """Text Postgres can't store, wherever it was sent (a body, a search), is a 422 that names no
+    field: the error doesn't say which. It's a NUL, which the driver refuses, or half of a
+    surrogate pair, which isn't UTF-8 (both are valid in JSON). Any other data error is
+    re-raised, a 500 as if unhandled."""
+    if isinstance(exc, DataError) and "NUL" not in str(exc.orig):
+        raise exc
+    message = "The text has a character that can't be saved. Remove it and try again."
+    return app_error_handler_response(
+        ValidationFailedError.on((), message, "unsupported_character")
+    )
 
 
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, app_error_handler)
     app.add_exception_handler(IntegrityError, integrity_error_handler)
     app.add_exception_handler(OperationalError, operational_error_handler)
+    app.add_exception_handler(DataError, unstorable_text_handler)
+    app.add_exception_handler(UnicodeEncodeError, unstorable_text_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(StarletteHTTPException, http_error_handler)
     app.add_middleware(UnhandledErrorMiddleware)

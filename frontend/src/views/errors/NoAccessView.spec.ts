@@ -76,6 +76,7 @@ describe('NoAccessView', () => {
     await flushPromises()
     const first = wrapper.get('[role=alert]')
     expect(first.text()).toContain("We couldn't sign you out.")
+    expect(first.text()).not.toContain('Reference')
 
     await signOutButton(wrapper).trigger('click')
     await flushPromises()
@@ -85,5 +86,16 @@ describe('NoAccessView', () => {
     expect(wrapper.find('[role=alert]').exists()).toBe(false)
     expect(document.activeElement).toBe(signOutButton(wrapper).element)
     await vi.waitFor(() => expect(wrapper.get('[aria-live=polite]').text()).toBe('Alert dismissed'))
+  })
+  it("shows a server error's reference (UI-FBK-17)", async () => {
+    vi.spyOn(client, 'POST').mockResolvedValue(
+      failed(500, { code: 'internal_error', message: '', details: {}, request_id: 'abc12345' }),
+    )
+    const { wrapper } = await mountView()
+
+    await signOutButton(wrapper).trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[role=alert]').text()).toContain('Reference: abc12345')
   })
 })

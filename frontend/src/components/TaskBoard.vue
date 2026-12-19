@@ -32,8 +32,8 @@ import { ApiError, NETWORK_ERROR, api, client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { BOARD_STATUSES, PRIORITY_BADGE, SEVERITY, TASK_STATUS } from '@/app/labels'
 import { focusHeading } from '@/app/routeFocus'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 import { useActionFailure } from '@/composables/useActionFailure'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 
 import Alert from './Alert.vue'
 import Button from './Button.vue'
@@ -128,20 +128,12 @@ const pending = ref(false)
 const failure = useActionFailure()
 const failureAlert = failure.alert
 const openButton = ref<InstanceType<typeof Button>>()
-const announcement = ref('')
+const { said: announcement, announce } = useAnnouncer()
 const moveMenu = ref<InstanceType<typeof MoveToMenu>>()
 const statusMenu = ref<InstanceType<typeof StatusMenu>>()
 const picker = ref<InstanceType<typeof MovePickerDialog>>()
 const reasonId = useId()
 const descriptionId = useId()
-let announcing: ReturnType<typeof setTimeout> | undefined
-onBeforeUnmount(() => clearTimeout(announcing))
-
-function announce(text: string) {
-  clearTimeout(announcing)
-  announcement.value = ''
-  announcing = setTimeout(() => (announcement.value = text), ANNOUNCE_DELAY_MS)
-}
 
 // SVAR's store isn't reactive: `version` changes with every change the wrapper makes to it (a
 // move reorders the list, an update replaces the card), so what reads it recomputes.
@@ -222,7 +214,7 @@ async function place(
     if (!(error instanceof ApiError)) throw error
     if (error.status === 403) emit('refused')
     else if (error.status === 404 || error.status === 422) emit('stale')
-    void failure.show(messageFor(error, card, status))
+    void failure.show(messageFor(error, card, status), error)
     return
   } finally {
     pending.value = false
@@ -504,7 +496,7 @@ const dismiss = () => failure.dismiss(returnFocus)
         </div>
       </div>
     </Teleport>
-    <p :id="descriptionId" class="m-0 text-sm text-text-muted">{{ description }}</p>
+    <p :id="descriptionId" class="sr-only">{{ description }}</p>
     <p class="sr-only" aria-live="polite">{{ announcement }}</p>
     <!-- Its own region: a selection said meanwhile doesn't hide it, nor it a selection. -->
     <p class="sr-only" aria-live="polite">{{ failure.said.value }}</p>
@@ -512,6 +504,7 @@ const dismiss = () => failure.dismiss(returnFocus)
       v-if="failure.message.value"
       ref="failureAlert"
       :key="failure.count.value"
+      :reference="failure.reference.value"
       live
       dismissible
       @dismiss="dismiss"

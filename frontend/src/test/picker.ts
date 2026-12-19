@@ -1,4 +1,4 @@
-/** Driving a `PersonPicker` in a spec (DL-422), by its input's id, wherever it's mounted. */
+/** Driving a `PersonPicker`, or the `RequirementPicker` over it, in a spec (DL-422), by its input's id, wherever it's mounted. */
 import { flushPromises } from '@vue/test-utils'
 import { vi } from 'vitest'
 
@@ -21,6 +21,13 @@ export async function typeInPicker(id: string, typed: string): Promise<HTMLInput
 export function pickerOptions(id: string): string[] {
   const list = document.getElementById(document.getElementById(id)!.getAttribute('aria-controls')!)
   return [...(list?.querySelectorAll('[role="option"]') ?? [])].map((o) => o.textContent!.trim())
+}
+
+/** Opens the picker `#id` by focusing it, and returns what it offers. */
+export async function openPicker(id: string): Promise<string[]> {
+  document.getElementById(id)!.focus()
+  await flushPromises()
+  return pickerOptions(id)
 }
 
 /** Types into the picker `#id` and chooses the person it offers whose text starts with `name`

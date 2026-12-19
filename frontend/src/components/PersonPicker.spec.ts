@@ -63,6 +63,8 @@ describe('PersonPicker (DL-422)', () => {
       'Bo Diaz (bo@acme.example)',
     ])
     expect(wrapper.get('label[for="who"]').text()).toBe('Person')
+    // Never a Tab stop, even once it scrolls: the field's arrow keys reach the options (TD-155).
+    expect(wrapper.get('#who-list').attributes('tabindex')).toBe('-1')
     await expectNoA11yViolations(wrapper)
   })
 
@@ -116,6 +118,27 @@ describe('PersonPicker (DL-422)', () => {
     document.addEventListener('keydown', (event) => event.preventDefault(), { once: true })
     field.element.dispatchEvent(cancelled)
     expect(cancelled.defaultPrevented).toBe(true)
+  })
+
+  // Bug (S4-C15, CI): Esc closed the list, then PrimeVue's debounced search opened it again.
+  it('keeps the list closed after Esc, its typed search not yet sent', async () => {
+    const search = vi.fn().mockResolvedValue(page([ANN]))
+    const wrapper = mountPicker(search)
+    await type(wrapper, 'a')
+    const field = wrapper.get<HTMLInputElement>('#who')
+    expect(field.attributes('aria-expanded')).toBe('true')
+
+    vi.useFakeTimers()
+    field.element.value = 'an'
+    await field.trigger('input')
+    await field.trigger('keydown', { key: 'Escape', code: 'Escape' })
+    await vi.advanceTimersByTimeAsync(1000)
+    vi.useRealTimers()
+    await flushPromises()
+
+    expect(search).not.toHaveBeenCalledWith('an', 0)
+    expect(field.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.findAll('[role="option"]')).toHaveLength(0)
   })
 
   it('sets the model to the person chosen, and back to null as the user types again', async () => {

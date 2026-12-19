@@ -12,18 +12,25 @@ what comes next.
 ## Browse the backlog
 
 Open **Tasks** in the project's sidebar. The **Backlog** lists the tasks that aren't done or
-cancelled, in the project's order. To see those too, turn on **Show done and cancelled**.
+cancelled, in the project's order. To see those too, open **List settings** (**⋯**, at the end
+of the filters) and choose **Show done and cancelled**.
 
 Search by title, or choose **Add filter** to narrow the list by **Status**, **Type**,
 **Priority**, **Assignee**, **Reviewer**, **Workstream**, **Phase**, or **Requirement**. For a
 person, choose **Me** or add anyone on the project with **Add a person**. A filter shows the tasks
 that match any of the values you tick. **None**, first in the list, finds the tasks with no one
-(or nothing) set, such as the unassigned ones. **Order** sorts the list by priority, due date, ID, or last update; choose
-**Manual** to go back to the project's order.
+(or nothing) set, such as the unassigned ones.
 
-To use the same filters again, choose **Saved filters**, then **Save current filters…**, and give
-them a name. Next time, pick that name from **Saved filters**. The requirements, activity, and
-members lists have the same menu; rename or delete saved filters in your account settings.
+To sort the list, choose **Add filter**, then a field under **Sort by**: priority, due date, ID,
+last update, status, title, or assignee. The sort shows as a chip beside the filters: open it to
+change the field or the direction, or remove it to go back to the project's order. You can also
+select a column's heading: once to sort by it, again for the other direction, and a third time to
+go back. **Clear** removes the sort with the search and the filters.
+
+To use the same filters again, choose **Add filter**, then **Save current filters…** under
+**Saved filters**, and give them a name; the sort is saved with them. Next time, pick that name
+from the same group. The requirements, activity, and members lists have the same group; rename or
+delete saved filters in your account settings.
 
 Select a task to read it in a side panel beside the list. On a smaller screen, where the panel
 covers the list, selecting a task only selects it: select its ID to read it.
@@ -44,22 +51,22 @@ smaller screen, choose **Open**.
 ## Read and change a task
 
 Select a task to read it beside the list, or choose **Open full page** to give it a page of its
-own. You see everything about it, in three groups: **Overview** (its type, priority, a
-defect's severity, the requirement it delivers or **No requirement**, one in the trash marked
-**Deleted**, and its restriction), **People** (who it's assigned to, who reviews it, and who
-reported it), and **Planning** (its phase, workstream, dates, estimate, and time taken); then its
-description. A requirement's or task's ID in a
+own. Its type, priority, assignee, and phase are on one line at the top; **More details** opens
+the rest, in three groups: **Overview** (a defect's severity, the requirement it delivers or **No
+requirement**, one in the trash marked **Deleted**, and its restriction), **People** (who reviews
+it and who reported it), and **Planning** (its workstream, dates, estimate, and time taken). Then
+comes its description. A requirement's or task's ID in a
 description links to it.
 
-Select **Edit** to change its **Title**, **Type**, **Priority**, **Assignee**, **Reviewer**,
+Select **Actions**, then **Edit**, to change its **Title**, **Type**, **Priority**, **Assignee**, **Reviewer**,
 **Requirement**, **Phase**, **Workstream**, **Start date**, **Due date**, **Estimate**, **Time
-taken**, **Severity** (for a defect), or **Description**, then **Save**. Each field is in the
+taken**, **Severity** (for a defect), or **Description**, then **Save**; a project admin can change
+the **Reporter** too. Each field is in the
 group its value was in. Type a date, or pick it
 from the calendar beside it; leave a field empty to clear it. The assignee and reviewer are
-people who can change the project's tasks. The reporter stays as it is. To move it along, choose **Change status**: it lists only the
-statuses you can move it to. **Copy branch name** copies a branch name for the task to paste into
-git. To change who may see it as restricted, choose **⋯ More actions**, then **Change
-restriction…**: members can raise a task's restriction; only the project's admins can lower it,
+people who can change the project's tasks, and so is the reporter. To move it along, open **Actions**: it lists only the
+statuses you can move it to. To change who may see it as restricted, choose **Actions**, then
+**Change restriction…**: members can raise a task's restriction; only the project's admins can lower it,
 and never below the project's own.
 
 > [!WARNING]
@@ -80,7 +87,8 @@ listed.
 ## Add a task
 
 Choose **New task** above the list or the board. Give it a **Title**, and choose its **Type**,
-**Priority**, and the **Requirement** it delivers, if any; describe it if that helps. **Open as a
+**Priority**, and the **Requirement** it delivers, if any: type part of its ID or title to find it.
+Describe the task if that helps. **Open as a
 full page** gives you more room, keeping what you typed. Select **Create task**: it opens beside
 the list. Its assignee is set on the task once it's created.
 
@@ -89,9 +97,9 @@ requirement is filled in for you, and the new task opens in the backlog.
 
 ## Put the tasks in order
 
-In **Manual** order, select a task's row and choose **Move**: to the top, up, down, to the bottom,
-or after another task. You can also drag a row by its handle. Sorted any other way, the order
-can't change: choose **Manual** first.
+In the project's order, with no sort, select a task's row and choose **Move**: to the top, up,
+down, to the bottom, or after another task. You can also drag a row by its handle. While the list
+is sorted, the order can't change: remove the sort first.
 
 > [!TIP]
 > A filtered list still moves: a task goes next to the task you place it beside, in the project's

@@ -1,18 +1,20 @@
 <script setup lang="ts">
 // A project's members (`/{org_slug}/projects/{key}/members`; build plan, "The project members
 // API"), on the shared roster page. Anyone who sees the project reads the list (`project.view`);
-// its admins (`project_member.manage`) add from the picker or by email (an account from outside
+// its admins (`project_member.manage`) add by email, or from the picker (an account from outside
 // the org joins it too, `join_org`, DL-78), change roles, and remove, with no last-admin guard
 // (DL-71). On an export-controlled project every add confirms the person is authorized
 // (design-doc §3.1). Its admins also open the access review (`project.view_access`). Loading, the
 // not-found page, and the redirect are `useProjectPage`'s.
 import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import { api, client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { PROJECT_ROLE } from '@/app/labels'
 import { focusHeading } from '@/app/routeFocus'
 import Button from '@/components/Button.vue'
+import MoreActionsMenu from '@/components/MoreActionsMenu.vue'
 import { allows } from '@/composables/allowedActions'
 import NotFoundView from '@/views/errors/NotFoundView.vue'
 import RosterPage from '@/views/roster/RosterPage.vue'
@@ -21,6 +23,8 @@ import type { AddOptions, Roster, RosterListQuery } from '@/views/roster/roster'
 import AddMemberDialog from './AddMemberDialog.vue'
 import ProjectHeader from './ProjectHeader.vue'
 import ProjectPageLoading from './ProjectPageLoading.vue'
+import ProjectSettingsTabs from './ProjectSettingsTabs.vue'
+import { settingsLink } from './settings'
 import { useProjectPage } from './useProjectPage'
 
 type Role = components['schemas']['ProjectRole']
@@ -30,6 +34,8 @@ const WHO_TO_ASK = "Ask one of the project's admins if you need to see its membe
 
 const { key, project, notFound, retry, reload, exportControlled } =
   useProjectPage('project-members')
+const router = useRouter()
+const route = useRoute()
 const loaded = computed(() => project.data.value)
 const canManage = computed(() => allows(loaded.value, 'project_member.manage'))
 // The project's workspace, for the add-person form's user check (DL-66); the project read has
@@ -89,7 +95,7 @@ const roster = computed<Roster>(() => ({
     ),
 }))
 
-// For its admins, the workspace comes first, so Add by email (and its dialog) appears only once
+// For its admins, the workspace comes first, so Add member (and its dialog) appears only once
 // the user check can run; a failure of either is the list's error, with Try again.
 async function list(query: RosterListQuery<components['schemas']['ProjectRole']>) {
   if (canManage.value && !workspaceId.value) {
@@ -136,23 +142,29 @@ const refused = () => reload()
       :who-to-ask="WHO_TO_ASK"
       :saved="{ projectId: loaded.id, list: 'project_members' }"
       hidden
+      :switch-label="`Add current ${route.params.orgSlug} member`"
       @refused="refused"
+      @switch="picker?.open()"
     >
       <template #header="{ add }">
-        <ProjectHeader :project="loaded" page="members" :trail="[{ label: 'Members' }]">
-          <Button v-if="canManage" @click="picker?.open()">Add member</Button>
-          <Button v-if="canManage && workspaceId" variant="secondary" @click="add()"
-            >Add by email</Button
-          >
-          <RouterLink
+        <ProjectHeader
+          :project="loaded"
+          page="members"
+          :trail="[{ label: 'Settings', to: settingsLink(loaded) }, { label: 'Members' }]"
+        >
+          <Button v-if="canManage && workspaceId" @click="add()">Add member</Button>
+          <MoreActionsMenu
             v-if="allows(loaded, 'project.view_access')"
-            :to="{
-              name: 'project-access',
-              params: { orgSlug: $route.params.orgSlug, key: loaded.key },
-            }"
-            >Access review</RouterLink
-          >
+            :name="loaded.name"
+            :actions="[
+              {
+                label: 'Access review',
+                run: () => router.push({ name: 'project-access', params: { key: loaded!.key } }),
+              },
+            ]"
+          />
         </ProjectHeader>
+        <ProjectSettingsTabs :project="loaded" current="members" />
       </template>
       <template #dialogs="{ done, refused: rosterRefused }">
         <!-- Mounted whatever the actions: a 403 reload mustn't take it away while it's open. -->

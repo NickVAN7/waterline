@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { client } from '@/api/client'
 import type { components } from '@/api/schema'
+import { chooseListSetting, listSetting, listSettingsButton } from '@/test/listSettings'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, noContent, ok } from '@/test/api'
 import { stubDialog, stubResizeObserver } from '@/test/overlay'
@@ -72,6 +73,14 @@ describe('UsersView', () => {
     expect(router.currentRoute.value.fullPath).toBe('/workspace/users')
   })
 
+  it('has no hint about how people join (R12.2)', async () => {
+    vi.spyOn(client, 'GET').mockResolvedValue(ok(listPage(USERS)))
+
+    const { wrapper } = await mountWorkspaceView(UsersView, '/workspace/users')
+
+    expect(wrapper.text()).not.toContain('People join through Staff')
+  })
+
   it('lists the users by name, with a Role and a Status column (DL-137)', async () => {
     const get = vi.spyOn(client, 'GET').mockResolvedValue(ok(listPage(USERS)))
 
@@ -115,6 +124,18 @@ describe('UsersView', () => {
     ])
     expect(wrapper.get('table').findAll('input, select')).toHaveLength(0)
     await expectNoA11yViolations(wrapper)
+  })
+
+  it("shows a deactivated user's row muted, its status 'Deactivated'", async () => {
+    vi.spyOn(client, 'GET').mockResolvedValue(ok(listPage(USERS)))
+
+    const { wrapper } = await mountWorkspaceView(UsersView, '/workspace/users')
+
+    const [active, deactivated] = wrapper.findAll('tbody tr')
+    expect(deactivated!.classes()).toContain('text-text-muted')
+    expect(active!.classes()).not.toContain('text-text-muted')
+    expect(deactivated!.findAll('td')[4]!.text()).toBe('Deactivated')
+    expect(deactivated!.findAll('td')[4]!.find('svg').exists()).toBe(false)
   })
 
   it("lists each user's orgs under their role: the org, its role, their projects (S3-C0k)", async () => {
@@ -161,11 +182,9 @@ describe('UsersView', () => {
       'workspace.view',
       'workspace_staff.manage',
     ])
-    const box = wrapper.get<HTMLInputElement>('input[name=include_deactivated]')
-    expect(box.element.labels?.[0]?.textContent?.trim()).toBe('Show deactivated')
+    expect(await listSetting(wrapper)).toEqual({ label: 'Show deactivated', checked: false })
 
-    await box.setValue(true)
-    await flushPromises()
+    await chooseListSetting(wrapper)
 
     expect(router.currentRoute.value.fullPath).toBe('/workspace/users?include_deactivated=true')
     expect(get).toHaveBeenLastCalledWith('/api/workspaces/{workspace_id}/users', {
@@ -225,7 +244,7 @@ describe('UsersView', () => {
       '/workspace/users?include_deactivated=true',
     )
 
-    expect(wrapper.find('input[name=include_deactivated]').exists()).toBe(false)
+    expect(listSettingsButton(wrapper).exists()).toBe(false)
     expect(get).toHaveBeenCalledWith('/api/workspaces/{workspace_id}/users', {
       params: {
         path: { workspace_id: WORKSPACE_ID },

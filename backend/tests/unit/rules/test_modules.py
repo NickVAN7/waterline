@@ -3,12 +3,12 @@
 
 - Seeding: a new project gets only its type's default modules that have shipped ("A module can be
   enabled only once it has shipped", v1 and v2 modules alike, DL-136). None has yet, so every
-  type, software included, seeds no modules ("every project created before Slice 4 starts with no
+  type, software included, seeds no modules ("every project created before Slice 5 starts with no
   modules").
 - Recommended: the type's defaults from the table, v2 modules included, still listed while not
   available.
-- Available: whether the module's slice has shipped; none has yet (`sprints` ships in Slice 4,
-  `github` in Slice 8).
+- Available: whether the module's slice has shipped; none has yet (`sprints` ships in Slice 5,
+  `github` in Slice 9).
 """
 
 import pytest
@@ -21,7 +21,7 @@ from app.rules.modules import is_available, recommended_modules, seed_modules
 @pytest.mark.parametrize(
     ("project_type", "expected"),
     [
-        # `sprints` and `github` haven't shipped (Slices 4 and 8): seeding skips them (DL-136).
+        # `sprints` and `github` haven't shipped (Slices 5 and 9): seeding skips them (DL-136).
         (ProjectType.SOFTWARE, []),
         # The erp defaults are all v2: seeding skips them (design-doc §1.1).
         (ProjectType.ERP, []),

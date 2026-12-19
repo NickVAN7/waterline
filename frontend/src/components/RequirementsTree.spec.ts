@@ -277,6 +277,22 @@ describe('RequirementsTree', () => {
     expect([...row('Invoicing').classList].filter((c) => c.includes('border'))).toEqual([])
   })
 
+  it('opens the ancestors of the requirement open in the panel', async () => {
+    mount(RequirementsTree, {
+      props: {
+        projectKey: 'PMT',
+        items: [...TREE, item(6, 'SEPA', 5)],
+        movable: true,
+        openNumber: 6,
+      },
+      global: { plugins: [PrimeVue, router], stubs: { transition: false } },
+      attachTo: document.body,
+    })
+    await flushPromises()
+
+    expect(shown()).toContain('SEPA')
+  })
+
   describe('the keyboard (WAI treegrid)', () => {
     // Without the fix, TreeTable's own jump to the next row throws in jsdom (it reads
     // `event.currentTarget` after the event): Vitest fails the run on that unhandled error, not

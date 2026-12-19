@@ -556,10 +556,32 @@ Last active system admin cannot be deactivated or have the flag revoked (service
 Index on `user_id`: the account actions below delete all of a user's sessions (DL-34).
 Deleted on sign-out, deactivation, admin password reset, "sign out everywhere", an admin changing
 the user's email, and (other sessions) on password change and on "sign out other sessions"
-(DL-298). Removing a membership leaves sessions
+(DL-298); each of those that ends all of a user's sessions also revokes their API tokens
+(`api_token`). Removing a membership leaves sessions
 alone: every request re-checks memberships (design-doc §4, "Sessions"). Session-ending account
 actions run in the `auth` area, which owns this table; an email change runs in the `user` area and
 ends sessions through the handler `auth` registers with it (build plan, "Feature map").
+
+### `api_token`
+Added in Slice 4 (S4-C4, DL-460).
+
+| Field | Type | Notes |
+|---|---|---|
+| id | UUID (PK) | |
+| user_id | UUID (FK → user, `ON DELETE CASCADE`) | the account the token acts as |
+| name | varchar(100) | what it's for, given at `token create` |
+| prefix | varchar(10) | unique; the token's first 10 characters (`wlt_` and 6 hex), shown in `token list` and naming it in `token revoke`; redrawn on a clash at create |
+| token_hash | varchar(64) | unique; SHA-256 hex of the whole token (`wlt_<6 hex>_<43 URL-safe base64>`), as for `session`; the token itself is shown once and never stored |
+| expires_at | timestamptz | the transaction's `now()` plus 1 to 90 days, as `created_at` |
+| revoked_at | timestamptz, nullable | set by `token revoke`, and on every live token of a user whose sessions all end (deactivation, admin password reset, "sign out everywhere", email change); a revoked token never authenticates again |
+| last_used_at | timestamptz, nullable | null until first used; written at most once a minute |
+| created_at / updated_at | timestamptz | |
+
+`CHECK (expires_at <= created_at + interval '90 days')` (`ck_api_token_lifetime`); index on
+`user_id`. A token authenticates as its user (`Authorization: Bearer`) while it isn't revoked,
+hasn't expired, and the user is active; it can't reach change-password or the session routes
+(design-doc §4, "API tokens"). Made, listed, and revoked only with the app CLI
+(`wl admin token …`), each creation and revocation an `audit_event`. The `auth` area owns it.
 
 ### `membership`
 | Field | Type | Notes |
@@ -1046,7 +1068,9 @@ several orgs' roles, DL-75), `system_admin_granted`,
 `org_member_added`, `org_member_role_changed`, `org_member_removed`, `project_created`,
 `project_updated`, `project_archived`, `project_unarchived`, `project_restriction_changed`,
 `project_member_added`,
-`project_member_role_changed`, `project_member_removed`.
+`project_member_role_changed`, `project_member_removed`, `api_token_created` and
+`api_token_revoked` (S4-C4: app CLI only, no actor; details: the token's name, prefix, and
+expiry).
 Indexes: `(workspace_id, id)`, `(organization_id, id)`, `(project_id, id)` (project admins'
 reads), `(target_user_id, id)`; all ship with the table in Slice 1. The read rules are built
 with the audit-event screen (design-doc §4, "Before the first non-local deployment"). The feed pages
@@ -1128,7 +1152,7 @@ A user's named filter-bar setup for one list in one project (design-doc §11, "L
 | id | UUID (PK) | |
 | user_id | UUID (FK → user) | the owner; every query is scoped to the caller |
 | project_id | UUID (FK → project) | |
-| list | enum: requirements / tasks / activity / trash / project_members | the project list it filters; the backlog and the board share `tasks` (one task list, `GET …/tasks`) |
+| list | enum: requirements / tasks / activity / project_members | the project list it filters; the backlog and the board share `tasks` (one task list, `GET …/tasks`) |
 | name | varchar | at most 100 characters |
 | query | text | the list's query string as the filter bar puts it in the URL; at most 2,000 characters; checked against the list's declared filters when applied, not when saved |
 | created_at / updated_at | timestamptz | |
@@ -1218,7 +1242,6 @@ Signature (`X-Hub-Signature-256`) is verified before a row is written.
 | Table | When |
 |---|---|
 | `notification` (user_id, type, entity_type, entity_id, actor_id, created_at, read_at) | v1.5 |
-| `api_token` (user_id, name, token_hash, prefix, last_used_at, expires_at, revoked_at) | first need |
 | `login_attempt` (sign-in throttling per account and per IP, design-doc §4) | before the first non-local deployment |
 | ERP modules, design pending: `raid_item`, `entity_link`, `status_report`, `budget_line`, `cost_entry`, `data_object`, `load_cycle`, `data_load`, runbook step / rehearsal tables | v2 (design-doc §16) |
 | ERP portfolio and team tables, design pending: project portfolio fields and templates (PMO dashboard), workspace teams (resourcing), workstream members | v2 (design-doc §16) |

@@ -25,11 +25,12 @@ export const remaining = (page: { items: unknown[]; total: number }, offset: num
 // as an option is chosen, adds the next page, the first person added active and scrolled to, and
 // PrimeVue's status message, counting people only, says how many are listed. The count is the server's, so it includes anyone the caller then
 // leaves out (the approvers already listed, the signed-in user).
+// `RequirementPicker` wraps it, with its own words and `browse`.
 import AutoComplete from 'primevue/autocomplete'
 import { computed, nextTick, ref, watch } from 'vue'
 
 import { ApiError } from '@/api/client'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 
 import FormField from './FormField.vue'
 import Icon from './Icon.vue'
@@ -54,6 +55,14 @@ const props = defineProps<{
   describedBy?: string
   /** The server search: the page of people matching `q` (all of them for '') from `offset`. */
   search: (q: string, offset: number) => Promise<PersonPage>
+  disabled?: boolean
+  /** Opens on focus with everything listed though one is chosen, its text selected to type over:
+   * for a field that always has a choice ("None"). Closed on focus while it has an error, which the
+   * list would cover. */
+  browse?: boolean
+  /** What's listed, one and many ("person", "people"), and what's said when nothing is. */
+  noun?: [string, string]
+  emptyText?: string
 }>()
 const emit = defineEmits<{ failed: [error: ApiError] }>()
 const model = defineModel<Person | null>({ required: true })
@@ -72,8 +81,7 @@ let offset = 0
 const searchFailed = ref(false)
 const SEARCH_FAILED = "Couldn't search. Type again to try again."
 // Its own live message, cleared and set again, so a second failure in a row is announced too.
-const announcement = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
+const { said: announcement, announce: say } = useAnnouncer()
 
 const optionLabel = (option: Option) =>
   isMore(option)
@@ -88,6 +96,7 @@ const combobox = ref<
     show: () => void
     focusedOptionIndex: number
     scrollInView: (index: number) => void
+    searchTimeout: ReturnType<typeof setTimeout> | null
   }
 >()
 
@@ -116,12 +125,6 @@ function changed(next: Option | string | null) {
   void nextTick(() => follow(model.value))
 }
 
-function say(text: string) {
-  announcement.value = ''
-  clearTimeout(announcing)
-  announcing = setTimeout(() => (announcement.value = text), ANNOUNCE_DELAY_MS)
-}
-
 // The latest search: an answer to an earlier one (a page asked for before the text changed)
 // arrives too late to show.
 let latest = 0
@@ -148,7 +151,8 @@ async function load(kept: Person[]): Promise<Person[] | null> {
 }
 
 async function complete(q: string): Promise<void> {
-  query = q
+  // The chosen one's own text, on focus, isn't a search.
+  query = props.browse && model.value && q === optionLabel(model.value) ? '' : q
   offset = 0
   await load([])
 }
@@ -179,19 +183,36 @@ async function expand() {
 
 // PrimeVue's status region reads its empty message whenever the list is closed, as while the next
 // page loads: blank unless no one is listed, so it never says "No one found." over a list.
-const emptyMessage = computed(() => (suggestions.value.length ? '' : 'No one found.'))
+const emptyMessage = computed(() =>
+  suggestions.value.length ? '' : (props.emptyText ?? 'No one found.'),
+)
 // PrimeVue's status message after each answer, counting people, not the last row.
 const searchMessage = computed(() => {
   const people = suggestions.value.filter((option) => !isMore(option)).length
-  return `${people} ${people === 1 ? 'person' : 'people'} listed.`
+  const [one, many] = props.noun ?? ['person', 'people']
+  return `${people} ${people === 1 ? one : many} listed.`
 })
 
 // PrimeVue cancels every Esc in the field, its list open or not, so a dialog's own Esc never came
 // (UI-FRM-14, TD-137). With the list closed, only PrimeVue's cancel is turned off (in capture, then
 // restored on the way out): the key still reaches what's around the picker, a popover's Esc, an
 // edit form's own `.prevent`, or the dialog. Out of scope: Esc while the list is open (PrimeVue's).
+// PrimeVue's Tab chooses the highlighted option, then takes focus back to the field: in a browse
+// picker its own choice is highlighted as the list opens, so Tab out of it came straight back. So
+// the highlight is dropped first when it's the choice (choosing it again changes nothing). Out of
+// scope: Tab after arrowing to another option (PrimeVue's, in every picker).
+// Esc also drops PrimeVue's debounced search still to come, which opened the list again after Esc
+// closed it (an answer already on its way doesn't).
 function onKeydownCapture(event: KeyboardEvent) {
   const field = event.target as HTMLElement
+  const box = combobox.value
+  if (event.key === 'Escape' && field.id === props.id && box?.searchTimeout)
+    clearTimeout(box.searchTimeout)
+  if (props.browse && event.key === 'Tab' && field.id === props.id && box) {
+    const highlighted = suggestions.value[box.focusedOptionIndex]
+    if (highlighted && !isMore(highlighted) && highlighted.user_id === model.value?.user_id)
+      box.focusedOptionIndex = -1
+  }
   if (
     event.key === 'Escape' &&
     field.id === props.id &&
@@ -202,6 +223,13 @@ function onKeydownCapture(event: KeyboardEvent) {
 function onKeydown(event: KeyboardEvent) {
   if (Object.prototype.hasOwnProperty.call(event, 'preventDefault'))
     delete (event as { preventDefault?: unknown }).preventDefault
+}
+
+// After the click that focused it has put the caret where it was pressed; only while it still has
+// focus, since `select()` on a field that lost it takes focus back (a quick Tab came straight back).
+function selectText(event: Event) {
+  const field = event.target as HTMLInputElement
+  if (props.browse) setTimeout(() => document.activeElement === field && field.select())
 }
 
 defineExpose({ focus: () => document.getElementById(props.id)?.focus() })
@@ -228,12 +256,16 @@ defineExpose({ focus: () => document.getElementById(props.id)?.focus() })
           :suggestions="suggestions"
           :option-label="optionLabel"
           force-selection
-          :complete-on-focus="!model"
+          :disabled="disabled"
+          :complete-on-focus="browse ? !error : !model"
           :append-to="`#${layerId}`"
           scroll-height="none"
           :pt="{
-            list: { id: listId, class: 'max-h-56 overflow-y-auto' },
-            option: { class: 'shrink-0' },
+            // Not a Tab stop once it scrolls (Chrome makes such a box one): its options are reached
+            // by the arrow keys from the field (`aria-activedescendant`) (S4-C15, TD-155).
+            list: { id: listId, class: 'max-h-56 overflow-y-auto', tabindex: -1 },
+            // Wrapped: a requirement's title can be long (UI-FRM-12, WCAG 1.4.10).
+            option: { class: 'shrink-0 whitespace-normal wrap-anywhere' },
           }"
           :empty-search-message="emptyMessage"
           :search-message="searchMessage"
@@ -252,6 +284,7 @@ defineExpose({ focus: () => document.getElementById(props.id)?.focus() })
           class="w-full max-w-80"
           @complete="complete($event.query)"
           @before-show="beforeShow"
+          @focus="selectText"
           @update:model-value="changed"
         >
           <template #option="{ option }">

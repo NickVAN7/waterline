@@ -1,7 +1,9 @@
-"""Sessions and sign-in (design-doc §4, "Sign-in" and "Sessions"). The `auth` area owns the
-`session` table; changes to the user go through the user service."""
+"""Sessions, API tokens, and sign-in (design-doc §4, "Sign-in", "Sessions", and "API tokens").
+The `auth` area owns the `session` and `api_token` tables; changes to the user go through the
+user service."""
 
 from dataclasses import dataclass
+from datetime import timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,6 +13,7 @@ from app.authz.context import AuthzContext
 from app.authz.scoping import org_scope
 from app.authz.target import org_target, workspace_target
 from app.core.errors import (
+    AppError,
     ForbiddenError,
     NotFoundError,
     UnauthorizedError,
@@ -18,16 +21,18 @@ from app.core.errors import (
 )
 from app.core.lists import ListSpec, Page, fetch_page
 from app.core.security import (
+    generate_api_token,
     generate_token,
     hash_password,
     hash_token,
+    parse_api_token,
     password_needs_rehash,
     verify_password,
     verify_password_for_unknown_user,
 )
 from app.core.settings import LAST_SEEN_INTERVAL, Settings
 from app.enums import AuditAction
-from app.models.auth import USER_AGENT_MAX_LENGTH, UserSession
+from app.models.auth import API_TOKEN_MAX_DAYS, USER_AGENT_MAX_LENGTH, ApiToken, UserSession
 from app.models.user import User
 from app.repositories.auth import AuthRepository
 from app.repositories.org import OrgRepository
@@ -62,6 +67,13 @@ SESSIONS = ListSpec(
 
 # The user a request is authenticated as, for routers (which never import models).
 type SignedInUser = User
+# An API token as the app CLI lists it.
+type ApiTokenEntity = ApiToken
+
+# How often a token's `last_used_at` is written at most (as `LAST_SEEN_INTERVAL` for sessions).
+API_TOKEN_TOUCH_INTERVAL = timedelta(seconds=60)
+# Tries at a prefix no other token has before `create_api_token` gives up.
+_PREFIX_TRIES = 3
 
 
 @dataclass(frozen=True)
@@ -150,13 +162,36 @@ class AuthService:
         return SignedIn(token=token, me=await self.me(user))
 
     async def authenticate(
-        self, token: str | None, *, allow_pending_password_change: bool = False
+        self,
+        token: str | None,
+        *,
+        bearer: str | None = None,
+        allow_pending_password_change: bool = False,
     ) -> SignedInUser:
         """The user of a live session (within its lifetime and idle timeout, user active), whose
-        `last_seen_at` is brought up to date at most every `LAST_SEEN_INTERVAL`. 401
-        `not_authenticated` otherwise. While the user must change their password, 403
-        `password_change_required`, unless `allow_pending_password_change` (only `/me` and
-        change-password pass it; sign-out doesn't authenticate)."""
+        `last_seen_at` is brought up to date at most every `LAST_SEEN_INTERVAL`; or, given a
+        bearer token instead (DL-460), of a live API token (not revoked or expired, user
+        active), whose `last_used_at` is written at most every `API_TOKEN_TOUCH_INTERVAL`. 401
+        `ambiguous_credentials` for both at once, `not_authenticated` for neither or a dead one.
+        While the user must change their password, 403 `password_change_required`, unless
+        `allow_pending_password_change` (only `/me` and change-password pass it; sign-out
+        doesn't authenticate)."""
+        if bearer is not None:
+            if token:
+                raise UnauthorizedError(
+                    "Send a session cookie or a bearer token, not both.",
+                    code="ambiguous_credentials",
+                )
+            user = await self._api_token_user(bearer)
+        else:
+            user = await self._session_user(token)
+        if user.must_change_password and not allow_pending_password_change:
+            raise ForbiddenError(
+                "Choose a new password to continue.", code="password_change_required"
+            )
+        return user
+
+    async def _session_user(self, token: str | None) -> User:
         row = None
         if token:
             row = await self.repository.find_live(
@@ -165,11 +200,71 @@ class AuthService:
         if row is None:
             raise UnauthorizedError
         await self.repository.touch(row, LAST_SEEN_INTERVAL)
-        if row.user.must_change_password and not allow_pending_password_change:
-            raise ForbiddenError(
-                "Choose a new password to continue.", code="password_change_required"
-            )
         return row.user
+
+    async def _api_token_user(self, bearer: str) -> User:
+        token = parse_api_token(bearer)
+        row = (
+            None if token is None else await self.repository.find_live_api_token(hash_token(token))
+        )
+        if row is None:
+            raise UnauthorizedError
+        await self.repository.touch_api_token(row, API_TOKEN_TOUCH_INTERVAL)
+        return row.user
+
+    async def create_api_token(
+        self, email: str, name: str, days: int
+    ) -> tuple[str, ApiTokenEntity]:
+        """A new API token for the account with this email (app CLI only, no actor), recorded
+        as `api_token_created`; returns the token, shown once, and its row. Refused for `days`
+        outside 1 to 90, a `name` outside 1 to 100 characters, or an unknown email."""
+        if not 1 <= days <= API_TOKEN_MAX_DAYS:
+            raise ValidationFailedError([], f"--days must be 1 to {API_TOKEN_MAX_DAYS}.")
+        if not 1 <= len(name) <= 100:
+            raise ValidationFailedError([], "--name must be 1 to 100 characters.")
+        user = await self._user_by_email(email, f"No user {email}.")
+        for _ in range(_PREFIX_TRIES):
+            token, prefix = generate_api_token()
+            if not await self.repository.api_token_prefix_taken(prefix):
+                break
+        else:
+            raise AppError("Couldn't make a unique token; try again.")
+        row = await self.repository.add_api_token(user.id, name, prefix, hash_token(token), days)
+        await self._log_api_token(AuditAction.API_TOKEN_CREATED, row)
+        return token, row
+
+    async def list_api_tokens(self, email: str | None) -> list[ApiTokenEntity]:
+        """Every API token, or one account's, revoked and expired ones included (app CLI)."""
+        user_id = (
+            None if email is None else (await self._user_by_email(email, f"No user {email}.")).id
+        )
+        return await self.repository.list_api_tokens(user_id)
+
+    async def revoke_api_token(self, prefix: str) -> bool:
+        """Revoke the token with this prefix (app CLI only, no actor), recorded as
+        `api_token_revoked`; False when it already was. 404 for an unknown prefix."""
+        row = await self.repository.lock_api_token(prefix)
+        if row is None:
+            raise NotFoundError(f"No token {prefix}.")
+        if row.revoked_at is not None:
+            return False
+        await self.repository.revoke_api_token(row)
+        await self._log_api_token(AuditAction.API_TOKEN_REVOKED, row)
+        return True
+
+    async def _log_api_token(self, action: AuditAction, row: ApiToken) -> None:
+        log_admin_event(
+            self.session,
+            action=action,
+            actor_id=None,
+            workspace_id=await UserService(self.session).workspace_of(row.user_id),
+            target_user_id=row.user_id,
+            details={
+                "name": row.name,
+                "prefix": row.prefix,
+                "expires_at": row.expires_at.isoformat(),
+            },
+        )
 
     async def change_password(
         self, user: SignedInUser, token: str, current_password: str, new_password: str
@@ -298,10 +393,10 @@ class AuthService:
         )
         return True
 
-    async def _user_by_email(self, email: str) -> User:
+    async def _user_by_email(self, email: str, missing: str = "No account has that email.") -> User:
         user = await UserRepository(self.session).get_by_email(email.lower())
         if user is None:
-            raise NotFoundError("No account has that email.")
+            raise NotFoundError(missing)
         return user
 
     async def sign_out(self, token: str | None) -> None:
@@ -373,7 +468,7 @@ class AuthService:
             return
         await UserService(self.session).set_active(user, False)
         await approvals.replace_for(user.id, ctx.user_id)
-        await self.repository.delete_all(user.id)
+        await self.repository.end_access(user.id)
         UserService(self.session).log_account_event(ctx, AuditAction.USER_DEACTIVATED, subject)
 
     async def _guard_last_owners(self, subject: AccountSubject) -> None:
@@ -422,20 +517,20 @@ class AuthService:
         await UserService(self.session).set_password_hash(
             user, await hash_password(password), must_change_password=True
         )
-        await self.repository.delete_all(user.id)
+        await self.repository.end_access(user.id)
         UserService(self.session).log_account_event(ctx, AuditAction.PASSWORD_RESET, subject)
 
     async def sign_out_everywhere(self, ctx: AuthzContext, subject: AccountSubject) -> None:
         """End every session of the user (`signed_out_everywhere`)."""
         await UserRepository(self.session).lock(subject.user)
-        await self.repository.delete_all(subject.user.id)
+        await self.repository.end_access(subject.user.id)
         UserService(self.session).log_account_event(ctx, AuditAction.SIGNED_OUT_EVERYWHERE, subject)
 
 
 async def _end_sessions(session: AsyncSession, user: User) -> None:
-    """An email change ends the user's sessions (design-doc §4); the user service has updated
-    the row first."""
-    await AuthRepository(session).delete_all(user.id)
+    """An email change ends the user's sessions and revokes their API tokens (design-doc §4);
+    the user service has updated the row first."""
+    await AuthRepository(session).end_access(user.id)
 
 
 register_on_email_changed(_end_sessions)

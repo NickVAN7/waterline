@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // A task's facts as term and value groups for a `dl` around them (DL-436), one `part` at a time
 // for the details' groups (DL-448, DL-451): `people`, `planning`, `requirement`, `restriction`,
-// and `reporter` (the one person edit mode keeps, the form having fields for the others).
+// and `reporter` (the one person edit mode keeps, the form having fields for the others); and
+// `summary`, Assignee and Phase as one-line facts for the summary line (R16.2's pick (b), S4-C16a),
+// so `people` and `planning` drop them.
 // Assignee and Reviewer (a deactivated one with
 // the badge, UI-FBK-6), Reporter, Phase, Workstream, Start and Due dates, Estimate and Time taken
 // (unit-agnostic numbers, DL-411), the Requirement it delivers (a link; one in the trash marked
@@ -19,7 +21,7 @@ type Task = components['schemas']['TaskRead']
 const props = defineProps<{
   projectKey: string
   task: Task
-  part: 'people' | 'reporter' | 'planning' | 'requirement' | 'restriction'
+  part: 'summary' | 'people' | 'reporter' | 'planning' | 'requirement' | 'restriction'
   /** In edit mode, whether the user may change the restriction (from ⋯ More actions). */
   restrictable?: boolean
 }>()
@@ -29,12 +31,6 @@ const amount = (value: string | null) => (value === null ? 'None' : Number(value
 
 const people = computed(() =>
   [
-    {
-      term: 'Assignee',
-      name: props.task.assignee_name,
-      active: props.task.assignee_is_active,
-      none: 'Unassigned',
-    },
     {
       term: 'Reviewer',
       name: props.task.reviewer_name,
@@ -50,7 +46,6 @@ const people = computed(() =>
   ].filter((person) => props.part === 'people' || person.term === 'Reporter'),
 )
 const planning = computed(() => [
-  { term: 'Phase', value: props.task.phase_name ?? 'None' },
   { term: 'Workstream', value: props.task.workstream_name ?? 'None' },
   { term: 'Start date', value: day(props.task.start_date) },
   { term: 'Due date', value: day(props.task.due_date) },
@@ -60,6 +55,29 @@ const planning = computed(() => [
 </script>
 
 <template>
+  <template v-if="part === 'summary'">
+    <!-- A name or phase stays on one line when it fits and breaks when it can't (the 400 px
+         pane, a 320 px window; WCAG 1.4.10, owner at S4-C16a's review). -->
+    <div class="flex min-w-0 items-baseline gap-1">
+      <dt class="text-sm font-medium text-text-muted">Assignee</dt>
+      <dd class="m-0 min-w-0 break-words">
+        <template v-if="task.assignee_name"
+          >{{ task.assignee_name }}
+          <Badge
+            v-if="task.assignee_is_active === false"
+            :tone="DEACTIVATED.tone"
+            :icon="DEACTIVATED.icon"
+            >{{ DEACTIVATED.label }}</Badge
+          ></template
+        >
+        <template v-else>Unassigned</template>
+      </dd>
+    </div>
+    <div class="flex min-w-0 items-baseline gap-1">
+      <dt class="text-sm font-medium text-text-muted">Phase</dt>
+      <dd class="m-0 min-w-0 break-words">{{ task.phase_name ?? 'None' }}</dd>
+    </div>
+  </template>
   <template v-if="part === 'people' || part === 'reporter'">
     <div v-for="person in people" :key="person.term" class="flex flex-col gap-1">
       <dt class="text-sm font-medium text-text-muted">{{ person.term }}</dt>

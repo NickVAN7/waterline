@@ -11,10 +11,9 @@
 // restore reloads the list, what the user may do with it (UI-FRM-7); a failed one leaves focus on
 // its Restore while that's still there, and the alert's dismiss goes back to it (UI-FBK-13). Loading, the not-found page, and the redirect are `useProjectPage`'s.
 // Reached from each list page's Trash link, filtered to that page's type (`?type=requirement`),
-// the filter removable; the breadcrumb leads back to that list, the requirements' unless it's
-// filtered to tasks (DL-350). Each row is its type's: its ID (`RQ`, `TA`), its Restore and the
+// the filter removable, and from Project settings' Trash tab, where its trail leads back (DL-470). Each row is its type's: its ID (`RQ`, `TA`), its Restore and the
 // action that offers it, and the success's link (to its page; DL-440, TD-133).
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { type RouteLocationRaw, useRouter } from 'vue-router'
 
 import { api, ApiError, client } from '@/api/client'
@@ -32,7 +31,7 @@ import Skeleton from '@/components/Skeleton.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import { allows } from '@/composables/allowedActions'
 import { messageFor, useActionFailure } from '@/composables/useActionFailure'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 import { useListQuery } from '@/composables/useListQuery'
 import { useLoad } from '@/composables/useLoad'
 import ForbiddenView from '@/views/errors/ForbiddenView.vue'
@@ -40,6 +39,8 @@ import NotFoundView from '@/views/errors/NotFoundView.vue'
 
 import ProjectHeader from './ProjectHeader.vue'
 import ProjectPageLoading from './ProjectPageLoading.vue'
+import ProjectSettingsTabs from './ProjectSettingsTabs.vue'
+import { settingsLink } from './settings'
 import { useProjectPage } from './useProjectPage'
 
 type Item = components['schemas']['TrashItem']
@@ -105,7 +106,7 @@ const openRestored = (item: { type: TrashType; number: number }): RouteLocationR
 
 // The restored item, linked from the success (DL-290).
 const restored = ref<{ id: string; type: TrashType; number: number } | null>(null)
-const done = ref('')
+const { said: done, announce: say, quiet: clearSaid } = useAnnouncer()
 const {
   message: failure,
   count: failures,
@@ -114,18 +115,11 @@ const {
   show: showFailure,
   dismiss: dismissAlert,
   quiet,
+  reference: failureReference,
 } = useActionFailure()
 const restoring = ref<string | null>(null)
 // The row whose Restore failed, for the alert's dismiss.
 const failedRow = ref<string | null>(null)
-let announcing: ReturnType<typeof setTimeout> | undefined
-onUnmounted(() => clearTimeout(announcing))
-
-function say(text: string) {
-  clearTimeout(announcing)
-  done.value = ''
-  announcing = setTimeout(() => (done.value = text), ANNOUNCE_DELAY_MS)
-}
 
 async function restore(row: Item, index: number) {
   if (restoring.value) return
@@ -133,7 +127,7 @@ async function restore(row: Item, index: number) {
   restoring.value = row.id
   failure.value = ''
   quiet()
-  done.value = ''
+  clearSaid()
   restored.value = null
   try {
     const params = { path: { key: loaded.value!.key, number: row.number } }
@@ -164,6 +158,7 @@ async function restore(row: Item, index: number) {
         404: `${id} isn't in the Trash any more.`,
         other: `Couldn't restore ${id}. Try again in a moment.`,
       }),
+      error,
     )
   } finally {
     restoring.value = null
@@ -200,16 +195,9 @@ const announcement = computed(() => {
       <ProjectHeader
         :project="loaded"
         page="trash"
-        :trail="[
-          type === 'task'
-            ? { label: 'Tasks', to: { name: 'project-backlog', params: { key: loaded.key } } }
-            : {
-                label: 'Requirements',
-                to: { name: 'project-requirements', params: { key: loaded.key } },
-              },
-          { label: 'Trash' },
-        ]"
+        :trail="[{ label: 'Settings', to: settingsLink(loaded) }, { label: 'Trash' }]"
       />
+      <ProjectSettingsTabs :project="loaded" current="trash" />
       <div role="group" aria-label="Filters" class="flex flex-wrap gap-4">
         <SelectField
           id="trash-type"
@@ -229,6 +217,7 @@ const announcement = computed(() => {
         v-if="failure"
         ref="failureAlert"
         :key="failures"
+        :reference="failureReference"
         live
         dismissible
         @dismiss="dismiss"
@@ -245,6 +234,7 @@ const announcement = computed(() => {
           :key="page.failures.value"
           :live="page.failures.value > 1"
           thing="the trash"
+          :error="page.error.value"
           :pending="page.loading.value"
           @retry="page.retry"
         />

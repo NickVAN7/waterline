@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { client } from '@/api/client'
 import type { components } from '@/api/schema'
+import { choosePerson } from '@/test/picker'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, ok } from '@/test/api'
 import { stubDialog, stubResizeObserver } from '@/test/overlay'
@@ -37,7 +38,7 @@ const field = (selector: string) => document.querySelector<HTMLInputElement>(sel
 const title = () => field('#create-requirement-title')
 const description = () =>
   document.querySelector<HTMLTextAreaElement>('#create-requirement-description')!
-const parent = () => document.querySelector<HTMLSelectElement>('#create-requirement-parent')!
+const parent = () => document.querySelector<HTMLInputElement>('#create-requirement-parent')!
 const priorities = () => [
   ...document.querySelectorAll<HTMLInputElement>('input[name=create-requirement-priority]'),
 ]
@@ -95,10 +96,7 @@ describe('CreateRequirementDialog', () => {
         'Medium',
         'Low',
       ])
-      expect([...parent().options].map((o) => o.text)).toEqual([
-        'Top level (no parent)',
-        'ERP-RQ-1 Invoicing',
-      ])
+      expect(parent().value).toBe('Top level (no parent)')
       // No restriction fields: a new requirement starts at the project's level (DL-251).
       expect(document.querySelector('dialog[open]')!.textContent).not.toMatch(/Restriction/)
       await expectNoA11yViolations(document.querySelector<HTMLElement>('dialog[open]')!)
@@ -110,8 +108,7 @@ describe('CreateRequirementDialog', () => {
     await openDialog()
     await fillTitle('Refunds')
     await choosePriority('high')
-    parent().value = id(1)
-    parent().dispatchEvent(new Event('change'))
+    await choosePerson('create-requirement-parent', 'invoicing')
 
     await submit()
 
@@ -134,8 +131,7 @@ describe('CreateRequirementDialog', () => {
     await openDialog()
     await fillTitle('Refunds')
     await choosePriority('low')
-    parent().value = id(1)
-    parent().dispatchEvent(new Event('change'))
+    await choosePerson('create-requirement-parent', 'invoicing')
 
     button('Open as a full page').click()
     await flushPromises()
@@ -249,13 +245,12 @@ describe('CreateRequirementDialog', () => {
     )
     const wrapper = await openDialog()
     await fillTitle('Refunds')
-    parent().value = id(1)
-    parent().dispatchEvent(new Event('change'))
+    await choosePerson('create-requirement-parent', 'invoicing')
 
     await submit()
 
     expect(wrapper.emitted('stale')).toHaveLength(1)
-    expect(parent().value).toBe('')
+    expect(parent().value).toBe('Top level (no parent)')
     expect(parent().getAttribute('aria-invalid')).toBe('true')
     expect(document.activeElement).toBe(parent())
     expect(document.querySelector('dialog[open]')!.textContent).toContain(

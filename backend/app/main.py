@@ -1,5 +1,5 @@
 """FastAPI application factory: settings, database, error handlers, router registration.
-Run with `uvicorn --factory app.main:create_app`."""
+Run with `uvicorn --factory app.main:create_app --no-access-log`."""
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -12,6 +12,8 @@ from app.core.base_model import Base
 from app.core.constraint_errors import constraint_registry
 from app.core.db import SessionMaker, create_engine, create_sessionmaker
 from app.core.errors import register_error_handlers
+from app.core.logging import configure_logging
+from app.core.request_context import RequestContextMiddleware
 from app.core.request_guard import RequestGuardMiddleware
 from app.core.settings import Settings, get_settings
 from app.routers import (
@@ -43,6 +45,7 @@ def create_app(
     """Build the app. Tests pass their own `sessionmaker` (bound to the test transaction);
     otherwise the app owns an engine for the configured database and disposes it on shutdown."""
     settings = settings or get_settings()
+    configure_logging(settings)
     engine = None
     if sessionmaker is None:
         engine = create_engine(settings.database_url())
@@ -71,6 +74,8 @@ def create_app(
     # still gets the standard 500 body.
     app.add_middleware(RequestGuardMiddleware)
     register_error_handlers(app)
+    # Added last, so it's the outermost: the guard's 403 and the standard 500 get the ID too.
+    app.add_middleware(RequestContextMiddleware)
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(auth.router, prefix=API_PREFIX)
     app.include_router(auth.sessions_router, prefix=API_PREFIX)

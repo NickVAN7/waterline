@@ -7,6 +7,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { installRouteFocus } from '@/app/routeFocus'
+import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 import { useCurrentUserStore } from '@/stores/currentUser'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, noContent, ok, validationFailed } from '@/test/api'
@@ -146,7 +147,10 @@ beforeEach(() => {
   // PrimeVue's DatePicker asks `matchMedia` as it mounts; jsdom has none.
   stubWidth(false)
 })
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
 cleanUpAfterEach()
 
 describe('TimelineView', () => {
@@ -448,6 +452,22 @@ describe('TimelineView', () => {
         params: { path: { key: 'ERP', phase_id: 'p-1' } },
         body,
       })
+    })
+
+    // Bug: a success still waiting to be said appears beside the next action's failure.
+    it('a failed move right after another drops what the first was about to say', async () => {
+      vi.spyOn(client, 'POST')
+        .mockResolvedValueOnce(read(TEST))
+        .mockResolvedValueOnce(failed(500, { code: 'internal_error', message: '', details: {} }))
+      await mountAt([MANAGER], [list([DESIGN, TEST]), list([TEST, DESIGN])])
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      await choose('Test', 'Move up')
+
+      await choose('Design', 'Move up')
+      await vi.advanceTimersByTimeAsync(ANNOUNCE_DELAY_MS)
+
+      expect(document.querySelector('[role=alert]')).not.toBeNull()
+      expect(document.body.textContent).not.toContain('Test moved up.')
     })
 
     it('says a phase deleted meanwhile is gone, and lists what is left', async () => {

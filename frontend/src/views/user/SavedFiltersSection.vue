@@ -41,6 +41,7 @@ const {
   said,
   show,
   dismiss: dismissAlert,
+  reference: failureReference,
 } = useActionFailure()
 // The row whose action is under way, for focus afterwards.
 let current: { id: string; index: number } | null = null
@@ -73,6 +74,7 @@ async function failed(filter: SavedFilter, verb: string, error: unknown) {
         error.code === NETWORK_ERROR ? FORM_MESSAGES.network : FORM_MESSAGES.generic
       }`,
     }),
+    error,
   )
 }
 
@@ -103,7 +105,7 @@ async function renamed(name: string) {
 async function renameGone() {
   const filter = rows.value.find((r) => r.id === current?.id)
   await page.run()
-  if (filter) await show(gone(filter))
+  if (filter) await show(gone(filter), undefined)
 }
 
 async function remove(filter: SavedFilter, index: number) {
@@ -145,19 +147,30 @@ function refocus() {
 </script>
 
 <template>
-  <section aria-labelledby="saved-filters" class="flex flex-col gap-4">
-    <h2 id="saved-filters" ref="heading" tabindex="-1" class="m-0 text-lg font-semibold">
+  <section
+    aria-labelledby="saved-filters"
+    class="flex flex-col gap-4 border-t border-border-subtle pt-6 first-of-type:border-t-0 first-of-type:pt-0"
+  >
+    <h2 id="saved-filters" ref="heading" tabindex="-1" class="m-0 text-xl font-semibold">
       Saved filters
     </h2>
-    <Alert v-if="failure" ref="failureAlert" :key="failures" live dismissible @dismiss="dismiss">{{
-      failure
-    }}</Alert>
+    <Alert
+      v-if="failure"
+      ref="failureAlert"
+      :key="failures"
+      :reference="failureReference"
+      live
+      dismissible
+      @dismiss="dismiss"
+      >{{ failure }}</Alert
+    >
     <div :aria-busy="page.loading.value ? 'true' : 'false'" class="flex flex-col gap-3">
       <ErrorState
         v-if="page.error.value"
         :key="page.failures.value"
         :live="page.failures.value > 1 || done !== ''"
         thing="your saved filters"
+        :error="page.error.value"
         :pending="page.loading.value"
         @retry="page.retry"
       />

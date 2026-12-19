@@ -37,7 +37,8 @@ spreadsheet. Parents shown only for context are left out.
 ## Create a requirement
 
 1. Select **New requirement** at the top of the page.
-2. Give it a **Title**, then pick its **Priority** and **Parent**.
+2. Give it a **Title**, then pick its **Priority** and **Parent**: type part of
+   the parent's ID or title to find it.
 3. Fill in the **Description**. It starts from your project type's template, which includes an
    **Acceptance Criteria** heading: write the criteria as a numbered list. **Preview** shows how
    it will read. A requirement's or task's ID in the text, like `PORTAL-RQ-7` or `PORTAL-TA-3`,
@@ -51,14 +52,14 @@ New requirements start as **Draft**, at the bottom of their level.
 
 Select a requirement's ID in the tree to open it in a side panel. On a wide window you can keep
 working in the tree while it's open, and open other requirements from it. **Open full page** gives the
-requirement a page of its own, and **Copy link** copies its address to share. Its details are in
-two groups: **Overview** (its priority, parent, and restriction) and **People** (who
-reported it).
+requirement a page of its own, and **Copy link** copies its address to share. Its priority and
+who reported it are on one line at the top; **More details** opens its parent and restriction.
 
 ![A project's requirements as a tree, with one requirement open in a panel beside it showing its status, details, and description.](images/requirement-panel.webp)
 
-Select **Edit** to change the **Title**, **Description**, or **Priority**, add a **Change note**
-if it helps, and select **Save**. A changed title or description is saved as a new revision.
+Select **Actions**, then **Edit**, to change the **Title**, **Description**, or **Priority**, add a **Change note**
+if it helps, and select **Save**. A project admin can change the **Reporter** too, to
+someone who can work on the project's requirements. A changed title or description is saved as a new revision.
 
 > [!WARNING]
 > If someone else saved the requirement while you were editing, your save is refused. Copy what
@@ -68,11 +69,11 @@ if it helps, and select **Save**. A changed title or description is saved as a n
 
 ## Change its status or restriction
 
-**Change status** sets where the requirement stands, such as **In progress** or **Deferred**. Its
-current status is marked **(current)**. It becomes **Approved** only through an approval, as the
-menu says.
+Under **Actions**, the statuses set where the requirement stands, such as **In progress** or
+**Deferred**. Its current status is marked **(current)**. It becomes **Approved** only through an
+approval, as the menu says.
 
-A requirement can be restricted more tightly than its project: under **More actions**, choose
+A requirement can be restricted more tightly than its project: under **Actions**, choose
 **Change restriction…** and pick its level and categories. Anyone who edits requirements can
 raise a restriction; only the project's admins can lower it, and never below the project's own.
 
@@ -85,7 +86,7 @@ See [Approvals](/docs/approvals) for how a request works and how to decide on on
 
 **History** lists every change, who made it, and when, including each approval request: when
 approval was requested, approved, rejected, or cancelled, and when an approver was replaced. **Revisions** lists the saved versions of
-the title and description; **Compare revisions** shows what changed between any two. **Tasks**
+the title and description; select **Compare revisions** to see what changed between any two. **Tasks**
 lists the tasks that deliver it, with their status and who's on each, and how many are done. In
 the tree, the **Tasks** column shows the same count for each requirement; cancelled tasks aren't
 counted.
@@ -95,7 +96,7 @@ counted.
 Select a row and open its **Move** menu to move the requirement up or down among its neighbors, or
 **Move to…** to give it a new parent. Its children move with it.
 
-To delete a requirement, open it, then **More actions** and **Delete…**. It goes to the
+To delete a requirement, open it, then **Actions** and **Delete…**. It goes to the
 project's [Trash](/docs/trash), where it can be restored. If tasks deliver it, choose whether to
 keep them, without a requirement, or delete them too; restoring the requirement doesn't bring
 deleted tasks back, or link kept ones again.

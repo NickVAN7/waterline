@@ -7,7 +7,7 @@
 // so the new page's `h1` keeps focus (the close event comes later, in its own task). `m-auto`
 // centers it in the viewport: the base styles' reset drops the browser's own (DL-137). An item's
 // side panel is `ItemPanel`'s own (UI-SHL-11). `startOnTitle`: initial focus on the title instead,
-// for a dialog whose first field opens a list on focus (Add a member's picker; UI-FRM-14, S3-C0l).
+// for a dialog whose first field opens a list on focus (the project's Add member picker; UI-FRM-14, S3-C0l).
 import { nextTick, ref, useId } from 'vue'
 
 const props = defineProps<{ title: string; fallbackFocus?: () => void; startOnTitle?: boolean }>()

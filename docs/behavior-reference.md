@@ -24,17 +24,31 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
   another organization there switches it. Its owners and admins (and workspace owners and
   admins) reach the organization's own pages from the same menu.
 - A project's pages appear in the sidebar once you're in it, each only if you may use it: its
-  content pages (Requirements, Tasks, Timeline, Workstreams, Activity, Members) need you to
-  read its content; Settings, to change any of its settings. Trash isn't in the sidebar: it opens from the
-  Requirements and Tasks pages, filtered to that page's type.
+  content pages (Requirements, Tasks, Timeline, Workstreams) need you to read its content.
+  Settings is there for everyone on the project. Its tabs have their own rules: General needs you
+  to be able to change a setting (without that, Settings opens on Members), and Activity and Trash
+  need you to read the project's content. Trash also opens from the Requirements and Tasks pages,
+  filtered to that page's type.
+- My work belongs to no project, so opening it leaves the project you were in; the organization
+  stays.
 - An address with an organization's old slug, or a lowercase project key, goes to the project's
   own address. Something you can't see looks exactly like something that doesn't exist.
 
+## Errors
+
+- A failure the app can't explain (a server error) shows a **Reference**: give it to whoever runs
+  Waterline, who finds that request in the server's logs with it. A refusal or a conflict shows
+  none, since its message says what to do; nor does a lost connection, which the logs may not have.
+- "Something went wrong. Reload the page if it keeps happening." means something failed that no
+  screen handles itself. What was on the page stays, so copy anything typed before reloading: Reload
+  loses it.
+
 ## My work
 
-- Its counts and lists span every project you can open. An archived project stays in the project
-  list, behind **Show hidden projects**, but its requests and tasks leave the counts and lists; a
-  request or task on a project whose content you can no longer see isn't listed. The due counts use your
+- Its counts and lists span every project you can open. Its
+  organization sections list open projects only (one with none says "No open projects"); the
+  completed, cancelled and archived ones are on the organization's project list, the archived
+  ones with **Show archived**. An archived project's requests and tasks leave the counts and lists; a request or task on a project whose content you can no longer see isn't listed. The due counts use your
   browser's date.
 - A requirement's approval request is listed under the approvals waiting for you while you're a
   named approver who hasn't decided, whatever your role on the project (viewers included).
@@ -52,9 +66,9 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
   turning it back on brings everything back.
 - A project's **status** is for information only.
 - **Archived** projects are read-only for everyone until unarchived; nothing is deleted. Only
-  organization owners and admins archive and unarchive. An archived project leaves the project
-  list (it's under Archived projects on the organization's Overview) and My work's counts and
-  lists (its row stays, hidden until shown); its Trash lists items without Restore.
+  organization owners and admins archive and unarchive. An archived project leaves My work,
+  and the project list unless **Show archived** is on (it's also under Archived projects on the
+  organization's Overview); its Trash lists items without Restore.
 - Each settings save sends only the fields you changed, so it never undoes someone else's change
   to another field made since you opened the page.
 
@@ -103,8 +117,12 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
   the next load.
 - **Edits and versions.** A changed title or description is saved as a new revision, with its
   change note; a priority change alone isn't. Someone else's save in between refuses yours, and
-  reloading drops what you typed, so copy it first. While you edit, Change status and the
+  reloading drops what you typed, so copy it first. While you edit, the Actions menu and the
   Approval section wait. Status can be set to anything but Approved, which only an approval sets.
+- **Reporter.** A project admin can change a requirement's or task's reporter in Edit. The
+  picker offers the people who may change the project's tasks: the same people who may create
+  requirements there (one rule), and the save refuses anyone else. A reporter change alone
+  makes no new revision.
 - **Approved · modified** means the requirement is Approved and has changed since its approved
   revision.
 
@@ -121,6 +139,9 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
   A rejected re-opened round (on an Approved requirement unchanged since) sends it back to Draft.
 - **Approve by hand** records a sign-off made outside Waterline, with you as the approver, and
   cancels any pending request.
+- A **Rejected** requirement takes no new approval until its status changes: Request approval
+  and Approve by hand show blocked, the reason beside them; a request pending when it was
+  rejected can still be decided or cancelled, but not re-requested (R16.7).
 - Cancelling a request, or archiving the project, ends it: decisions already made stay on
   record. After a rejection or a re-request, the next request starts from the same approvers,
   leaving out (and naming) anyone who can no longer be named.

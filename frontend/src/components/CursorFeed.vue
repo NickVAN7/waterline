@@ -6,7 +6,7 @@
 // `empty` slot may replace the empty state.
 import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 
-import { ApiError, NETWORK_ERROR } from '@/api/client'
+import { ApiError, NETWORK_ERROR, referenceFor } from '@/api/client'
 import Alert from '@/components/Alert.vue'
 import Button from '@/components/Button.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -38,6 +38,7 @@ const entries = shallowRef<T[]>([])
 const nextCursor = ref<string | null>(null)
 const more = ref(false)
 const moreFailed = ref('')
+const moreReference = ref<string>()
 const said = ref('')
 const list = ref<HTMLOListElement>()
 const moreButton = ref<InstanceType<typeof Button>>()
@@ -106,6 +107,7 @@ async function showMore() {
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
     if (started !== generation) return
+    moreReference.value = referenceFor(error)
     moreFailed.value =
       error.code === NETWORK_ERROR
         ? `Couldn't load more ${many}. Check your connection, then try again.`
@@ -126,6 +128,7 @@ async function showMore() {
         :key="first.failures.value"
         :live="first.failures.value > 1"
         :thing="thing"
+        :error="first.error.value"
         :pending="first.loading.value"
         @retry="retry"
       />
@@ -145,9 +148,15 @@ async function showMore() {
         </li>
       </ol>
     </div>
-    <Alert v-if="moreFailed" tone="danger" live dismissible @dismiss="dismissMore">{{
-      moreFailed
-    }}</Alert>
+    <Alert
+      v-if="moreFailed"
+      tone="danger"
+      :reference="moreReference"
+      live
+      dismissible
+      @dismiss="dismissMore"
+      >{{ moreFailed }}</Alert
+    >
     <Button
       v-if="nextCursor && !first.error.value"
       ref="moreButton"

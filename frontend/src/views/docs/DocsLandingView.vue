@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Documentation's landing page (`/docs`, DL-339): the h1 and its one-line intro, the Start here
+// Documentation's landing page (`/docs`, DL-339): the h1, the Start here
 // row of three larger cards, then a card grid per group, each card a link to its page.
 import Icon from '@/components/Icon.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -20,12 +20,7 @@ const start = START_HERE.map((card) => ({
 
 <template>
   <div class="flex flex-col gap-8">
-    <div class="flex flex-col gap-2">
-      <PageHeader title="Documentation" />
-      <p class="m-0 text-lg text-text-muted">
-        How to plan, track, and sign off on your projects in Waterline.
-      </p>
-    </div>
+    <PageHeader title="Documentation" />
 
     <section aria-labelledby="docs-start" class="flex flex-col gap-3">
       <h2 id="docs-start" class="m-0 text-xl font-semibold">Start here</h2>

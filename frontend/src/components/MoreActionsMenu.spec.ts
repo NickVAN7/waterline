@@ -30,6 +30,18 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 describe('MoreActionsMenu', () => {
+  // TD-107. Bug: the name shown on hover only (`title`), so a sighted keyboard user sees a bare icon.
+  it('shows its name as a tooltip on keyboard focus too', async () => {
+    const wrapper = mountMenu([{ label: 'Change restriction…', run: vi.fn() }])
+    await flushPromises()
+
+    await wrapper.get('button').trigger('focus')
+    // It shows on the next tick (its `showDelay`, 0).
+    await new Promise((resolve) => setTimeout(resolve))
+
+    expect(document.querySelector('[role=tooltip]')?.textContent).toBe('More actions')
+  })
+
   it('is one icon button named with the item, its tooltip saying what it is (DL-325)', async () => {
     const wrapper = mountMenu([{ label: 'Change restriction…', run: vi.fn() }])
 

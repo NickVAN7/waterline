@@ -35,8 +35,10 @@ import NewAccountFields, { type NewAccount, type NewAccountField } from './NewAc
 import type { ProjectPick, Roster } from './roster'
 
 // `fallbackFocus`: where focus goes on close when the opener is gone (a 403 reload hid it).
-const props = defineProps<{ roster: Roster; fallbackFocus?: () => void }>()
-const emit = defineEmits<{ done: [message: string]; refused: [] }>()
+// `switchLabel`: a project's second way to add (the picker): a button on step 1 that closes this
+// dialog and tells the page (`switch`).
+const props = defineProps<{ roster: Roster; fallbackFocus?: () => void; switchLabel?: string }>()
+const emit = defineEmits<{ done: [message: string]; refused: []; switch: [] }>()
 
 type Step = 'email' | 'confirm' | 'join' | 'create' | 'created'
 const step = ref<Step>('email')
@@ -320,11 +322,17 @@ async function dismissed() {
   focusAction()
 }
 
+// Closed first, so the page's button has focus back when the picker opens (and its Cancel returns there).
+function switchTo() {
+  dialog.value?.close()
+  emit('switch')
+}
+
 defineExpose({ open })
 </script>
 
 <template>
-  <ModalDialog ref="dialog" title="Add a person" :fallback-focus="fallbackFocus">
+  <ModalDialog ref="dialog" title="Add member" :fallback-focus="fallbackFocus">
     <FormAlert
       v-if="step !== 'created' && errors.alert.value"
       :key="errors.alertKey.value"
@@ -365,6 +373,7 @@ defineExpose({ open })
       />
       <div class="flex flex-wrap gap-3">
         <Button type="submit" :pending="pending" pending-label="Checking…">Continue</Button>
+        <Button v-if="switchLabel" variant="secondary" @click="switchTo">{{ switchLabel }}</Button>
         <Button variant="secondary" @click="dialog?.close()">Cancel</Button>
       </div>
     </form>
@@ -402,7 +411,7 @@ defineExpose({ open })
           :blocked="blocked"
           :aria-describedby="blocked ? 'add-blocked' : undefined"
           @click="addExisting"
-          >Add person</Button
+          >Add member</Button
         >
         <Button
           ref="backButton"
@@ -446,7 +455,8 @@ defineExpose({ open })
       class="flex flex-col gap-4"
       @submit.prevent="create"
     >
-      <p id="add-create-what" class="m-0">No account has this email yet. Create one:</p>
+      <!-- Not shown (R14.6, DL-476), but read with Name, which gets focus (UI-FRM-14, DL-118). -->
+      <p id="add-create-what" class="sr-only">No account has this email yet. Create one:</p>
       <p class="m-0 text-sm text-text-muted">
         <span aria-hidden="true" class="font-bold text-danger">*</span> Required field
       </p>

@@ -30,7 +30,11 @@ export default mergeConfig(
           'src/main.ts',
         ],
         thresholds: {
-          lines: 80,
+          // The measured totals at S4-C2 less 1 (DL-459, H2): raise, never lower, without the owner.
+          statements: 95,
+          branches: 92,
+          functions: 93,
+          lines: 97,
           'src/composables/**': STRICT,
           'src/stores/**': STRICT,
           'src/app/guards/**': STRICT,

@@ -299,6 +299,20 @@ cross-area rules are in `build-plan.md` ("Backend architecture", "Feature map").
   monospace, with no syntax highlighting. A server-side renderer (`markdown-it-py` and `nh3`)
   is added only when something server-side shows content (v1.5 notifications, exports). A
   Content-Security-Policy is the second layer (§4).
+- **Logging** (S4-C6, DL-473): every request has an ID, returned in `X-Request-ID` on every
+  response and as `request_id` in every error body, and written on every log line, a job's
+  included (§13). An inbound `X-Request-ID` is kept when it is 8 to 64 letters, digits, or
+  hyphens; otherwise the API makes a UUIDv7. It is a label for finding log lines: nothing is
+  authorized or looked up by it.
+  - A log line is an **event name with fields** (`error.unhandled`, with `method` and `route`),
+    never a sentence with values written into it. One `http.request` line per request: method,
+    route, status, duration.
+  - **No raw paths:** a line names the route's template (`/projects/{key}`), never the path,
+    which holds keys and IDs. Request bodies are never logged.
+  - **Redaction:** a field whose name contains `password`, `token`, `authorization`, `cookie`,
+    `secret`, or `hash` is written as `[redacted]`. It defends against a secret logged as a
+    field by mistake; one inside an event name or a traceback is out of scope.
+  - JSON lines on stdout by default; readable text in development.
 
 ### 3.1 Data restriction
 
@@ -630,8 +644,12 @@ Workspace (the firm: tenant boundary)
     The `Origin` check:
     - applies to every `POST`, `PUT`, `PATCH`, and `DELETE`, except the endpoints on a short
       exemption list, each of which authenticates its caller another way and carries no
-      browser session. The list is only the GitHub webhook (Slice 9; its
-      `X-Hub-Signature-256`, §12). Adding an endpoint needs the owner's approval, recorded by
+      browser session. The list is the GitHub webhook (Slice 9; its
+      `X-Hub-Signature-256`, §12) and one kind of request rather than an endpoint: an API
+      token's, with exactly one `Authorization: Bearer` header and no `Cookie` header
+      (DL-471, the owner's approval for it; "API tokens" below). A browser never adds a bearer
+      header by itself, so no cross-site page can send one; the JSON-only check still applies.
+      Adding an endpoint needs the owner's approval, recorded by
       adding it to this list; the security reviewer checks that it authenticates another way,
       carries no browser session, and has a test that its own authentication rejects an
       unauthenticated request;
@@ -653,6 +671,26 @@ Workspace (the firm: tenant boundary)
     `last_seen_at` written at most every 5 minutes.
   - The same cookie settings in every environment, dev and test included (build plan,
     implementation decision 9).
+- **API tokens** (S4-C4, DL-460, DL-471): for scripts and agents (the first: agents reading
+  and updating Waterline's own tasks), each acting as its user, so `authorize()` is unchanged.
+  - Format `wlt_<6 hex>_<43 URL-safe base64>`; its first 10 characters are its prefix, which
+    names it in lists and in revocation. Only the whole token's SHA-256 hash is stored, as for a
+    session, and the token is shown once, at creation.
+  - Made, listed, and revoked only with the app CLI (`wl admin token create|list|revoke`; no
+    screen, DL-393), each creation and revocation an audit event with no actor. A token lives 1
+    to 90 days (a CHECK holds the 90) and stops working once revoked or expired, or while its
+    user is deactivated. Every action that ends all of a user's sessions also revokes their
+    tokens, so a later reactivation brings none back: deactivation, an admin password reset,
+    "sign out everywhere", and an email change (owner, S4-C4's review). Changing your own
+    password, which keeps your current session, keeps your tokens.
+  - Sent as `Authorization: Bearer <token>`. It authenticates on every route a session does,
+    then the same checks run (`must_change_password`, authorization). On every route that
+    accepts a token, a request with both a bearer and a session cookie is refused (401
+    `ambiguous_credentials`); the cookie-only routes below ignore the header. A token can't change
+    its user's password or reach the session list or "sign out other sessions", which take the
+    cookie only. `last_used_at` is written at most once a minute.
+  - Not yet: scopes, keys and a public API for outside callers (Slice 9), rate limiting
+    (Slice 8). CI will use a dedicated bot user.
 - **Active sessions in Account settings** (v1, DL-197; S2-C21b, DL-238): the
   user sees their active sessions, each with its device and browser (from its user agent),
   when it signed in, and when it was last active, and signs out of the others at once, recorded
@@ -688,6 +726,11 @@ Workspace (the firm: tenant boundary)
   - Export-controlled data (§3.1) also needs a compliant deployment: hosting location, and
     infrastructure, database, and backup access limited to authorized people. Waterline's
     controls are app-level only; anyone with database access bypasses them.
+  - Migrations that rename, drop, or retype a column in use follow expand → migrate →
+    contract, written into the `migration` skill then (DL-461).
+  - Operation metrics (the first option: derived from the access log, S4-C6); log shipping, a
+    metrics backend, tracing, and error tracking decided together once hosting is known
+    (DL-461).
 - GitHub OAuth `state` + PKCE are part of the GitHub slice. The OAuth callback is a frontend
   route that `POST`s `code` and `state` to the API (see CSRF above).
 
@@ -1003,7 +1046,11 @@ requirement approval.
 - An **approval request** names one or more approvers; each gets one `approval` row. A
   requirement request is bound to a specific revision. At most one request per entity is
   pending at a time: another is a 422 `pending_exists` (DL-225), checked with the requirement
-  locked, so two at once can't both pass (DL-229). Only a pending request can be cancelled or
+  locked, so two at once can't both pass (DL-229). A `rejected` requirement takes no new
+  approval: a request or an approval by hand is a 422 `rejected`, checked with it locked; its
+  read still offers both, since a status can change back (not ruled out for good, DL-232), and
+  the Approval section shows them blocked with the reason (UI-TOK-10); a request already pending
+  is still cancelled or decided (S4-C16, R16.7). Only a pending request can be cancelled or
   decided (otherwise a 422 `not_pending`; a request's read offers Cancel only while it's
   pending, and Decide only while the caller's own row is, DL-231, DL-233), and a deleted requirement's requests are a 404, as its history is (DL-228,
   DL-230).
@@ -1124,7 +1171,9 @@ requirement approval.
   convention).
 - Its phase, sprint, milestone, workstream, and requirement must belong to the same project
   (service-layer check).
-- **Copy branch name:** a task offers its branch name to copy: the lowercase task ID plus a
+- **Branch name:** the API gives each task a branch name (`branch_name`; its **Copy branch
+  name** button was removed in S4-C16, and Slice 9 brings it back with the repository link,
+  DL-469): the lowercase task ID plus a
   slug of the title (e.g. `wtl-ta-45-sign-in-throttling`), which branch auto-detection (§12)
   matches. The slug is the title lowercased, accents removed (é → e), and every run of other
   characters one hyphen, cut to 50 characters with no hyphen at either end; a title with
@@ -1410,12 +1459,12 @@ see everything in the project. An archived project's trash lists the same items,
 **Trash** (DL-146): a project Trash page, for those who read the project's content
 (`requirement.view`, DL-291), lists deleted items by type (requirements from Slice 2; tasks and
 test cases join in Slices 3 and 6): the item, who deleted it, when, and Restore where
-`allowed_actions` allows it. It isn't in the project's navigation (DL-350; it was last there from
-DL-202 until S3-C0l): every list page whose items can be deleted has a **Trash** link in its
+`allowed_actions` allows it. It's a tab of Project settings (DL-470), not its own entry in the
+project's navigation (DL-350), and every list page whose items can be deleted has a **Trash** link in its
 header (Requirements from S3-C0l, Tasks from S3-C20, Test cases in Slice 6), shown under the same
 check, opening this page filtered to
 that page's type (`?type=task`), the filter removable; the route `…/:key/trash` stays, and its
-breadcrumb leads back to the list. Nothing is purged automatically in v1. After a restore the list
+breadcrumb leads back through Settings. Nothing is purged automatically in v1. After a restore the list
 reloads, so the descendants restored with it leave too, with a status linking to the restored
 item and focus on the row now in its place (DL-290). **Restoring a tree:**
 restoring a requirement also restores the descendants deleted in the same action, identified by
@@ -1614,15 +1663,15 @@ projects section first, by name, archived ones left out, every favorite shown (n
 From S3-C0f (DL-329, DL-330, DL-332 to DL-334, DL-349, DL-359), My work opens with Favorites,
 then a section per organization you can open a project in (by name; its heading left out when
 there's one), in compact rows: its first 5 open projects (Active, Planning, On hold, each by
-name; DL-368) with "Showing 5 of N" past 5, then **Show N hidden projects** revealing the first 5
-of the rest (Completed, Cancelled, each by name, then the archived by name alone), and **All N projects**, N being what
-the org's own list shows (all but the archived; no link when that's none); the heading's count is every project of it you
-can open. Archived projects are on these lists (no star: starring is a mutation), their items
-still left out. Then the approvals waiting for you; the past-decisions section is removed
+name; DL-368), or "No open projects"; then, on one line, "Showing 5 of N projects" past 5 and
+**All N projects**, N being what the org's own list shows (all but the archived; no link when
+that's none); the heading's count is its open projects. From S4-C14 (DL-475) the
+completed, cancelled and archived ones are only on the org's project list, which orders by
+status, then name, and shows the archived ones, marked, with **Show archived**. Then the approvals waiting for you; the past-decisions section is removed
 (DL-333). Summary tiles open the page (DL-349): Approvals waiting, Assigned to you, Waiting for
 your review, and Overdue or due this week (the user's open assigned tasks due before today plus 7
-days, with how many are overdue), each a link to its section in full words ("2 approvals
-waiting"), a zero shown as such. The two task sections follow Approvals: **Assigned to you** and
+days, with how many are overdue), each a link to its section in full words, its count after them ("Approvals
+waiting, 2"), a zero shown as such. The two task sections follow Approvals: **Assigned to you** and
 **Waiting for your review**, priority first, then the earliest due (DL-415), each row opening the
 task, a task due before today marked **Overdue**; a review row also names the task's assignee, or
 says Unassigned (DL-448). Approvals and the two task sections show their
@@ -1743,7 +1792,9 @@ attribution; a scoped "system actor" is the alternative. Left as a v2 design que
   1. All enqueueing goes through one module (e.g. `app/jobs/enqueue.py`,
      `enqueue_webhook_processing(session, delivery_id)`); endpoints never call the queue library
      directly.
-  2. Job arguments are IDs and plain values, never ORM objects.
+  2. Job arguments are IDs and plain values, never ORM objects. Every task also accepts
+     `request_id`, which the enqueue module fills from the request that enqueued it (§3,
+     "Logging").
   3. Jobs are idempotent (every queue retries).
   4. Work whose loss matters is also tracked in the app's own tables (outbox pattern), not only
      in the queue.
@@ -1919,9 +1970,6 @@ its own design pass.
 - **Sprint load views**.
 
 ### Deferred until first need
-- **API tokens** (`api_token`: hashed, prefixed, expiring, revocable; resolve to a `User` so
-  `authorize()` is unchanged). First likely needs: scripts/imports, v2 Claude/MCP integration.
-  CI will use a dedicated bot user.
 - **CI test results** — likely via the GitHub App instead of tokens: on workflow completion,
   the worker downloads the JUnit XML artifact and records a `test_run` matched by
   `automation_ref`.

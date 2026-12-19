@@ -12,13 +12,14 @@ removed from the Trash automatically.
 
 ## Delete a requirement
 
-Open the requirement, then **More actions** and **Delete…**. If it has children, choose whether
+Open the requirement, then **Actions** and **Delete…**. If it has children, choose whether
 they move up to its parent or go to the Trash with it. Any pending approval request on it is
 cancelled.
 
 ## Restore a requirement
 
-On the project's **Requirements** page, select **Trash** at the top. It lists deleted
+On the project's **Requirements** page, select **Trash** at the top, or open the **Trash** tab
+under the project's **Settings**. It lists deleted
 requirements; **Type** above the list filters by type. Find the requirement and select
 **Restore**. The children deleted with it come back too.
 

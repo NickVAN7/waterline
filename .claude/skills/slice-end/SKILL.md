@@ -17,7 +17,8 @@ checkpoint is committed, so `wl check` can't catch a miss yet.
 ## With step 4 (review)
 
 - **In the parallel step with the reviewers, on the same snapshot** (DL-108, DL-392):
-  - `docs-consistency`, with trigger `slice-end` and, as the base, the previous slice's last
+  - `docs-consistency`, with `model: "opus"` (its file says Sonnet, for its other runs; DL-463),
+    trigger `slice-end` and, as the base, the previous slice's last
     checkpoint commit (the root commit for Slice 0). It reports **Fixes** and **Decisions**.
   - `repo-auditor`, with the slice ID and the checkpoint ID (DL-41). It audits the whole
     repository, not this diff, and runs no tests.

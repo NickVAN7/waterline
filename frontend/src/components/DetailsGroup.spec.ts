@@ -29,6 +29,38 @@ describe('ItemDetails and DetailsGroup (DL-451)', () => {
     wrapper.unmount()
   })
 
+  it('with a summary, shows it and holds the groups in a closed More details', async () => {
+    const wrapper = mount(
+      {
+        components: { ItemDetails, DetailsGroup },
+        template: `<main><ItemDetails><template #summary>${FACT}</template><DetailsGroup heading="Overview" list>${FACT}</DetailsGroup></ItemDetails></main>`,
+      },
+      { attachTo: document.body },
+    )
+
+    expect(wrapper.get('section > dl').text()).toBe('PriorityHigh')
+    const details = wrapper.get('details')
+    expect(details.attributes('open')).toBeUndefined()
+    expect(details.get('summary').text()).toBe('More details')
+    expect(details.get('h3').text()).toBe('Overview')
+    await expectNoA11yViolations(wrapper)
+    wrapper.unmount()
+  })
+
+  it('without a summary, renders the groups as before', async () => {
+    const wrapper = mount(
+      {
+        components: { ItemDetails, DetailsGroup },
+        template: `<main><ItemDetails><DetailsGroup heading="Overview" list>${FACT}</DetailsGroup></ItemDetails></main>`,
+      },
+      { attachTo: document.body },
+    )
+
+    expect(wrapper.find('details').exists()).toBe(false)
+    await expectNoA11yViolations(wrapper)
+    wrapper.unmount()
+  })
+
   // Bug: a form's fields inside a `dl`, which may hold only term and value groups.
   it("holds a form's fields in a div, not a dl, without `list`", () => {
     const wrapper = mount(DetailsGroup, {

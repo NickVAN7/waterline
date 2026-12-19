@@ -125,6 +125,7 @@ class RequirementApprovalService(RequirementService):
         target = project_target(project, requirement)
         ensure(ctx, Action.REQUIREMENT_APPROVE_MANUALLY, target)
         check_version(requirement, body.version)
+        _not_rejected(requirement)
         # A foreign key set at creation, so never None (design-doc §6.1).
         revision_id = cast(uuid.UUID, requirement.current_revision_id)
         self._record_approval(requirement, revision_id, ctx.user_id, RequirementStatus.APPROVED)
@@ -203,6 +204,7 @@ class RequirementApprovalService(RequirementService):
         await self._lock_live(requirement)
         target = project_target(project, requirement)
         ensure(ctx, Action.APPROVAL_REQUEST_CREATE, target)
+        _not_rejected(requirement)
         for approver_id in body.approver_ids:
             await check_person(
                 self.session,
@@ -341,3 +343,13 @@ async def _rejected(session: AsyncSession, request: ApprovalRequest, actor_id: u
 
 register_on_approved(ApprovalEntityType.REQUIREMENT, _approved)
 register_on_rejected(ApprovalEntityType.REQUIREMENT, _rejected)
+
+
+def _not_rejected(requirement: Requirement) -> None:
+    """No new approval of a rejected requirement (design-doc §6.2), checked under its lock. Not left
+    out of `allowed_actions`: a status can change back, so it isn't ruled out for good (DL-232);
+    the screen shows the action blocked with its reason (UI-TOK-10)."""
+    if requirement.status is RequirementStatus.REJECTED:
+        raise ValidationFailedError.on(
+            ("body",), "A rejected requirement can't be approved.", "rejected"
+        )

@@ -49,7 +49,7 @@ function mountHistory(...answers: unknown[]) {
 }
 
 const lines = () =>
-  [...document.querySelectorAll('ol > li > p')].map((p) =>
+  [...document.querySelectorAll('ol > li > div > p')].map((p) =>
     p.textContent!.replace(/\s+/g, ' ').trim(),
   )
 const entries = () => [...document.querySelectorAll<HTMLElement>('ol > li')]
@@ -67,6 +67,18 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 describe('ItemHistory', () => {
+  it('shows each entry on one line with its time at the end', async () => {
+    mountHistory(feed([entry('1')]))
+    await flushPromises()
+
+    const line = document.querySelector('ol > li > div')!
+    expect(line.className).toBe('flex flex-wrap items-baseline gap-x-2')
+    expect([...line.children].map((c) => c.tagName)).toEqual(['P', 'TIME'])
+    expect(line.querySelector('time')!.className).toBe(
+      'ml-auto text-sm whitespace-nowrap text-text-muted',
+    )
+  })
+
   it("says each change in plain language, newest first, with when, and the requirement's feed asked for", async () => {
     const { get } = mountHistory(
       feed([

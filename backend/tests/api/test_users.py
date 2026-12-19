@@ -11,12 +11,12 @@ from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import verify_password
+from app.core.security import generate_api_token, hash_token, verify_password
 from app.enums import AuditAction, OrgRole, ProjectRole, WorkspaceRole
 from app.models.audit_event import AuditEvent
-from app.models.auth import UserSession
+from app.models.auth import ApiToken, UserSession
 from app.models.user import User
-from tests.factories.auth import UserSessionFactory
+from tests.factories.auth import ApiTokenFactory, UserSessionFactory
 from tests.factories.org import MembershipFactory, OrganizationFactory
 from tests.factories.project import ProjectFactory, ProjectMembershipFactory
 from tests.factories.user import UserFactory
@@ -720,3 +720,66 @@ async def test_a_plain_member_reaches_only_their_org(client: AsyncClient, t: Ten
         ("Bolt Foods", ["org_member"])
     ]
     assert response.json()["projects"] == []
+
+
+# --- Ending access revokes API tokens (DL-460, owner at S4-C4's review) -------------------------
+
+
+async def tokens_of(session: AsyncSession, user: User) -> list[object]:
+    rows = await session.execute(
+        select(ApiToken.revoked_at).where(ApiToken.user_id == user.id).order_by(ApiToken.id)
+    )
+    return list(rows.scalars())
+
+
+@pytest.mark.security
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("POST", "deactivate", None),
+        ("POST", "reset-password", {"password": TEMPORARY}),
+        ("POST", "sign-out-everywhere", None),
+        ("PATCH", "", {"email": "robert@acme.example"}),
+    ],
+    ids=["deactivate", "reset-password", "sign-out-everywhere", "email-change"],
+)
+async def test_every_action_that_ends_all_sessions_revokes_the_users_tokens(
+    client: AsyncClient,
+    session: AsyncSession,
+    t: Tenancy,
+    method: str,
+    path: str,
+    body: object,
+) -> None:
+    admin = await signed_in(client, await staff(t, WorkspaceRole.ADMIN))
+    bob = await org_member(t, email="bob@acme.example")
+    earlier = datetime(2026, 12, 1, tzinfo=UTC)
+    await ApiTokenFactory.create_async(user=bob)
+    await ApiTokenFactory.create_async(user=bob, revoked_at=earlier)
+    await ApiTokenFactory.create_async(user=admin)
+
+    url = f"/api/users/{bob.id}/{path}".rstrip("/")
+    response = await client.request(method, url, json=body)
+
+    assert response.status_code in {200, 204}
+    now = await session.scalar(select(func.now()))
+    assert await tokens_of(session, bob) == [now, earlier]
+    assert await tokens_of(session, admin) == [None]
+
+
+@pytest.mark.security
+async def test_reactivating_never_brings_a_token_back(
+    client: AsyncClient, session: AsyncSession, t: Tenancy
+) -> None:
+    await signed_in(client, await staff(t, WorkspaceRole.ADMIN))
+    bob = await org_member(t)
+    token, prefix = generate_api_token()
+    await ApiTokenFactory.create_async(user=bob, prefix=prefix, token_hash=hash_token(token))
+
+    await client.post(f"/api/users/{bob.id}/deactivate")
+    await client.post(f"/api/users/{bob.id}/reactivate")
+    client.cookies.clear()
+    response = await client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+
+    assert (await stored(session, bob)).is_active is True
+    assert (response.status_code, response.json()["code"]) == (401, "not_authenticated")

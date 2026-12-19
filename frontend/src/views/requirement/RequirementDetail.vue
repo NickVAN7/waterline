@@ -7,8 +7,9 @@
 // Its header (DL-325, DL-326): Edit, the status menu (`requirement.update`), Add task (`task.create`,
 // the create-task dialog with this requirement chosen, DL-434), and ⋯ More actions
 // (Change restriction… for `requirement.raise_restriction` or `.lower_restriction`, DL-251;
-// Delete…), then Priority, Parent, and Restriction under Overview and Reporter under
-// People (`DetailsGroup`s of term and value, DL-448, DL-451); on the page the
+// Delete…), then a summary line of Priority and Reporter, and Parent and Restriction under
+// Overview behind "More details" (`DetailsGroup`s of term and value, DL-448, DL-451; R16.2's
+// pick (b), S4-C16a); on the page the
 // ID and status (with Awaiting approval while a request is pending, DL-386) go under the `h1`, in
 // the panel in its top row. The server decides each change. Edit (`requirement.update`) turns the
 // title, description, and priority into a form in place (DL-263): the actions go, the heading
@@ -20,15 +21,16 @@
 // that had it is gone (the page's `h1`, the panel's title). Delete (`requirement.delete`) opens
 // the delete dialog; once deleted, the host moves to the tree (`deleted`, DL-287). `dirty`: an
 // edit with unsaved changes, for the panel's Discard your changes? (DL-323).
+// Loading, the status change, edit mode, focus and the alert come from `useItemDetail` (R16.10).
 import Tab from 'primevue/tab'
 import TabList from 'primevue/tablist'
 import TabPanel from 'primevue/tabpanel'
 import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
-import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
-import { api, ApiError, client } from '@/api/client'
+import { api, client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { projectCrumbs } from '@/app/crumbs'
 import {
@@ -39,7 +41,6 @@ import {
   REQUIREMENT_STATUS,
   requirementStatusBadge,
 } from '@/app/labels'
-import { replacedPage, settlePage, syncTitle } from '@/app/routeFocus'
 import Alert from '@/components/Alert.vue'
 import Badge from '@/components/Badge.vue'
 import Button from '@/components/Button.vue'
@@ -48,14 +49,12 @@ import ItemDetails from '@/components/ItemDetails.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import MarkdownView from '@/components/MarkdownView.vue'
 import CreateTaskDialog from '@/views/task/CreateTaskDialog.vue'
-import MoreActionsMenu, { type MoreAction } from '@/components/MoreActionsMenu.vue'
+import type { MoreAction } from '@/components/MoreActionsMenu.vue'
 import PageHeader from '@/components/PageHeader.vue'
-import StatusMenu from '@/components/StatusMenu.vue'
+import ItemActionsMenu from '@/components/ItemActionsMenu.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import { allows } from '@/composables/allowedActions'
-import { messageFor, useActionFailure } from '@/composables/useActionFailure'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
-import { useLoad } from '@/composables/useLoad'
+import { tabPt, useItemDetail } from '@/composables/useItemDetail'
 import NotFoundView from '@/views/errors/NotFoundView.vue'
 
 import ApprovalSection from './ApprovalSection.vue'
@@ -70,7 +69,6 @@ import { hasAcceptanceCriteria } from './templates'
 
 type Status = components['schemas']['RequirementStatus']
 type Requirement = components['schemas']['RequirementRead']
-type RestrictionBody = components['schemas']['RequirementRestrictionUpdate']
 
 const props = defineProps<{
   project: components['schemas']['ProjectRead']
@@ -87,37 +85,67 @@ const emit = defineEmits<{
   deleted: [id: string]
 }>()
 
-const item = useLoad(() =>
-  api(
-    client.GET('/api/projects/{key}/requirements/{number}', {
-      params: { path: { key: props.project.key, number: props.number } },
-    }),
-  ),
-)
-const requirement = computed(() => item.data.value)
-void item.run()
-const gone = computed(() => item.error.value?.status === 404)
-watch(gone, (is) => is && emit('gone'))
-watch(item.data, (shown) => shown && emit('changed', shown))
-// On the page, the h1 is the requirement's title, there only once it loads: the page settles then
-// (UI-SHL-9).
-watch(
-  () => !!item.data.value,
-  async (has, had) => {
-    if (!props.inPanel && has && !had) await settlePage()
-  },
-)
-// A Try again that loads it sends focus to the host's heading, its button gone (UI-FBK-15): in
-// the panel its title, not the page's h1 behind it, which `useLoad`'s `retry` would focus.
-async function retry() {
-  if (await item.run()) await props.focusHeading()
-}
-// What a change on the page alters, so History reloads to show it: a restriction change doesn't
-// bump `version` (DL-168).
-const historyStamp = computed(() => {
-  const r = item.data.value
-  return r ? [r.version, r.restriction_level, r.restriction_categories.join()].join('|') : ''
+// Unique: the panel's detail sits on a page that may have its own.
+const descriptionId = useId()
+const id = computed(() => `${props.project.key}-RQ-${props.number}`)
+const editForm = ref<InstanceType<typeof EditRequirementForm>>()
+const {
+  item,
+  gone,
+  retry,
+  historyStamp,
+  reload,
+  failure,
+  failures,
+  failureAlert,
+  failureSaid,
+  failureReference,
+  said,
+  announce,
+  changing,
+  changeStatus,
+  actionsMenu,
+  dismiss,
+  saveRestriction,
+  editing,
+  editingTitle,
+  edit,
+  closeEdit,
+  edited,
+  editRefused,
+  editGone,
+} = useItemDetail({
+  props,
+  load: () =>
+    api(
+      client.GET('/api/projects/{key}/requirements/{number}', {
+        params: { path: { key: props.project.key, number: props.number } },
+      }),
+    ),
+  patchStatus: (number, version, status: Status) =>
+    api(
+      client.PATCH('/api/projects/{key}/requirements/{number}', {
+        params: { path: { key: props.project.key, number } },
+        body: { version, status },
+      }),
+    ),
+  putRestriction: (number, body: components['schemas']['RequirementRestrictionUpdate']) =>
+    api(
+      client.PUT('/api/projects/{key}/requirements/{number}/restriction', {
+        params: { path: { key: props.project.key, number } },
+        body,
+      }),
+    ),
+  noun: 'requirement',
+  id,
+  onChanged: (shown) => emit('changed', shown),
+  onGone: () => emit('gone'),
+  hasMore: (): boolean => moreActions.value.length > 0,
+  editForm,
+  statusLabel: (shown) => requirementStatusBadge(shown).label,
+  forbidden: () => "You don't have permission to change this requirement's status.",
 })
+const requirement = computed(() => item.data.value)
 // Revisions loads once it's first opened, then stays, its "Show more" pages and picks too.
 const tab = ref<string | number>('history')
 const revisionsOpened = ref(false)
@@ -130,24 +158,6 @@ const revisionsStamp = computed(() => {
   const r = item.data.value
   return r ? `${r.current_revision_id}|${r.approved_revision_id}` : ''
 })
-// A title changed in place (a save, a reload) renames the page too (UI-SHL-9).
-watch(
-  () => item.data.value?.title,
-  async (title, was) => {
-    if (!props.inPanel && title && was && title !== was) await syncTitle()
-  },
-)
-// Any failure, not only a 404: its page or error state has an h1 of its own to settle on.
-watch(
-  () => !!item.error.value,
-  async (failed) => {
-    if (!props.inPanel && failed && !item.data.value) await settlePage()
-  },
-)
-
-// Unique: the panel's detail sits on a page that may have its own.
-const descriptionId = useId()
-const id = computed(() => `${props.project.key}-RQ-${props.number}`)
 const requirementId = (number: number) => `${props.project.key}-RQ-${number}`
 // An ancestor's ID: in the panel it swaps the panel to it (UI-SHL-11), the list's filters kept, on
 // the page it opens its page.
@@ -182,38 +192,6 @@ const canRestrict = computed(
     allows(requirement.value, 'requirement.lower_restriction'),
 )
 
-// A refused change reloads what the user may do (UI-FRM-7), then the requirement.
-async function reload() {
-  if (await props.reloadProject()) await item.run()
-}
-
-const {
-  message: failure,
-  count: failures,
-  alert: failureAlert,
-  said: failureSaid,
-  show: showFailure,
-  dismiss: dismissAlert,
-  quiet: quietFailure,
-} = useActionFailure()
-const changing = ref(false)
-const statusMenu = ref<InstanceType<typeof StatusMenu>>()
-
-// A change that succeeds is said (WCAG 4.1.3): cleared, then set in another task, so the same
-// words are read again (UI-FRM-6).
-const said = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
-function announce(text: string) {
-  clearTimeout(announcing)
-  said.value = ''
-  quietFailure()
-  announcing = setTimeout(() => (said.value = text), ANNOUNCE_DELAY_MS)
-}
-onUnmounted(() => clearTimeout(announcing))
-const RETRY = "Couldn't change the status. Try again in a moment."
-const CONFLICT =
-  'Someone changed this requirement since you opened it. The page now shows the latest; change the status again if you still need to.'
-
 // Every status but Approved, which comes only by hand or through an approval (S2-C20), the
 // current one listed too (DL-395).
 const statusOptions = computed(() =>
@@ -222,93 +200,11 @@ const statusOptions = computed(() =>
     .map((status) => ({ value: status, label: REQUIREMENT_STATUS[status].label })),
 )
 
-async function changeStatus(status: Status) {
-  if (!requirement.value) return
-  changing.value = true
-  failure.value = ''
-  announce('Changing the status…')
-  try {
-    item.data.value = await api(
-      client.PATCH('/api/projects/{key}/requirements/{number}', {
-        params: { path: { key: props.project.key, number: requirement.value.number } },
-        body: { version: requirement.value.version, status },
-      }),
-    )
-    announce(`Status: ${statusBadge.value.label}`)
-  } catch (error) {
-    if (!(error instanceof ApiError)) throw error
-    // "Changing…" may still be on its timer: a fast failure would bring it back after the alert.
-    clearTimeout(announcing)
-    said.value = ''
-    // A 403 reloads what the user may do; a 409 reloads the requirement. If that reload fails,
-    // the old data is still showing, so the message mustn't say it's the latest. The menu that
-    // held focus may be gone with the permission: the alert takes it (UI-FRM-7).
-    if (error.status === 403) await reload()
-    const reloaded = error.status === 409 && (await item.run())
-    await showFailure(
-      messageFor(error.status, {
-        403: "You don't have permission to change this requirement's status.",
-        409: reloaded ? CONFLICT : RETRY,
-        other: RETRY,
-      }),
-    )
-  } finally {
-    changing.value = false
-  }
-}
-
-const dismiss = () =>
-  dismissAlert(() =>
-    allows(requirement.value, 'requirement.update')
-      ? statusMenu.value?.focus()
-      : props.focusHeading(),
-  )
-
-const editing = ref(false)
-// Edit mode's heading, in place of the title the form holds (F17, DL-395).
-const editingTitle = computed(() => `Editing ${id.value}`)
 // A request pending on it (ApprovalSection's `awaiting`), for the header's badge (DL-386).
 const awaiting = ref(false)
 function awaitingChanged(pending: boolean) {
   awaiting.value = pending
   emit('awaiting', pending)
-}
-const editButton = ref<InstanceType<typeof Button>>()
-const editForm = ref<InstanceType<typeof EditRequirementForm>>()
-async function edit() {
-  failure.value = ''
-  editing.value = true
-  await nextTick()
-  await editForm.value?.focus()
-}
-// Back to the page, focus on Edit, or on the h1 when Edit has gone with the permission.
-async function closeEdit() {
-  editing.value = false
-  await nextTick()
-  if (editButton.value) editButton.value.focus()
-  else await props.focusHeading()
-}
-async function edited(saved: Requirement) {
-  item.data.value = saved
-  announce('Requirement saved.')
-  await closeEdit()
-}
-// Refused: the page reloads what the user may do; the form stays, with what was typed, while
-// they still may edit (UI-FRM-7), or goes with its alert, the page's own saying why.
-async function editRefused() {
-  await reload()
-  if (allows(requirement.value, 'requirement.update')) return
-  editing.value = false
-  await showFailure("You don't have permission to edit this requirement.")
-}
-// Gone since it loaded (an edit's save or a delete found it gone): the reload brings the
-// not-found page, whose h1 takes focus on a visit's first page too (UI-SHL-9, TD-90), or the
-// panel's note, after its title.
-async function editGone() {
-  editing.value = false
-  await item.run()
-  if (props.inPanel) await props.focusHeading()
-  else await replacedPage()
 }
 
 function approvalChanged(saved: Requirement) {
@@ -317,7 +213,6 @@ function approvalChanged(saved: Requirement) {
 
 const restricting = ref<InstanceType<typeof RestrictionDialog>>()
 const deleting = ref<InstanceType<typeof DeleteRequirementDialog>>()
-const moreMenu = ref<InstanceType<typeof MoreActionsMenu>>()
 const addingTask = ref<InstanceType<typeof CreateTaskDialog>>()
 // Add task found this requirement gone: reloading it now would take away the dialog the user is
 // in, so it waits for the dialog to close, then goes as an edit does (`editGone`).
@@ -349,22 +244,17 @@ defineExpose({
   editing,
   awaiting,
 })
-
-async function saveRestriction(number: number, body: RestrictionBody) {
-  item.data.value = await api(
-    client.PUT('/api/projects/{key}/requirements/{number}/restriction', {
-      params: { path: { key: props.project.key, number } },
-      body,
-    }),
-  )
-}
 </script>
 
 <template>
   <NotFoundView v-if="gone && !inPanel" />
   <!-- A container: its grids go to two columns by its own width, the panel's or the page's, not
        the window's (TD-121). -->
-  <div v-else class="@container flex flex-col gap-6">
+  <div
+    v-else
+    class="@container flex flex-col gap-6"
+    :class="{ 'max-w-(--content-prose)': !inPanel }"
+  >
     <p v-if="gone" class="m-0">
       This requirement isn't there any more: it may have been deleted, or the link is wrong.
     </p>
@@ -381,6 +271,7 @@ async function saveRestriction(number: number, body: RestrictionBody) {
           :key="item.failures.value"
           :live="item.failures.value > 1"
           thing="this requirement"
+          :error="item.error.value"
           :pending="item.loading.value"
           @retry="retry"
         />
@@ -404,20 +295,20 @@ async function saveRestriction(number: number, body: RestrictionBody) {
               : { title: editing ? editingTitle : requirement.title, crumbs, tabTitle: id }
           "
         >
-          <Button
-            v-if="!editing && allows(requirement, 'requirement.update')"
-            ref="editButton"
-            variant="secondary"
-            @click="edit"
-            >Edit</Button
-          >
-          <StatusMenu
-            v-if="!editing && allows(requirement, 'requirement.update')"
-            ref="statusMenu"
-            :name="id"
-            :status="requirement.status"
-            :options="statusOptions"
-            note="Approved is set by an approval."
+          <ItemActionsMenu
+            v-if="!editing"
+            ref="actionsMenu"
+            :on-edit="allows(requirement, 'requirement.update') ? edit : undefined"
+            :statuses="
+              allows(requirement, 'requirement.update')
+                ? {
+                    status: requirement.status,
+                    options: statusOptions,
+                    note: 'Approved is set by an approval.',
+                  }
+                : undefined
+            "
+            :more="moreActions"
             :pending="changing"
             @change="(status) => changeStatus(status as Status)"
           />
@@ -428,7 +319,6 @@ async function saveRestriction(number: number, body: RestrictionBody) {
             @click="addingTask?.open(requirement.id, `${id} ${requirement.title}`)"
             >Add task</Button
           >
-          <MoreActionsMenu v-if="!editing" ref="moreMenu" :name="id" :actions="moreActions" />
         </component>
         <div v-if="!inPanel" class="flex flex-wrap items-center gap-3">
           <span class="font-mono text-text-muted">{{ id }}</span>
@@ -444,6 +334,7 @@ async function saveRestriction(number: number, body: RestrictionBody) {
         v-if="failure"
         ref="failureAlert"
         :key="failures"
+        :reference="failureReference"
         live
         dismissible
         @dismiss="dismiss"
@@ -473,38 +364,38 @@ async function saveRestriction(number: number, body: RestrictionBody) {
             />
           </dl>
         </template>
-        <template #groups>
-          <DetailsGroup heading="People" list>
+        <template #reporter>
+          <dl class="contents">
             <RequirementFacts
               :project-key="project.key"
               :requirement="requirement"
               :ancestor-link="ancestorLink"
               part="people"
             />
-          </DetailsGroup>
+          </dl>
         </template>
       </EditRequirementForm>
       <!-- Labelled groups of two columns of term and value (DL-325, DL-326, DL-451); no Planning,
            a requirement having none of its facts. -->
       <ItemDetails v-else>
-        <DetailsGroup heading="Overview" list>
-          <div class="flex flex-col gap-1">
+        <template #summary>
+          <div class="flex items-baseline gap-1">
             <dt class="text-sm font-medium text-text-muted">Priority</dt>
-            <dd class="m-0">{{ PRIORITY[requirement.priority] }}</dd>
+            <dd class="m-0 whitespace-nowrap">{{ PRIORITY[requirement.priority] }}</dd>
           </div>
           <RequirementFacts
             :project-key="project.key"
             :requirement="requirement"
             :ancestor-link="ancestorLink"
-            part="classification"
+            part="summary"
           />
-        </DetailsGroup>
-        <DetailsGroup heading="People" list>
+        </template>
+        <DetailsGroup heading="Overview" list>
           <RequirementFacts
             :project-key="project.key"
             :requirement="requirement"
             :ancestor-link="ancestorLink"
-            part="people"
+            part="classification"
           />
         </DetailsGroup>
       </ItemDetails>
@@ -548,10 +439,18 @@ async function saveRestriction(number: number, body: RestrictionBody) {
       <!-- Below the details and description, on the page and in the panel, opening on History; the
            tab isn't in the URL (DL-268, DL-269). -->
       <Tabs v-model:value="tab" class="border-t border-border-subtle pt-6">
-        <TabList :pt="{ content: { 'aria-label': 'About this requirement' } }">
-          <Tab value="history">History</Tab>
-          <Tab value="revisions">Revisions</Tab>
-          <Tab v-if="allows(requirement, 'task.view')" value="tasks">Tasks</Tab>
+        <TabList
+          :pt="{
+            content: {
+              'aria-label': 'About this requirement',
+              class: 'flex gap-6',
+            },
+            activeBar: 'hidden',
+          }"
+        >
+          <Tab :pt="tabPt" value="history">History</Tab>
+          <Tab :pt="tabPt" value="revisions">Revisions</Tab>
+          <Tab v-if="allows(requirement, 'task.view')" :pt="tabPt" value="tasks">Tasks</Tab>
         </TabList>
         <TabPanels class="px-0 pb-0">
           <TabPanel value="history">

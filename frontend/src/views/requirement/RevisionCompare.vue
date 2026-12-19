@@ -115,6 +115,7 @@ async function show(index: number) {
         :key="pair.failures.value"
         :live="pair.failures.value > 1"
         thing="these revisions"
+        :error="pair.error.value"
         :pending="pair.loading.value"
         @retry="retry"
       />

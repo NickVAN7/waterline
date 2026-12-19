@@ -33,6 +33,18 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 describe('RowActions', () => {
+  // TD-107. Bug: the name shown on hover only (`title`), so a sighted keyboard user sees a bare icon.
+  it('shows its name as a tooltip on keyboard focus too', async () => {
+    const { wrapper } = await mountActions([{ label: 'Change role', run: vi.fn() }])
+    await flushPromises()
+
+    await wrapper.get('button').trigger('focus')
+    // It shows on the next tick (its `showDelay`, 0).
+    await new Promise((resolve) => setTimeout(resolve))
+
+    expect(document.querySelector('[role=tooltip]')?.textContent).toBe('Actions')
+  })
+
   it("is one menu button named with the row's identity (UI-TBL-4)", async () => {
     const { wrapper } = await mountActions([{ label: 'Change role', run: vi.fn() }])
 

@@ -18,7 +18,7 @@
 // Trash filtered to requirements (DL-350). The filter bar (DL-351, DL-441) narrows the tree to its
 // matches, a flat list each with its parent path (DL-442), in the URL (UI-TBL-2); it has no
 // search, since the tree takes no `q`. Export CSV downloads the matches (S3-C14).
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import {
   onBeforeRouteLeave,
   onBeforeRouteUpdate,
@@ -45,12 +45,13 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import FilterBar, { type EnumFilter, type FilterChanges } from '@/components/FilterBar.vue'
+import { pickFilters } from '@/components/filters'
 import ItemPanel from '@/components/ItemPanel.vue'
 import RequirementsTree from '@/components/RequirementsTree.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import { allows } from '@/composables/allowedActions'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 import { useListQuery } from '@/composables/useListQuery'
 import { useLoad } from '@/composables/useLoad'
 import { useMemberNames, UUID } from '@/composables/useMemberNames'
@@ -168,16 +169,7 @@ const chosen = computed(() => {
     tasks: () => false,
     ...(allows(loaded.value, 'workstream.view') ? { workstream: (v: string) => UUID.test(v) } : {}),
   }
-  const picked: Record<string, string[]> = {}
-  for (const [name, values] of Object.entries<string[]>(list.values.value)) {
-    const check = valid[name.replace(/__is_null$/, '')]
-    if (!check) continue
-    const kept = values.filter(name.endsWith('__is_null') ? (v) => v === 'true' : check)
-    if (kept.length) picked[name] = kept
-  }
-  // None and values never go together (DL-442): a link with both is None.
-  if (picked.workstream__is_null) delete picked.workstream
-  return picked
+  return pickFilters(list.values.value, valid)
 })
 const filtering = computed(() => Object.keys(chosen.value).length > 0)
 
@@ -251,6 +243,14 @@ const announcement = computed(() => {
   const count = tree.data.value.items.filter((item) => !item.context).length
   if (!filtering.value) return count === 1 ? '1 requirement' : `${count} requirements`
   return count === 1 ? '1 requirement matches' : `${count} requirements match`
+})
+
+// Beside the filters: the matches, not their context; the old number stays through a reload.
+const countText = computed(() => {
+  const data = tree.data.value
+  if (!data || tree.error.value) return ''
+  const n = data.items.filter((item) => !item.context).length
+  return `${n.toLocaleString()}${data.truncated ? '+' : ''} ${n === 1 && !data.truncated ? 'requirement' : 'requirements'}`
 })
 
 // What the user may do, again: the project gone (404) or its content closed to them (the
@@ -350,14 +350,8 @@ function awaitingChanged(number: number, pending: boolean) {
 }
 // Where a deleted requirement went: set in another task once the page is there, so the live region
 // that holds it is read (UI-FRM-6).
-const done = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
-onUnmounted(() => clearTimeout(announcing))
-function sayDeleted(id: string) {
-  clearTimeout(announcing)
-  done.value = ''
-  announcing = setTimeout(() => (done.value = `${id} moved to Trash.`), ANNOUNCE_DELAY_MS)
-}
+const { said: done, announce } = useAnnouncer()
+const sayDeleted = (id: string) => announce(`${id} moved to Trash.`)
 // From the requirement's page: said once, not again on a reload of this entry (the browser keeps
 // the entry's state).
 const arrived = router.options.history.state.deleted as string | undefined
@@ -426,24 +420,33 @@ async function panelDeleted(id: string) {
           :key="parents.failures.value"
           live
           thing="the requirements to choose a parent from"
+          :error="parents.error.value"
           :pending="parents.loading.value"
           class="mb-3"
           @retry="startCreate"
         />
-        <FilterBar
-          ref="bar"
-          class="mb-3"
-          :filters="filters"
-          :values="chosen"
-          :saved="loaded ? { projectId: loaded.id, list: 'requirements' } : undefined"
-          @change="onFilter"
-          @cleared="treeView?.clearing()"
-        />
+        <div class="mb-3 flex flex-wrap items-end gap-4">
+          <FilterBar
+            ref="bar"
+            class="min-w-0 flex-1"
+            :filters="filters"
+            :values="chosen"
+            :saved="loaded ? { projectId: loaded.id, list: 'requirements' } : undefined"
+            @change="onFilter"
+            @cleared="treeView?.clearing()"
+          />
+          <span v-if="countText" class="pb-2 text-sm whitespace-nowrap text-text-muted">{{
+            countText
+          }}</span>
+          <!-- Expand requirement and Move, on the filters' line (DL-433). -->
+          <div id="requirement-actions" class="ml-auto" />
+        </div>
         <ErrorState
           v-if="workstreams.error.value"
           :key="workstreams.failures.value"
           :live="workstreams.failures.value > 1"
           thing="the workstreams to filter by"
+          :error="workstreams.error.value"
           :pending="workstreams.loading.value"
           class="mb-3"
           @retry="workstreams.retry"
@@ -468,6 +471,7 @@ async function panelDeleted(id: string) {
               :key="tree.failures.value"
               :live="tree.failures.value > 1 || !!tree.data.value"
               thing="the requirements"
+              :error="tree.error.value"
               :pending="tree.loading.value"
               @retry="tree.retry"
             />
@@ -508,6 +512,7 @@ async function panelDeleted(id: string) {
                 :movable="allows(loaded, 'requirement.update')"
                 :open-number="panelNumber"
                 :filtered="tree.data.value.filtered"
+                actions-to="#requirement-actions"
                 @stale="tree.run"
                 @refused="reloadProject"
               />

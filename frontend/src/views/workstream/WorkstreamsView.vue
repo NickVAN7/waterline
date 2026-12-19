@@ -12,7 +12,7 @@
 // stays on the row's actions, or goes to the row now in its place when the row has left the
 // list (UI-FRM-14). A refusal reloads what the user may do (UI-FRM-7). Loading, the not-found
 // page, and the redirect are `useProjectPage`'s.
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { api, ApiError, client } from '@/api/client'
@@ -30,7 +30,7 @@ import Skeleton from '@/components/Skeleton.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import { allows } from '@/composables/allowedActions'
 import { messageFor, useActionFailure } from '@/composables/useActionFailure'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 import { useLoad } from '@/composables/useLoad'
 import ForbiddenView from '@/views/errors/ForbiddenView.vue'
 import NotFoundView from '@/views/errors/NotFoundView.vue'
@@ -82,15 +82,8 @@ const dialog = ref<InstanceType<typeof WorkstreamDialog>>()
 const newButton = ref<InstanceType<typeof Button>>()
 const table = ref<HTMLElement>()
 
-const done = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
-onUnmounted(() => clearTimeout(announcing))
 // A success is shown, and said again when it repeats (UI-FBK-2).
-function say(text: string) {
-  clearTimeout(announcing)
-  done.value = ''
-  announcing = setTimeout(() => (done.value = text), ANNOUNCE_DELAY_MS)
-}
+const { said: done, announce: say, quiet: clearSaid } = useAnnouncer()
 
 const {
   message: failure,
@@ -100,6 +93,7 @@ const {
   show,
   dismiss: dismissAlert,
   quiet,
+  reference: failureReference,
 } = useActionFailure()
 const busy = ref<string | null>(null)
 // The row whose action failed, for the alert's dismiss (UI-FBK-13).
@@ -135,7 +129,7 @@ async function refused(): Promise<boolean> {
 // the next action.
 const undoable = ref<Workstream | null>(null)
 function clearDone() {
-  done.value = ''
+  clearSaid()
   undoable.value = null
 }
 
@@ -174,6 +168,7 @@ async function act(
             ? `Couldn't ${verb} ${workstream.name}: the workstreams changed. Try again.`
             : `Couldn't ${verb} ${workstream.name}. Try again in a moment.`,
       }),
+      error,
     )
     return false
   } finally {
@@ -252,7 +247,7 @@ async function gone() {
   clearDone()
   failedRow.value = null
   await workstreams.run()
-  await show("That workstream isn't one of the project's any more.")
+  await show("That workstream isn't one of the project's any more.", undefined)
 }
 
 const announcement = computed(() => {
@@ -296,6 +291,7 @@ const announcement = computed(() => {
         v-if="failure"
         ref="failureAlert"
         :key="failures"
+        :reference="failureReference"
         live
         dismissible
         @dismiss="dismiss"
@@ -322,6 +318,7 @@ const announcement = computed(() => {
           :key="workstreams.failures.value"
           :live="workstreams.failures.value > 1"
           thing="the workstreams"
+          :error="workstreams.error.value"
           :pending="workstreams.loading.value"
           @retry="workstreams.retry"
         />

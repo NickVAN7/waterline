@@ -7,7 +7,7 @@
 // Without the action, the list reads done or not by icon and words. A subtask's description waits
 // (TD-145). Subtasks aren't versioned: the last write wins. A refusal asks the host to reload what
 // the user may do (`reload`); a subtask gone since it loaded reloads the list.
-import { computed, nextTick, onUnmounted, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId } from 'vue'
 
 import { api, ApiError, client } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -22,12 +22,8 @@ import Skeleton from '@/components/Skeleton.vue'
 import TextField from '@/components/TextField.vue'
 import { allows } from '@/composables/allowedActions'
 import { messageFor, useActionFailure } from '@/composables/useActionFailure'
-import {
-  ANNOUNCE_DELAY_MS,
-  dismissToSubmit,
-  retryFromSubmit,
-  useFormErrors,
-} from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
+import { dismissToSubmit, retryFromSubmit, useFormErrors } from '@/composables/useFormErrors'
 import { useLoad } from '@/composables/useLoad'
 import { listMoves } from '@/components/listMoves'
 
@@ -67,18 +63,21 @@ const focusMenu = (id: string) =>
   row(id)?.querySelector<HTMLElement>('button[aria-haspopup=menu]')?.focus()
 
 // A change that succeeds is said (WCAG 4.1.3), cleared and set again so a repeat is read.
-const said = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
+const announcer = useAnnouncer()
+const { said } = announcer
 function announce(text: string) {
-  clearTimeout(announcing)
-  said.value = ''
   failure.quiet()
-  announcing = setTimeout(() => (said.value = text), ANNOUNCE_DELAY_MS)
+  announcer.announce(text)
 }
-onUnmounted(() => clearTimeout(announcing))
 
 const failure = useActionFailure()
-const { message: failureMessage, count: failures, alert: failureAlert, said: failureSaid } = failure
+const {
+  message: failureMessage,
+  count: failures,
+  alert: failureAlert,
+  said: failureSaid,
+  reference: failureReference,
+} = failure
 const RETRY = "Couldn't change the subtask. Try again in a moment."
 
 // The list again; the task itself when the list says the task is gone.
@@ -123,6 +122,7 @@ async function act(subtask: Subtask, run: () => Promise<void>, control = MENU) {
         404: `${subtaskId(subtask)} isn't there any more.`,
         other: RETRY,
       }),
+      error,
     )
   }
 }
@@ -262,6 +262,7 @@ async function saveRename() {
           404: `${subtaskId(subtask)} isn't there any more.`,
           other: RETRY,
         }),
+        error,
       )
       return
     }
@@ -305,7 +306,10 @@ async function add() {
       // The reload may take the Add form, and an alert in it, away: the section's alert says why.
       failed = null
       await props.reload()
-      await failure.show(`You can't add subtasks to ${props.projectKey}-TA-${props.task.number}.`)
+      await failure.show(
+        `You can't add subtasks to ${props.projectKey}-TA-${props.task.number}.`,
+        error,
+      )
       return
     }
     if (error.status === 404) await reloadList()
@@ -359,6 +363,7 @@ function actions(subtask: Subtask, at: number): MoreAction[] {
       v-if="failureMessage"
       ref="failureAlert"
       :key="failures"
+      :reference="failureReference"
       live
       dismissible
       @dismiss="dismissFailure"
@@ -369,6 +374,7 @@ function actions(subtask: Subtask, at: number): MoreAction[] {
       :key="list.failures.value"
       :live="list.failures.value > 1"
       thing="the subtasks"
+      :error="list.error.value"
       :pending="list.loading.value"
       @retry="retryList"
     />

@@ -2,7 +2,7 @@
 // The create-task form (design-doc §6; S3-C22, DL-434), in the dialog and on its full page
 // (UI-SHL-12): the title, the type (those the project's type offers, DL-352, by their labels for
 // it, design-doc §1.1), the description in the markdown editor, the priority, and the requirement
-// it delivers (none, or any in the project, for those who may read requirements: the list loads
+// it delivers (none, or any in the project, searched by ID or title, for those who may read requirements: the list loads
 // beside the form, which can be filled meanwhile; a failed load says so at the field, with Try
 // again, UI-FRM-7). No assignee: it's set on the task (DL-434). No
 // restriction fields: a new task starts at the project's level, as a requirement does (DL-251).
@@ -18,6 +18,7 @@ import Button from '@/components/Button.vue'
 import FormAlert from '@/components/FormAlert.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
+import RequirementPicker from '@/components/RequirementPicker.vue'
 import SelectField from '@/components/SelectField.vue'
 import TextField from '@/components/TextField.vue'
 import { dismissToSubmit, retryFromSubmit, useFormErrors } from '@/composables/useFormErrors'
@@ -37,6 +38,7 @@ const props = defineProps<{
   requirements: Item[] | null
   /** How often the list has failed to load (0: it hasn't), and whether it's loading again. */
   requirementsFailures?: number
+  requirementsError?: ApiError
   requirementsPending?: boolean
   /** The pre-filled requirement's name, for its option until (or unless) the list has it. */
   presetName?: string
@@ -79,7 +81,7 @@ const alertBox = ref<InstanceType<typeof FormAlert>>()
 const titleField = ref<InstanceType<typeof TextField>>()
 const typeField = ref<InstanceType<typeof SelectField>>()
 const descriptionField = ref<InstanceType<typeof MarkdownEditor>>()
-const requirementField = ref<InstanceType<typeof SelectField>>()
+const requirementField = ref<InstanceType<typeof RequirementPicker>>()
 const formElement = ref<HTMLFormElement>()
 
 const types = computed(() =>
@@ -241,13 +243,14 @@ defineExpose({
       @edit="errors.clearField('priority')"
     />
     <div v-if="readsRequirements" class="flex flex-col gap-2">
-      <SelectField
+      <RequirementPicker
         :id="`${PREFIX}-requirement`"
         ref="requirementField"
         v-model="values.requirement_id"
         label="Requirement"
         :options="requirementOptions"
         :help="requirementHelp"
+        :disabled="!requirements && !failed"
         :error="errors.fieldErrors.value.requirement_id"
         @update:model-value="errors.clearField('requirement_id')"
       />
@@ -258,6 +261,7 @@ defineExpose({
         :key="requirementsFailures"
         :live="retried"
         thing="the requirements"
+        :error="requirementsError"
         :pending="!!requirementsPending"
         @retry="retryRequirements"
       />

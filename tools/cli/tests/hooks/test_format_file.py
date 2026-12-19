@@ -1,6 +1,6 @@
 """The format hook (.claude/hooks/format_file.py): after Claude edits a file, it runs the formatter
-that `wl lint` checks that file with, and never blocks the edit (build plan, "Claude
-configuration": Hooks)."""
+that `wl lint` checks that file with, then lints that file alone and hands Claude what the linter
+reports, and never blocks the edit (build plan, "Claude configuration": Hooks; S4-C2)."""
 
 import io
 import json
@@ -16,7 +16,9 @@ import pytest
 type Call = tuple[tuple[str, ...], Path]
 
 RUFF = ("uv", "run", "--quiet", "ruff", "format")
+RUFF_CHECK = ("uv", "run", "--quiet", "ruff", "check", "--quiet")
 PRETTIER = ("npx", "--no-install", "prettier", "--write")
+ESLINT = ("npx", "--no-install", "eslint")
 
 
 @pytest.fixture
@@ -31,11 +33,13 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 @pytest.fixture
 def calls(monkeypatch: pytest.MonkeyPatch) -> list[Call]:
-    """The formatter commands the hook runs, recorded instead of run."""
+    """The formatter and linter commands the hook runs, recorded instead of run; each reports
+    nothing."""
     recorded: list[Call] = []
 
-    def record(cmd: list[str], cwd: Path) -> None:
+    def record(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
         recorded.append((tuple(cmd), cwd))
+        return subprocess.CompletedProcess(cmd, 0, "", "")
 
     monkeypatch.setattr(format_file, "run", record)
     return recorded
@@ -66,7 +70,10 @@ def test_backend_python_is_formatted_with_the_backends_ruff(
     path = make(repo, "backend/app/main.py")
 
     assert run_hook(monkeypatch, edit(path)) == 0
-    assert calls == [((*RUFF, str(path)), repo / "backend")]
+    assert calls == [
+        ((*RUFF, str(path)), repo / "backend"),
+        ((*RUFF_CHECK, str(path)), repo / "backend"),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -78,7 +85,10 @@ def test_cli_and_hook_python_is_formatted_with_the_clis_ruff(
     path = make(repo, rel)
 
     assert run_hook(monkeypatch, edit(path)) == 0
-    assert calls == [((*RUFF, str(path)), repo / "tools/cli")]
+    assert calls == [
+        ((*RUFF, str(path)), repo / "tools/cli"),
+        ((*RUFF_CHECK, str(path)), repo / "tools/cli"),
+    ]
 
 
 @pytest.mark.parametrize("rel", ["setup.py", "docs/spikes/probe.py", ".claude/skills/x/run.py"])
@@ -105,6 +115,85 @@ def test_frontend_files_are_formatted_with_prettier_once_installed(
 
     assert run_hook(monkeypatch, edit(path)) == 0
     assert calls == [((*PRETTIER, str(path)), repo / "frontend")]
+
+
+def test_frontend_code_is_linted_with_eslint_once_installed(
+    repo: Path, calls: list[Call], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    make(repo, "frontend/node_modules/.bin/eslint")
+    path = make(repo, "frontend/src/App.vue")
+
+    assert run_hook(monkeypatch, edit(path)) == 0
+    assert calls == [
+        ((*PRETTIER, str(path)), repo / "frontend"),
+        ((*ESLINT, str(path)), repo / "frontend"),
+    ]
+
+
+def test_eslint_is_skipped_without_its_binary(
+    repo: Path, calls: list[Call], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (repo / "frontend/node_modules").mkdir(parents=True)
+
+    assert run_hook(monkeypatch, edit(make(repo, "frontend/src/App.vue"))) == 0
+    assert [cmd[:3] for cmd, _ in calls] == [PRETTIER[:3]]
+
+
+def test_frontend_files_eslint_does_not_lint_are_only_formatted(
+    repo: Path, calls: list[Call], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    make(repo, "frontend/node_modules/.bin/eslint")
+    path = make(repo, "frontend/src/styles/app.css")
+
+    assert run_hook(monkeypatch, edit(path)) == 0
+    assert calls == [((*PRETTIER, str(path)), repo / "frontend")]
+
+
+def lint_output(output: str) -> object:
+    """A `run` whose linter call prints `output`; the formatter prints nothing."""
+
+    def fake(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+        linting = "check" in cmd or "eslint" in cmd
+        return subprocess.CompletedProcess(cmd, 1 if linting else 0, output if linting else "", "")
+
+    return fake
+
+
+def test_what_the_linter_reports_is_handed_to_claude_without_blocking(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(
+        format_file, "run", lint_output("app/x.py:1:8: F401 `os` imported but unused\n")
+    )
+
+    assert run_hook(monkeypatch, edit(make(repo, "backend/app/x.py"))) == 0
+    hook_output = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
+    assert hook_output["hookEventName"] == "PostToolUse"
+    assert hook_output["additionalContext"].splitlines() == [
+        "Lint errors in backend/app/x.py (not blocking; fix before the commit):",
+        "app/x.py:1:8: F401 `os` imported but unused",
+    ]
+
+
+def test_a_long_lint_report_is_cut_to_its_first_40_lines(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    errors = "".join(f"line {n}\n" for n in range(1, 61))
+    monkeypatch.setattr(format_file, "run", lint_output(errors))
+
+    assert run_hook(monkeypatch, edit(make(repo, "tools/cli/x.py"))) == 0
+    context = json.loads(capsys.readouterr().out)["hookSpecificOutput"]["additionalContext"]
+    assert context.splitlines()[1:] == [f"line {n}" for n in range(1, 41)]
+
+
+def test_a_clean_file_prints_nothing(
+    repo: Path,
+    calls: list[Call],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert run_hook(monkeypatch, edit(make(repo, "backend/app/x.py"))) == 0
+    assert capsys.readouterr() == ("", "")
 
 
 def test_frontend_files_are_left_alone_without_node_modules(
@@ -139,7 +228,7 @@ def test_a_relative_path_is_read_from_the_sessions_directory(
     path = make(repo, ".claude/hooks/protect_files.py")
 
     assert run_hook(monkeypatch, edit("hooks/protect_files.py", cwd=repo / ".claude")) == 0
-    assert calls == [((*RUFF, str(path)), repo / "tools/cli")]
+    assert calls[0] == ((*RUFF, str(path)), repo / "tools/cli")
 
 
 def test_a_file_outside_any_repository_is_left_alone(
@@ -175,7 +264,7 @@ def test_input_without_a_file_is_ignored(
 def test_a_formatter_that_fails_never_blocks_the_edit(
     repo: Path, monkeypatch: pytest.MonkeyPatch, error: Exception
 ) -> None:
-    def fail(cmd: list[str], cwd: Path) -> None:
+    def fail(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
         raise error
 
     monkeypatch.setattr(format_file, "run", fail)
@@ -223,6 +312,7 @@ def test_the_hook_runs_as_claude_code_runs_it(repo: Path, tmp_path: Path) -> Non
 
 
 def test_run_calls_the_formatter_in_the_given_directory(tmp_path: Path) -> None:
-    format_file.run(["touch", "ran"], cwd=tmp_path)
+    result = format_file.run(["sh", "-c", "touch ran; echo out"], cwd=tmp_path)
 
     assert (tmp_path / "ran").is_file()
+    assert result.stdout == "out\n"

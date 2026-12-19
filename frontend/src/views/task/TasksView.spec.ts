@@ -8,6 +8,7 @@ import { client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { installRouteFocus } from '@/app/routeFocus'
 import { useCurrentUserStore } from '@/stores/currentUser'
+import { listSetting } from '@/test/listSettings'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, ok } from '@/test/api'
 import { project } from '@/test/projects'
@@ -130,8 +131,23 @@ const moveButton = () =>
   [...document.querySelectorAll<HTMLButtonElement>('button[aria-haspopup=menu]')].find((b) =>
     b.textContent!.trim().startsWith('Move'),
   )
+// Move shows only once a task is selected (DL-466).
+async function selectFirstRow() {
+  document.querySelector<HTMLElement>('tbody tr[data-task-row]')?.click()
+  await flushPromises()
+}
 const live = () => document.querySelector('main > div > p[aria-live=polite]')?.textContent?.trim()
 const BACKLOG = '/acme/projects/ERP/tasks/backlog'
+// The open task's Actions menu (R16.8): open it, choose an item.
+async function panelAction(label: string) {
+  document.querySelector<HTMLButtonElement>('button[aria-label="Actions"]')!.click()
+  await flushPromises()
+  ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
+    .find((li) => li.textContent!.trim() === label)!
+    .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
+    .click()
+  await flushPromises()
+}
 const chip = (text: string) =>
   [...document.querySelectorAll('button[aria-haspopup=dialog]')].find(
     (b) => b.textContent!.trim() === text,
@@ -196,7 +212,7 @@ describe('TasksView: the backlog', () => {
     await expectNoA11yViolations(wrapper)
   })
 
-  it("ends the filter bar with its Saved filters menu, for this project's tasks list (DL-450)", async () => {
+  it("ends Add filter with its Saved filters group, for this project's tasks list (DL-450, S4-C15)", async () => {
     await mountAt(BACKLOG)
 
     await savedFiltersAsked()
@@ -215,10 +231,12 @@ describe('TasksView: the backlog', () => {
 
   it('has the move menu for those who may update tasks, and not for readers', async () => {
     await mountAt(BACKLOG, [MOVER])
+    await selectFirstRow()
     expect(moveButton()).toBeDefined()
     document.body.innerHTML = ''
 
     await mountAt(BACKLOG, [READER])
+    await selectFirstRow()
 
     expect(ids()).toEqual(['ERP-TA-1', 'ERP-TA-2'])
     expect(moveButton()).toBeUndefined()
@@ -256,14 +274,14 @@ describe('TasksView: the backlog', () => {
       expect(document.querySelector<HTMLInputElement>('input[type=search]')!.value).toBe('ledger')
     })
 
-    it('Show done and cancelled sends no status, and is checked', async () => {
-      const { get } = await mountAt(`${BACKLOG}?closed=true`)
+    it('Show done and cancelled sends no status, and is checked in List settings', async () => {
+      const { wrapper, get } = await mountAt(`${BACKLOG}?closed=true`)
 
       expect(listQueries(get)).toEqual([{}])
-      const toggle = [...document.querySelectorAll<HTMLInputElement>('input[type=checkbox]')].find(
-        (box) => box.closest('label')?.textContent?.includes('Show done and cancelled'),
-      )!
-      expect(toggle.checked).toBe(true)
+      expect(await listSetting(wrapper)).toEqual({
+        label: 'Show done and cancelled',
+        checked: true,
+      })
     })
 
     it('a Status filter decides the statuses itself, Done included', async () => {
@@ -311,7 +329,7 @@ describe('TasksView: the backlog', () => {
 
     expect(document.querySelector('h3')!.textContent).toBe('No open tasks')
     expect(document.body.textContent).toContain(
-      'Done and cancelled tasks are hidden: turn on Show done and cancelled to see them.',
+      'Done and cancelled tasks are hidden: turn on Show done and cancelled in List settings to see them.',
     )
   })
 
@@ -321,6 +339,50 @@ describe('TasksView: the backlog', () => {
     expect(document.body.textContent).toContain(
       'More than 2,000 tasks match. The backlog shows the first 2,000: narrow it with a search or a filter.',
     )
+  })
+
+  describe.each([
+    ['backlog', BACKLOG],
+    ['board', '/acme/projects/ERP/tasks/board'],
+  ])('the match count on the %s (R15.5)', (_name, at) => {
+    const count = () =>
+      document.querySelector('span.whitespace-nowrap.text-text-muted')?.textContent?.trim()
+    const three = { items: [1, 2, 3].map((n) => item(n, `Task ${n}`)), truncated: false }
+
+    it("shows '3 tasks' beside the bar once loaded", async () => {
+      await mountAt(at, [MOVER], { lists: [ok(three)] })
+
+      expect(count()).toBe('3 tasks')
+    })
+
+    it("shows '1 task' for one", async () => {
+      await mountAt(at, [MOVER], { lists: [ok({ items: [item(1, 'Only')], truncated: false })] })
+
+      expect(count()).toBe('1 task')
+    })
+
+    it("shows '0 tasks' for an empty list", async () => {
+      await mountAt(at, [MOVER], { lists: [ok({ items: [], truncated: false })] })
+
+      expect(count()).toBe('0 tasks')
+    })
+
+    it('shows no count while loading or on error', async () => {
+      await mountAt(at, [MOVER], { lists: [new Promise(() => {})] })
+      expect(count()).toBeUndefined()
+      document.body.innerHTML = ''
+
+      await mountAt(at, [MOVER], {
+        lists: [failed(500, { code: 'x', message: '', details: {} })],
+      })
+      expect(count()).toBeUndefined()
+    })
+
+    it("shows '3+ tasks' when truncated", async () => {
+      await mountAt(at, [MOVER], { lists: [ok({ ...three, truncated: true })] })
+
+      expect(count()).toBe('3+ tasks')
+    })
   })
 
   describe('the person and reference filters (DL-428)', () => {
@@ -476,41 +538,90 @@ describe('TasksView: the backlog', () => {
     })
   })
 
-  describe('Order (design-doc §6)', () => {
-    it('is Manual at first, sending no sort', async () => {
+  describe('the sort (design-doc §6, S4-C15)', () => {
+    const header = (name: string) =>
+      [...document.querySelectorAll<HTMLButtonElement>('th button')].find(
+        (b) => b.textContent!.trim() === name,
+      )!
+    const sortChip = () =>
+      [...document.querySelectorAll('button')].find((b) => b.textContent!.startsWith('Sort:'))
+
+    it('is Manual at first: no sort chip, no header sorted, no sort sent', async () => {
       const { get } = await mountAt(BACKLOG)
 
-      expect(document.querySelector<HTMLSelectElement>('#backlog-order')!.value).toBe('')
+      expect(sortChip()).toBeUndefined()
+      expect(
+        [...document.querySelectorAll('th[aria-sort]')].map((th) => th.getAttribute('aria-sort')),
+      ).toEqual(['none', 'none', 'none', 'none', 'none'])
+      expect(document.querySelector('#backlog-order')).toBeNull()
       expect(listQueries(get)[0]).not.toHaveProperty('sort')
     })
 
-    it('a display sort sends it, and turns moving off with a note saying how to move', async () => {
+    it('a display sort sends it, shows its chip, and turns moving off with a note saying how to move', async () => {
       const { get } = await mountAt(`${BACKLOG}?sort=-updated_at`)
 
       expect(listQueries(get)).toEqual([
         { status__not: ['done', 'cancelled'], sort: '-updated_at' },
       ])
+      expect(sortChip()!.textContent!.trim()).toBe('Sort: Last updated, newest first')
+      await selectFirstRow()
       expect(moveButton()).toBeUndefined()
       expect(document.body.textContent).toContain(
-        'Sorted by Last updated: choose Manual order to move tasks.',
+        'Sorted by Last updated, newest first: remove the sort to move tasks.',
       )
     })
 
-    it('choosing one puts it in the URL', async () => {
+    it("choosing one from Add filter's Sort by group puts it in the URL", async () => {
       const { router } = await mountAt(BACKLOG)
+      await savedFiltersAsked()
+      const label = document.querySelector('[data-pc-section=submenulabel]')!
+      expect(label.textContent!.trim()).toBe('Sort by')
 
-      const select = document.querySelector<HTMLSelectElement>('#backlog-order')!
-      select.value = 'priority'
-      select.dispatchEvent(new Event('change'))
+      const item = document.querySelector('[role=menuitem][aria-label="Sort by Priority"]')
+      expect(item).not.toBeNull()
+      item!.querySelector<HTMLElement>('[data-pc-section=itemcontent]')!.click()
       await flushPromises()
 
       expect(router.currentRoute.value.query.sort).toBe('priority')
+    })
+
+    it('a column header sorts one way, then the other, then back to Manual, keeping focus', async () => {
+      const { router } = await mountAt(BACKLOG, [MOVER])
+
+      header('ID').click()
+      await flushPromises()
+      expect(router.currentRoute.value.query.sort).toBe('number')
+      expect(header('ID').closest('th')!.getAttribute('aria-sort')).toBe('ascending')
+      expect(document.activeElement).toBe(header('ID'))
+
+      header('ID').click()
+      await flushPromises()
+      expect(router.currentRoute.value.query.sort).toBe('-number')
+      expect(header('ID').closest('th')!.getAttribute('aria-sort')).toBe('descending')
+
+      header('ID').click()
+      await flushPromises()
+      expect(router.currentRoute.value.query.sort).toBeUndefined()
+      expect(header('ID').closest('th')!.getAttribute('aria-sort')).toBe('none')
+      expect(document.activeElement).toBe(header('ID'))
+    })
+
+    it('Clear resets the sort with the filters (the owner, S4-C15)', async () => {
+      const { router } = await mountAt(`${BACKLOG}?q=tax&sort=title`)
+
+      ;[...document.querySelectorAll('button')]
+        .find((b) => b.textContent!.trim() === 'Clear')!
+        .click()
+      await flushPromises()
+
+      expect(router.currentRoute.value.query).toEqual({})
     })
 
     it("an old link's unknown order is Manual, not sent", async () => {
       const { get } = await mountAt(`${BACKLOG}?sort=rank;drop`)
 
       expect(listQueries(get)[0]).not.toHaveProperty('sort')
+      await selectFirstRow()
       expect(moveButton()).toBeDefined()
     })
   })
@@ -580,6 +691,9 @@ describe('TasksView: the backlog', () => {
     await flushPromises()
 
     expect(get.mock.calls.filter((call) => call[0] === '/api/projects/{key}')).toHaveLength(2)
+    expect(document.querySelector('tbody tr[data-task-row]')!.getAttribute('aria-selected')).toBe(
+      'true',
+    )
     expect(moveButton()).toBeUndefined()
     expect(document.body.textContent).toContain("You don't have permission to move this task.")
   })
@@ -587,10 +701,8 @@ describe('TasksView: the backlog', () => {
   describe('the board (DL-346, DL-430, DL-431)', () => {
     const BOARD = '/acme/projects/ERP/tasks/board'
     const addFilterItems = async () => {
-      ;[...document.querySelectorAll('button')]
-        .find((b) => b.textContent!.trim() === 'Add filter')!
-        .click()
-      await flushPromises()
+      // Opening it loads the Saved filters group (S4-C15), answered with none.
+      await savedFiltersAsked()
       return [...document.querySelectorAll('[role=menuitem]')].map((li) => li.textContent!.trim())
     }
 
@@ -796,10 +908,7 @@ describe('TasksView: the backlog', () => {
       stubWidth(true)
       const editable = read(2, 'Tax codes', { allowed_actions: ['task.view', 'task.update'] })
       const { router } = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], { tasks: [ok(editable)] })
-      ;[...document.querySelectorAll<HTMLButtonElement>('main button')]
-        .find((b) => b.textContent!.trim() === 'Edit')!
-        .click()
-      await flushPromises()
+      await panelAction('Edit')
       const title = document.querySelector<HTMLInputElement>('#edit-task-title')!
       title.value = 'Tax codes, changed'
       title.dispatchEvent(new Event('input'))
@@ -823,10 +932,7 @@ describe('TasksView: the backlog', () => {
       const mounted = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], {
         tasks: [ok(editable), ok(read(1, 'Invoice run'))],
       })
-      ;[...document.querySelectorAll<HTMLButtonElement>('main button')]
-        .find((b) => b.textContent!.trim() === 'Edit')!
-        .click()
-      await flushPromises()
+      await panelAction('Edit')
       const title = document.querySelector<HTMLInputElement>('#edit-task-title')!
       title.value = 'Tax codes, changed'
       title.dispatchEvent(new Event('input'))
@@ -897,6 +1003,7 @@ describe('TasksView: the backlog', () => {
 
     it("puts the backlog's Move on the filters' line (DL-435)", async () => {
       await mountAt(BACKLOG, [MOVER])
+      await selectFirstRow()
 
       const actions = document.getElementById('task-actions')!
       expect(
@@ -1075,15 +1182,15 @@ describe('TasksView: the backlog', () => {
       expect(facts).toEqual([
         ['Type', 'Defect'],
         ['Priority', 'High'],
+        // The badge, as anywhere outside a people list (UI-FBK-6).
+        ['Assignee', 'Ana Ruiz Deactivated'],
+        ['Phase', 'None'],
         ['Severity', 'S2'],
         // Flagged, not blocked (design-doc §6).
         ['Requirement', 'No requirement'],
         ['Restriction', 'None'],
-        // The badge, as anywhere outside a people list (UI-FBK-6).
-        ['Assignee', 'Ana Ruiz Deactivated'],
         ['Reviewer', 'None'],
         ['Reporter', 'Rita Reporter'],
-        ['Phase', 'None'],
         ['Workstream', 'None'],
         ['Start date', 'None'],
         ['Due date', 'None'],
@@ -1108,15 +1215,7 @@ describe('TasksView: the backlog', () => {
       vi.spyOn(client, 'PATCH').mockResolvedValue(
         ok({ ...editable, status: 'blocked', version: 2 }),
       )
-      ;[...document.querySelectorAll<HTMLButtonElement>('dialog[open] button')]
-        .find((b) => b.textContent!.trim().startsWith('Change status'))!
-        .click()
-      await flushPromises()
-      ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
-        .find((li) => li.textContent!.trim() === 'Blocked')!
-        .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
-        .click()
-      await flushPromises()
+      await panelAction('Blocked')
 
       expect(listQueries(get)).toHaveLength(2)
     })
@@ -1124,10 +1223,7 @@ describe('TasksView: the backlog', () => {
     it('asks before closing the panel over unsaved edits (DL-323)', async () => {
       const editable = read(2, 'Tax codes', { allowed_actions: ['task.view', 'task.update'] })
       const { router } = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], { tasks: [ok(editable)] })
-      ;[...document.querySelectorAll<HTMLButtonElement>('dialog[open] button')]
-        .find((b) => b.textContent!.trim() === 'Edit')!
-        .click()
-      await flushPromises()
+      await panelAction('Edit')
       expect(document.querySelector('dialog[open] h2')!.textContent!.trim()).toBe(
         'Editing ERP-TA-2',
       )
@@ -1148,10 +1244,7 @@ describe('TasksView: the backlog', () => {
     it('names the tab when switching to the board would discard the edits', async () => {
       const editable = read(2, 'Tax codes', { allowed_actions: ['task.view', 'task.update'] })
       const { router } = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], { tasks: [ok(editable)] })
-      ;[...document.querySelectorAll<HTMLButtonElement>('dialog[open] button')]
-        .find((b) => b.textContent!.trim() === 'Edit')!
-        .click()
-      await flushPromises()
+      await panelAction('Edit')
       const title = document.querySelector<HTMLInputElement>('#edit-task-title')!
       title.value = 'Tax codes, changed'
       title.dispatchEvent(new Event('input'))

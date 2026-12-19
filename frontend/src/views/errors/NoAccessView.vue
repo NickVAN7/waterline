@@ -10,7 +10,15 @@ import { useSignOut } from '@/composables/useSignOut'
 import { useCurrentUserStore } from '@/stores/currentUser'
 
 const store = useCurrentUserStore()
-const { signOut, pending, failed, failures, status, dismiss: dismissAlert } = useSignOut()
+const {
+  signOut,
+  pending,
+  failed,
+  failures,
+  reference,
+  status,
+  dismiss: dismissAlert,
+} = useSignOut()
 const signOutButton = ref<InstanceType<typeof Button>>()
 
 // Focus returns to Sign out, which caused the alert.
@@ -24,9 +32,16 @@ const dismiss = () =>
     You're signed in as {{ store.me?.user.email }}, but you aren't a member of any organization or
     project yet. Ask an administrator to add you.
   </p>
-  <Alert v-if="failed" :key="failures" tone="danger" live dismissible @dismiss="dismiss">{{
-    failed
-  }}</Alert>
+  <Alert
+    v-if="failed"
+    :key="failures"
+    tone="danger"
+    :reference="reference"
+    live
+    dismissible
+    @dismiss="dismiss"
+    >{{ failed }}</Alert
+  >
   <div class="flex flex-wrap items-center gap-4">
     <Button
       ref="signOutButton"

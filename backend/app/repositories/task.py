@@ -15,11 +15,15 @@ from app.enums import Priority, TaskStatus, TrashItemType
 from app.models.org import Organization
 from app.models.project import Project
 from app.models.task import Subtask, Task
+from app.models.user import User
 from app.repositories.base import scope_clause
 from app.repositories.project import export_controlled
 
 # Priority sorts by importance, not by its stored text.
 PRIORITY_ORDER = case({p.value: index for index, p in enumerate(Priority)}, value=Task.priority)
+# Status sorts in the workflow's order, and the assignee by name, unassigned last (S4-C15).
+STATUS_ORDER = case({s.value: index for index, s in enumerate(TaskStatus)}, value=Task.status)
+ASSIGNEE_NAME = select(User.name).where(User.id == Task.assignee_id).scalar_subquery()
 # What "open" means for an assigned task (design-doc §11): any status but these.
 CLOSED = (TaskStatus.DONE, TaskStatus.CANCELLED)
 

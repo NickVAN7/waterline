@@ -18,6 +18,7 @@ import { requirementId, requirementItem } from '@/test/requirements'
 import { phase, taskId, taskRead, workstream } from '@/test/tasks'
 import { trail } from '@/test/trail'
 
+import TaskDetail from './TaskDetail.vue'
 import TaskView from './TaskView.vue'
 
 type Project = components['schemas']['ProjectRead']
@@ -139,15 +140,16 @@ const groupOf = (selector: string) =>
   document.querySelector(selector)!.closest('section')!.querySelector('h3')!.textContent
 // Each details group's heading and its terms, in order.
 const groups = () =>
-  [...document.querySelectorAll('main section:has(> dl)')].map((group) => [
+  [...document.querySelectorAll('main details section:has(> dl)')].map((group) => [
     group.querySelector('h3')!.textContent!.trim(),
     [...group.querySelectorAll('dt')].map((dt) => dt.textContent!.trim()),
   ])
 const live = () =>
   [...document.querySelectorAll('main p[aria-live=polite]')].map((p) => p.textContent!.trim())
 const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
-async function chooseStatus(label: string) {
-  button('Change status')!.click()
+const actions = () => document.querySelector<HTMLButtonElement>('main button[aria-label="Actions"]')
+async function chooseAction(label: string) {
+  actions()!.click()
   await flushPromises()
   menuItems()
     .find((li) => li.textContent!.trim() === label)!
@@ -155,6 +157,7 @@ async function chooseStatus(label: string) {
     .click()
   await flushPromises()
 }
+const chooseStatus = chooseAction
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -171,6 +174,44 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 describe('TaskView', () => {
+  // Proves R16.11 (TD-118).
+  it("caps a full page's width, not the panel's", async () => {
+    const { router } = await mountAt([READER], [ok(EDITABLE)])
+
+    expect(document.querySelector('main .\\@container')!.classList).toContain(
+      'max-w-(--content-prose)',
+    )
+    const panel = mount(TaskDetail, {
+      props: {
+        project: READER,
+        number: 7,
+        inPanel: true,
+        reloadProject: () => Promise.resolve(true),
+        focusHeading: () => {},
+      },
+      global: { plugins: [router, PrimeVue] },
+    })
+    await flushPromises()
+    expect(panel.get('.\\@container').classes()).not.toContain('max-w-(--content-prose)')
+  })
+
+  // Proves R16.2.
+  it('shows Type, Priority, Assignee and Phase in the summary, the rest in More details', async () => {
+    await mountAt([READER], [ok(EDITABLE)])
+
+    const terms = (root: Element) => [...root.querySelectorAll('dt')].map((dt) => dt.textContent)
+    expect(terms(document.querySelector('main section > dl')!)).toEqual([
+      'Type',
+      'Priority',
+      'Assignee',
+      'Phase',
+    ])
+    const more = document.querySelector('main details')!
+    expect(more.querySelector('summary')!.textContent!.trim()).toBe('More details')
+    expect(terms(more)).toContain('Reviewer')
+    expect(terms(more)).not.toContain('Assignee')
+  })
+
   it('is the task on its own page: its title the h1, its trail, ID and status, every fact (DL-436)', async () => {
     const { wrapper } = await mountAt(
       [READER],
@@ -191,21 +232,21 @@ describe('TaskView', () => {
     expect(wrapper.text()).toContain('Status: In progress')
     // Under labelled groups (DL-448, DL-451).
     expect(groups()).toEqual([
-      ['Overview', ['Type', 'Priority', 'Severity', 'Requirement', 'Restriction']],
-      ['People', ['Assignee', 'Reviewer', 'Reporter']],
-      ['Planning', ['Phase', 'Workstream', 'Start date', 'Due date', 'Estimate', 'Time taken']],
+      ['Overview', ['Severity', 'Requirement', 'Restriction']],
+      ['People', ['Reviewer', 'Reporter']],
+      ['Planning', ['Workstream', 'Start date', 'Due date', 'Estimate', 'Time taken']],
     ])
     expect(facts()).toEqual([
       // A bug is a Defect on an ERP project (design-doc §1.1).
       ['Type', 'Defect'],
       ['Priority', 'High'],
+      ['Assignee', 'Ana Ruiz'],
+      ['Phase', 'Build'],
       ['Severity', 'S2'],
       ['Requirement', 'ERP-RQ-3 Vendor master'],
       ['Restriction', 'None'],
-      ['Assignee', 'Ana Ruiz'],
       ['Reviewer', 'None'],
       ['Reporter', 'Rita Reporter'],
-      ['Phase', 'Build'],
       ['Workstream', 'Finance'],
       // The calendar day, not UTC midnight's (the day before west of UTC).
       [
@@ -226,11 +267,15 @@ describe('TaskView', () => {
         .attributes('href'),
     ).toBe('/acme/projects/ERP/requirements/3')
     expect(wrapper.findAll('h3').map((h) => h.text())).toContain('Steps')
-    // A reader: no Edit, no status menu; Copy branch name is for anyone.
-    expect(button('Edit')).toBeUndefined()
-    expect(button('Change status')).toBeUndefined()
-    expect(button('Copy branch name')).toBeDefined()
+    // A reader: no Edit, no status menu.
+    expect(actions()).toBeNull()
     await expectNoA11yViolations(wrapper)
+  })
+
+  it('marks History with the accent bar', async () => {
+    const { wrapper } = await mountAt([READER], [ok(taskRead(7, 'Post the ledger'))])
+
+    expect(wrapper.get('[role=tab]').classes()).toContain('border-accent')
   })
 
   it("shows no Severity for a task that isn't a bug", async () => {
@@ -269,72 +314,54 @@ describe('TaskView', () => {
     expect(get.mock.calls.some((c) => c[0] === '/api/projects/{key}/tasks/{number}')).toBe(false)
   })
 
-  describe('Copy branch name (DL-408)', () => {
-    it('copies it, and says so beside the button, seen as well as heard', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-      const writeText = vi.fn().mockResolvedValue(undefined)
-      vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
-      await mountAt([READER], [ok(EDITABLE)])
+  it('has no Copy branch name', async () => {
+    await mountAt([READER], [ok(EDITABLE)])
 
-      button('Copy branch name')!.click()
-      await flushPromises()
-      await vi.runAllTimersAsync()
+    expect(button('Copy branch name')).toBeUndefined()
+    expect(document.body.textContent).not.toContain('branch name')
+  })
 
-      expect(writeText).toHaveBeenCalledWith('erp-ta-7-post-the-ledger')
-      const said = [...document.querySelectorAll('main p[aria-live=polite]')].find(
-        (p) => p.textContent!.trim() === 'Branch name copied.',
-      )!
-      expect(said.classList.contains('sr-only')).toBe(false)
-      vi.unstubAllGlobals()
-    })
-
-    it('drops the note once a saved title renames the branch', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-      vi.stubGlobal('navigator', {
-        ...navigator,
-        clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
-      })
-      vi.spyOn(client, 'PATCH').mockResolvedValue(
-        ok({
-          ...EDITABLE,
-          title: 'Post it twice',
-          branch_name: 'erp-ta-7-post-it-twice',
-          version: 5,
-        }),
+  describe('the Actions menu (R16.8)', () => {
+    it('offers Edit, the statuses and the other actions in one Actions menu', async () => {
+      await mountAt(
+        [READER],
+        [
+          ok({
+            ...EDITABLE,
+            allowed_actions: [...EDITABLE.allowed_actions, 'task.raise_restriction'],
+          }),
+        ],
       )
-      await mountAt([READER], [ok(EDITABLE)])
-      button('Copy branch name')!.click()
-      await flushPromises()
-      await vi.runAllTimersAsync()
-      expect(live()).toContain('Branch name copied.')
 
-      button('Edit')!.click()
+      expect(document.querySelectorAll('main button[aria-label="Actions"]')).toHaveLength(1)
+      expect(document.querySelector('main button[aria-label^="Change status"]')).toBeNull()
+      expect(document.querySelector('main button[aria-label^="More actions"]')).toBeNull()
+      actions()!.click()
       await flushPromises()
-      const title = document.querySelector<HTMLInputElement>('#edit-task-title')!
-      title.value = 'Post it twice'
-      title.dispatchEvent(new Event('input'))
-      document.querySelector<HTMLFormElement>('main form')!.requestSubmit()
-      await flushPromises()
-      await vi.runAllTimersAsync()
-
-      expect(live()).not.toContain('Branch name copied.')
-      vi.unstubAllGlobals()
+      expect(menuItems().map((li) => li.textContent!.trim())).toEqual([
+        'Edit',
+        'To do',
+        'In progress (current)',
+        'Blocked',
+        'In review',
+        'Change restriction…',
+      ])
     })
 
-    it("says what it is when the browser won't copy, never a false success", async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-      vi.stubGlobal('navigator', {
-        ...navigator,
-        clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
-      })
+    it('hides Actions while editing', async () => {
       await mountAt([READER], [ok(EDITABLE)])
+      await chooseAction('Edit')
 
-      button('Copy branch name')!.click()
+      expect(actions()).toBeNull()
+    })
+
+    it('focuses Actions after Edit is closed', async () => {
+      await mountAt([READER], [ok(EDITABLE)])
+      await chooseAction('Edit')
+      button('Cancel')!.click()
       await flushPromises()
-      await vi.runAllTimersAsync()
 
-      expect(live()).toContain("Couldn't copy the branch name. It's erp-ta-7-post-the-ledger.")
-      vi.unstubAllGlobals()
+      expect(document.activeElement).toBe(actions())
     })
   })
 
@@ -344,9 +371,10 @@ describe('TaskView', () => {
         .spyOn(client, 'PATCH')
         .mockResolvedValue(ok({ ...EDITABLE, status: 'in_review', version: 5 }))
       const { wrapper } = await mountAt([READER], [ok(EDITABLE)])
-      button('Change status')!.click()
+      actions()!.click()
       await flushPromises()
       expect(menuItems().map((li) => li.textContent!.trim())).toEqual([
+        'Edit',
         'To do',
         // Its own, marked (DL-395).
         'In progress (current)',
@@ -412,7 +440,7 @@ describe('TaskView', () => {
     })
 
     // Bug: the dismissal unsaid, or focus left where the alert was (UI-FBK-13, DL-448).
-    it('dismissing the failure says so and returns focus to Change status', async () => {
+    it('dismissing the failure says so and returns focus to Actions', async () => {
       vi.spyOn(client, 'PATCH').mockResolvedValue(
         failed(500, { code: 'internal_error', message: '', details: {} }),
       )
@@ -423,16 +451,33 @@ describe('TaskView', () => {
       await flushPromises()
 
       expect(wrapper.find('[role=alert]').exists()).toBe(false)
-      expect(document.activeElement).toBe(button('Change status'))
+      expect(document.activeElement).toBe(actions())
       await vi.waitFor(() => expect(live()).toContain('Alert dismissed'))
+    })
+
+    // Bug: focus sent to a menu that, with nothing to show, has no button, so it's lost.
+    it('dismissing it returns focus to the heading once Actions has nothing to show', async () => {
+      vi.spyOn(client, 'PATCH').mockResolvedValue(
+        failed(403, { code: 'forbidden', message: '', details: {} }),
+      )
+      const { wrapper } = await mountAt(
+        [READER, READER],
+        [ok(EDITABLE), ok({ ...EDITABLE, allowed_actions: ['task.view'] })],
+      )
+      await chooseStatus('Blocked')
+      expect(wrapper.find('button[aria-label="Actions"]').exists()).toBe(false)
+
+      await wrapper.get('[role=alert] button[aria-label="Dismiss alert"]').trigger('click')
+      await flushPromises()
+
+      expect(document.activeElement).toBe(wrapper.get('h1').element)
     })
   })
 
   describe('Edit (DL-436, as the requirement, DL-263)', () => {
     async function startEditing() {
       const mounted = await mountAt([READER], [ok(EDITABLE)])
-      button('Edit')!.click()
-      await flushPromises()
+      await chooseAction('Edit')
       return mounted
     }
     const field = <T extends HTMLElement>(id: string) => document.querySelector<T>(id)!
@@ -446,8 +491,8 @@ describe('TaskView', () => {
       expect(field<HTMLSelectElement>('#edit-task-type').value).toBe('bug')
       expect(field<HTMLSelectElement>('#edit-task-severity').value).toBe('s2')
       // The facts that stay as they are, in the grid beside the fields (F17).
-      expect(wrapper.text()).toContain('Vendor master')
-      expect(button('Change status')).toBeUndefined()
+      expect(facts().map(([term]) => term)).toEqual(['Restriction', 'Reporter'])
+      expect(actions()).toBeNull()
       await expectNoA11yViolations(wrapper)
     })
 
@@ -473,7 +518,7 @@ describe('TaskView', () => {
         body: { version: 4, title: 'Post the ledger twice', severity: 's1' },
       })
       expect(wrapper.get('h1').text()).toBe('Post the ledger twice')
-      expect(document.activeElement).toBe(button('Edit'))
+      expect(document.activeElement).toBe(actions())
     })
 
     it('hides Severity once the type is no longer a bug, and sends no severity change, even one made first', async () => {
@@ -507,8 +552,7 @@ describe('TaskView', () => {
         failed(403, { code: 'forbidden', message: '', details: {} }),
       )
       await mountAt([READER, READER], [ok(EDITABLE), ok({ ...EDITABLE, allowed_actions: actions })])
-      button('Edit')!.click()
-      await flushPromises()
+      await chooseAction('Edit')
       const title = field<HTMLInputElement>('#edit-task-title')
       title.value = 'Post the ledger twice'
       title.dispatchEvent(new Event('input'))
@@ -526,7 +570,7 @@ describe('TaskView', () => {
       expect(document.activeElement!.closest('[role=alert]')).not.toBeNull()
     })
 
-    it('closes with nothing changed, sending nothing, focus back on Edit', async () => {
+    it('closes with nothing changed, sending nothing, focus back on Actions', async () => {
       const patch = vi.spyOn(client, 'PATCH')
       const { wrapper } = await startEditing()
 
@@ -535,7 +579,7 @@ describe('TaskView', () => {
 
       expect(patch).not.toHaveBeenCalled()
       expect(wrapper.get('h1').text()).toBe('Post the ledger')
-      expect(document.activeElement).toBe(button('Edit'))
+      expect(document.activeElement).toBe(actions())
     })
 
     it('a 409 says someone saved since, offering Reload, what was typed kept', async () => {
@@ -563,8 +607,7 @@ describe('TaskView', () => {
       const gone = failed(404, { code: 'not_found', message: '', details: {} })
       const { wrapper, get } = await mountAt([READER], [ok(EDITABLE), gone])
       void get
-      button('Edit')!.click()
-      await flushPromises()
+      await chooseAction('Edit')
       const title = field<HTMLInputElement>('#edit-task-title')
       title.value = 'Mine'
       title.dispatchEvent(new Event('input'))
@@ -582,8 +625,7 @@ describe('TaskView', () => {
       others: Record<string, unknown> = LISTS,
     ) {
       const mounted = await mountAt([READER, READER], tasks, others)
-      button('Edit')!.click()
-      await flushPromises()
+      await chooseAction('Edit')
       return mounted
     }
     const field = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -607,7 +649,7 @@ describe('TaskView', () => {
 
       expect(field<HTMLInputElement>('edit-task-assignee_id').value).toBe('Ana Ruiz')
       expect(field<HTMLInputElement>('edit-task-reviewer_id').value).toBe('')
-      expect(field<HTMLSelectElement>('edit-task-requirement_id').value).toBe(requirementId(3))
+      expect(field<HTMLInputElement>('edit-task-requirement_id').value).toMatch(/^ERP-RQ-3 /)
       expect(field<HTMLSelectElement>('edit-task-phase_id').value).toBe(taskId(40))
       // The archived one is kept while it's the task's, named so; only live ones are offered.
       expect(optionsOf('edit-task-workstream_id')).toEqual([
@@ -656,6 +698,50 @@ describe('TaskView', () => {
       await expectNoA11yViolations(document.body)
     })
 
+    // TD-144, the task's half.
+    it('lets someone with task.reassign_reporter change the reporter', async () => {
+      const editor = {
+        ...EDITABLE,
+        allowed_actions: [...EDITABLE.allowed_actions, 'task.reassign_reporter'],
+      }
+      const patch = vi.spyOn(client, 'PATCH').mockResolvedValue(ok({ ...editor, version: 5 }))
+      await editWith([ok(editor)])
+      expect(field<HTMLInputElement>('edit-task-reporter_id').value).toBe('Rita Reporter')
+
+      await choosePerson('edit-task-reporter_id', 'ben', 'Ben Ode')
+      await save()
+
+      expect(sentBody(patch)).toEqual({ version: 4, reporter_id: taskId(51) })
+    })
+
+    // Bug: an emptied Reporter sent as `reporter_id: null`, met by the API's 422, not the form's own.
+    it('refuses an empty Reporter before sending', async () => {
+      const editor = {
+        ...EDITABLE,
+        allowed_actions: [...EDITABLE.allowed_actions, 'task.reassign_reporter'],
+      }
+      const patch = vi.spyOn(client, 'PATCH')
+      await editWith([ok(editor)])
+      const reporter = field<HTMLInputElement>('edit-task-reporter_id')
+      reporter.focus()
+      reporter.value = ''
+      reporter.dispatchEvent(new Event('input'))
+      await flushPromises()
+
+      await save()
+
+      expect(patch).not.toHaveBeenCalled()
+      expect(reporter.getAttribute('aria-invalid')).toBe('true')
+      expect(document.activeElement).toBe(reporter)
+    })
+
+    it('shows the reporter read-only without it', async () => {
+      await editWith()
+
+      expect(field('edit-task-reporter_id')).toBeNull()
+      expect(facts().map(([term]) => term)).toContain('Reporter')
+    })
+
     it("sends the people and planning changed, and only them, in the API's shapes", async () => {
       const patch = vi.spyOn(client, 'PATCH').mockResolvedValue(ok({ ...EDITABLE, version: 5 }))
       await editWith()
@@ -667,7 +753,7 @@ describe('TaskView', () => {
       assignee.dispatchEvent(new Event('input'))
       await flushPromises()
       await choose('edit-task-phase_id', taskId(41))
-      await choose('edit-task-requirement_id', '')
+      await choosePerson('edit-task-requirement_id', 'none')
       const due = field<HTMLInputElement>('edit-task-due_date')
       due.value = '2026-12-20'
       due.dispatchEvent(new Event('input'))
@@ -831,15 +917,7 @@ describe('TaskView', () => {
         ],
       )
 
-      document
-        .querySelector<HTMLButtonElement>('button[aria-label="More actions for ERP-TA-7"]')!
-        .click()
-      await flushPromises()
-      menuItems()
-        .find((li) => li.textContent!.trim() === 'Change restriction…')!
-        .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
-        .click()
-      await flushPromises()
+      await chooseAction('Change restriction…')
       expect(document.querySelector('dialog[open] h2')!.textContent!.trim()).toBe(
         'Restriction of ERP-TA-7',
       )
@@ -860,7 +938,9 @@ describe('TaskView', () => {
     it('is offered to no one who may neither raise nor lower it', async () => {
       await mountAt([READER], [ok(EDITABLE)])
 
-      expect(document.querySelector('button[aria-label="More actions for ERP-TA-7"]')).toBeNull()
+      actions()!.click()
+      await flushPromises()
+      expect(menuItems().map((li) => li.textContent!.trim())).not.toContain('Change restriction…')
     })
   })
 

@@ -155,7 +155,7 @@ async def test_an_exempt_path_needs_no_origin() -> None:
 
 
 async def test_the_exemption_list_is_empty_until_the_github_webhook() -> None:
-    """design-doc §4: an exempt endpoint needs the owner's approval; none exists before Slice 8."""
+    """design-doc §4: an exempt endpoint needs the owner's approval; none exists before Slice 9."""
     status, _, reached = await call("POST", [("host", "x")], path="/api/github/webhook")
 
     assert (status, reached) == (403, False)
@@ -229,3 +229,52 @@ async def test_non_http_scopes_pass_through() -> None:
     await middleware({"type": "lifespan"}, receive, send)
 
     assert reached == ["lifespan"]
+
+
+# --- API tokens (DL-471): a bearer request with no cookie is exempt from the `Origin` check ---
+
+BEARER = ("authorization", "Bearer wlt_000000_" + "a" * 43)
+FOREIGN = [("host", "x"), ("origin", "https://evil.example")]
+
+
+@pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
+@pytest.mark.parametrize("scheme", ["Bearer", "bearer", "BEARER"])
+async def test_a_bearer_request_with_no_cookie_needs_no_matching_origin(
+    method: str, scheme: str
+) -> None:
+    status, _, reached = await call(method, [*FOREIGN, ("authorization", f"{scheme} t")])
+
+    assert (status, reached) == (200, True)
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        [BEARER, ("cookie", "__Host-session=s")],
+        [("authorization", "Basic dTpw")],
+        [BEARER, BEARER],
+        [("authorization", "Bearer")],
+        [("authorization", "Bearertoken")],
+    ],
+    ids=["bearer-and-cookie", "basic", "two-authorizations", "no-token", "no-space"],
+)
+async def test_any_other_authorization_from_another_origin_is_403(
+    headers: list[tuple[str, str]],
+) -> None:
+    status, body, reached = await call("POST", [*FOREIGN, *headers])
+
+    assert (status, reached) == (403, False)
+    assert body is not None
+    assert body["code"] == "origin_rejected"
+
+
+async def test_a_bearer_request_still_needs_a_json_body() -> None:
+    headers = [*FOREIGN, BEARER, ("content-length", "9")]
+
+    status, body, reached = await call(
+        "POST", [*headers, ("content-type", "application/x-www-form-urlencoded")]
+    )
+
+    assert (status, reached) == (415, False)
+    assert body is not None
+    assert body["code"] == "unsupported_media_type"

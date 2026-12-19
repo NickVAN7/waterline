@@ -5,10 +5,11 @@
  * or the permission. Forms keep `useFormErrors`. What a failure reloads differs by view (the
  * user's permissions, the list, the item), so the caller reloads, then calls `show`. `dismiss`
  * clears it, says "Alert dismissed" in `said` (the caller's polite live region shows it), and
- * returns focus (UI-FBK-13, DL-448).
+ * returns focus (UI-FBK-13, DL-448). `reference` is a server error's request ID (UI-FBK-17).
  */
 import { nextTick, onScopeDispose, ref } from 'vue'
 
+import { referenceFor } from '@/api/client'
 import type Alert from '@/components/Alert.vue'
 
 import { ANNOUNCE_DELAY_MS } from './useFormErrors'
@@ -29,6 +30,7 @@ export function useActionFailure() {
   const count = ref(0)
   const alert = ref<InstanceType<typeof Alert>>()
   const said = ref('')
+  const reference = ref<string>()
   let announcing: ReturnType<typeof setTimeout> | undefined
   // Silently outside a component (the unit spec): there is nothing to unmount.
   onScopeDispose(() => clearTimeout(announcing), true)
@@ -39,11 +41,13 @@ export function useActionFailure() {
     said.value = ''
   }
 
-  /** Shows `text`; once it renders, focus goes to it if the control that had focus is gone. */
-  async function show(text: string) {
+  /** Shows `text`, with the reference of the `error` behind it (`undefined` for none); once it renders, focus
+   * goes to it if the control that had focus is gone. */
+  async function show(text: string, error: unknown) {
     quiet()
     count.value += 1
     message.value = text
+    reference.value = referenceFor(error)
     await nextTick()
     if (document.activeElement === document.body) alert.value?.focus()
   }
@@ -52,11 +56,12 @@ export function useActionFailure() {
    * and once it has gone `returnTo` puts focus back: the control that failed, or where it was. */
   async function dismiss(returnTo: () => unknown) {
     message.value = ''
+    reference.value = undefined
     quiet()
     announcing = setTimeout(() => (said.value = 'Alert dismissed'), ANNOUNCE_DELAY_MS)
     await nextTick()
     await returnTo()
   }
 
-  return { message, count, alert, said, show, dismiss, quiet }
+  return { message, count, alert, said, reference, show, dismiss, quiet }
 }

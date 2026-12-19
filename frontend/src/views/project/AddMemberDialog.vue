@@ -133,7 +133,7 @@ defineExpose({ open })
 </script>
 
 <template>
-  <ModalDialog ref="dialog" title="Add a member" :fallback-focus="fallbackFocus" start-on-title>
+  <ModalDialog ref="dialog" title="Add member" :fallback-focus="fallbackFocus" start-on-title>
     <form ref="formElement" novalidate class="flex flex-col gap-4" @submit.prevent="submit">
       <FormAlert
         v-if="errors.alert.value"

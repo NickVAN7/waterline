@@ -164,6 +164,7 @@ async function dismissed() {
           :key="bound.failures.value"
           :live="bound.failures.value > 1"
           thing="the revision"
+          :error="bound.error.value"
           :pending="bound.loading.value"
           @retry="retryBound"
         />

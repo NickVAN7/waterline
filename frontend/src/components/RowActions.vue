@@ -4,6 +4,7 @@
 // passes those the row's `allowed_actions` allow. Nothing is rendered without any.
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
+import Tooltip from 'primevue/tooltip'
 import { computed, ref, useId } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 
@@ -37,12 +38,15 @@ const items = computed<MenuItem[]>(() =>
 )
 // PrimeVue sets `aria-level`, which a menu item may not have (axe `aria-allowed-attr`).
 const pt = { item: () => ({ 'aria-level': undefined }) }
+// Its name on keyboard focus too (TD-107, owner's pick at S4-C16a): `title` stays for hover.
+const vTooltip = Tooltip
 </script>
 
 <template>
   <template v-if="actions.length">
     <button
       ref="button"
+      v-tooltip.focus="'Actions'"
       type="button"
       aria-haspopup="menu"
       :aria-controls="expanded ? id : undefined"

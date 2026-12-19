@@ -47,6 +47,14 @@ describe('SignInView', () => {
     await expectNoA11yViolations(wrapper)
   })
 
+  it('says which fields are required right under the heading', async () => {
+    const { wrapper } = await mountAt()
+
+    const note = wrapper.findAll('p').find((p) => p.text().includes('Required field'))!
+    expect(note.element.previousElementSibling?.textContent).toBe('Sign in')
+    expect(note.element.parentElement).toBe(wrapper.get('h1').element.parentElement)
+  })
+
   it('signs in and goes where it was going', async () => {
     const post = vi.spyOn(client, 'POST').mockResolvedValue(ok(me()))
     const { wrapper, router } = await mountAt('/sign-in?next=/projects')

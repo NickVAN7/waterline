@@ -4,7 +4,11 @@ Tool configuration lives with each project (`backend/pyproject.toml`,
 `tools/cli/pyproject.toml`); these functions only choose which tools to run and where.
 """
 
+import os
+import shlex
+import subprocess
 from collections.abc import Sequence
+from pathlib import Path
 
 from waterline_cli.runner import Step, step
 
@@ -38,6 +42,12 @@ def backend_test(extra: Sequence[str] = ()) -> list[Step]:
         # `extra` comes later, so it wins.
         return [step("uv", "run", "pytest", "--no-cov", "-n", "0", *extra, cwd=BACKEND)]
     return [step("uv", "run", "pytest", cwd=BACKEND)]
+
+
+def backend_fuzz() -> list[Step]:
+    """The tests that send generated request bodies to the API (S4-C10), which pytest otherwise
+    leaves out (`addopts` in backend/pyproject.toml)."""
+    return [step("uv", "run", "pytest", "-m", "fuzz", "-n", "auto", "--no-cov", cwd=BACKEND)]
 
 
 def backend_mutate() -> list[Step]:
@@ -85,13 +95,13 @@ SEED_ENV = (
 )
 
 
-def app_cli(args: Sequence[str], env: Sequence[str] = ()) -> list[Step]:
+def app_cli(
+    args: Sequence[str], env: Sequence[str] = (), compose: Sequence[str] = ("docker", "compose")
+) -> list[Step]:
     """Run an app admin command (`python -m app.cli`) in a one-off container from the api
     service's image; Compose runs the migrations first (the api service depends on them)."""
     passed = [flag for name in env for flag in ("-e", name)]
-    return [
-        step("docker", "compose", "run", "--rm", *passed, "api", "python", "-m", "app.cli", *args)
-    ]
+    return [step(*compose, "run", "--rm", *passed, "api", "python", "-m", "app.cli", *args)]
 
 
 def seed(extra: Sequence[str] = ()) -> list[Step]:
@@ -150,11 +160,15 @@ def e2e(extra: Sequence[str] = (), *, seed: str = "--demo") -> list[Step]:
     """Clear any stack an earlier run left behind (its database would refuse the demo seed),
     start the end-to-end stack, seed it with the demo data, and run Playwright (extra arguments
     go to Playwright). `e2e_down` always follows, pass or fail (DL-65)."""
+    return [*e2e_stack(seed), step("npx", "playwright", "test", *extra, cwd=FRONTEND)]
+
+
+def e2e_stack(seed: str) -> list[Step]:
+    """The end-to-end stack, cleared of an earlier run, started, and seeded with `seed`."""
     return [
         *e2e_down(),
         step(*E2E_COMPOSE, "up", "--detach", "--wait", "--build"),
         step(*E2E_COMPOSE, "run", "--rm", "api", "python", "-m", "app.cli", "seed", seed),
-        step("npx", "playwright", "test", *extra, cwd=FRONTEND),
     ]
 
 
@@ -169,6 +183,89 @@ def e2e_down() -> list[Step]:
     """Remove the end-to-end stack and its volumes, so the next run starts from an empty
     database."""
     return [step(*E2E_COMPOSE, "down", "--volumes")]
+
+
+# The own instance (docker-compose.own.yml, DL-454/S4-C3): Waterline's own data, under its own
+# Compose project, so no other command's project or volume is ever its.
+OWN_COMPOSE = (
+    "docker",
+    "compose",
+    "--project-name",
+    "waterline-own",
+    "--file",
+    "docker-compose.yml",
+    "--file",
+    "docker-compose.own.yml",
+)
+OWN_VOLUME = "waterline-own_postgres-data"
+# On the host; the own postgres service mounts it at /backups.
+OWN_BACKUPS = Path.home() / ".waterline" / "backups"
+
+
+def own_volume_exists() -> bool:
+    """Whether the own instance's database volume exists (it only reads, so --dry-run runs it)."""
+    try:
+        found = subprocess.run(
+            ["docker", "volume", "inspect", OWN_VOLUME], capture_output=True, check=False
+        )
+    except OSError:  # no docker: there is no volume either
+        return False
+    return found.returncode == 0
+
+
+def _own_postgres(command: str) -> Step:
+    """`command` in the own postgres container as the host's user, so a backup file is the
+    owner's; the container's shell expands its own variables."""
+    user = f"{os.getuid()}:{os.getgid()}"
+    return step(*OWN_COMPOSE, "exec", "-T", "--user", user, "postgres", "sh", "-c", command)
+
+
+def own_backup(name: str) -> list[Step]:
+    dump = f"/backups/{shlex.quote(name)}"
+    return [_own_postgres(f'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f {dump}')]
+
+
+def own_restore(name: str) -> list[Step]:
+    """Replace the own database with a backup, with nothing using it meanwhile. `--create`
+    from the `postgres` database drops and recreates the whole database, so tables a later
+    migration added go too (`--clean` alone drops only what the dump holds). `--exit-on-error`:
+    the drop fails while another session is connected, and pg_restore would otherwise go on
+    loading into the old database."""
+    restore = "pg_restore --clean --if-exists --create --exit-on-error --no-owner"
+    return [
+        step(*OWN_COMPOSE, "stop", "api", "web"),
+        _own_postgres(f'{restore} -U "$POSTGRES_USER" -d postgres /backups/{shlex.quote(name)}'),
+        step(*OWN_COMPOSE, "start", "api", "web"),
+    ]
+
+
+def own_up(backup: str | None) -> list[Step]:
+    """Start the own instance from the working tree; when its database already exists, back it
+    up first (`backup` is the file name), so a migration from a dropped branch can be undone."""
+    before = (
+        [step(*OWN_COMPOSE, "up", "--detach", "--wait", "postgres"), *own_backup(backup)]
+        if backup
+        else []
+    )
+    return [
+        step("mkdir", "-p", str(OWN_BACKUPS)),
+        step("mkdir", "-p", "frontend/node_modules"),  # as up(): not root's (TD-11)
+        *before,
+        step(*OWN_COMPOSE, "up", "--detach", "--wait", "--build", "--renew-anon-volumes"),
+    ]
+
+
+def own_down() -> list[Step]:
+    """Stop the own instance; never with its volume."""
+    return [step(*OWN_COMPOSE, "--profile", "*", "down")]
+
+
+def own_admin(extra: Sequence[str]) -> list[Step]:
+    return app_cli(extra, compose=OWN_COMPOSE)
+
+
+def own_seed(extra: Sequence[str]) -> list[Step]:
+    return app_cli(["seed", *extra], env=SEED_ENV, compose=OWN_COMPOSE)
 
 
 def gen_client() -> list[Step]:
@@ -231,6 +328,23 @@ def cli_fmt() -> list[Step]:
 
 def cli_test() -> list[Step]:
     return [step("uv", "run", "pytest", cwd=CLI)]
+
+
+def fast(changed: Sequence[str]) -> list[Step]:
+    """The inner loop (S4-C2, H2), from the repo-relative paths changed: ruff on the changed
+    backend Python, the backend's unit tier (no database, one process, no coverage), and the
+    Vitest tests related to the changed frontend source."""
+    python = [
+        p.removeprefix("backend/")
+        for p in changed
+        if p.startswith("backend/") and p.endswith(".py")
+    ]
+    source = [p.removeprefix("frontend/") for p in changed if p.startswith("frontend/src/")]
+    return [
+        *([step("uv", "run", "ruff", "check", *python, cwd=BACKEND)] if python else []),
+        step("uv", "run", "pytest", "tests/unit", "-n", "0", "--no-cov", "-q", cwd=BACKEND),
+        *([step("npx", "vitest", "related", "--run", *source, cwd=FRONTEND)] if source else []),
+    ]
 
 
 def cli_check() -> list[Step]:

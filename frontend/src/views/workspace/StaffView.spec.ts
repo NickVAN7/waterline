@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { client } from '@/api/client'
 import type { components } from '@/api/schema'
+import { chooseListSetting, listSetting, listSettingsButton } from '@/test/listSettings'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { choosePerson } from '@/test/picker'
 import { failed, noContent, ok, PASSWORD_POLICY, validationFailed } from '@/test/api'
@@ -102,7 +103,7 @@ describe('StaffView', () => {
     expect(wrapper.findAll('tbody tr')[2]!.get('td').text()).toBe('Dee Gone · Deactivated')
   })
 
-  it('offers Add person only to those who may manage the staff', async () => {
+  it('offers Add member only to those who may manage the staff', async () => {
     staffAnswers()
 
     const admin = await mountWorkspaceView(StaffView, '/workspace/staff', [
@@ -110,7 +111,7 @@ describe('StaffView', () => {
       'workspace_staff.manage',
     ])
     const button = (w: typeof admin.wrapper) =>
-      w.findAll('button').find((b) => b.text() === 'Add person')
+      w.findAll('button').find((b) => b.text() === 'Add member')
     expect(button(admin.wrapper)?.exists()).toBe(true)
     admin.wrapper.unmount()
 
@@ -124,13 +125,9 @@ describe('StaffView', () => {
       'workspace.view',
       'workspace_staff.manage',
     ])
-    const box = wrapper.get<HTMLInputElement>('input[name=include_deactivated]')
-    expect(box.element.labels?.[0]?.textContent?.trim()).toBe('Show deactivated')
-    expect(box.element.checked).toBe(false)
+    expect(await listSetting(wrapper)).toEqual({ label: 'Show deactivated', checked: false })
 
-    box.element.focus()
-    await box.setValue(true)
-    await flushPromises()
+    await chooseListSetting(wrapper)
 
     expect(router.currentRoute.value.fullPath).toBe('/workspace/staff?include_deactivated=true')
     expect(get).toHaveBeenLastCalledWith('/api/workspaces/{workspace_id}/staff', {
@@ -139,7 +136,7 @@ describe('StaffView', () => {
         query: { limit: 25, offset: 0, include_deactivated: true },
       },
     })
-    expect(document.activeElement).toBe(box.element)
+    expect(document.activeElement).toBe(listSettingsButton(wrapper).element)
     await expectNoA11yViolations(wrapper)
   })
 
@@ -215,9 +212,7 @@ describe('StaffView', () => {
     await flushPromises()
 
     expect(router.currentRoute.value.fullPath).toBe('/workspace/staff?include_deactivated=true')
-    expect(wrapper.get<HTMLInputElement>('input[name=include_deactivated]').element.checked).toBe(
-      true,
-    )
+    expect((await listSetting(wrapper)).checked).toBe(true)
   })
 
   it('says no one matches the filters when there is no search', async () => {
@@ -239,7 +234,7 @@ describe('StaffView', () => {
       ['workspace.view'],
     )
 
-    expect(wrapper.find('input[name=include_deactivated]').exists()).toBe(false)
+    expect(listSettingsButton(wrapper).exists()).toBe(false)
     expect(get).toHaveBeenCalledWith('/api/workspaces/{workspace_id}/staff', {
       params: { path: { workspace_id: WORKSPACE_ID }, query: { limit: 25, offset: 0 } },
     })
@@ -255,7 +250,7 @@ describe('StaffView', () => {
 
     expect(wrapper.get('h3').text()).toBe('No staff yet')
     expect(wrapper.text()).toContain(
-      'Deactivated people aren’t listed here. To include them, select Show deactivated.',
+      'Deactivated people aren’t listed here. To include them, select Show deactivated in List settings.',
     )
     expect(wrapper.find('table').exists()).toBe(false)
     await expectNoA11yViolations(wrapper)
@@ -385,7 +380,7 @@ describe('StaffView', () => {
       )) as never)
     await wrapper
       .findAll('button')
-      .find((b) => b.text() === 'Add person')!
+      .find((b) => b.text() === 'Add member')!
       .trigger('click')
     await flushPromises()
 
@@ -394,7 +389,7 @@ describe('StaffView', () => {
     await flushPromises()
     await wrapper
       .findAll('button')
-      .find((b) => b.text() === 'Add person' && b.element.closest('dialog'))!
+      .find((b) => b.text() === 'Add member' && b.element.closest('dialog'))!
       .trigger('click')
     await flushPromises()
 
@@ -422,7 +417,7 @@ describe('StaffView', () => {
     ])
     await wrapper
       .findAll('button')
-      .find((b) => b.text() === 'Add person')!
+      .find((b) => b.text() === 'Add member')!
       .trigger('click')
     await flushPromises()
 

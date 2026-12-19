@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A project's Timeline (`/{org_slug}/projects/{key}/timeline`; DL-199, DL-444): the basic page,
 // a table of the project's phases in their order: name, status, current start and end, baseline
-// start and end, a missing date a dash read as "None". Slippage and milestones are Slice 4's.
+// start and end, a missing date a dash read as "None". Slippage and milestones are Slice 5's.
 // For those who read the project's content (`phase.view`); anyone else who sees the project gets
 // the 403 page. Those who may manage phases (`phase.manage`, from the project's
 // `allowed_actions`; none in an archived project) get **New phase** and each row's ⋯ More
@@ -11,7 +11,7 @@
 // stays on the row's actions, or after a delete goes to the row now in its place (UI-FRM-14). A
 // refusal reloads what the user may do (UI-FRM-7). Loading, the not-found page, and the redirect
 // are `useProjectPage`'s.
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import { api, ApiError, client } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -29,7 +29,7 @@ import Skeleton from '@/components/Skeleton.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import { allows } from '@/composables/allowedActions'
 import { messageFor, useActionFailure } from '@/composables/useActionFailure'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 import { useLoad } from '@/composables/useLoad'
 import ForbiddenView from '@/views/errors/ForbiddenView.vue'
 import NotFoundView from '@/views/errors/NotFoundView.vue'
@@ -60,15 +60,8 @@ const confirming = ref<InstanceType<typeof ConfirmDialog>>()
 const newButton = ref<InstanceType<typeof Button>>()
 const table = ref<HTMLElement>()
 
-const done = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
-onUnmounted(() => clearTimeout(announcing))
 // A success is shown, and said again when it repeats (UI-FBK-2).
-function say(text: string) {
-  clearTimeout(announcing)
-  done.value = ''
-  announcing = setTimeout(() => (done.value = text), ANNOUNCE_DELAY_MS)
-}
+const { said: done, announce: say, quiet: clearSaid } = useAnnouncer()
 
 const {
   message: failure,
@@ -78,6 +71,7 @@ const {
   show,
   dismiss: dismissAlert,
   quiet,
+  reference: failureReference,
 } = useActionFailure()
 const busy = ref<string | null>(null)
 // The row whose action failed, for the alert's dismiss (UI-FBK-13).
@@ -118,7 +112,7 @@ async function act(
   busy.value = phase.id
   failure.value = ''
   quiet()
-  done.value = ''
+  clearSaid()
   try {
     await run()
     say(success)
@@ -140,6 +134,7 @@ async function act(
                 ? `Couldn't ${verb} ${phase.name}: the Timeline changed. Try again.`
                 : `Couldn't ${verb} ${phase.name}. Try again in a moment.`,
           }),
+      error,
     )
     return false
   } finally {
@@ -206,7 +201,7 @@ async function saved(phase: { name: string }, created: boolean) {
 async function gone() {
   failedRow.value = null
   await phases.run()
-  await show("That phase isn't on the Timeline any more.")
+  await show("That phase isn't on the Timeline any more.", undefined)
 }
 
 const dateCell = (value: string | null) => (value ? calendarDay(value) : null)
@@ -239,6 +234,7 @@ const announcement = computed(() => {
         v-if="failure"
         ref="failureAlert"
         :key="failures"
+        :reference="failureReference"
         live
         dismissible
         @dismiss="dismiss"
@@ -255,6 +251,7 @@ const announcement = computed(() => {
           :key="phases.failures.value"
           :live="phases.failures.value > 1"
           thing="the phases"
+          :error="phases.error.value"
           :pending="phases.loading.value"
           @retry="phases.retry"
         />

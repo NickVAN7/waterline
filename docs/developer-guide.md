@@ -114,16 +114,20 @@ underlying commands instead of running them, and stops at the first failing step
 | Command | Does |
 |---|---|
 | `wl doctor` | Toolchain check: Git, Docker (daemon, Compose), uv, Python 3.14, Node 22, npm, pre-commit hooks (found via `git rev-parse`, so worktrees work; `wl check` fails when `core.hooksPath` is set) |
-| `wl check` | The gate before every commit (DL-99): lockfiles up to date, generated client fresh, lint, format check, types, import rules, tests, coverage gates — backend, then frontend, then CLI, whose first step is the repository's state (DL-391: `core.hooksPath` unset, pre-commit's hook installed, not on `main`) — and mutation testing when anything it depends on changed since its last green run (the backend's `app/`, `tests/`, `pyproject.toml`, or `uv.lock`; the hash is kept in `backend/mutants/inputs.sha256`), saying so when it skips it. `--full` is everything CI runs: mutation testing whatever changed, then `wl audit`, then `wl e2e` |
+| `wl check` | The gate before every commit (DL-99): lockfiles up to date, generated client fresh, lint, format check, types, import rules, tests, coverage gates — backend, then frontend, then CLI, whose first step is the repository's state (DL-391: `core.hooksPath` unset, pre-commit's hook installed, not on `main`) — and mutation testing when anything it depends on changed since its last green run (the backend's `app/`, `tests/`, `pyproject.toml`, or `uv.lock`; the hash is kept in `backend/mutants/inputs.sha256`), saying so when it skips it. `--full` is everything CI runs: mutation testing whatever changed, the fuzz tests, then `wl audit`, then `wl e2e`. `--closing <ID>` (the `checkpoint` skill's gate) first fails on any open `docs/tech-debt.md` entry whose Fix by starts with `<ID>` (`S4-C1` isn't `S4-C13`, and a re-target's `S4-C9; was S4-C1` is due at S4-C9 only), `--dry-run` included |
+| `wl fast` | The inner loop while working, not a gate: ruff on the changed backend Python, the backend's unit tier (`tests/unit`, no database, one process, no coverage), and `vitest related --run` on the changed files under `frontend/src/`. "Changed" is `git diff --name-only HEAD` plus untracked files git doesn't ignore, deleted ones dropped |
 | `wl e2e [args]` | The Playwright end-to-end tests on their own stack: the Compose project `waterline-e2e` (`docker-compose.e2e.yml`: no published database or API port, the web server on `127.0.0.1:5174`, `DEMO_SEED_ENABLED=true`), cleared of anything an earlier run left, built, seeded with `seed --demo`, tested in the `light` and `dark` projects, and always torn down with its volume. Runs beside the dev stack, but only one `wl e2e` at a time: a second run shares the project, and its first step clears the first run's stack. Extra args go to `playwright test` (e.g. `wl e2e sign-in --project light`) |
 | `wl docs-screenshots` | Regenerate the guide's screenshots (DL-343): the `wl e2e` stack, seeded with `seed --manual-pass` (DL-361), then Playwright through `playwright.screenshots.config.ts`, which saves each shot in `frontend/e2e/screenshots/guide.shot.ts` as light and dark WebP (1440 by 900) in `docs/user-guide/images/`, and always tears the stack down. Run it at slice verification and whenever a UI change affects a shot; a shot removed from the list leaves its files, which `guide.spec.ts` refuses as unused once no page shows them |
 | `wl audit` | Supply-chain gates (needs the network): `uv audit` on `uv.lock` and `backend/uv.lock`, `npm audit` on `frontend/package-lock.json` (both include dev dependencies), and gitleaks over the whole git history. Fails on any known vulnerability not in `audit-allowlist.toml`, or any secret. See "Supply-chain audit" below |
 | `wl lint` | Backend: ruff check, ruff format --check, pyright, import-linter. Frontend: ESLint, Prettier --check, vue-tsc. CLI and `.claude/hooks/`: ruff check, ruff format --check, pyright |
 | `wl review-copy <dir> [--with-env]` | A throwaway copy of the repository as it is about to be committed: a clone, the uncommitted changes (`git diff HEAD --binary`) applied, and the untracked, non-ignored files; `.env` only with `--with-env`, which also gives the copy a test database of its own (`WATERLINE_TEST_DATABASE=waterline_test_<8 hex>`, DL-392). The reviewers' sabotage copy and `fresh-clone-verifier`'s copy (DL-29). Never changes the repository |
+| `wl spec-freeze <paths>… \| --clear` | Freezes spec tests against edits during their checkpoint (the `checkpoint` skill runs it); `--clear` empties the list before the commit (DL-459) |
+| `wl tokens <since> [--json]` | The tokens this repository's Claude Code sessions used since an ISO date or datetime (UTC without an offset): the main session, then each subagent type, then the total. Read from the transcripts in `~/.claude/projects/`; a review record's "Cost" line |
 | `wl discard-copy <dir>` | Drops a `--with-env` copy's test databases (its own and its workers') and deletes the copy (DL-392); refuses any other directory |
 | `wl test` | All tests with coverage gates |
 | `wl fmt` | ruff format and safe ruff fixes (backend, CLI, and `.claude/hooks/`); Prettier and safe ESLint fixes |
 | `wl backend check\|lint\|test\|fmt` | The same, backend only |
+| `wl backend fuzz` | Generated request bodies to every endpoint that takes one (`pytest -m fuzz`); fails on any 5xx (section 9) |
 | `wl backend mutate` | Mutation testing (mutmut) over `app/rules/` and `app/authz/`, from a clean slate; fails on any mutant not killed (section 9) |
 | `wl backend test <args>` | pytest with `<args>` passed through, e.g. `wl backend test -k health -x`. A filtered run skips coverage (`--no-cov`), since a subset can't meet the gate, and runs in one process (`-n 0`), so `breakpoint()` works; pass `-n auto` to spread it over workers |
 | `wl frontend check\|lint\|test\|fmt` | The same, frontend only (the npm scripts in `frontend/package.json`) |
@@ -135,6 +139,13 @@ underlying commands instead of running them, and stops at the first failing step
 | `wl logs [service]` | `docker compose logs --follow`, for one service when named (e.g. `wl logs api`) |
 | `wl migrate` | `docker compose run --rm --build migrate`: `alembic upgrade head` against the dev database, in the Compose `migrate` service (its image rebuilt first if dependencies changed) |
 | `wl backend migration "<message>"` | `alembic revision --autogenerate -m "<message>"` on the host; review the generated file by hand |
+| `wl manual-pass [--down]` | The slice's manual pass on its own stack (DL-454 (5)): the `wl e2e` stack cleared, started, and seeded with `seed --manual-pass`, then left running at `http://manual-pass.localhost:5174`; `--down` removes it with its volume |
+| `wl own up` | Waterline's own instance ("The own instance" in section 5): build it from the working tree and start it, migrating it; when its database already exists, back it up first (`wl own backup`) |
+| `wl own down` | Stop the own instance. Its data stays: it takes no arguments, so no `-v` |
+| `wl own backup` | `pg_dump -Fc` of the own database to `~/.waterline/backups/own-<YYYYMMDD-HHMMSS>.dump` |
+| `wl own restore <file name>` | Asks first, then replaces the own database with that backup (a file name in `~/.waterline/backups`), the api and web stopped meanwhile. `--yes` skips the question, for tests only |
+| `wl own admin <args>` | `python -m app.cli <args>` on the own instance, as `wl admin` |
+| `wl own seed [flags]` | Its workspace and first system admin, as `wl seed`; refuses `--demo` and `--manual-pass` |
 
 
 **App admin commands** (`backend/app/cli.py`, run as `python -m app.cli <command>` in a one-off
@@ -144,9 +155,12 @@ container from the api service's image: `docker compose run --rm api ...`, after
 |---|---|
 | `wl seed [flags]` | Create the workspace and its first system admin, who is its owner (refused once a workspace exists). Each value comes from its flag, else its environment variable, else a prompt (the password twice); with no terminal, a missing value is an error. Flags and variables: `--workspace-name` (`SEED_WORKSPACE_NAME`), `--workspace-slug` (`SEED_WORKSPACE_SLUG`), `--email` (`SEED_EMAIL`), `--username` (`SEED_USERNAME`), `--name` (`SEED_NAME`); the password has no flag, only `SEED_PASSWORD` or the prompt, since `wl` prints the command it runs. Every value is checked first (slug, username, email, and the password policy), all problems at once |
 | `wl seed --demo` | Build the demo dataset instead, workspace and system admin included ("Demo data" in section 5): refused once a workspace exists, and unless `DEMO_SEED_ENABLED=true` (the `.env.example` default; off otherwise, and never on in production, since every demo account has the same public password). Takes no other values |
-| `wl seed --manual-pass` | The demo dataset plus every state the slice's manual pass needs ("Demo data" in section 5), refused as `--demo` is. Not for `wl e2e`, whose tests count what `--demo` builds; `wl docs-screenshots` seeds its own run of that stack with it (DL-361) |
+| `wl seed --manual-pass` | Refused on the dev stack: the manual pass's data goes on its own stack, `wl manual-pass` (DL-454 (5)). There, `seed --manual-pass` builds the demo dataset plus every state the slice's manual pass needs ("Demo data" in section 5); `wl docs-screenshots` seeds its own run of that stack with it (DL-361). Not for `wl e2e`, whose tests count what `--demo` builds |
 | `wl admin grant-system-admin <email>` | Give the account the system-admin flag (the only way to; design-doc §4) |
 | `wl admin revoke-system-admin <email>` | Take it away, handing over their undecided approvals where the flag was their only access (logged with no actor); refused for the last active system admin |
+| `wl admin token create --user <email> --name <name> --days <1–90>` | An API token for that account (DL-460), printed once with its expiry date: store it then, since only its hash is kept. Logged as `api_token_created` with no actor. `wl own admin token create …` makes one on the own instance |
+| `wl admin token list [--user <email>]` | Every token (or one account's), revoked and expired ones included: prefix, account, name, created, expires, last used, revoked; never the token |
+| `wl admin token revoke <prefix>` | Revoke the token with that prefix at once (`api_token_revoked`); revoking one again says so and changes nothing |
 
 The CLI is a **thin orchestrator**: the real tool configuration is in each project's
 `pyproject.toml`, so `uv run pytest` in `backend/` gives the same result as `wl backend test`,
@@ -216,7 +230,7 @@ backend/app/
   <http://localhost:8000/api/docs>. `create_app` is a factory, so settings are read when the
   app starts, not on import. To run it on the host instead (e.g. under a debugger), stop the
   service (`docker compose stop api`) and run
-  `uv run --directory backend uvicorn --factory app.main:create_app --reload`.
+  `uv run --directory backend uvicorn --factory app.main:create_app --reload --no-access-log`.
 - **The API's schema is a committed file.** `backend/openapi.json` is exported from the code by
   `python -m app.openapi_export` (no database or `.env` needed) and is the input to the
   frontend's generated types. After any change to a route, schema, or error response, run
@@ -226,8 +240,9 @@ backend/app/
 
 ### Errors
 
-Every error response has one body: `{"code": ..., "message": ..., "details": {...}}`
-(`ErrorBody` in `app/core/errors.py`). Clients branch on `code`, never on `message`.
+Every error response has one body: `{"code": ..., "message": ..., "details": {...},
+"request_id": ...}` (`ErrorBody` in `app/core/errors.py`). Clients branch on `code`, never on
+`message`. `request_id` is the response's `X-Request-ID` ("Logging" below).
 
 - **Raise, don't build responses.** Services and repositories raise an `AppError` subclass;
   handlers registered in `create_app` turn it into the response. Never raise FastAPI's
@@ -247,7 +262,10 @@ Every error response has one body: `{"code": ..., "message": ..., "details": {..
   `details.fields = [{"loc": [...], "message": ..., "type": ...}]`; an unknown route is 404
   `not_found`; a wrong method is 405 `method_not_allowed`; a deadlock Postgres broke (SQLSTATE
   `40P01`) is 503 `service_unavailable` with `Retry-After: 1`, as the request's transaction was
-  rolled back (`operational_error_handler`; interim for TD-83). Any other database error is a 500.
+  rolled back (`operational_error_handler`; interim for TD-83); text the database can't store (a
+  NUL, or half a surrogate pair, both valid in JSON) is 422 `validation_error` with one entry that
+  names no field (`loc: []`, `unsupported_character`; `unstorable_text_handler`). Any other
+  database error is a 500.
 - **Constraint violations** (`app/core/constraint_errors.py`): every unique constraint
   declares, in its `info`, either the field error a user gets when they trigger it,
   `info=user_error("email", "taken", "This email is already in use.")`, or `internal_only()`
@@ -259,7 +277,7 @@ Every error response has one body: `{"code": ..., "message": ..., "details": {..
   is the source of truth for a race.
 - **Anything else** (an exception no handler covers) is 500 `internal_error`, "Something went
   wrong.", with empty `details`: nothing about the error reaches the client. It is logged on the
-  server (logger `app.core.errors`) with its traceback. `UnhandledErrorMiddleware` does this;
+  server (event `error.unhandled`, logger `app.core.errors`) with its traceback. `UnhandledErrorMiddleware` does this;
   if the response had already started (a streaming response failing midway), the status can't
   change, so the exception is re-raised for the server to log.
 - **Stale rows:** a stale save is 409 `stale_version` when the row was changed by someone else,
@@ -276,6 +294,31 @@ Every error response has one body: `{"code": ..., "message": ..., "details": {..
 - Document an endpoint's error statuses with `responses=ERRORS` (`app/routers/deps.py`: 401,
   403, 404, and 422, each an `ErrorBody`).
 
+### Logging
+
+The rules are design-doc §3's "Logging" (DL-473). In code:
+
+- **Log an event name with fields,** never a formatted message:
+  `logger.warning("db.deadlock", extra={"method": ..., "route": ...})`, the logger from
+  `logging.getLogger(__name__)`. Names are `<area>.<what happened>`. An extra can't be named
+  like a `LogRecord` attribute (`message`, `name`, `args`, `msg`, ...): Python raises a `KeyError`.
+- **The route, never the path:** `route_template(scope)` (`app/core/request_context.py`) gives
+  `/projects/{key}` (FastAPI leaves the `/api` prefix out of an included router's `path`), or
+  `unmatched`.
+- **The request ID is added for you** to every line, error body, and job. `RequestContextMiddleware`
+  sets it (outermost, so the request guard's 403 and a 500 have it too) and writes the
+  `http.request` line once the response is sent: INFO, or WARNING for a 5xx. Outside a request it
+  is `-`. Two libraries' lines differ: uvicorn's own (startup, shutdown, its errors) are plain text
+  with no ID, and procrastinate's line for a job's end has `-`.
+- **Redaction** is by field name, so give a secret's field a name that says what it is, or
+  better, don't log it.
+- **Settings:** `LOG_LEVEL` (default `INFO`) and `LOG_FORMAT`, `json` (the default) or `text`
+  (what `.env.example` and Compose use). `configure_logging` (`app/core/logging.py`) applies them
+  in the API and the worker.
+- **Find a request:** take the ID from the screen's "Reference: …" (a server error's, UI-FBK-17),
+  the response's `X-Request-ID` header, or the error body,
+  then `uv run wl logs api | grep <id>`.
+
 ### Security helpers
 
 `app/core/security.py`:
@@ -289,6 +332,9 @@ Every error response has one body: `{"code": ..., "message": ..., "details": {..
   on a successful sign-in).
 - `generate_token()` → a new session token (32 random bytes, 43 URL-safe characters) for the
   cookie; `hash_token(token)` → its SHA-256 hex digest, the only form ever stored.
+- `generate_api_token()` → a new API token and its prefix (`wlt_<6 hex>_<43 characters>`, the
+  prefix its first 10); `parse_api_token(value)` → the token if it's well-formed, else None.
+  Store `hash_token(token)` as for a session.
 - Mark tests of security behavior `@pytest.mark.security` (run just those with
   `wl backend test -m security`).
 
@@ -302,10 +348,21 @@ Sign-in, sign-out, and `/me` are in the `auth` area (`routers/auth.py`, `service
   its lifetime and idle timeout, its user active), brings `last_seen_at` up to date at most
   every 5 minutes, and returns the user; otherwise it raises 401 `not_authenticated`. While the
   user must change their password it raises 403 `password_change_required` instead (the forced
-  change). Only `/me` and change-password take `UserPendingPasswordChangeDep`, which lets that
-  user through; sign-out needs no user at all, nor `GET /api/auth/password-policy` (open to
+  change). Only `/me` takes `UserPendingPasswordChangeDep`, which lets that user through
+  (change-password takes its cookie-only twin, `SessionUserPendingDep`, below); sign-out needs no user at all, nor `GET /api/auth/password-policy` (open to
   anyone, DL-91: the requirements, each with its `code`, which is the 422 `type` it prevents,
   a `label`, and its number, from `rules/password_policy.py`). Any other new endpoint takes `SignedInUserDep`.
+- **API tokens** (DL-460, design-doc §4): `SignedInUserDep` and `UserPendingPasswordChangeDep`
+  also accept `Authorization: Bearer <token>` instead of the cookie, finding a live token (not
+  revoked or expired, its user active) and writing `last_used_at` at most once a minute; both at
+  once is 401 `ambiguous_credentials`. `AuthRepository.end_access` (deactivation, admin reset,
+  "sign out everywhere", email change) deletes the sessions and revokes the user's tokens.
+  Endpoints about the sessions themselves take
+  `SessionUserDep` (the session list, "sign out other sessions") or `SessionUserPendingDep`
+  (change-password), which read the cookie only, so a token there is 401. A bearer request with
+  no cookie skips the `Origin` check (DL-471), never the JSON-only check. To try one on the own
+  instance: `uv run wl own admin token create --user <email> --name <name> --days 30`, then
+  `curl -H "Authorization: Bearer <token>" http://localhost:8100/api/auth/me`.
 - **Change password** (`POST /api/auth/change-password`, `current_password` and
   `new_password`): 422 on `current_password` (`incorrect`) or `new_password` (the password
   policy's problems, each its own `type`); on success the session keeps its row but gets a new
@@ -524,6 +581,40 @@ case there — including an indirect path (A → B → forbidden) wherever indir
 - Ports are published on `127.0.0.1` only, so nothing in the stack (the dev database, with its
   public default password, included) is reachable from other machines on your network.
 
+### The own instance
+
+Waterline's own data (its plan, tasks, and the agents' work, from Slice 4) lives on a third
+stack beside the dev and end-to-end ones (DL-454): the Compose project `waterline-own`
+(`docker-compose.own.yml` over `docker-compose.yml`), with its own containers, network, image
+(`waterline-own-backend`), and volume (`waterline-own_postgres-data`). It is never seeded with
+demo data and never wiped: only the `wl own` commands name its project, and `wl own down` takes
+no `-v`.
+
+| Service | Host port |
+|---|---|
+| `api` (the image's code, no `--reload`, demo seed and API docs off) | `127.0.0.1:8100` |
+| `web` (the Vite dev server, `frontend/` mounted, as on the dev stack) | `127.0.0.1:5273` |
+| `postgres` (no test database; `~/.waterline/backups` mounted at `/backups`) | `127.0.0.1:5532` |
+
+- **First time:** `uv run wl own up`, then `uv run wl own seed` (the workspace and your admin
+  account, as `wl seed`), then sign in at `http://own.localhost:5273`.
+- **Updating it:** `uv run wl own up` again rebuilds it from the working tree and migrates it, so
+  the API changes only then. It backs the database up first, every time the volume exists.
+- **Backups** are `~/.waterline/backups/own-<YYYYMMDD-HHMMSS>.dump`, written by `wl own backup`
+  and by every `wl own up`. Nothing prunes them or copies them elsewhere.
+- **A branch's migration** reaches the own data when `wl own up` runs on that branch. If the
+  branch is dropped, restore the latest backup taken before it:
+  `uv run wl own restore own-<YYYYMMDD-HHMMSS>.dump` (it asks first). It recreates the whole
+  database, so close any other connection to port 5532 first (a `psql`, a database GUI, the
+  `jobs` worker): while one is open, the restore stops with an error and changes no data (start the
+  app again with `uv run wl own up`, or close the connection and restore again).
+- The dev `.env`'s database password is shared, which is acceptable on loopback.
+- **Its own hostname:** every stack sets the same session cookie, and a browser shares a
+  cookie between ports of one host, so signing in to one stack on `localhost` signs you out of
+  another. Use `own.localhost:5273` for the own instance and `manual-pass.localhost:5174` for the
+  manual pass (any `*.localhost` name reaches this machine), and `localhost:5173` for the dev
+  stack.
+
 ### Demo data
 
 `uv run wl seed --demo` fills an empty dev database with a fixed workspace to look at in the
@@ -556,8 +647,9 @@ permission its endpoint checks, so a step the app would refuse fails the seed.
 | `fiona`, `felix` | Members of `ERP` who must change their password at sign-in (one per theme run of the end-to-end flow) |
 | `nora` | No memberships: the no-access page |
 
-**For the manual pass**, `uv run wl seed --manual-pass` (instead of `--demo`, on an empty
-database) builds the same data plus every state the slice's manual keyboard and screen-reader
+**For the manual pass**, `uv run wl manual-pass` starts the end-to-end stack at
+`http://manual-pass.localhost:5174`, seeded with `seed --manual-pass` instead of `--demo`, and leaves it
+running beside the dev stack (`uv run wl manual-pass --down` removes it). It builds the same data plus every state the slice's manual keyboard and screen-reader
 pass needs (DL-320), each step again by the person who would take it:
 
 | State | Where |
@@ -836,7 +928,8 @@ a procrastinate connection; only the worker does.
 1. Add its name to `app/jobs/task_names.py`.
 2. Write it in a module under `app/jobs/tasks/`, registered with
    `@jobs_app.task(name=task_names.MY_JOB)`, and import the module in
-   `app/jobs/tasks/__init__.py`. Put run-time options (e.g. `retry=`) on the decorator, but
+   `app/jobs/tasks/__init__.py`. It accepts `request_id: str = "-"`, which `_defer` sends, and
+   sets it while it runs, as `ping` does. Put run-time options (e.g. `retry=`) on the decorator, but
    **defer-time options (`queue`, `priority`, `lock`, `queueing_lock`) only in `enqueue.py`**:
    the API process never registers jobs, so decorator options would apply in the worker but be
    silently ignored when enqueueing. `tests/unit/jobs/test_task_registry.py` checks this for
@@ -873,7 +966,8 @@ The rules are in `frontend/CLAUDE.md`, and the UI rules in full, by rule ID, in
 frontend/src/
   main.ts            imports the styles and mounts createWaterlineApp()
   App.vue            AuthLayout or AppLayout (the route's `meta.layout`) around the router view,
-                     keyed by path (a new path is a new page; a query change keeps it)
+                     keyed by path (a new path is a new page; a query change keeps it), and
+                     app/UnhandledAlert.vue, for an error no view handled
   api/client.ts      the configured openapi-fetch `client`, `api()`, `ApiError`, the session hook
   api/schema.d.ts    generated by `wl gen-client`; never edit
   app/               createApp.ts (Pinia, router, PrimeVue, session hook), router.ts, the two
@@ -881,7 +975,9 @@ frontend/src/
                      ProjectSelector, ProjectPages, LinkPopover, SidebarLink), labels.ts
                      (display labels),
                      routeFocus.ts,
-                     session.ts; guards/auth.ts; styles/ (main.css, tokens.css, base.css);
+                     session.ts; unhandledErrors.ts (a component's error or a rejection nobody
+                     caught: logged, and UnhandledAlert.vue's
+                     alert); guards/auth.ts; styles/ (main.css, tokens.css, base.css);
                      theme/preset.ts (PrimeVue's colors), theme/svar-theme.css
                      (SVAR's, UI-SVR-3)
   components/        shared UI components: Button, Alert, FormAlert, FormField, TextField,
@@ -892,13 +988,16 @@ frontend/src/
                      NameSlugSettings, FilterBar (a list's search, filters, and toggle,
                      UI-TBL-10),
                      CursorFeed (a cursor-paged feed with "Show more", UI-TBL-9),
-                     PersonPicker (the searchable people combobox, DL-422),
+                     PersonPicker (the searchable people combobox, DL-422) and
+                     RequirementPicker over it (a form's requirements, searched locally),
                      TaskBoard and TaskCard (the board, the only SVAR import, UI-SVR-4),
-                     StatusMenu (an item's Change status menu, DL-395),
+                     StatusMenu (the board card's Change status menu, DL-395),
+                     ItemActionsMenu (an item's one Actions menu: Edit, the statuses, and
+                     ⋯'s actions, R16.8),
                      TaskBacklog (the backlog: DataTable with row reorder, DL-372),
                      DateField and NumberField (PrimeVue's DatePicker and InputNumber on
                      FormField, DL-438)
-  composables/       shared logic: useFormErrors, useActionFailure, useLoad, useListQuery,
+  composables/       shared logic: useFormErrors, useActionFailure, useAnnouncer, useLoad, useListQuery,
                      usePasswordPolicy, useAvailability, useRouteOrg, useSettingsSave,
                      useSignOut, useTheme, usePeopleList,
                      useSplitWidth (the item panel's 80rem split width, DL-383),
@@ -920,8 +1019,8 @@ frontend/src/
                      overlay.ts (`stubResizeObserver`, `stubDialog`, `stubWidth`), router.ts,
                      workspace.ts
                      (`mountWorkspaceView`, `mountSignedIn`), org.ts (`mountOrgView`,
-                     `mountOrgPages`), picker.ts (`choosePerson`, `typeInPicker`: a
-                     `PersonPicker`, by its id)
+                     `mountOrgPages`), picker.ts (`choosePerson`, `typeInPicker`,
+                     `openPicker`: a `PersonPicker` or `RequirementPicker`, by its id)
 frontend/e2e/        Playwright specs; support/ (a11y.ts, demo.ts)
 ```
 
@@ -994,10 +1093,17 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   part of `loc`), moves the rest into the form's alert, and builds the screen-reader
   announcement; other failures get our own wording (`FORM_MESSAGES`: retry for a network error,
   reload for a 409). See `src/views/auth/SignInView.vue`.
+- **What a polite live region says:** `useAnnouncer()`: `announce(text)` clears `said` and sets it
+  after `ANNOUNCE_DELAY_MS`, so a repeat is read again (UI-FRM-6); `quiet()` clears it and cancels
+  one still waiting. A component keeps its own timer only when its logic is more than that (words
+  worked out when the timer fires, a clear at another moment).
+- **A list's URL filters:** `pickFilters(values, valid)` (`src/components/filters.ts`) keeps each
+  field's valid values and its None (`__is_null`, DL-442); each view has its own `valid` table.
 - **Row and menu actions:** `useActionFailure()` holds the action's alert (its `message`, a
   `count` that re-keys it so the same words are read again, its `alert` ref); the caller reloads
   what the failure changed (permissions, the list, the item), then `show(messageFor(status,
-  {403, 404, 409, other}))`, which moves focus to the alert when the control that had it has gone.
+  {403, 404, 409, other}), error)`, which moves focus to the alert when the control that had it has
+  gone; `error` gives the alert its `reference` (UI-FBK-17); pass `undefined` when there's none.
   The alert's dismiss calls `dismiss(returnTo)`: the alert goes, "Alert dismissed" is said in
   `said` (shown in the view's polite live region), and `returnTo` puts focus back on the control
   that failed, or where it was (UI-FBK-13, DL-448); `quiet()` stops it at the view's next action,
@@ -1013,8 +1119,8 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   `data-theme="light"`/`"dark"` on `<html>` overrides it: account settings' Appearance section
   sets it (`useTheme`, kept in `localStorage`, applied by `main.ts` before mounting).
 - **Loading a region:** `useLoad(() => api(...))` gives `data`, `error`, `loading`, and `retry`.
-  Show `Skeleton` while there's no data (it appears after 300 ms), `ErrorState` (Try again) on
-  an error, mark the region `aria-busy` while loading, and announce "Loading …" and the result
+  Show `Skeleton` while there's no data (it appears after 300 ms), `ErrorState` (Try again, and
+  `:error` for its reference) on an error, mark the region `aria-busy` while loading, and announce "Loading …" and the result
   in a polite live region. A 404 from a record's own read shows `NotFoundView` in place. See
   `src/views/my_work/MyWorkView.vue`.
 - **List state in the URL:** `useListQuery({ limit })` reads the page from `?offset=`;
@@ -1047,7 +1153,11 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   (DL-446). A cursor feed's no-results state goes in `CursorFeed`'s `empty` slot. A filter type
   other than these joins with the list that first declares one (DL-419). See `src/views/roster/RosterPage.vue`, `src/views/task/TasksView.vue` for the
   person and reference filters, and `src/views/activity/ActivityView.vue` for the date filter on
-  a feed.
+  a feed. A list with display sorts passes `sort` (`{ fields, value }`, the fields from
+  `labels.ts`, as `TASK_SORTS`): the bar adds a Sort by group to Add filter and shows the sort in
+  use as a chip; Clear resets it, and a saved filter keeps it (S4-C15). A widening toggle
+  (`toggle`) is a checkbox item in the bar's List settings menu (`ListSettingsMenu`), at its
+  end; a list without a bar uses that menu on its own, as `OrgProjectsView.vue` does.
 - **A success with no other visible trace** (a saved profile) shows `SuccessStatus` under the
   form's buttons, which is visible and polite.
 - **Allowed actions:** `allows(entity, 'project.create')` (`@/composables/allowedActions`)
@@ -1123,7 +1233,7 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   once it has closed. So every way out goes through the page's `onBeforeRouteUpdate` and
   `onBeforeRouteLeave`, which ask **Discard your changes?** (`ConfirmDialog` with `navigates`)
   while the item's `dirty` is true. The item's view is shared with its full page
-  (`RequirementDetail`, with `inPanel`; its ⋯ menu is `MoreActionsMenu`, its fields in the forms
+  (`RequirementDetail`, with `inPanel`; its Actions menu is `ItemActionsMenu`, its fields in the forms
   `RequirementFields`), and tells the list what it shows (`changed`), so the list updates its row
   in place (`RequirementsTree`'s `update()`; the tree's data is a shallow ref) and marks the open
   row (`openNumber`). Specs set the width with `stubWidth(wide)` (`@/test/overlay`; jsdom has no
@@ -1209,7 +1319,7 @@ inside an outer transaction that is always rolled back, so tests never see each 
 | `session` | An `AsyncSession` for arranging and asserting; factories persist through it |
 | `sessionmaker` | Sessions that join the test transaction (`join_transaction_mode="create_savepoint"`): their commits only release savepoints |
 | `connection` / `engine` | The raw connection and the session-scoped test engine |
-| `client` (api/) | An `httpx.AsyncClient` on the real app, whose per-request sessions join the test transaction; built by `api_client(app)` (`tests/support/api.py`) on `https://testserver`, sending `Origin: https://testserver` by default. Build any other client with `api_client` too: httpx won't send the `Secure` session cookie over `http://`, and a mutation without the `Origin` is a 403 |
+| `client` (api/) | An `httpx.AsyncClient` on the real app, one per test process (`shared_app`), whose per-request sessions join the test transaction. A test that changes the app itself makes its own with `create_app`. It's built by `api_client(app)` (`tests/support/api.py`) on `https://testserver`, sending `Origin: https://testserver` by default. Build any other client with `api_client` too: httpx won't send the `Secure` session cookie over `http://`, and a mutation without the `Origin` is a 403 |
 | `settings` | `Settings` from the environment, with API docs on and the session lengths pinned to their defaults |
 
 ```python
@@ -1279,6 +1389,18 @@ digits, starting with a letter"), never against the code under test. Locally, ex
 between runs and failures are replayed from `.hypothesis/` (gitignored); CI (`CI` set) uses the
 `ci` profile, derandomized. A property over the database (e.g. numbering) runs each example in
 a savepoint it rolls back, with `suppress_health_check=[HealthCheck.function_scoped_fixture]`.
+
+**Fuzz tests** (`wl backend fuzz`; `tests/api/fuzz/test_request_schemas.py`) send each endpoint
+that takes a body 50 generated ones; any 5xx fails, and the message names the route and the
+smallest body that does it. They're marked `fuzz` and `addopts` leaves them out (`-m "not fuzz"`); to
+run one route, `uv run pytest -m fuzz -n 0 --no-cov -k "saved-filters"`. A new route is included by
+itself: give a new path parameter its value in `PATH`, and a new field that names an existing item
+its values in `KNOWN`. If `test_the_route_accepts_a_plain_body` then fails, the route needs more
+than its required fields: add them to `NEEDED`.
+
+**Query counts** (`tests/api/test_list_query_counts.py`): `count_queries(engine)`
+(`tests/support/queries.py`) records the SQL run inside its block. A new list endpoint adds a
+function that adds one row, and its route, to `LISTS`.
 
 **Mutation testing** (`wl backend mutate`; in `wl check` when anything it depends on changed, and always in `wl check --full` and CI, DL-99): mutmut changes `app/rules/`
 and `app/authz/` one small edit at a time (`[tool.mutmut]` in `pyproject.toml`) and runs their
@@ -1406,7 +1528,8 @@ message saying so).
   "Pull requests"; the steps: the `checkpoint` and `slice-end` skills. GitHub enforces them
   (DL-27).
 - **CI** (`.github/workflows/ci.yml`, GitHub Actions) runs `wl check --full`'s parts as parallel
-  jobs on every push to `main` and every pull request (DL-392): `wl backend check`, `wl frontend
+  jobs on every push to `main` and every pull request (DL-392): `wl backend check` with `wl
+  backend fuzz`, `wl frontend
   check`, `wl cli check`, `wl audit`, and `wl e2e`, then a last job named `wl check`, the status
   check the ruleset requires, which passes only when all five did. A sixth job, `timing test (not
   gating)`, runs only the tree's `@timing` test (DL-403) with `continue-on-error`, outside
@@ -1441,7 +1564,15 @@ its one full list (DL-317); the root `CLAUDE.md` keeps only the rules for when t
   `design-change`, `vue-screen` (the recipe for a screen or dialog).
 - **Agents** (`.claude/agents/`): `checkpoint-reviewer`, `security-reviewer`,
   `fresh-clone-verifier`, `user-guide-verifier`, `docs-consistency`, `spec-test-writer`,
-  `repo-auditor`, `ui-reviewer`, `simplicity-auditor`.
+  `repo-auditor`, `ui-reviewer`, `simplicity-auditor`, `builder`.
+- **builder** (Sonnet, DL-463): builds one task of a builder row from its eight-point description,
+  asks instead of guessing (DL-464), writes its work log, never commits. Started by the
+  `checkpoint` skill's step 0. The session needs `WL_BUILDER_TOKEN` (the own instance's
+  `claude-builder` user) and `WL_OWNER_TOKEN` (the orchestrator's) in the environment it was
+  started with, so no token is in a prompt: make each with `wl own admin token create` (section 3).
+- **Models** (DL-463): `builder`, `fresh-clone-verifier`, and `docs-consistency` run on Sonnet
+  (`model:` in their files); `slice-end` runs `docs-consistency` on Opus. The others use the
+  session's model.
 - **When the agents run:** `spec-test-writer` at the start of a checkpoint that adds or changes
   `app/rules/` or `app/authz/`; the reviewers at its close, in parallel, each running tests only
   in its own copy (`wl review-copy --with-env`, DL-392); the slice-end agents at a slice's last
@@ -1460,9 +1591,27 @@ its one full list (DL-317); the root `CLAUDE.md` keeps only the rules for when t
     committed migration with a new one. They also can't change `.pre-commit-config.yaml`, which
     is yours to edit (DL-30), or git's own files:
     anything in `.git/`, `~/.gitconfig`, or `.config/git/` (DL-31).
+  - **Protected paths** (`protect_files.py`): the lockfiles, `.env` files (not
+    `.env.example`), `.claude/settings.json`, `.claude/hooks/` and `.claude/spec-freeze.txt`
+    can't be edited by the file tools. Defends against an accidental edit by Claude's file tools;
+    a `Bash` write is out of scope (the git guard's model, DL-391).
+  - **Owner override** (DL-465): start the session with `WATERLINE_GUARDRAIL_EDIT=1` to let the
+    file tools edit `.claude/settings.json` and `.claude/hooks/`; the lockfiles, `.env` files and
+    the freeze list stay blocked.
+  - **Spec-test freeze** (`.claude/spec-freeze.txt`, `wl spec-freeze`): the files listed can't be
+    edited by the file tools. Defends against an accidental edit to a spec test during its
+    checkpoint; `wl spec-freeze --clear` by an agent is out of scope (the review record's hashes
+    catch the edit).
+  - **Permissions** (`.claude/settings.json` `permissions`): `uv run wl` runs without asking;
+    adding or removing a package, `npx --yes`, `docker` and web fetches ask; reading or editing
+    a `.env` file is denied. Stop a slip (reading a secret, adding a package unasked); a `Bash`
+    command that reads a file (`cat .env`) is out of scope.
   - After Claude edits a file, it is formatted with the backend's ruff (backend), the developer
     CLI's ruff (`tools/cli/` and `.claude/hooks/`, as `wl lint` checks them), or Prettier
-    (frontend).
+    (frontend). Then that file alone is linted (`ruff check`, or ESLint for `.ts` and `.vue`
+    once `frontend/node_modules` has it), and what the linter reports, its first 40 lines, is
+    handed to Claude as context: "Lint errors in <file> (not blocking; fix before the commit)".
+    It never blocks an edit; `wl check` is the gate.
   - The **git guard** (`guard_git.py`, DL-391) stops the direct form of a forbidden git or gh
     command and keeps git usage to one plain command per call. It looks only at a call whose
     program is git or gh (first, or after `&&`, `||`, `;`, `|`, `$(`, a backtick, `bash -c`,

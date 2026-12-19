@@ -29,6 +29,8 @@ import ForbiddenView from '@/views/errors/ForbiddenView.vue'
 import NotFoundView from '@/views/errors/NotFoundView.vue'
 import ProjectHeader from '@/views/project/ProjectHeader.vue'
 import ProjectPageLoading from '@/views/project/ProjectPageLoading.vue'
+import ProjectSettingsTabs from '@/views/project/ProjectSettingsTabs.vue'
+import { settingsLink } from '@/views/project/settings'
 import { useProjectPage } from '@/views/project/useProjectPage'
 
 type Entry = components['schemas']['ActivityEntry']
@@ -193,7 +195,12 @@ function itemName(entry: Entry) {
       @retry="retry"
     />
     <template v-else>
-      <ProjectHeader :project="loaded" page="activity" :trail="[{ label: 'Activity' }]" />
+      <ProjectHeader
+        :project="loaded"
+        page="activity"
+        :trail="[{ label: 'Settings', to: settingsLink(loaded) }, { label: 'Activity' }]"
+      />
+      <ProjectSettingsTabs :project="loaded" current="activity" />
       <FilterBar
         ref="bar"
         :filters="filters"

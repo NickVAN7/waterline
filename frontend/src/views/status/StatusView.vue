@@ -3,11 +3,12 @@
 // database are up, through the same client and proxy every screen uses. Open to anyone.
 import { nextTick, onMounted, ref } from 'vue'
 
-import { api, ApiError, client, UNEXPECTED_RESPONSE } from '@/api/client'
+import { api, ApiError, client, referenceFor, UNEXPECTED_RESPONSE } from '@/api/client'
 import Alert from '@/components/Alert.vue'
 import Button from '@/components/Button.vue'
 
-type State = { kind: 'loading' } | { kind: 'ok' } | { kind: 'error'; message: string }
+type State =
+  { kind: 'loading' } | { kind: 'ok' } | { kind: 'error'; message: string; reference?: string }
 
 const UNEXPECTED_MESSAGE = "The server isn't working right now. Try again in a few minutes."
 
@@ -28,7 +29,7 @@ async function checkHealth() {
     if (!(error instanceof ApiError)) throw error
     // `api()`'s own copy for an unexpected answer names the status code (UI-FBK-3).
     const message = error.code === UNEXPECTED_RESPONSE ? UNEXPECTED_MESSAGE : error.message
-    state.value = { kind: 'error', message }
+    state.value = { kind: 'error', message, reference: referenceFor(error) }
   }
 }
 
@@ -61,7 +62,9 @@ onMounted(checkHealth)
       The API and database are up.
     </Alert>
     <template v-else>
-      <Alert :key="attempts" tone="danger" :live="asked">{{ state.message }}</Alert>
+      <Alert :key="attempts" tone="danger" :reference="state.reference" :live="asked">{{
+        state.message
+      }}</Alert>
       <div>
         <Button
           variant="secondary"

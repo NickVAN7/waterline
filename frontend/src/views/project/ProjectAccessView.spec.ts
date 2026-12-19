@@ -72,6 +72,8 @@ async function mountAt(shown: Project, review: unknown = ok(REVIEW)) {
     routes: withTrailRoutes([
       { path: '/', name: 'my-work', component: Page },
       { path: '/status', name: 'status', component: Page },
+      { path: '/:orgSlug/projects/:key/settings', name: 'project-settings', component: Page },
+      { path: '/:orgSlug/projects/:key/members', name: 'project-members', component: Page },
       {
         path: '/:orgSlug/projects/:key/access',
         name: 'project-access',
@@ -111,10 +113,13 @@ describe('ProjectAccessView', () => {
       links: [
         ['Acme Manufacturing', '/acme/projects'],
         ['ERP rollout', '/acme/projects/ERP'],
+        ['Settings', '/acme/projects/ERP/members'],
         ['Members', '/acme/projects/ERP/members'],
       ],
       current: 'Access review',
     })
+    // Only the trail: the tabs aren't on this page.
+    expect(document.querySelector('nav[aria-label="Project settings"]')).toBeNull()
     expect(document.title).toBe('ERP project access review · Waterline')
     // What the page is for, said under its title (DL-137).
     expect(wrapper.get('header + p').text()).toBe(

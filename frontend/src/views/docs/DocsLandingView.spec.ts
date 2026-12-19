@@ -28,13 +28,11 @@ afterEach(() => {
 })
 
 describe('DocsLandingView', () => {
-  it('has the h1 Documentation and its one-line intro (DL-339)', async () => {
+  it('has the h1 Documentation and no intro line (DL-339, R12.2)', async () => {
     const wrapper = await mountLanding()
 
     expect(wrapper.findAll('h1').map((h) => h.text())).toEqual(['Documentation'])
-    expect(wrapper.text()).toContain(
-      'How to plan, track, and sign off on your projects in Waterline.',
-    )
+    expect(wrapper.text()).not.toContain('How to plan, track')
   })
 
   it('starts with three Start here cards, each a link to its page with an icon', async () => {

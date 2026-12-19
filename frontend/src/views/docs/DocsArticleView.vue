@@ -137,7 +137,7 @@ function reselect(id: string) {
 @media (min-width: 64rem) and (min-height: 30rem) {
   .on-this-page {
     position: sticky;
-    top: var(--header-height);
+    top: var(--sticky-top);
   }
 }
 </style>

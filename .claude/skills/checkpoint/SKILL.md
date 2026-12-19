@@ -12,16 +12,59 @@ unless the checkpoint is marked auto-continue (DL-393).
 **Last checkpoint of a slice:** also follow the `slice-end` skill, whose steps join steps 2, 4,
 5, 6, and 7 here.
 
+## 0. A builder row
+
+Only when the row's file says the builder builds it (DL-464). Before step 1:
+
+1. **The orchestrator's tasks first:** the ones marked **(O)**, with their tests, `uv run wl fast`
+   green; each task's files and tests go in the work log under "Orchestrator".
+2. **The readiness run:** invoke `builder` with the row ID and `--readiness`. Answer each question
+   as in 4, amend the task in the row's file and in Waterline (the same text), and run it again,
+   until it replies `READY`. The record says how many questions each run returned.
+3. **One builder per task,** in the row's order, one at a time: invoke `builder` with the row ID
+   and the task's key.
+4. **A question (`BLOCKED`):** answer only from a written source (the task, the plan, a doc
+   section, a decision, the code), quoted. During the trial (G4 of Slice 4), the owner sees every
+   question, with your recommendation and its source ("no source: my judgment" when there is
+   none), and confirms or overrules it before the builder resumes. Record the recommendation, the
+   owner's answer, and whether they agreed in the work log; when the answer fills a gap, put it in
+   the task (the row's file and Waterline). Resume the same builder with `SendMessage`, never a
+   fresh one.
+5. **After each `DONE`:** read the log and the diff, then accept it (move the task to Done),
+   re-task it (a new task in Waterline that links the first), or fix it yourself, logged in the
+   work log under "Orchestrator".
+
+Then step 1 onward, with `checkpoint-reviewer`'s builder-row checks.
+
+**Writing a task.** The requirement is a Waterline requirement; each task is a task under it
+(`requirement_id`), its description this block filled in ("unchanged" or "none" where a heading
+doesn't apply). The builder reads no design doc on its own, so the block says everything:
+
+```markdown
+- **Files:** every file it changes or adds; nothing else changes.
+- **Visible text:** every label, heading, message, and button text, in quotes.
+- **Look:** the token or Tailwind class for each size, spacing, color, and border it sets.
+- **States:** what shows while loading, when empty, on an error, and without permission.
+- **API:** the endpoint and fields it reads or sends, all existing (a new one is an (O) task).
+- **Rules:** each UI-guide rule or decision it applies, by ID and quoted.
+- **Tests:** each test by file and name, its layer, what it asserts, the requirement it proves.
+- **Leaves alone:** what looks related but isn't in the task.
+```
+
 ## 1. Confirm scope
 
 - Identify the checkpoint ID (e.g. `S0-C2`) and read its row in `docs/build-plan.md`.
 - List each scope item and confirm it is done. Anything unfinished is either finished now or
   logged in `docs/tech-debt.md` with a reason and target.
 - List anything done that is **outside** the scope; justify it or remove it.
+- If the change touches shared code (a component, composable, store, service, helper or fixture
+  with more than one caller), list in the review record every caller and the test covering
+  each, from a `grep`; `checkpoint-reviewer` checks the list against its own `grep` (A2).
 
 ## 2. Run the gates
 
-- Run `uv run wl check`. Everything must pass: lint, types, tests, coverage thresholds,
+- Run `uv run wl check --closing <ID>`: it fails first on any open tech debt whose Fix by is
+  this checkpoint ("Tech debt due now", step 5). Everything must pass: lint, types, tests, coverage thresholds,
   import-linter contracts, migration checks, generated-client freshness, and mutation testing
   (when anything it depends on changed). The supply-chain audit and the end-to-end tests run in
   CI (`wl check --full`, DL-99), whose green run step 6 waits for.
@@ -62,7 +105,8 @@ unless the checkpoint is marked auto-continue (DL-393).
   `docs/reviews/s<n>/<ID>.md` now with a "Spec tests" section: `spec-test-writer`'s output (its
   behavior table and its files table, with each file's `git hash-object`), plus any change to
   those files the owner approved (what and why). `checkpoint-reviewer` compares the files with
-  the recorded hashes.
+  the recorded hashes. The files stay frozen from when `spec-test-writer` reported (the
+  `test-writer` skill runs `uv run wl spec-freeze`, DL-459); run it again here if they aren't.
 - Invoke the `checkpoint-reviewer` agent with the checkpoint ID and the base commit: the last
   commit before this checkpoint's work started (DL-17), so design-change commits between
   checkpoints stay out of its review. For a checkpoint parked for a design change, that's the
@@ -110,6 +154,9 @@ For each finding from every reviewer that ran, exactly one of:
 - **Proposed to the owner:** (`repo-auditor` only) a major or blocker finding outside the
   slice's scope, put in the report as a proposed design change (DL-41).
 
+A `fix` records its fail-first proof in the review record: the test command, its failing result
+line with the fix stashed (`git stash` of the fix's files only), and its passing line after (A3).
+
 The `slice-end` agents' findings are resolved as that skill says.
 
 **Fix in one batch** (DL-105, DL-106), once every reviewer has reported:
@@ -145,7 +192,8 @@ one can enforce it, and prose in the relevant `CLAUDE.md` only if not (DL-393).
 
 **Record every pass** of every reviewer that ran (checkpoint, security, UI, fresh-clone,
 docs-consistency, repo-auditor, simplicity-auditor, the readiness review) in `docs/reviews/s<n>/<ID>.md` (format: `docs/reviews/s0/S0-C1.md`).
-Include the base commit, the totals, the "Spec tests" section (when the checkpoint has one), and
+Include the base commit, the totals, the cost ("Cost: `uv run wl tokens <the checkpoint's
+start>`'s totals", per agent), the "Spec tests" section (when the checkpoint has one), and
 for each pass its verdict, its findings table in the `S0-C1.md` columns, one row per finding with
 its resolution (fixed / logged with TD number / rejected with evidence / proposed to the owner;
 for `checkpoint-reviewer`, `security-reviewer`, `ui-reviewer`, and `repo-auditor`, the four parts condensed
@@ -165,6 +213,8 @@ One commit for the whole checkpoint, with this message:
 
 ```
 checkpoint(<ID>): <checkpoint name>
+
+Kind: <chore | chore, ci | docs>   (only for a row whose content is tooling, CI or docs only, DL-468)
 
 Built:
 - ...
@@ -190,12 +240,20 @@ Then:
   first push, open the slice's PR as a draft (`gh pr create --draft`, titled with the slice,
   listing its groups), with a literal `--title '…'` and `--body '…'` or `--body-file <file>`:
   the git guard allows no heredoc or `$(...)` with gh (DL-391).
-- Push only the finished checkpoint commit, never work in progress. Wait for CI on it
-  (`gh pr checks --watch --required`: the `wl check` job; the `timing test (not gating)` job's
-  result is read from its log, never fixed to get a green run, DL-403). Never amend, rebase, or force-push a pushed commit: a red CI is
+- Push only the finished checkpoint commit, never work in progress. Wait for CI **on that
+  commit** (DL-472), each command its own Bash call: `gh run list --commit <full SHA>` until it
+  lists the run (GitHub takes a few seconds to create it), `gh run watch <run ID> --exit-status`,
+  then `gh run view <run ID> --json headSha,conclusion,jobs`: its `headSha` is the commit and its
+  `wl check` job passed. Not `gh pr checks --watch`, which right after a push reports the previous
+  commit's result. The `timing test (not gating)` job's
+  result is read from its log, never fixed to get a green run (DL-403). Never amend, rebase, or force-push a pushed commit: a red CI is
   fixed with a follow-up commit, `fix(<ID>): <what>` (rerun `wl check`, push), before the
   report. Never report a checkpoint whose CI isn't green.
 - Never merge: the PR is merged at the slice's end, as the `slice-end` skill says.
+- In Slice 4, once CI is green, move the row's tasks in the own instance's `WTL` project to Done
+  (`WL_OWNER_TOKEN`; the row's file has their keys), and make any change to the row's text there
+  too (DL-462).
+- `uv run wl spec-freeze --clear` before the commit, so the freeze list is committed empty.
 - Under the git guard (DL-391), run each git or gh command as its own Bash call: `git add …`,
   then `git commit -F - <<'EOF'` with the message, then the push above. When it blocks a command,
   do what its message says.
@@ -216,6 +274,7 @@ Send the owner:
 - any open questions from the review. Each decision or question says what it is, why it
   matters, the options, and a recommendation (DL-130); every open question in the review record
   is in the report;
+- the cost's total, from the review record;
 - the PR link and its CI result, and whether this checkpoint ends its group (a review point)
   or the slice (so the PR is ready to merge on approval);
 - **a try-it-yourself script**, for any checkpoint with behavior visible through the API or

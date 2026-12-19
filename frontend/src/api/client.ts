@@ -11,7 +11,10 @@ import createClient, { type ClientOptions, type Middleware } from 'openapi-fetch
 
 import type { components, paths } from './schema'
 
-export type ErrorBody = components['schemas']['ErrorBody']
+/** The API's error body; the ones this client makes itself have no request ID. */
+export type ErrorBody = Omit<components['schemas']['ErrorBody'], 'request_id'> & {
+  request_id?: string
+}
 
 /** Codes the client produces itself, when there is no standard error body to read. */
 export const NETWORK_ERROR = 'network_error'
@@ -20,21 +23,33 @@ export const UNEXPECTED_RESPONSE = 'unexpected_response'
 /**
  * A failed call. `code` is the server's error code (branch on it, never on `message`), or
  * `network_error` when the API couldn't be reached, or `unexpected_response` when it answered
- * with something other than the standard `{code, message, details}` body. `status` is the
- * response's status, or 0 when there was none, or when a success's body couldn't be read.
+ * with something other than the standard `{code, message, details, request_id}` body. `status`
+ * is the response's status, or 0 when there was none, or when a success's body couldn't be read.
+ * `requestId` is the request's ID in the server's logs, undefined when there
+ * is no response to read it from (nothing answered, or a success's body couldn't be read).
  */
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly details: Record<string, unknown>
+  readonly requestId: string | undefined
 
-  constructor(status: number, body: ErrorBody) {
+  /** `requestId` is the response's `X-Request-ID`, for a body that doesn't name it. */
+  constructor(status: number, body: ErrorBody, requestId?: string) {
     super(body.message)
     this.name = 'ApiError'
     this.status = status
     this.code = body.code
     this.details = body.details
+    this.requestId = body.request_id ?? requestId
   }
+}
+
+/** The ID to show with `error` (UI-FBK-17): only for what the app can't explain, a server error. */
+export function referenceFor(error: unknown): string | undefined {
+  return error instanceof ApiError && (error.status >= 500 || error.code === UNEXPECTED_RESPONSE)
+    ? error.requestId
+    : undefined
 }
 
 export function createApiClient(options: ClientOptions = {}) {
@@ -124,11 +139,18 @@ export async function api<T>(call: Promise<Result<T>>): Promise<T> {
   }
   const { data, error, response } = result
   if (response.ok) return data as T
-  if (isErrorBody(error)) throw new ApiError(response.status, error)
-  if (GATEWAY_STATUSES.has(response.status)) throw new ApiError(response.status, UNREACHABLE)
-  throw new ApiError(response.status, {
-    code: UNEXPECTED_RESPONSE,
-    message: `The server answered with an unexpected error (${response.status}).`,
-    details: {},
-  })
+  const requestId = response.headers.get('X-Request-ID') ?? undefined
+  if (isErrorBody(error)) throw new ApiError(response.status, error, requestId)
+  if (GATEWAY_STATUSES.has(response.status)) {
+    throw new ApiError(response.status, UNREACHABLE, requestId)
+  }
+  throw new ApiError(
+    response.status,
+    {
+      code: UNEXPECTED_RESPONSE,
+      message: `The server answered with an unexpected error (${response.status}).`,
+      details: {},
+    },
+    requestId,
+  )
 }

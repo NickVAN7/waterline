@@ -5,11 +5,11 @@ order: 6
 description: Who's on a project, what each role can do, and how to add people.
 ---
 
-Open **Members** in the sidebar under a project to see who's on it and their roles. Anyone on the
+Open **Settings** in the sidebar under a project, then **Members**, to see who's on it and their roles. Anyone on the
 project can see the list, search it by name, email, or username, and narrow it by role with **Add
 filter**; **Clear** shows the whole list again.
 
-![A project's members, each with their email and role, and the Add member and Add by email buttons.](images/project-members.webp)
+![A project's members, each with their email and role, and the Add member button.](images/project-members.webp)
 
 ## Project roles
 
@@ -24,13 +24,15 @@ their organization or workspace too.
 
 ## Add someone to a project
 
-Project admins can add people:
+Project admins can add people by email:
 
-- **Add member** adds someone already in the organization, or one of the workspace's staff. Start
-  typing their name or email in **Person**, choose them, and give them a **Role** (**Member** to
-  start).
-- **Add by email** adds anyone by their email address. If they have no account yet, you create one
-  with a temporary password, which they change when they first sign in.
+1. Select **Add member**, enter the person's **Email**, and choose a **Role** (**Member** to start).
+2. Select **Continue**. If they have no account yet, you create one with a temporary password,
+   which they change when they first sign in.
+
+To choose from a list instead, select **Add current … member** (it names your organization). It
+offers people already in the organization and the workspace's staff: start typing a name or email
+in **Person**, choose them, and give them a **Role**.
 
 On an export-controlled project, you're asked to confirm the person is authorized for its data.
 
@@ -41,5 +43,5 @@ anyone's role, their own included.
 
 ## See who can reach a project
 
-**Access review** lists everyone who can open the project, and why: their project role, or an
+Project admins can open **Access review** from the **⋯** menu at the top of **Members**. It lists everyone who can open the project, and why: their project role, or an
 admin role above it.

@@ -99,7 +99,8 @@ export interface paths {
         };
         /**
          * Get Me
-         * @description The signed-in user. 401 `not_authenticated` without a live session.
+         * @description The signed-in user, by session or API token. 401 `not_authenticated` without a live
+         *     one.
          */
         get: operations["get_me_api_auth_me_get"];
         put?: never;
@@ -651,7 +652,8 @@ export interface paths {
         /**
          * List Projects
          * @description The org's projects the caller can open; archived ones with `include_archived`, or alone
-         *     with `archived_only`.
+         *     with `archived_only`; only those you starred with `favorite`. Each with `is_favorite` and
+         *     `allowed_actions`.
          */
         get: operations["list_projects_api_orgs__org_id__projects_get"];
         put?: never;
@@ -2334,7 +2336,7 @@ export interface components {
         /**
          * ErrorBody
          * @description The body of every error response. `details` depends on `code` (e.g. `fields` for
-         *     `validation_error`).
+         *     `validation_error`). `request_id` is the response's `X-Request-ID`.
          */
         ErrorBody: {
             /** Code */
@@ -2345,6 +2347,8 @@ export interface components {
             details: {
                 [key: string]: unknown;
             };
+            /** Request Id */
+            request_id: string;
         };
         /** Feed[ActivityEntry] */
         Feed_ActivityEntry_: {
@@ -2364,7 +2368,7 @@ export interface components {
          * GetStarted
          * @description The home's Get started checklist (design-doc §11, DL-201, DL-354), each step ticked from
          *     the project's data; loose: a step started counts. Start your project's parts are its
-         *     requirement and its task (a test case joins in Slice 5).
+         *     requirement and its task (a test case joins in Slice 6).
          */
         GetStarted: {
             /** Hidden */
@@ -2403,7 +2407,7 @@ export interface components {
         /**
          * HomeNumbers
          * @description The home's headline numbers (design-doc §11, Q11); untested requirements join in
-         *     Slice 5.
+         *     Slice 6.
          */
         HomeNumbers: {
             /** Blocked Tasks */
@@ -2629,8 +2633,9 @@ export interface components {
         };
         /**
          * MyProjectItem
-         * @description A project on My work (DL-302, DL-306): whether the user starred it, and what they may do
-         *     on it, so the star shows only where `project.favorite` is allowed.
+         * @description A project on My work (DL-302, DL-306) or the org's project list (S4-C15): whether the user
+         *     starred it, and what they may do on it, so the star shows only where `project.favorite` is
+         *     allowed.
          */
         MyProjectItem: {
             /**
@@ -2659,12 +2664,12 @@ export interface components {
             organization_name: string;
             /** My Access */
             my_access: components["schemas"]["ProjectRole"] | "inherited_admin";
+            /** Archived */
+            archived: boolean;
             /** Is Favorite */
             is_favorite: boolean;
             /** Allowed Actions */
             allowed_actions: components["schemas"]["Action"][];
-            /** Archived */
-            archived: boolean;
         };
         /**
          * MyWork
@@ -2785,8 +2790,7 @@ export interface components {
         /**
          * OrgWork
          * @description One organization's section on My work (DL-329, DL-330, DL-349, DL-359): its first open
-         *     projects (Active, Planning, On hold, each by name) and how many there are, its first hidden
-         *     ones (Completed, Cancelled, then archived, each by name) and how many, and how many its org
+         *     projects (Active, Planning, On hold, each by name), how many there are, and how many its org
          *     list shows (all but the archived).
          */
         OrgWork: {
@@ -2803,10 +2807,6 @@ export interface components {
             projects: components["schemas"]["MyProjectItem"][];
             /** Total */
             total: number;
-            /** Hidden */
-            hidden: components["schemas"]["MyProjectItem"][];
-            /** Hidden Total */
-            hidden_total: number;
             /** Listed Total */
             listed_total: number;
         };
@@ -2876,10 +2876,10 @@ export interface components {
             /** Offset */
             offset: number;
         };
-        /** Page[OrgListItem] */
-        Page_OrgListItem_: {
+        /** Page[MyProjectItem] */
+        Page_MyProjectItem_: {
             /** Items */
-            items: components["schemas"]["OrgListItem"][];
+            items: components["schemas"]["MyProjectItem"][];
             /** Total */
             total: number;
             /** Limit */
@@ -2887,10 +2887,10 @@ export interface components {
             /** Offset */
             offset: number;
         };
-        /** Page[ProjectItem] */
-        Page_ProjectItem_: {
+        /** Page[OrgListItem] */
+        Page_OrgListItem_: {
             /** Items */
-            items: components["schemas"]["ProjectItem"][];
+            items: components["schemas"]["OrgListItem"][];
             /** Total */
             total: number;
             /** Limit */
@@ -3196,38 +3196,6 @@ export interface components {
             export_control_confirmed: boolean;
             /** Confirmed Member Ids */
             confirmed_member_ids?: string[] | null;
-        };
-        /**
-         * ProjectItem
-         * @description A project in a list: the org's projects, and My work's projects section.
-         */
-        ProjectItem: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Key */
-            key: string;
-            /** Name */
-            name: string;
-            type: components["schemas"]["ProjectType"];
-            status: components["schemas"]["ProjectStatus"];
-            /** Lead Id */
-            lead_id: string | null;
-            /** Lead Name */
-            lead_name: string | null;
-            /**
-             * Organization Id
-             * Format: uuid
-             */
-            organization_id: string;
-            /** Organization Slug */
-            organization_slug: string;
-            /** Organization Name */
-            organization_name: string;
-            /** My Access */
-            my_access: components["schemas"]["ProjectRole"] | "inherited_admin";
         };
         /**
          * ProjectMemberAdd
@@ -3754,7 +3722,7 @@ export interface components {
          * @description The project list a saved filter belongs to; the backlog and the board share `tasks`.
          * @enum {string}
          */
-        SavedFilterList: "requirements" | "tasks" | "activity" | "trash" | "project_members";
+        SavedFilterList: "requirements" | "tasks" | "activity" | "project_members";
         /**
          * SavedFilterRead
          * @description One of the caller's saved filters, with its project's key and name.
@@ -4296,7 +4264,7 @@ export interface components {
         };
         /**
          * TrashItemType
-         * @description What the trash lists (design-doc §9; test cases join in Slice 5).
+         * @description What the trash lists (design-doc §9; test cases join in Slice 6).
          * @enum {string}
          */
         TrashItemType: "requirement" | "task";
@@ -6610,7 +6578,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
-                /** @description Comma-separated, `-` for descending: key, name. Default: name */
+                /** @description Comma-separated, `-` for descending: key, name, status. Default: status,name */
                 sort?: string | null;
                 q?: string | null;
                 include_archived?: boolean;
@@ -6621,6 +6589,8 @@ export interface operations {
                 type?: components["schemas"]["ProjectType"][] | null;
                 type__not?: components["schemas"]["ProjectType"][] | null;
                 type__is_null?: boolean | null;
+                /** @description Only the projects you starred */
+                favorite?: boolean;
             };
             header?: never;
             path: {
@@ -6636,7 +6606,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page_ProjectItem_"];
+                    "application/json": components["schemas"]["Page_MyProjectItem_"];
                 };
             };
             /** @description Unauthorized */
@@ -10361,7 +10331,7 @@ export interface operations {
     list_tasks_api_projects__key__tasks_get: {
         parameters: {
             query?: {
-                /** @description Comma-separated, `-` for descending: due_date, number, priority, rank, updated_at. Default: rank */
+                /** @description Comma-separated, `-` for descending: assignee, due_date, number, priority, rank, status, title, updated_at. Default: rank */
                 sort?: string | null;
                 q?: string | null;
                 status?: components["schemas"]["TaskStatus"][] | null;
@@ -10509,7 +10479,7 @@ export interface operations {
     export_tasks_api_projects__key__tasks_export_csv_get: {
         parameters: {
             query?: {
-                /** @description Comma-separated, `-` for descending: due_date, number, priority, rank, updated_at. Default: rank */
+                /** @description Comma-separated, `-` for descending: assignee, due_date, number, priority, rank, status, title, updated_at. Default: rank */
                 sort?: string | null;
                 q?: string | null;
                 status?: components["schemas"]["TaskStatus"][] | null;

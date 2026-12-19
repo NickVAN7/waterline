@@ -210,6 +210,23 @@ async def test_a_second_request_while_one_is_pending_is_a_422_and_creates_nothin
     assert len(count.all()) == 1
 
 
+async def test_a_request_on_a_rejected_requirement_is_a_422_and_creates_nothing(
+    client: AsyncClient, session: AsyncSession, t: Tenancy, admin: User
+) -> None:
+    """§6.2: no new approval of a rejected requirement (R16.7). Bug: no status check."""
+    item = await requirement(t)
+    item.status = RequirementStatus.REJECTED
+    await flush()
+
+    response = await client.post(REQUESTS, json=ask(await member(t, "Vera Viewer")))
+
+    assert field_error(response) == (422, ["body"], "rejected")
+    count = await session.scalars(
+        select(ApprovalRequest.id).where(ApprovalRequest.entity_id == item.id)
+    )
+    assert count.all() == []
+
+
 @pytest.mark.parametrize(
     "status",
     [
@@ -397,6 +414,21 @@ async def test_cancelling_sets_cancelled_and_completed_at_and_is_logged(
     assert await logged(session, request.id) == [
         (ActivityAction.UPDATED, ActivityField.STATUS, "pending", "cancelled", admin.id)
     ]
+
+
+async def test_a_pending_request_on_a_rejected_requirement_can_still_be_cancelled(
+    client: AsyncClient, t: Tenancy, admin: User
+) -> None:
+    """§6.2: only a new approval is refused on a rejected requirement (R16.7). Bug: the status
+    check also blocks the cancel."""
+    item = await requirement(t)
+    request = await request_on(t, item, admin)
+    item.status = RequirementStatus.REJECTED
+    await flush()
+
+    response = await client.post(f"/api/approval-requests/{request.id}/cancel")
+
+    assert (response.status_code, response.json()["status"]) == (200, "cancelled")
 
 
 @pytest.mark.parametrize(

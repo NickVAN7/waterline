@@ -10,7 +10,7 @@ created, edited, deleted, and restored, approvals requested and decided, phases 
 project's own status and lead. Each change starts with the item it was made to, then says who
 made it and what they changed. **System** marks a change no person made.
 
-Open it from **Activity** in the sidebar, under the project. Anyone who can read the project's
+Open **Settings** in the sidebar under the project, then **Activity**. Anyone who can read the project's
 requirements and tasks can see it.
 
 The list shows the latest changes first; select **Show more** at the end for earlier ones. Select a

@@ -128,3 +128,58 @@ test("the org's projects filter by status and type in the URL", async ({ page })
   await expect(page).toHaveURL('/acme/projects')
   await expect(page.getByRole('combobox', { name: 'Status' })).toBeFocused()
 })
+
+test('a completed and an archived project are reachable from All N projects', async ({
+  page,
+}, testInfo) => {
+  const key = `${testInfo.project.name === 'dark' ? 'D' : 'L'}${Date.now().toString(36).slice(-4).toUpperCase()}`
+  await signIn(page, 'olivia')
+  const headers = { Origin: new URL(page.url()).origin }
+  const { orgs } = await (await page.request.get('/api/auth/me')).json()
+  const acme = orgs.find((org: { slug: string }) => org.slug === 'acme')
+  const created = await page.request.post(`/api/orgs/${acme.id}/projects`, {
+    headers,
+    data: { name: `Pilot ${key}`, key, type: 'software' },
+  })
+  expect(created.status()).toBe(201)
+  const completed = await page.request.patch(`/api/projects/${key}`, {
+    headers,
+    data: { status: 'completed' },
+  })
+  expect(completed.status()).toBe(200)
+
+  // My work lists open projects only; the org's list is one link away, completed ones in it.
+  await page.goto('/')
+  await page.getByRole('link', { name: /^All \d+ projects?$/ }).click()
+  await expect(page).toHaveURL('/acme/projects')
+  await expect(page.getByRole('link', { name: `Pilot ${key}` })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Legacy Cleanup' })).toHaveCount(0)
+
+  // The org's list stars a project in place (S4-C15, TD-154): pressed, said, focus kept on it.
+  const star = page.getByRole('button', { name: `Favorite Pilot ${key}` })
+  await expect(star).toHaveAttribute('aria-pressed', 'false')
+  await star.click()
+  await expect(page.getByText(`Added Pilot ${key} to your favorites.`)).toBeVisible()
+  await expect(star).toHaveAttribute('aria-pressed', 'true')
+  await expect(star).toBeFocused()
+
+  // Show archived, by keyboard, in List settings (S4-C15): focus back on the button, the URL holds
+  // it, the item is checked, and the archived project shows it.
+  const settings = page.getByRole('button', { name: 'List settings' })
+  await settings.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menu', { name: 'List settings' })).toBeFocused()
+  const toggle = page.getByRole('menuitemcheckbox', { name: 'Show archived' })
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL('/acme/projects?include_archived=true')
+  await expect(settings).toBeFocused()
+  await settings.click()
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await page.keyboard.press('Escape')
+  const legacy = page.getByRole('listitem').filter({ hasText: 'Legacy Cleanup' })
+  await expect(legacy.getByText('Archived')).toBeVisible()
+  await expect(page.getByRole('link', { name: `Pilot ${key}` })).toBeVisible()
+  await expectNoA11yViolations(page)
+})

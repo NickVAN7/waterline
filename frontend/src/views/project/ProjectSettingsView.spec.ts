@@ -14,7 +14,7 @@ import { stubDialog } from '@/test/overlay'
 import { project } from '@/test/projects'
 import { listPage } from '@/test/workspace'
 import { withTrailRoutes } from '@/test/router'
-import { trail } from '@/test/trail'
+import { settingsTabs, trail } from '@/test/trail'
 
 import ProjectSettingsView from './ProjectSettingsView.vue'
 
@@ -22,6 +22,7 @@ type Action = components['schemas']['Action']
 type Project = components['schemas']['ProjectRead']
 
 const Page = { template: '<h1>page</h1>' }
+
 const ME = me().user
 const LEAD = '0190f0a0-0000-7000-8000-0000000000d1'
 const ADMIN: Action[] = [
@@ -96,6 +97,9 @@ async function mountAt(shown: Project, next: Project[] = [], pageSize = 200, gui
     routes: withTrailRoutes([
       { path: '/', name: 'my-work', component: Page },
       { path: '/status', name: 'status', component: Page },
+      { path: '/:orgSlug/projects/:key/members', name: 'project-members', component: Page },
+      { path: '/:orgSlug/projects/:key/activity', name: 'project-activity', component: Page },
+      { path: '/:orgSlug/projects/:key/trash', name: 'project-trash', component: Page },
       { path: '/:orgSlug/projects/:key', name: 'project-home', component: Page },
       {
         path: '/:orgSlug/projects/:key/settings',
@@ -145,6 +149,78 @@ afterEach(() => {
 })
 
 describe('ProjectSettingsView', () => {
+  it('shows the project settings tabs with General current', async () => {
+    await mountAt(
+      project({ allowed_actions: [...ADMIN, 'project.view_activity', 'requirement.view'] }),
+    )
+
+    expect(settingsTabs()).toEqual([
+      ['General', '/acme/projects/ERP/settings', 'page'],
+      ['Members', '/acme/projects/ERP/members', null],
+      ['Activity', '/acme/projects/ERP/activity', null],
+      ['Trash', '/acme/projects/ERP/trash', null],
+    ])
+  })
+
+  it.each([
+    ['none, on My work', null],
+    ['another', project({ id: 'another', key: 'PORTAL' })],
+  ])('leaves the project selected since when a late save answers: %s (R13.1)', async (_, next) => {
+    const shown = project({ allowed_actions: ADMIN })
+    const { wrapper } = await mountAt(shown)
+    let answer!: (r: ReturnType<typeof ok>) => void
+    const patch = vi
+      .spyOn(client, 'PATCH')
+      .mockReturnValue(
+        new Promise((resolve) => (answer = resolve)) as ReturnType<typeof client.PATCH>,
+      )
+    await wrapper.get('#project-settings-name').setValue('Billing')
+    wrapper.get('#project-settings-name').element.closest('form')!.requestSubmit()
+    await flushPromises()
+    expect(patch).toHaveBeenCalledOnce()
+    wrapper.unmount()
+    const nav = useCurrentOrgStore()
+    if (next) nav.select(next)
+    else nav.clearProject()
+
+    answer(ok({ ...shown, name: 'Billing' }))
+    await flushPromises()
+
+    expect(nav.project).toEqual(next)
+  })
+
+  it('blocks Save until a field changes', async () => {
+    const shown = project({ allowed_actions: ADMIN })
+    const { wrapper } = await mountAt(shown)
+    vi.spyOn(client, 'PATCH').mockResolvedValue(ok(project({ ...shown, name: 'Billing' })))
+    const blocked = () => button(wrapper, 'Save settings').attributes('aria-disabled') === 'true'
+
+    expect(blocked()).toBe(true)
+    expect(wrapper.get('#details-unchanged').text()).toBe('No changes to save')
+    expect(button(wrapper, 'Save settings').attributes('aria-describedby')).toBe(
+      'details-unchanged',
+    )
+
+    await wrapper.get('#project-settings-name').setValue('Billing')
+    expect(blocked()).toBe(false)
+    expect(wrapper.find('#details-unchanged').exists()).toBe(false)
+    expect(button(wrapper, 'Save settings').attributes('aria-describedby')).toBeUndefined()
+
+    await wrapper.get('#project-settings-name').setValue(shown.name)
+    expect(blocked()).toBe(true)
+
+    await wrapper.get('#project-settings-name').setValue('Billing')
+    await submitForm(wrapper, 0)
+    expect(wrapper.text()).toContain('Settings saved.')
+    expect(blocked()).toBe(true)
+  })
+
+  it('has no Status hint (R12.2)', async () => {
+    const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }))
+
+    expect(wrapper.text()).not.toContain('For information only')
+  })
+
   it('fills the details from the project, saves them, and says so', async () => {
     const shown = project({
       type: 'software',
@@ -162,8 +238,9 @@ describe('ProjectSettingsView', () => {
       links: [
         ['Acme Manufacturing', '/acme/projects'],
         ['ERP rollout', '/acme/projects/ERP'],
+        ['Settings', '/acme/projects/ERP/settings'],
       ],
-      current: 'Settings',
+      current: 'General',
     })
     expect(document.title).toBe('ERP settings · Waterline')
     expect(wrapper.get<HTMLInputElement>('#project-settings-name').element.value).toBe(
@@ -692,6 +769,43 @@ describe('ProjectSettingsView', () => {
     await wrapper.get('button[aria-label="Dismiss alert"]').trigger('click')
     await flushPromises()
     expect(document.activeElement).toBe(wrapper.get('h1').element)
+  })
+
+  it('divides each section from the one before', async () => {
+    const first = (wrapper: Wrapper) => wrapper.get('section')
+    const admin = await mountAt(
+      project({
+        allowed_actions: [...ADMIN, 'project.archive'],
+        get_started: {
+          hidden: true,
+          invite_team: false,
+          compile_plan: false,
+          has_requirement: false,
+          has_task: false,
+        },
+      }),
+    )
+    expect(first(admin.wrapper).attributes('aria-labelledby')).toBe('project-details-heading')
+    expect(first(admin.wrapper).classes()).toContain('first-of-type:border-t-0')
+    expect(admin.wrapper.get('[aria-labelledby=project-get-started-heading]').classes()).toContain(
+      'border-t',
+    )
+    expect(admin.wrapper.get('[aria-labelledby=project-restriction-heading]').classes()).toContain(
+      'border-t',
+    )
+    expect(admin.wrapper.get('[aria-labelledby=project-danger-heading]').classes()).not.toContain(
+      'border-t',
+    )
+
+    const raiser = await mountAt(
+      project({ allowed_actions: ['project.view', 'project.raise_restriction'] }),
+    )
+    expect(first(raiser.wrapper).attributes('aria-labelledby')).toBe('project-restriction-heading')
+    expect(first(raiser.wrapper).classes()).toContain('first-of-type:border-t-0')
+    // Its hint right under the heading (UI-SHL-15).
+    expect(raiser.wrapper.get('#project-restriction-heading + p').text()).toContain(
+      "You can raise this project's restriction.",
+    )
   })
 
   it('shows each part only to whoever it is for', async () => {

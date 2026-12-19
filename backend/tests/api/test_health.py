@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 from app.core.db import SessionMaker, create_engine, create_sessionmaker
 from app.core.settings import Settings
 from app.main import create_app
-from tests.support.api import api_client
+from tests.support.api import api_client, body_without_request_id
 
 pytestmark = pytest.mark.anyio
 
@@ -30,7 +30,7 @@ async def test_health_is_503_when_the_database_is_unreachable(settings: Settings
         await engine.dispose()
 
     assert response.status_code == 503
-    assert response.json() == {
+    assert body_without_request_id(response) == {
         "code": "service_unavailable",
         "message": "The database is unavailable.",
         "details": {"database": "unavailable"},
@@ -64,7 +64,7 @@ async def test_health_is_503_not_500_when_a_pooled_connection_has_died(
 
     assert before.status_code == 200
     assert after.status_code == 503
-    assert after.json() == {
+    assert body_without_request_id(after) == {
         "code": "service_unavailable",
         "message": "The database is unavailable.",
         "details": {"database": "unavailable"},

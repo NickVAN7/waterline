@@ -22,6 +22,8 @@ def _no_ambient_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "POSTGRES_HOST",
         "POSTGRES_PORT",
         "API_DOCS_ENABLED",
+        "LOG_LEVEL",
+        "LOG_FORMAT",
         "SESSION_IDLE_TIMEOUT",
         "SESSION_LIFETIME",
     ):
@@ -48,6 +50,12 @@ def test_host_and_port_default_to_local_postgres() -> None:
 
 def test_api_docs_are_off_unless_enabled() -> None:
     assert make_settings().api_docs_enabled is False
+
+
+def test_logs_default_to_json_at_info() -> None:
+    settings = make_settings()
+
+    assert (settings.log_level, settings.log_format) == ("INFO", "json")
 
 
 def test_sessions_default_to_a_7_day_idle_timeout_and_a_30_day_lifetime() -> None:

@@ -1,5 +1,6 @@
-/** For a project list's spec: open its filter bar's Saved filters menu, answering its request with
- * none, and read the query that request was sent with (DL-450). */
+/** For a project list's spec: open its filter bar's Add filter menu, whose Saved filters group
+ * loads the list's saved filters (DL-450, S4-C15), answering that request with none, and read the
+ * query it was sent with. */
 import { flushPromises } from '@vue/test-utils'
 import { vi } from 'vitest'
 
@@ -16,7 +17,7 @@ export async function savedFiltersAsked(): Promise<void> {
       ? Promise.resolve(ok(listPage([])))
       : (others as (...args: unknown[]) => unknown)(path, ...rest)) as never)
   const button = [...document.querySelectorAll('button')].find(
-    (b) => b.textContent!.trim() === 'Saved filters',
+    (b) => b.textContent!.trim() === 'Add filter',
   )!
   button.click()
   await flushPromises()

@@ -71,9 +71,9 @@ test("a requirement's Add task: its requirement chosen, the task opens in the ba
 
   await page.getByRole('button', { name: 'Add task' }).click()
   const dialog = page.getByRole('dialog', { name: 'Create a task' })
-  await expect(
-    dialog.getByRole('combobox', { name: 'Requirement' }).locator('option:checked'),
-  ).toHaveText(`INV-RQ-${number} Stock count ${stamp}`)
+  await expect(dialog.getByRole('combobox', { name: 'Requirement' })).toHaveValue(
+    `INV-RQ-${number} Stock count ${stamp}`,
+  )
   await dialog.getByRole('textbox', { name: 'Title', exact: true }).fill(`Count ${stamp}`)
   await dialog.getByRole('button', { name: 'Create task' }).click()
 

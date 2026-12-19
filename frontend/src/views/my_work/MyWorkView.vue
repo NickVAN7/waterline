@@ -9,17 +9,18 @@
 // star pressed, or, when its row left the list, goes to the star now in its place or the `h1`.
 import { computed, nextTick, onMounted, ref } from 'vue'
 
-import { api, ApiError, client, NETWORK_ERROR } from '@/api/client'
+import { api, client, referenceFor } from '@/api/client'
 import type { components } from '@/api/schema'
 import { localDay } from '@/app/labels'
+import { sendStar } from '@/app/star'
 import { focusHeading } from '@/app/routeFocus'
 import Alert from '@/components/Alert.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import { useActionFailure } from '@/composables/useActionFailure'
-import { FORM_MESSAGES } from '@/composables/useFormErrors'
 import { useLoad } from '@/composables/useLoad'
+import { useCurrentOrgStore } from '@/stores/currentOrg'
 
 import MyProjectRows from './MyProjectRows.vue'
 import MyWorkSection from './MyWorkSection.vue'
@@ -45,6 +46,9 @@ const PARTS: Part[] = [
   'tasks',
   'reviews',
 ]
+// Opening My work leaves no project selected (UI-SHL-6, R13.1); the org stays.
+useCurrentOrgStore().clearProject()
+
 // The due counts and the Overdue badges are as of the user's day (DL-415), taken at each load.
 const today = ref(localDay())
 const work = useLoad(() => {
@@ -105,6 +109,7 @@ const {
   alert: starAlert,
   said,
   dismiss,
+  reference: starReference,
 } = useActionFailure()
 let lastStar: { list: string; index: number; id: string } | undefined
 
@@ -115,27 +120,12 @@ async function toggleStar(list: string, project: MyProject, index: number) {
   starring.value = project.id
   starFailure.value = ''
   starred.value = ''
-  const path = { params: { path: { key: project.key } } }
-  try {
-    await api(
-      project.is_favorite
-        ? client.DELETE('/api/projects/{key}/favorite', path)
-        : client.PUT('/api/projects/{key}/favorite', path),
-    )
-    starred.value = project.is_favorite
-      ? `Removed ${project.name} from your favorites.`
-      : `Added ${project.name} to your favorites.`
-  } catch (error) {
-    if (!(error instanceof ApiError)) throw error
-    // A 403: the project was archived, or access lost, since the page loaded; the reload
-    // takes the star away (DL-303).
-    starFailure.value =
-      error.status === 403
-        ? `You don't have permission to change the star on ${project.name}.`
-        : `Couldn't change the star on ${project.name}. ${
-            error.code === NETWORK_ERROR ? FORM_MESSAGES.network : FORM_MESSAGES.generic
-          }`
+  const sent = await sendStar(project)
+  if ('done' in sent) starred.value = sent.done
+  else {
+    starFailure.value = sent.failed
     starFailures.value += 1
+    starReference.value = referenceFor(sent.error)
   }
   // Pending until the reload ends, so a second press can't send the stale state again.
   await load(undefined, true)
@@ -167,7 +157,7 @@ const announcement = computed(() => {
   if (afterStar.value) return ''
   if (work.loading.value) return 'Loading your work…'
   const { favorites, organizations, approvals, tasks, reviews } = sections.value ?? {}
-  const projects = organizations?.items.reduce((n, org) => n + org.total + org.hidden_total, 0)
+  const projects = organizations?.items.reduce((n, org) => n + org.total, 0)
   return [
     // Said only when there are some: "0 favorite projects" on every load would be noise.
     favorites?.available &&
@@ -193,6 +183,7 @@ const announcement = computed(() => {
       :key="failures"
       :live="live('page')"
       thing="your work"
+      :error="work.error.value"
       :pending="work.loading.value"
       @retry="retry('page')"
     />
@@ -209,6 +200,7 @@ const announcement = computed(() => {
         v-if="starFailure"
         ref="starAlert"
         :key="starFailures"
+        :reference="starReference"
         live
         dismissible
         @dismiss="dismissStarFailure"

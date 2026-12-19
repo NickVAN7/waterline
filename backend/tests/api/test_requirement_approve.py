@@ -169,3 +169,38 @@ async def test_approving_an_approved_modified_requirement_approves_its_current_r
             admin.id,
         )
     ]
+
+
+# --- A rejected requirement (R16.7, design-doc §6.2) ---------------------------------------------
+
+
+async def test_approving_a_rejected_requirement_by_hand_is_a_422_and_approves_nothing(
+    client: AsyncClient, session: AsyncSession, t: Tenancy, admin: User
+) -> None:
+    """§6.2: no new approval of a rejected requirement. Bug: no status check, so it moves to
+    approved."""
+    item = await requirement(t)
+    item.status = RequirementStatus.REJECTED
+    await cast(AsyncSession, BaseFactory.__async_session__).flush()
+
+    response = await client.post(APPROVE, json={"version": item.version})
+
+    (error,) = response.json()["details"]["fields"]
+    assert (response.status_code, error["loc"], error["type"]) == (422, ["body"], "rejected")
+    row = await stored(session, Requirement, item.id)
+    assert (row.status, row.approved_revision_id) == (RequirementStatus.REJECTED, None)
+
+
+async def test_a_rejected_requirements_actions_still_offer_a_new_approval(
+    client: AsyncClient, t: Tenancy, admin: User
+) -> None:
+    """DL-232 leaves out only what the state rules out for good; a status can change back, so the
+    screen shows both blocked with the reason (UI-TOK-10, owner Dec 18). Bug: either left out,
+    so the reason never shows."""
+    item = await requirement(t)
+    item.status = RequirementStatus.REJECTED
+    await cast(AsyncSession, BaseFactory.__async_session__).flush()
+
+    actions = (await client.get("/api/projects/PMT/requirements/7")).json()["allowed_actions"]
+
+    assert {"approval_request.create", "requirement.approve_manually"} <= set(actions)
