@@ -17,6 +17,7 @@
 // `fallbackFocus`. Esc that something inside has cancelled (an edit form, a menu) doesn't close
 // it. Shared by every item that opens this way (requirements; tasks in Slice 3).
 import { useSplitWidth } from '@/composables/useSplitWidth'
+import Tooltip from 'primevue/tooltip'
 import { inject, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { type RouteLocationRaw, useRouter } from 'vue-router'
 
@@ -247,6 +248,8 @@ const iconButton =
   'inline-flex size-(--control-height-sm) items-center justify-center rounded-md text-text hover:bg-hover'
 
 defineExpose({ open, close, swapped, focusTitle: () => heading.value?.focus() })
+// Its name on keyboard focus too (TD-107, owner's pick at S4-C16a): `title` stays for hover.
+const vTooltip = Tooltip
 </script>
 
 <template>
@@ -302,6 +305,7 @@ defineExpose({ open, close, swapped, focusTitle: () => heading.value?.focus() })
       <div class="flex justify-end gap-1">
         <RouterLink
           v-if="fullPage"
+          v-tooltip.focus="'Open full page'"
           :to="fullPage"
           aria-label="Open full page"
           title="Open full page"
@@ -309,6 +313,7 @@ defineExpose({ open, close, swapped, focusTitle: () => heading.value?.focus() })
           ><Icon name="external"
         /></RouterLink>
         <button
+          v-tooltip.focus="'Copy link'"
           type="button"
           aria-label="Copy link"
           title="Copy link"
@@ -318,6 +323,7 @@ defineExpose({ open, close, swapped, focusTitle: () => heading.value?.focus() })
           <Icon name="link" />
         </button>
         <button
+          v-tooltip.focus="'Close'"
           type="button"
           aria-label="Close"
           title="Close"
@@ -334,7 +340,7 @@ defineExpose({ open, close, swapped, focusTitle: () => heading.value?.focus() })
         ref="heading"
         tabindex="-1"
         :aria-describedby="metaId"
-        class="m-0 min-w-0 text-xl leading-tight font-semibold break-words"
+        class="m-0 min-w-0 text-xl leading-tight font-semibold break-words focus-visible:decoration-focus focus-visible:decoration-2 focus-visible:underline focus-visible:underline-offset-4 focus-visible:outline-none"
       >
         {{ title }}
       </h2>

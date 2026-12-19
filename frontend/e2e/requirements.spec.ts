@@ -792,6 +792,8 @@ test("a fast drag of the panel's edge beside a link resizes it", async ({ page }
   await page.goto(`/acme/projects/${key}/requirements?open=RQ-${child.number}`)
   const panel = page.getByRole('complementary', { name: `Requirement ${key}-RQ-${child.number}` })
   await expect(panel.getByRole('heading', { name: 'Flick child' })).toBeFocused()
+  // The Parent fact is in More details (R16.2's pick (b), S4-C16a).
+  await panel.getByText('More details').click()
 
   // Pressed level with the Parent link just right of it, then moved in two quick steps: the press's
   // default (a text selection) made Chromium drag that link and cancel the pointer, the width

@@ -64,6 +64,7 @@ const values = ref({
   priority: base.priority,
   assignee: named(base.assignee_id, base.assignee_name),
   reviewer: named(base.reviewer_id, base.reviewer_name),
+  reporter: named(base.reporter_id, base.reporter_name),
   requirement_id: base.requirement_id ?? NONE,
   phase_id: base.phase_id ?? NONE,
   workstream_id: base.workstream_id ?? NONE,
@@ -74,6 +75,8 @@ const values = ref({
   severity: (base.severity ?? NONE) as Severity | '',
   description_md: base.description_md,
 })
+// The Reporter picker is for those the API lets change it (TD-144).
+const reassigns = allows(base, 'task.reassign_reporter')
 const pending = ref(false)
 const status = ref('')
 // In the order on screen, so a 422's focus and announcement follow it (UI-FRM-6).
@@ -85,6 +88,7 @@ const errors = useFormErrors({
   requirement_id: 'Requirement',
   assignee_id: 'Assignee',
   reviewer_id: 'Reviewer',
+  reporter_id: 'Reporter',
   phase_id: 'Phase',
   workstream_id: 'Workstream',
   start_date: 'Start date',
@@ -235,6 +239,9 @@ const changed = computed(() => {
     ...((v.reviewer?.user_id ?? null) !== base.reviewer_id && {
       reviewer_id: v.reviewer?.user_id ?? null,
     }),
+    ...((v.reporter?.user_id ?? null) !== base.reporter_id && {
+      reporter_id: v.reporter?.user_id ?? null,
+    }),
     ...((v.requirement_id || null) !== base.requirement_id && {
       requirement_id: v.requirement_id || null,
     }),
@@ -260,7 +267,10 @@ const dirty = computed(() => Object.keys(changed.value).length > 0)
 
 async function submit(): Promise<void> {
   if (pending.value) return
-  const empty = errors.requireFilled({ title: values.value.title.trim() })
+  const empty = errors.requireFilled({
+    title: values.value.title.trim(),
+    reporter_id: values.value.reporter?.user_id ?? '',
+  })
   if (empty) return focus(empty)
   if (!dirty.value) return emit('cancel')
   pending.value = true
@@ -425,7 +435,18 @@ defineExpose({ focus: () => focus('title'), dirty })
           @failed="searchFailed"
           @update:model-value="errors.clearField('reviewer_id')"
         />
-        <slot name="reporter" />
+        <PersonPicker
+          v-if="reassigns"
+          :id="`${PREFIX}-reporter_id`"
+          v-model="values.reporter"
+          label="Reporter"
+          required
+          :error="errors.fieldErrors.value.reporter_id"
+          :search="searchPeople"
+          @failed="searchFailed"
+          @update:model-value="errors.clearField('reporter_id')"
+        />
+        <slot v-else name="reporter" />
       </DetailsGroup>
       <DetailsGroup heading="Planning">
         <SelectField

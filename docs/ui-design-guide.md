@@ -100,7 +100,8 @@ items in §10. A **second spike** covered the SVAR widgets (§7.1).
   accessible name.
 - **UI-STY-5** Adding a UI dependency, or changing the major version of PrimeVue or Tailwind, is
   a design change, reviewed like other tooling.
-- **UI-STY-6** Every PrimeVue component in use has its colors mapped in the preset (§3.5) and
+- **UI-STY-6** Every PrimeVue component in use (a directive, such as Tooltip, too: its colors
+  and font size, S4-C16a) has its colors mapped in the preset (§3.5) and
   its states (default, hover, focus, selected, disabled, invalid) checked in both themes before
   it ships. A component whose default colors still show is a bug.
 - **UI-STY-7** SVAR Vue (`@svar-ui/*`, MIT) is the only widget library besides PrimeVue, and
@@ -595,21 +596,30 @@ render inside the full shell when signed in.
     ID and status so they're read as it takes focus. **Open full page**, **Copy link**, and
     **Close** come first, one right-aligned row above the ID and the title, in reading and Tab
     order, so Shift+Tab from the focused title reaches Close (icon buttons, each with an
-    accessible name and a tooltip; DL-469); then one **Actions** menu (icon `menu`): **Edit**, the
+    accessible name, a `title` for hover and PrimeVue's `v-tooltip.focus` for keyboard focus,
+    its colors and size mapped in the preset, TD-107, TD-156; DL-469); then one **Actions** menu (icon `menu`): **Edit**, the
     statuses as the status menu lists them, and the other actions, each group after a separator
     (its danger items after another, the menu hidden when empty; `ItemActionsMenu`, R16.8), and
-    the item's fields under labelled
-    headings (`DetailsGroup`, an `h3` each over a two-column definition list, under a hidden
-    "Details" `h2`, `ItemDetails`, beside Description's; DL-448, DL-451, DL-452):
-    **Overview** (a task's Type, Priority, a bug's Severity, Requirement, and Restriction;
-    a requirement's Priority, Parent, and Restriction), **People** (Assignee, Reviewer, and
-    Reporter; a requirement's Reporter), and **Planning** (a task's Phase, Workstream, Start and
-    Due dates, Estimate, and Time taken; a requirement has none). The item's full page has the
-    same actions beside its `h1`, the ID and status under it. An empty live region takes no space (F18).
+    the item's fields (`ItemDetails`, under a hidden "Details" `h2`, beside Description's):
+    in view mode a **summary line** (a `dl` of one-line facts, `flex flex-wrap gap-x-4 gap-y-1`:
+    a task's Type, Priority, Assignee, and Phase; a requirement's Priority and Reporter; R16.2's
+    pick (b), S4-C16a; Type and Priority `whitespace-nowrap`, a name or phase `min-w-0
+    break-words`, on one line when it fits and broken when it can't, WCAG 1.4.10, owner at the
+    review), then a native `<details>`,
+    closed, its `<summary>` **More details** in `--color-link`, holding the labelled groups
+    (`DetailsGroup`, an `h3` each over a two-column definition list; DL-448, DL-451, DL-452):
+    **Overview** (a bug's Severity, a task's Requirement, and Restriction; a requirement's
+    Parent and Restriction), **People** (a task's Reviewer and Reporter), and **Planning** (a
+    task's Workstream, Start and Due dates, Estimate, and Time taken). The item's full page has
+    the same actions beside its `h1`, the ID and status under it, its content capped at
+    `--content-prose` (TD-118). The panel's focused title shows a 2 px `--color-focus` underline
+    in place of the ring (TD-119, UI-TOK-5's replacement). An empty live region takes no space (F18).
   - **Edit mode** (F17, DL-395): the actions go; the heading (the panel's title, the page's `h1`)
     reads **Editing <ID>**, the title being in its field; each field takes its value's place
     in the same group, the facts it doesn't change staying in theirs (Priority's field in its
-    cell; F17's one grid superseded by the groups, DL-448).
+    cell; F17's one grid superseded by the groups, DL-448); edit mode shows every group, with no
+    summary line. The Reporter is a picker for those with `task.reassign_reporter` /
+    `requirement.reassign_reporter` (TD-144).
   - **Focus and landmarks:** opening or swapping focuses the title; at wide widths focus isn't
     trapped and the panel is a complementary region named for the item ("Requirement
     PORTAL-RQ-3"); Esc closes it when focus is inside and nothing there used the key (an edit

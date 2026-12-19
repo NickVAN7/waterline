@@ -133,6 +133,7 @@ test('an admin deletes a requirement with its tasks, and restores one task', asy
   await page.getByRole('link', { name: `Open ${taskId}` }).click()
   await expect(page).toHaveURL(`/globex/projects/${KEY}/tasks/${first}`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Map vendor fields ${stamp}`)
-  // Still its requirement, in the trash (DL-413, DL-438).
+  // Still its requirement, in the trash (DL-413, DL-438), in More details (R16.2's pick (b)).
+  await page.getByRole('main').getByText('More details').click()
   await expect(page.getByRole('main').getByText('Deleted', { exact: true })).toBeVisible()
 })

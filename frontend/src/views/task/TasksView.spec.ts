@@ -1182,15 +1182,15 @@ describe('TasksView: the backlog', () => {
       expect(facts).toEqual([
         ['Type', 'Defect'],
         ['Priority', 'High'],
+        // The badge, as anywhere outside a people list (UI-FBK-6).
+        ['Assignee', 'Ana Ruiz Deactivated'],
+        ['Phase', 'None'],
         ['Severity', 'S2'],
         // Flagged, not blocked (design-doc §6).
         ['Requirement', 'No requirement'],
         ['Restriction', 'None'],
-        // The badge, as anywhere outside a people list (UI-FBK-6).
-        ['Assignee', 'Ana Ruiz Deactivated'],
         ['Reviewer', 'None'],
         ['Reporter', 'Rita Reporter'],
-        ['Phase', 'None'],
         ['Workstream', 'None'],
         ['Start date', 'None'],
         ['Due date', 'None'],

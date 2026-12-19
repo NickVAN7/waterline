@@ -7,7 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S4-C16 (Item panel layout) done; next: S4-C16a (Item panel: Info and its tech debt).
+S4-C16a (Item panel: Info and its tech debt) done; next: S4-C17 (Subtasks and deleting a task).
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)

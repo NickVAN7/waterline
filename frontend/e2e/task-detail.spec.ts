@@ -26,13 +26,15 @@ test('a task: opened by selecting it, its page, Edit, and Change status', async 
   await expect(page.getByRole('heading', { level: 2, name: `Ledger ${stamp}` })).toBeVisible()
   await expect(row).toBeFocused()
   const panel = page.getByRole('complementary', { name: `Task ERP-TA-${number}` })
+  // The facts beyond the summary line are behind More details (R16.2).
+  await panel.getByText('More details').click()
   await expect(panel.getByText('No requirement')).toBeVisible()
   await expectNoA11yViolations(page)
 
   // Its facts go to two columns by the pane's width, not the window's (TD-121): one at 400px.
   const columns = () =>
     panel
-      .locator('dl')
+      .locator('details dl')
       .first()
       .evaluate((dl) => getComputedStyle(dl).gridTemplateColumns.split(' ').length)
   expect(await columns()).toBe(2)
@@ -45,6 +47,26 @@ test('a task: opened by selecting it, its page, Edit, and Change status', async 
   await page.mouse.up()
   await expect(separator).toHaveAttribute('aria-valuenow', '400')
   await expect.poll(columns).toBe(1)
+  // Nothing scrolls sideways at the pane's narrowest: the summary's names and phase break when
+  // they must (WCAG 1.4.10, S4-C16a's review).
+  // The test task has no phase: a long unbroken one written into the summary's Phase value.
+  await panel
+    .locator('section > dl dt', { hasText: 'Phase' })
+    .locator('xpath=following-sibling::dd')
+    .evaluate((dd) => (dd.textContent = 'Phase'.repeat(16)))
+  expect(
+    await panel.evaluate((aside) =>
+      [aside, ...Array.from(aside.querySelectorAll('*'))].every(
+        (e) =>
+          !['auto', 'scroll'].includes(getComputedStyle(e).overflowX) ||
+          e.scrollWidth <= e.clientWidth,
+      ),
+    ),
+  ).toBe(true)
+  // An icon button's name shows on keyboard focus too, in our tokens (TD-107, UI-STY-6).
+  await panel.getByRole('button', { name: 'Copy link' }).focus()
+  await expect(page.getByRole('tooltip')).toHaveText('Copy link')
+  await expectOnlyTokenColors(page, '[role=tooltip]')
   await row.focus()
 
   // Its own page, from the panel.
@@ -84,6 +106,13 @@ test('a task: opened by selecting it, its page, Edit, and Change status', async 
   await page.keyboard.press('Escape')
   await expect(page.locator('.p-datepicker-panel')).toBeHidden()
   await page.getByRole('spinbutton', { name: 'Estimate', exact: true }).fill('5')
+  // The reporter, reassigned by the project's admin (TD-144), from its picker by keyboard.
+  const reporter = page.getByRole('combobox', { name: 'Reporter' })
+  await reporter.fill('chloe')
+  await expect(page.getByRole('option', { name: /^Chloe/ })).toBeVisible()
+  await reporter.press('ArrowDown')
+  await reporter.press('Enter')
+  await expect(reporter).toHaveValue(/^Chloe/)
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(
     page.getByRole('heading', { level: 1, name: `Ledger posted ${stamp}` }),
@@ -92,11 +121,13 @@ test('a task: opened by selecting it, its page, Edit, and Change status', async 
   const fact = (term: string) =>
     page.locator('main dl > div', { has: page.getByText(term, { exact: true }) })
   await expect(fact('Assignee')).toContainText('Ben')
+  await page.getByText('More details').click()
   // The day itself, as the browser's locale writes it: never a day off (UI-SVR-8).
   await expect(fact('Due date')).toContainText(
     new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(2026, 11, 20)),
   )
   await expect(fact('Estimate')).toContainText('5')
+  await expect(fact('Reporter')).toContainText('Chloe')
 
   // Change status: In progress (the badge under the h1, not the live region saying so).
   await page.getByRole('button', { name: 'Actions', exact: true }).click()

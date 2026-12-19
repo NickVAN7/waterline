@@ -263,17 +263,6 @@ Entry format:
 - **Fix by:** Slice 7 (the site-wide search): revisit a docs-only search as the docs grow
 - **Status:** open
 
-### TD-107: An icon button's tooltip is its `title`, which keyboard focus never shows
-- **Added:** S3-C0d
-- **What:** the side panel's Open full page, Copy link, and Close, ⋯ More actions, and
-  `RowActions` before them, show their name on hover through the native `title` only: it doesn't
-  appear on keyboard focus and can't be dismissed with Esc (WCAG 1.4.13), so a sighted keyboard
-  user sees bare icons. Their accessible names are right.
-- **Why:** the repo's one pattern for a tooltip; a focus-showing hint (the guide's `FieldHint`)
-  isn't built yet, and building one is its own component (ui-reviewer, S3-C0d, finding 5).
-- **Fix by:** S4-C16a (C16 split at S4-C0, owner, Dec 14); was Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
 ### TD-109: A dialog opened from the panel may stop being modal when the window crosses 80rem
 - **Added:** S3-C0d
 - **What:** Change restriction…, Delete…, and Request approval are `<dialog>`s inside the side
@@ -322,24 +311,6 @@ Entry format:
 - **Fix by:** S4-C21; was Slice 4 (its tech-debt review), or sooner when `wl audit` shows a fixed release: still none at S3-C33 (4.0.7 is the latest) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
-### TD-118: The requirement's full page has no line-length cap at wide widths
-- **Added:** S3-C0o (Impeccable's critique, P2)
-- **What:** `main` has no width cap (DL-360), so at 1920px the details list's two columns sit
-  about 830px apart and the description runs about 1630px wide.
-- **Why:** a cap (`--content-prose`, now only for guide articles, DL-373) on a content page is a
-  design change (owner, Nov 18).
-- **Fix by:** S4-C16a (C16 split at S4-C0, owner, Dec 14); was Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
-### TD-119: The side panel's focused title shows a focus ring like a text field's
-- **Added:** S3-C0o (Impeccable's critique, P3)
-- **What:** opening the panel focuses its title (DL-324), and the base `:focus-visible` ring
-  (ui-design-guide 3.3) draws round the `h2`, so beside Edit it reads as an editable field.
-- **Why:** changing the ring on programmatically focused headings changes the guide's base rule and
-  UI-TOK-5's reach, a design change (owner, Nov 18).
-- **Fix by:** S4-C16a (C16 split at S4-C0, owner, Dec 14); was Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
 ### TD-139: The backlog's Home and End stop at the drawn rows; its drop line is a shadow
 - **Added:** S3-C19 (ui-reviewer notes)
 - **What:** PrimeVue DataTable's Home and End move focus to the first and last **drawn** row, so
@@ -368,14 +339,6 @@ Entry format:
   which can leave open tasks off it (the note above it says to narrow it)
 - **Why:** no v1 project is near 2,000 tasks; the owner kept every Done task until sprints (DL-430)
 - **Fix by:** Slice 5 (sprints give the board its cut-off)
-- **Status:** open
-
-### TD-144: No screen reassigns a requirement's or a task's reporter
-- **Added:** DL-438 (S3-C23a's re-cut)
-- **What:** the API lets a project admin reassign the reporter (`requirement.reassign_reporter`,
-  `task.reassign_reporter`, DL-211), but both details show the reporter as a read-only fact
-- **Why:** the owner kept it out of S3-C23a so the two items get it together
-- **Fix by:** S4-C16a (C16 split at S4-C0, owner, Dec 14); was Slice 4 (its tech-debt review: the owner picks the row) (owner, S3-C33 tech-debt review, Dec 9, 2026)
 - **Status:** open
 
 ### TD-145: No screen shows or edits a subtask's description
@@ -455,6 +418,18 @@ Entry format:
   this row's screens, and it failed the same way in S4-C14a's CI before its fix
 - **Fix by:** S4-C17, or at its next CI failure, whichever is first: log what covers the control
   (the helper's `elementFromPoint` hit) in a full run
+- **Status:** open
+
+### TD-156: An icon button's focus tooltip is hidden in the narrow panel, and its Esc closes the panel
+- **Added:** S4-C16a
+- **What:** the focus tooltips that resolved TD-107 (PrimeVue's `v-tooltip.focus`) are appended
+  to `document.body`: in the side panel below 80rem, a modal `<dialog>` in the top layer, they
+  sit behind it, so the panel's Open full page, Copy link, Close and Actions show no name on
+  focus there. Esc hides the tooltip but isn't stopped, so the same Esc closes the panel
+  (WCAG 1.4.13 asks that it dismiss the tooltip alone)
+- **Why:** the installed PrimeVue tooltip has no `appendTo` or Esc option; the owner picked it
+  over a tooltip of our own (S4-C16a, Dec 19, 2026)
+- **Fix by:** S4-C21's tech-debt review (a tooltip of our own, or accepted by the owner)
 - **Status:** open
 
 ## Resolved
@@ -893,6 +868,10 @@ Entry format:
 - **Status:** resolved in S3-C0e: Parent (its ID linked, then its title; None at the top level),
   from the read's `ancestors` (DL-357)
 
+### TD-107: An icon button's tooltip is its `title`, which keyboard focus never shows
+- **Added:** S3-C0d
+- **Status:** resolved in S4-C16a (PrimeVue's `v-tooltip.focus` beside the `title`, the owner's pick; its limits in TD-156)
+
 ### TD-108: Just above 64rem, the split pane leaves the list little room
 - **Added:** S3-C0d
 - **Status:** resolved in S3-C0o: the pane starts at 80rem (DL-383), and with no stored width it
@@ -924,6 +903,14 @@ Entry format:
 - **Added:** S3-C0o (Impeccable's critique, P2)
 - **Status:** resolved in S4-C15 (on the tree's first load, `RequirementsTree` opens the ancestors of
   the `openNumber` node; a reload, Clear included, reveals nothing)
+
+### TD-118: The requirement's full page has no line-length cap at wide widths
+- **Added:** S3-C0o (Impeccable's critique, P2)
+- **Status:** resolved in S4-C16a (an item's full page caps its content at `max-w-(--content-prose)`)
+
+### TD-119: The side panel's focused title shows a focus ring like a text field's
+- **Added:** S3-C0o (Impeccable's critique, P3)
+- **Status:** resolved in S4-C16a (the focused title shows an underline in place of the ring)
 
 ### TD-120: Three code comments still put GitHub in Slice 7
 - **Added:** DC-2026-11-19 (DL-393 moved GitHub to Slice 8)
@@ -1035,6 +1022,10 @@ Entry format:
 - **Added:** S3-C22 (Impeccable critique)
 - **Status:** resolved in S4-C14a: the task forms' Requirement and the create-requirement form's
   Parent are `RequirementPicker`, searched by key, number, or title
+
+### TD-144: No screen reassigns a requirement's or a task's reporter
+- **Added:** DL-438 (S3-C23a's re-cut)
+- **Status:** resolved in S4-C16a (a Reporter picker in Edit for `task.reassign_reporter` and `requirement.reassign_reporter`)
 
 ### TD-146: The tasks and requirements lists check a link's filter values with `in`
 - **Added:** S3-C28

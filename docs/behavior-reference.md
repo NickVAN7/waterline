@@ -119,6 +119,10 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
   change note; a priority change alone isn't. Someone else's save in between refuses yours, and
   reloading drops what you typed, so copy it first. While you edit, the Actions menu and the
   Approval section wait. Status can be set to anything but Approved, which only an approval sets.
+- **Reporter.** A project admin can change a requirement's or task's reporter in Edit. The
+  picker offers the people who may change the project's tasks: the same people who may create
+  requirements there (one rule), and the save refuses anyone else. A reporter change alone
+  makes no new revision.
 - **Approved · modified** means the requirement is Approved and has changed since its approved
   revision.
 

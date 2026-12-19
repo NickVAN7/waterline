@@ -26,6 +26,9 @@ themselves are `docs/ui-design-guide.md`'s, by ID.
 - A style added to a shared component (`Badge`'s no-wrap) is checked against that component's
   longest real content at 320 px and at the split pane's narrowest (a restriction badge with
   every category), or goes only where it's needed (the tree's status cell; S3-C0n trial).
+- Text a user entered (a person's or a phase's name) is never `whitespace-nowrap` without a way
+  to break (`min-w-0 break-words`): a fact that can't shrink scrolls the 400 px pane and the
+  320 px overlay sideways (S4-C16a review).
 - A fix for a browser default action (a text selection, a native drag, the focus a press gives)
   is proven by an e2e that drives the real pointer (`page.mouse`, a few quick steps) where the
   default did harm, and asserts the outcome: a jsdom check of `defaultPrevented` passes whether or

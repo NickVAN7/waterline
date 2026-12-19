@@ -11,6 +11,7 @@
 // inside the side panel's modal dialog.
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
+import Tooltip from 'primevue/tooltip'
 import { computed, ref, useId } from 'vue'
 
 import Icon from './Icon.vue'
@@ -107,12 +108,15 @@ const pt = {
           : undefined,
   }),
 }
+// Its name on keyboard focus too (TD-107, owner's pick at S4-C16a): `title` stays for hover.
+const vTooltip = Tooltip
 </script>
 
 <template>
   <template v-if="items.length">
     <button
       ref="button"
+      v-tooltip.focus="'Actions'"
       type="button"
       aria-haspopup="menu"
       :aria-controls="expanded ? id : undefined"

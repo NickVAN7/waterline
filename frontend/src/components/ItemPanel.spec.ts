@@ -63,6 +63,20 @@ afterEach(() => {
 })
 
 describe('ItemPanel below 80rem', () => {
+  // TD-107. Bug: the icon buttons named on hover only (`title`), bare icons to a keyboard user.
+  it.each(['Open full page', 'Copy link', 'Close'])(
+    'shows %s as a tooltip on keyboard focus too',
+    async (name) => {
+      await mountPanel({ wide: true })
+
+      button(name).dispatchEvent(new FocusEvent('focus'))
+      // It shows on the next tick (its `showDelay`, 0).
+      await new Promise((resolve) => setTimeout(resolve))
+
+      expect(document.querySelector('[role=tooltip]')?.textContent).toBe(name)
+    },
+  )
+
   it('is a modal dialog named by its title, with its ID, the item, and the three buttons', async () => {
     const { wrapper } = await mountPanel()
 
@@ -100,6 +114,21 @@ describe('ItemPanel below 80rem', () => {
 
     const describedBy = heading().getAttribute('aria-describedby')!
     expect(document.getElementById(describedBy)!.textContent).toContain('ERP-RQ-7')
+  })
+
+  // TD-119. Bug: the focused title drawn with a field-like ring beside Edit.
+  it('the focused title shows an underline, not a ring', async () => {
+    await mountPanel()
+
+    expect(heading().className.split(' ')).toEqual(
+      expect.arrayContaining([
+        'focus-visible:outline-none',
+        'focus-visible:underline',
+        'focus-visible:decoration-focus',
+        'focus-visible:decoration-2',
+        'focus-visible:underline-offset-4',
+      ]),
+    )
   })
 
   // F15 (owner, Nov 19: text-xl in the pane), F18. Bug: the title no bigger than its sections

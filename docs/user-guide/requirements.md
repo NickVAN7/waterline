@@ -52,14 +52,14 @@ New requirements start as **Draft**, at the bottom of their level.
 
 Select a requirement's ID in the tree to open it in a side panel. On a wide window you can keep
 working in the tree while it's open, and open other requirements from it. **Open full page** gives the
-requirement a page of its own, and **Copy link** copies its address to share. Its details are in
-two groups: **Overview** (its priority, parent, and restriction) and **People** (who
-reported it).
+requirement a page of its own, and **Copy link** copies its address to share. Its priority and
+who reported it are on one line at the top; **More details** opens its parent and restriction.
 
 ![A project's requirements as a tree, with one requirement open in a panel beside it showing its status, details, and description.](images/requirement-panel.webp)
 
 Select **Actions**, then **Edit**, to change the **Title**, **Description**, or **Priority**, add a **Change note**
-if it helps, and select **Save**. A changed title or description is saved as a new revision.
+if it helps, and select **Save**. A project admin can change the **Reporter** too, to
+someone who can work on the project's requirements. A changed title or description is saved as a new revision.
 
 > [!WARNING]
 > If someone else saved the requirement while you were editing, your save is refused. Copy what

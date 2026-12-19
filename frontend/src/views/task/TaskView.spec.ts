@@ -18,6 +18,7 @@ import { requirementId, requirementItem } from '@/test/requirements'
 import { phase, taskId, taskRead, workstream } from '@/test/tasks'
 import { trail } from '@/test/trail'
 
+import TaskDetail from './TaskDetail.vue'
 import TaskView from './TaskView.vue'
 
 type Project = components['schemas']['ProjectRead']
@@ -139,7 +140,7 @@ const groupOf = (selector: string) =>
   document.querySelector(selector)!.closest('section')!.querySelector('h3')!.textContent
 // Each details group's heading and its terms, in order.
 const groups = () =>
-  [...document.querySelectorAll('main section:has(> dl)')].map((group) => [
+  [...document.querySelectorAll('main details section:has(> dl)')].map((group) => [
     group.querySelector('h3')!.textContent!.trim(),
     [...group.querySelectorAll('dt')].map((dt) => dt.textContent!.trim()),
   ])
@@ -173,6 +174,44 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 describe('TaskView', () => {
+  // Proves R16.11 (TD-118).
+  it("caps a full page's width, not the panel's", async () => {
+    const { router } = await mountAt([READER], [ok(EDITABLE)])
+
+    expect(document.querySelector('main .\\@container')!.classList).toContain(
+      'max-w-(--content-prose)',
+    )
+    const panel = mount(TaskDetail, {
+      props: {
+        project: READER,
+        number: 7,
+        inPanel: true,
+        reloadProject: () => Promise.resolve(true),
+        focusHeading: () => {},
+      },
+      global: { plugins: [router, PrimeVue] },
+    })
+    await flushPromises()
+    expect(panel.get('.\\@container').classes()).not.toContain('max-w-(--content-prose)')
+  })
+
+  // Proves R16.2.
+  it('shows Type, Priority, Assignee and Phase in the summary, the rest in More details', async () => {
+    await mountAt([READER], [ok(EDITABLE)])
+
+    const terms = (root: Element) => [...root.querySelectorAll('dt')].map((dt) => dt.textContent)
+    expect(terms(document.querySelector('main section > dl')!)).toEqual([
+      'Type',
+      'Priority',
+      'Assignee',
+      'Phase',
+    ])
+    const more = document.querySelector('main details')!
+    expect(more.querySelector('summary')!.textContent!.trim()).toBe('More details')
+    expect(terms(more)).toContain('Reviewer')
+    expect(terms(more)).not.toContain('Assignee')
+  })
+
   it('is the task on its own page: its title the h1, its trail, ID and status, every fact (DL-436)', async () => {
     const { wrapper } = await mountAt(
       [READER],
@@ -193,21 +232,21 @@ describe('TaskView', () => {
     expect(wrapper.text()).toContain('Status: In progress')
     // Under labelled groups (DL-448, DL-451).
     expect(groups()).toEqual([
-      ['Overview', ['Type', 'Priority', 'Severity', 'Requirement', 'Restriction']],
-      ['People', ['Assignee', 'Reviewer', 'Reporter']],
-      ['Planning', ['Phase', 'Workstream', 'Start date', 'Due date', 'Estimate', 'Time taken']],
+      ['Overview', ['Severity', 'Requirement', 'Restriction']],
+      ['People', ['Reviewer', 'Reporter']],
+      ['Planning', ['Workstream', 'Start date', 'Due date', 'Estimate', 'Time taken']],
     ])
     expect(facts()).toEqual([
       // A bug is a Defect on an ERP project (design-doc §1.1).
       ['Type', 'Defect'],
       ['Priority', 'High'],
+      ['Assignee', 'Ana Ruiz'],
+      ['Phase', 'Build'],
       ['Severity', 'S2'],
       ['Requirement', 'ERP-RQ-3 Vendor master'],
       ['Restriction', 'None'],
-      ['Assignee', 'Ana Ruiz'],
       ['Reviewer', 'None'],
       ['Reporter', 'Rita Reporter'],
-      ['Phase', 'Build'],
       ['Workstream', 'Finance'],
       // The calendar day, not UTC midnight's (the day before west of UTC).
       [
@@ -657,6 +696,50 @@ describe('TaskView', () => {
         ['Reporter', 'People'],
       ])
       await expectNoA11yViolations(document.body)
+    })
+
+    // TD-144, the task's half.
+    it('lets someone with task.reassign_reporter change the reporter', async () => {
+      const editor = {
+        ...EDITABLE,
+        allowed_actions: [...EDITABLE.allowed_actions, 'task.reassign_reporter'],
+      }
+      const patch = vi.spyOn(client, 'PATCH').mockResolvedValue(ok({ ...editor, version: 5 }))
+      await editWith([ok(editor)])
+      expect(field<HTMLInputElement>('edit-task-reporter_id').value).toBe('Rita Reporter')
+
+      await choosePerson('edit-task-reporter_id', 'ben', 'Ben Ode')
+      await save()
+
+      expect(sentBody(patch)).toEqual({ version: 4, reporter_id: taskId(51) })
+    })
+
+    // Bug: an emptied Reporter sent as `reporter_id: null`, met by the API's 422, not the form's own.
+    it('refuses an empty Reporter before sending', async () => {
+      const editor = {
+        ...EDITABLE,
+        allowed_actions: [...EDITABLE.allowed_actions, 'task.reassign_reporter'],
+      }
+      const patch = vi.spyOn(client, 'PATCH')
+      await editWith([ok(editor)])
+      const reporter = field<HTMLInputElement>('edit-task-reporter_id')
+      reporter.focus()
+      reporter.value = ''
+      reporter.dispatchEvent(new Event('input'))
+      await flushPromises()
+
+      await save()
+
+      expect(patch).not.toHaveBeenCalled()
+      expect(reporter.getAttribute('aria-invalid')).toBe('true')
+      expect(document.activeElement).toBe(reporter)
+    })
+
+    it('shows the reporter read-only without it', async () => {
+      await editWith()
+
+      expect(field('edit-task-reporter_id')).toBeNull()
+      expect(facts().map(([term]) => term)).toContain('Reporter')
     })
 
     it("sends the people and planning changed, and only them, in the API's shapes", async () => {

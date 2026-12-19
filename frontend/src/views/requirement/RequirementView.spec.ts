@@ -9,6 +9,7 @@ import type { components } from '@/api/schema'
 import { installRouteFocus } from '@/app/routeFocus'
 import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 import { useCurrentUserStore } from '@/stores/currentUser'
+import { choosePerson } from '@/test/picker'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { taskRead } from '@/test/tasks'
 import { failed, me, ok } from '@/test/api'
@@ -17,6 +18,7 @@ import { project } from '@/test/projects'
 import { requirementItem, requirementRead } from '@/test/requirements'
 import { withTrailRoutes } from '@/test/router'
 
+import RequirementDetail from './RequirementDetail.vue'
 import RequirementView from './RequirementView.vue'
 
 type Project = components['schemas']['ProjectRead']
@@ -66,23 +68,30 @@ async function mountAt(
   useCurrentUserStore().me = me()
   const answers = { project: projects.map((p) => ok(p)), item: [...items] }
   const next = (list: unknown[]) => (list.length > 1 ? list.shift() : list[0])
-  const get = vi
-    .spyOn(client, 'GET')
-    .mockImplementation(((path: string) =>
-      Promise.resolve(
-        path === '/api/projects/{key}/requirements/{number}/approval-requests'
-          ? ok({ items: pending ? [PENDING] : [], total: pending ? 1 : 0, limit: 1, offset: 0 })
-          : path === '/api/approval-requests/{request_id}'
-            ? ok(PENDING)
-            : path === '/api/projects/{key}/requirements/{number}/activity' ||
-                path === '/api/projects/{key}/requirements/{number}/revisions'
-              ? ok({ items: [], next_cursor: null })
+  const get = vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+    Promise.resolve(
+      path === '/api/projects/{key}/requirements/{number}/approval-requests'
+        ? ok({ items: pending ? [PENDING] : [], total: pending ? 1 : 0, limit: 1, offset: 0 })
+        : path === '/api/approval-requests/{request_id}'
+          ? ok(PENDING)
+          : path === '/api/projects/{key}/requirements/{number}/activity' ||
+              path === '/api/projects/{key}/requirements/{number}/revisions'
+            ? ok({ items: [], next_cursor: null })
+            : path === '/api/projects/{key}/task-person-candidates'
+              ? ok({
+                  items: [
+                    { user_id: 'u-ana', name: 'Ana Ruiz', email: 'ana@acme.test', username: 'ana' },
+                  ],
+                  total: 1,
+                  limit: 20,
+                  offset: 0,
+                })
               : path === '/api/projects/{key}/requirements/{number}/tasks'
                 ? ok({ items: [taskRead(4, 'Load vendors', { status: 'done' })], truncated: false })
                 : path === '/api/projects/{key}/requirements/{number}'
                   ? next(answers.item)
                   : next(answers.project),
-      )) as never)
+    )) as never)
   const router = createRouter({
     history: createMemoryHistory(),
     routes: withTrailRoutes([
@@ -164,6 +173,27 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 describe('RequirementView', () => {
+  // Proves R16.11 (TD-118).
+  it("caps a full page's width, not the panel's", async () => {
+    const { router } = await mountAt([READER], [ok(REFUNDS)])
+
+    expect(document.querySelector('main .\\@container')!.classList).toContain(
+      'max-w-(--content-prose)',
+    )
+    const panel = mount(RequirementDetail, {
+      props: {
+        project: READER,
+        number: 7,
+        inPanel: true,
+        reloadProject: () => Promise.resolve(true),
+        focusHeading: () => {},
+      },
+      global: { plugins: [router, PrimeVue] },
+    })
+    await flushPromises()
+    expect(panel.get('.\\@container').classes()).not.toContain('max-w-(--content-prose)')
+  })
+
   it('shows the requirement: its title, ID, status, priority, reporter, and description', async () => {
     const { wrapper } = await mountAt([READER], [ok(REFUNDS)])
 
@@ -180,6 +210,17 @@ describe('RequirementView', () => {
     expect(wrapper.find('.markdown h3').text()).toBe('Context')
     expect(wrapper.findAll('.markdown h2, .markdown h4')).toHaveLength(0)
     await expectNoA11yViolations(wrapper)
+  })
+
+  // Proves R16.2.
+  it('shows Priority and Reporter in the summary, Parent and Restriction in More details', async () => {
+    await mountAt([READER], [ok(REFUNDS)])
+
+    const terms = (root: Element) => [...root.querySelectorAll('dt')].map((dt) => dt.textContent)
+    expect(terms(document.querySelector('main section > dl')!)).toEqual(['Priority', 'Reporter'])
+    const more = document.querySelector('main details')!
+    expect(more.querySelector('summary')!.textContent!.trim()).toBe('More details')
+    expect(terms(more)).toEqual(['Parent', 'Restriction'])
   })
 
   it('has its trail above the h1: the org, the project, Requirements, its ancestors, then itself (DL-327, DL-328)', async () => {
@@ -988,10 +1029,16 @@ describe('RequirementView', () => {
 
       expect(document.querySelector('h1')!.textContent!.trim()).toBe('Editing ERP-RQ-7')
       expect(moreButton()).toBeNull()
-      // Priority, now a field, in its cell, then the same values in the same groups (DL-451); a
-      // requirement has no Planning.
+      // Priority, now a field, in its cell, then the same values in the groups (DL-451); a
+      // requirement has no Planning. View mode has the summary line first, its Reporter there (R16.2).
       const groups = ['Overview', 'Priority', 'Parent', 'Restriction', 'People', 'Reporter']
-      expect(before.slice(0, 6)).toEqual(groups)
+      expect(before.slice(0, 5)).toEqual([
+        'Priority',
+        'Reporter',
+        'Overview',
+        'Parent',
+        'Restriction',
+      ])
       expect(order().slice(0, 6)).toEqual(groups)
       const grid = document.querySelector('form fieldset')!.parentElement!
       expect(grid.className).toContain('grid')
@@ -1038,6 +1085,58 @@ describe('RequirementView', () => {
       expect(document.activeElement).toBe(moreButton())
       await new Promise((resolve) => setTimeout(resolve, ANNOUNCE_DELAY_MS * 2))
       expect(live()).toBe('Requirement saved.')
+    })
+
+    // TD-144. Bug: the reporter not editable for those the API lets change it, or the picker
+    // shown to those it would refuse.
+    it('lets someone with requirement.reassign_reporter change the reporter', async () => {
+      const editor = withActions('requirement.update', 'requirement.reassign_reporter')
+      const patch = vi
+        .spyOn(client, 'PATCH')
+        .mockResolvedValue(ok({ ...editor, reporter_id: 'u-ana', reporter_name: 'Ana Ruiz' }))
+      await mountAt([READER], [ok(editor)])
+      await edit()
+      expect(document.querySelector<HTMLInputElement>('#edit-requirement-reporter_id')!.value).toBe(
+        'Ben Ortiz',
+      )
+
+      await choosePerson('edit-requirement-reporter_id', 'Ana')
+      await save()
+
+      expect(patch).toHaveBeenCalledWith('/api/projects/{key}/requirements/{number}', {
+        params: { path: { key: 'ERP', number: 7 } },
+        body: { version: 1, reporter_id: 'u-ana' },
+      })
+      expect(definition('Reporter')).toBe('Ana Ruiz')
+    })
+
+    // Bug: an emptied Reporter sent as `reporter_id: null`, met by the API's 422, not the form's own.
+    it('refuses an empty Reporter before sending', async () => {
+      const patch = vi.spyOn(client, 'PATCH')
+      await mountAt(
+        [READER],
+        [ok(withActions('requirement.update', 'requirement.reassign_reporter'))],
+      )
+      await edit()
+      const reporter = document.querySelector<HTMLInputElement>('#edit-requirement-reporter_id')!
+      reporter.focus()
+      reporter.value = ''
+      reporter.dispatchEvent(new Event('input'))
+      await flushPromises()
+
+      await save()
+
+      expect(patch).not.toHaveBeenCalled()
+      expect(reporter.getAttribute('aria-invalid')).toBe('true')
+      expect(document.activeElement).toBe(reporter)
+    })
+
+    it('shows the reporter read-only without it', async () => {
+      await mountAt([READER], [ok(EDITOR)])
+      await edit()
+
+      expect(document.querySelector('#edit-requirement-reporter_id')).toBeNull()
+      expect(definition('Reporter')).toBe('Ben Ortiz')
     })
 
     it.each([

@@ -41,6 +41,21 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 describe('ItemActionsMenu', () => {
+  // TD-107. Bug: the name shown on hover only (`title`), so a sighted keyboard user sees a bare icon.
+  it('shows its name as a tooltip on keyboard focus too', async () => {
+    const wrapper = mountMenu({ onEdit: vi.fn() })
+    await flushPromises()
+
+    await wrapper.get('button').trigger('focus')
+    // It shows on the next tick (its `showDelay`, 0).
+    await new Promise((resolve) => setTimeout(resolve))
+
+    expect(document.querySelector('[role=tooltip]')?.textContent).toBe('Actions')
+    await wrapper.get('button').trigger('blur')
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(document.querySelector('[role=tooltip]')).toBeNull()
+  })
+
   it('lists Edit, the statuses and the other actions in one Actions menu, in groups (R16.8)', async () => {
     const wrapper = mountMenu({
       onEdit: vi.fn(),

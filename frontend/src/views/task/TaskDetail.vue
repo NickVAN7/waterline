@@ -2,8 +2,9 @@
 // A task itself (design-doc §6, screen inventory "Task detail"; S3-C23, DL-436), on its page or in
 // the Tasks side panel (`inPanel`, UI-SHL-11): its title, ID, and status; its type, priority, and
 // severity (a bug's), the requirement or the "No requirement" flag, and the restriction under
-// Overview; the people under People; the phase, workstream, dates, and times under Planning
-// (`DetailsGroup`s, DL-448, DL-451, each with `TaskFacts`); then its description through `MarkdownView` (UI-MD-1); then its subtasks
+// Overview; the people under People; the workstream, dates, and times under Planning
+// (`DetailsGroup`s, DL-448, DL-451, each with `TaskFacts`), behind "More details" under a summary
+// line of its type, priority, assignee, and phase (R16.2's pick (b), S4-C16a); then its description through `MarkdownView` (UI-MD-1); then its subtasks
 // (`TaskSubtasks`) and a tab strip with History alone (S3-C24, DL-439; Comments joins it in
 // Slice 7). Its header, as the
 // requirement's (DL-325, DL-326): **Edit** (`task.update`), turning title, type, priority,
@@ -14,18 +15,18 @@
 // panel. A refused change asks the host to reload what the user may do (`reloadProject`, false when
 // the user may no longer read it); `focusHeading` is where focus goes when the control that had it
 // is gone. `dirty`: an edit with unsaved changes, for the panel's Discard your changes? (DL-323).
+// Loading, the status change, edit mode, focus and the alert come from `useItemDetail` (R16.10).
 import Tab from 'primevue/tab'
 import TabList from 'primevue/tablist'
 import TabPanel from 'primevue/tabpanel'
 import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { computed, ref, useId } from 'vue'
 
-import { api, ApiError, client } from '@/api/client'
+import { api, client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { projectCrumbs } from '@/app/crumbs'
 import { ARCHIVED_BANNER, PRIORITY, SEVERITY, TASK_STATUS, taskTypeLabel } from '@/app/labels'
-import { replacedPage, settlePage, syncTitle } from '@/app/routeFocus'
 import Alert from '@/components/Alert.vue'
 import Badge from '@/components/Badge.vue'
 import DetailsGroup from '@/components/DetailsGroup.vue'
@@ -38,9 +39,7 @@ import type { MoreAction } from '@/components/MoreActionsMenu.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import { allows } from '@/composables/allowedActions'
-import { messageFor, useActionFailure } from '@/composables/useActionFailure'
-import { useAnnouncer } from '@/composables/useAnnouncer'
-import { useLoad } from '@/composables/useLoad'
+import { tabPt, useItemDetail } from '@/composables/useItemDetail'
 import NotFoundView from '@/views/errors/NotFoundView.vue'
 
 import RestrictionDialog from '@/views/requirement/RestrictionDialog.vue'
@@ -51,7 +50,6 @@ import TaskSubtasks from './TaskSubtasks.vue'
 
 type Status = components['schemas']['TaskStatus']
 type Task = components['schemas']['TaskRead']
-type RestrictionBody = components['schemas']['TaskRestrictionUpdate']
 
 const props = defineProps<{
   project: components['schemas']['ProjectRead']
@@ -62,46 +60,67 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ changed: [task: Task]; gone: [] }>()
 
-const item = useLoad(() =>
-  api(
-    client.GET('/api/projects/{key}/tasks/{number}', {
-      params: { path: { key: props.project.key, number: props.number } },
-    }),
-  ),
-)
-const task = computed(() => item.data.value)
-void item.run()
-const gone = computed(() => item.error.value?.status === 404)
-watch(gone, (is) => is && emit('gone'))
-watch(item.data, (shown) => shown && emit('changed', shown))
-// On the page, the h1 is the task's title, there only once it loads: the page settles then
-// (UI-SHL-9); a failure has an h1 of its own to settle on.
-watch(
-  () => !!item.data.value,
-  async (has, had) => {
-    if (!props.inPanel && has && !had) await settlePage()
-  },
-)
-watch(
-  () => !!item.error.value,
-  async (failed) => {
-    if (!props.inPanel && failed && !item.data.value) await settlePage()
-  },
-)
-// A title changed in place (a save, a reload) renames the page too (UI-SHL-9).
-watch(
-  () => item.data.value?.title,
-  async (title, was) => {
-    if (!props.inPanel && title && was && title !== was) await syncTitle()
-  },
-)
-// A Try again that loads it sends focus to the host's heading, its button gone (UI-FBK-15).
-async function retry() {
-  if (await item.run()) await props.focusHeading()
-}
-
 const descriptionId = useId()
 const id = computed(() => `${props.project.key}-TA-${props.number}`)
+const editForm = ref<InstanceType<typeof EditTaskForm>>()
+const {
+  item,
+  gone,
+  retry,
+  historyStamp,
+  reload,
+  failure,
+  failures,
+  failureAlert,
+  failureSaid,
+  failureReference,
+  said,
+  announce,
+  changing,
+  changeStatus,
+  actionsMenu,
+  dismiss,
+  saveRestriction,
+  editing,
+  editingTitle,
+  edit,
+  closeEdit,
+  edited,
+  editRefused,
+  editGone,
+} = useItemDetail({
+  props,
+  load: () =>
+    api(
+      client.GET('/api/projects/{key}/tasks/{number}', {
+        params: { path: { key: props.project.key, number: props.number } },
+      }),
+    ),
+  patchStatus: (number, version, status: Status) =>
+    api(
+      client.PATCH('/api/projects/{key}/tasks/{number}', {
+        params: { path: { key: props.project.key, number } },
+        body: { version, status },
+      }),
+    ),
+  putRestriction: (number, body: components['schemas']['TaskRestrictionUpdate']) =>
+    api(
+      client.PUT('/api/projects/{key}/tasks/{number}/restriction', {
+        params: { path: { key: props.project.key, number } },
+        body,
+      }),
+    ),
+  noun: 'task',
+  id,
+  onChanged: (shown) => emit('changed', shown),
+  onGone: () => emit('gone'),
+  hasMore: (): boolean => moreActions.value.length > 0,
+  editForm,
+  statusLabel: (shown) => TASK_STATUS[shown.status].label,
+  forbidden: (next) => `You can't move ${id.value} to ${TASK_STATUS[next].label}.`,
+})
+const task = computed(() => item.data.value)
+
 // The page's trail: the project's, Tasks (the backlog), then this one (DL-327).
 const crumbs = computed(() =>
   projectCrumbs(props.project, [
@@ -110,43 +129,7 @@ const crumbs = computed(() =>
   ]),
 )
 const status = computed(() => TASK_STATUS[task.value?.status ?? 'todo'])
-// What a change on the page alters, so History reloads to show it: a restriction change doesn't
-// bump `version` (DL-168).
-const historyStamp = computed(() => {
-  const t = task.value
-  return t ? [t.version, t.restriction_level, t.restriction_categories.join()].join('|') : ''
-})
 const tab = ref<string | number>('history')
-
-// A refused change reloads what the user may do (UI-FRM-7), then the task.
-async function reload() {
-  if (await props.reloadProject()) await item.run()
-}
-
-const {
-  message: failure,
-  count: failures,
-  alert: failureAlert,
-  said: failureSaid,
-  show: showFailure,
-  dismiss: dismissAlert,
-  quiet: quietFailure,
-  reference: failureReference,
-} = useActionFailure()
-const changing = ref(false)
-const actionsMenu = ref<InstanceType<typeof ItemActionsMenu>>()
-
-// A change that succeeds is said (WCAG 4.1.3): cleared, then set in another task, so the same
-// words are read again (UI-FRM-6).
-const announcer = useAnnouncer()
-const { said } = announcer
-function announce(text: string) {
-  quietFailure()
-  announcer.announce(text)
-}
-const RETRY = "Couldn't change the status. Try again in a moment."
-const CONFLICT =
-  'Someone changed this task since you opened it. The page now shows the latest; change the status again if you still need to.'
 
 // The statuses the server would let this user move it to, and its own, in the statuses' order.
 const statusOptions = computed(() =>
@@ -154,45 +137,6 @@ const statusOptions = computed(() =>
     .filter((s) => s === task.value?.status || task.value?.allowed_transitions.includes(s))
     .map((s) => ({ value: s, label: TASK_STATUS[s].label })),
 )
-
-async function changeStatus(next: Status) {
-  if (!task.value || next === task.value.status) return
-  changing.value = true
-  failure.value = ''
-  announce('Changing the status…')
-  try {
-    item.data.value = await api(
-      client.PATCH('/api/projects/{key}/tasks/{number}', {
-        params: { path: { key: props.project.key, number: task.value.number } },
-        body: { version: task.value.version, status: next },
-      }),
-    )
-    announce(`Status: ${status.value.label}`)
-  } catch (error) {
-    if (!(error instanceof ApiError)) throw error
-    // "Changing…" may still be on its timer: a fast failure would bring it back after the alert.
-    announcer.quiet()
-    // A 403 reloads what the user may do; a 409 reloads the task. The menu that held focus may be
-    // gone with the permission: the alert takes it (UI-FRM-7).
-    if (error.status === 403) await reload()
-    const reloaded = error.status === 409 && (await item.run())
-    await showFailure(
-      messageFor(error.status, {
-        403: `You can't move ${id.value} to ${TASK_STATUS[next].label}.`,
-        409: reloaded ? CONFLICT : RETRY,
-        other: RETRY,
-      }),
-      error,
-    )
-  } finally {
-    changing.value = false
-  }
-}
-
-// The menu's button, or the heading when the menu has nothing to show (the inputs the header passes it).
-const hasActions = computed(() => allows(task.value, 'task.update') || moreActions.value.length > 0)
-const focusActions = () => (hasActions.value ? actionsMenu.value?.focus() : props.focusHeading())
-const dismiss = () => dismissAlert(focusActions)
 
 // ⋯ More actions (DL-325): Change restriction…, for those who may raise or lower it (DL-251, as the
 // requirement's); an empty menu isn't shown.
@@ -208,52 +152,6 @@ const moreActions = computed<MoreAction[]>(() => {
     ? [{ label: 'Change restriction…', run: () => restricting.value?.open(shown) }]
     : []
 })
-async function saveRestriction(number: number, body: RestrictionBody) {
-  item.data.value = await api(
-    client.PUT('/api/projects/{key}/tasks/{number}/restriction', {
-      params: { path: { key: props.project.key, number } },
-      body,
-    }),
-  )
-}
-
-const editing = ref(false)
-// Edit mode's heading, in place of the title the form holds (F17, DL-395).
-const editingTitle = computed(() => `Editing ${id.value}`)
-const editForm = ref<InstanceType<typeof EditTaskForm>>()
-async function edit() {
-  failure.value = ''
-  editing.value = true
-  await nextTick()
-  await editForm.value?.focus()
-}
-// Back to the page, focus on Actions, or on the h1 when the menu has nothing to show.
-async function closeEdit() {
-  editing.value = false
-  await nextTick()
-  await focusActions()
-}
-async function edited(saved: Task) {
-  item.data.value = saved
-  announce('Task saved.')
-  await closeEdit()
-}
-// Refused: the page reloads what the user may do; the form stays, with what was typed, while they
-// still may edit (UI-FRM-7), or goes with its alert, the page's own saying why.
-async function editRefused() {
-  await reload()
-  if (allows(task.value, 'task.update')) return
-  editing.value = false
-  await showFailure("You don't have permission to edit this task.", undefined)
-}
-// Gone since it loaded: the reload brings the not-found page, whose h1 takes focus (UI-SHL-9), or
-// the panel's note, after its title.
-async function editGone() {
-  editing.value = false
-  await item.run()
-  if (props.inPanel) await props.focusHeading()
-  else await replacedPage()
-}
 
 // Typed in the edit form, or the subtasks' Add or Rename, and not saved: the side panel asks
 // before it drops it (DL-323).
@@ -263,29 +161,17 @@ defineExpose({
   dirty: computed(() => (editing.value && !!editForm.value?.dirty) || !!subtasks.value?.dirty),
   editing,
 })
-
-// The bottom tabs' bar: a border on the current one only, so forced colors show it there and
-// nowhere else (a transparent border is drawn too; UI-TOK-9, TD-112). It sits on Aura's line under
-// the list: the list clips, so a bar pulled over the line would lose a pixel. `font-normal` undoes
-// Aura's tab weight (600), which left the others bolder than the current one.
-const tabPt = {
-  root: ({ context }: { context: { active: boolean } }) => ({
-    class: [
-      'px-3',
-      // The bar's 3 px come out of the current one's padding, so every label sits level.
-      context.active
-        ? 'border-b-3 border-accent pb-2.25 font-medium text-text'
-        : 'pb-3 font-normal text-text-muted hover:text-text',
-    ],
-  }),
-}
 </script>
 
 <template>
   <NotFoundView v-if="gone && !inPanel" />
   <!-- A container: its grids go to two columns by its own width, the panel's or the page's, not
        the window's (TD-121). -->
-  <div v-else class="@container flex flex-col gap-6">
+  <div
+    v-else
+    class="@container flex flex-col gap-6"
+    :class="{ 'max-w-(--content-prose)': !inPanel }"
+  >
     <p v-if="gone" class="m-0">
       This task isn't there any more: it may have been deleted, or the link is wrong.
     </p>
@@ -389,16 +275,19 @@ const tabPt = {
       </EditTaskForm>
       <!-- Labelled groups of two columns of term and value (DL-325, DL-326, DL-451). -->
       <ItemDetails v-else>
-        <DetailsGroup heading="Overview" list>
-          <div class="flex flex-col gap-1">
+        <template #summary>
+          <div class="flex items-baseline gap-1">
             <dt class="text-sm font-medium text-text-muted">Type</dt>
-            <dd class="m-0">{{ taskTypeLabel(task.type, project.type) }}</dd>
+            <dd class="m-0 whitespace-nowrap">{{ taskTypeLabel(task.type, project.type) }}</dd>
           </div>
-          <div class="flex flex-col gap-1">
+          <div class="flex items-baseline gap-1">
             <dt class="text-sm font-medium text-text-muted">Priority</dt>
-            <dd class="m-0">{{ PRIORITY[task.priority] }}</dd>
+            <dd class="m-0 whitespace-nowrap">{{ PRIORITY[task.priority] }}</dd>
           </div>
-          <!-- A defect's impact, shown for a bug (design-doc §6), beside its priority. -->
+          <TaskFacts :project-key="project.key" :task="task" part="summary" />
+        </template>
+        <DetailsGroup heading="Overview" list>
+          <!-- A defect's impact, shown for a bug (design-doc §6). -->
           <div v-if="task.type === 'bug'" class="flex flex-col gap-1">
             <dt class="text-sm font-medium text-text-muted">Severity</dt>
             <dd class="m-0">{{ task.severity ? SEVERITY[task.severity].label : 'None' }}</dd>
