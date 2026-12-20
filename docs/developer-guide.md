@@ -991,7 +991,7 @@ frontend/src/
                      PersonPicker (the searchable people combobox, DL-422) and
                      RequirementPicker over it (a form's requirements, searched locally),
                      TaskBoard and TaskCard (the board, the only SVAR import, UI-SVR-4),
-                     StatusMenu (the board card's Change status menu, DL-395),
+                     StatusMenu (a Change status menu: Actions' statuses, project home, DL-395),
                      ItemActionsMenu (an item's one Actions menu: Edit, the statuses, and
                      ⋯'s actions, R16.8),
                      TaskBacklog (the backlog: DataTable with row reorder, DL-372),

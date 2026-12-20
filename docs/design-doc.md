@@ -1304,6 +1304,12 @@ requirement approval.
     sibling just before it (null when first). Under the tree lock, a requirement no longer
     there is a 409 (`stale_version`), nothing moves, and the tree reloads, so a move made on an
     old tree never undoes someone else's. A request without `seen` isn't checked.
+  - **A task move names where the list showed it** (DL-456): `seen`, the tasks just before and
+    just after it in the backlog or its board column (null at an end) and that column's status.
+    A list is a filtered view of the project's one order (DL-345), so only the neighbors it
+    showed are checked: under the lock, a changed status, or a named neighbor no longer live or
+    now on the other side of the task, is a 409 (`stale_version`); nothing moves, and the list
+    reloads, saying it changed. A request without `seen` isn't checked.
   - **Cross-column drop** on a board changes status and rank in one request. The status change
     goes through the transition rules in `authorize()` (§5); if denied, the card snaps back with
     a short message and nothing is saved.
@@ -1321,8 +1327,9 @@ requirement approval.
 - **Non-drag alternatives:** every draggable list offers "Move to top" / "Move to bottom",
   "Move up" / "Move down", and "Move after…" (place the item after one the user picks) menu
   actions, so every drag has a single-pointer alternative (WCAG 2.5.7, §1) and keyboard users
-  and long lists are served. On the board, the card's status control is the alternative to a
-  cross-column drop.
+  and long lists are served. On the board, the open task's Actions menu (its status) is the
+  alternative to a cross-column drop, and the backlog's Move menu to a drop within a column, the
+  two sharing one order (DL-345; S4-C18).
 
 ## 7. Status Model
 
@@ -1460,10 +1467,10 @@ see everything in the project. An archived project's trash lists the same items,
 (`requirement.view`, DL-291), lists deleted items by type (requirements from Slice 2; tasks and
 test cases join in Slices 3 and 6): the item, who deleted it, when, and Restore where
 `allowed_actions` allows it. It's a tab of Project settings (DL-470), not its own entry in the
-project's navigation (DL-350), and every list page whose items can be deleted has a **Trash** link in its
-header (Requirements from S3-C0l, Tasks from S3-C20, Test cases in Slice 6), shown under the same
-check, opening this page filtered to
-that page's type (`?type=task`), the filter removable; the route `…/:key/trash` stays, and its
+project's navigation (DL-350). The Requirements page has a **Trash** link in its header (from
+S3-C0l; Test cases' in Slice 6), shown under the same check, opening this page filtered to that
+page's type (`?type=requirement`), the filter removable; the Tasks page's went in S4-C18 (R18.7),
+and a task deleted there says where it went with an **Open Trash** link filtered to tasks; the route `…/:key/trash` stays, and its
 breadcrumb leads back through Settings. Nothing is purged automatically in v1. After a restore the list
 reloads, so the descendants restored with it leave too, with a status linking to the restored
 item and focus on the row now in its place (DL-290). **Restoring a tree:**

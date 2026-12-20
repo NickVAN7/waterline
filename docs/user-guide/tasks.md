@@ -42,11 +42,12 @@ cancelled tasks are left off. Switching between the backlog and the board keeps 
 filters; the backlog's own Status filter, order, and **Show done and cancelled** stay with the
 backlog.
 
-To change a task's status, drag its card to another column. You can also select a card (click
-it, or press Enter or Space) and choose **Change status**, or **Move** to change its place in its
-column. If you can't make that change, for example moving someone else's task to Done, the card
-stays where it was and a message says it couldn't be moved. Selecting a card also opens it beside the board; on a
-smaller screen, choose **Open**.
+To change a task's status, drag its card to another column, or open it and choose the status
+from **Actions**. Drag a card up or down its column to change its place. If you can't make that
+change, for example moving someone else's task to Done, the card stays where it was and a message
+says it couldn't be moved. If the board changed since you loaded it, it reloads and asks you to
+move the task again. Selecting a card (click it, or press Enter or Space) opens it beside the
+board; on a smaller screen, choose **Open** once it's selected.
 
 ## Read and change a task
 
@@ -107,7 +108,8 @@ requirement is filled in for you, and the new task opens in the backlog.
 
 In the project's order, with no sort, select a task's row and choose **Move**: to the top, up,
 down, to the bottom, or after another task. You can also drag a row by its handle. While the list
-is sorted, the order can't change: remove the sort first.
+is sorted, the order can't change: remove the sort first. If the list changed since you loaded
+it, it reloads to show the latest: move the task again if you still need to.
 
 > [!TIP]
 > A filtered list still moves: a task goes next to the task you place it beside, in the project's

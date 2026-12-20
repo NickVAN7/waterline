@@ -17,7 +17,7 @@
 // members list (`user_id`); the references from their project lists, loaded with the page. Moves
 // are for those who may update tasks (`task.update`). The open task is read-only in the side panel
 // (`?open=TA-7`, UI-SHL-11, DL-425), as the requirement tree's. Export CSV downloads what the view
-// shows (S3-C14); Trash opens Trash filtered to tasks (DL-350). A refused move tells the page
+// shows (S3-C14). A refused move tells the page
 // (TD-85): a stale view is reloaded, and after a 403 so is what the user may do. Loading, the
 // not-found page, and the redirect are `useProjectPage`'s.
 import { computed, nextTick, ref, watch } from 'vue'
@@ -205,6 +205,7 @@ const options = useLoad(async () => {
       label: w.archived ? `${w.name} (archived)` : w.name,
     })),
     phase: phases?.items.map((p) => ({ value: p.id, label: p.name })),
+    phaseNames: Object.fromEntries(phases?.items.map((p) => [p.id, p.name]) ?? []),
     requirement: requirements?.items.map((r) => ({
       value: r.id,
       label: `${loaded.value!.key}-RQ-${r.number} ${r.title}`,
@@ -501,11 +502,6 @@ const announcement = computed(() => {
           class="flex min-h-(--control-height) items-center px-2 font-medium"
           >Export CSV</a
         >
-        <RouterLink
-          :to="{ name: 'project-trash', params: { key: loaded.key }, query: { type: 'task' } }"
-          class="flex min-h-(--control-height) items-center px-2 font-medium"
-          >Trash</RouterLink
-        >
         <Button v-if="allows(loaded, 'task.create')" @click="creating?.open()">New task</Button>
       </ProjectHeader>
       <!-- Empty, it cancels its own gap: an empty live region takes no space (UI-SHL-11). -->
@@ -525,7 +521,7 @@ const announcement = computed(() => {
             :to="{ name: tab.name, params: { key: loaded.key }, query: shared }"
             :aria-current="tab.name === route.name ? 'page' : undefined"
             :class="[
-              '-mb-px px-1 pb-2 font-medium',
+              '-mb-px px-3 pb-3 text-lg font-medium',
               // The bar only on the current tab: forced colors draw a transparent border too (TD-112).
               tab.name === route.name
                 ? 'border-b-3 border-accent text-text'
@@ -554,7 +550,7 @@ const announcement = computed(() => {
           <span v-if="countText" class="pb-2 text-sm whitespace-nowrap text-text-muted">{{
             countText
           }}</span>
-          <!-- The board's Change status, Move, and Open, on the filters' line (DL-433). -->
+          <!-- The board's Open, on the filters' line (DL-433). -->
           <div id="task-actions" class="ml-auto" />
         </div>
       </div>
@@ -628,6 +624,7 @@ const announcement = computed(() => {
               :project-key="loaded.key"
               :tasks="tasks.data.value.items"
               :movable="movable"
+              :phase-names="options.data.value?.phaseNames"
               :open-number="panelNumber"
               :opens-on-select="wide"
               actions-to="#task-actions"

@@ -27,8 +27,8 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
   content pages (Requirements, Tasks, Timeline, Workstreams) need you to read its content.
   Settings is there for everyone on the project. Its tabs have their own rules: General needs you
   to be able to change a setting (without that, Settings opens on Members), and Activity and Trash
-  need you to read the project's content. Trash also opens from the Requirements and Tasks pages,
-  filtered to that page's type.
+  need you to read the project's content. Trash also opens from the Requirements page's header,
+  filtered to requirements, and from a deleted task's message, filtered to tasks.
 - My work belongs to no project, so opening it leaves the project you were in; the organization
   stays.
 - An address with an organization's old slug, or a lowercase project key, goes to the project's
@@ -183,7 +183,9 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
 - Only Manual order moves tasks; the other orders are for viewing. On a filtered list a moved task
   goes beside the shown task it's placed next to, in the project's one order. The server decides
   every move and status drop: a refused one snaps back with a message (a member can't move
-  someone else's task to Done, design-doc §6).
+  someone else's task to Done, design-doc §6). If the task isn't where your list showed it any
+  more (its status changed, or a task shown beside it moved past it or was deleted), the move is
+  refused and the list reloads, saying it changed (DL-456).
 - From 80rem wide the selected task is the open one; narrower, the panel covers the list, so
   selecting only selects (DL-431, DL-432).
 - A new task has no assignee (set it on the task, DL-434). Created, it opens on the tab it came

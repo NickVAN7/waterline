@@ -28,6 +28,8 @@ export type IconName =
   | 'arrow-up'
   | 'arrow-down'
   | 'arrows-up-down'
+  | 'grip-vertical'
+  | 'minus'
 
 // Exported for MarkdownView's callouts, which draw an icon inside rendered HTML (DL-341).
 export const PATHS: Record<IconName, string[]> = {
@@ -69,7 +71,9 @@ export const PATHS: Record<IconName, string[]> = {
   'square-check': ['M5 5h14v14H5z', 'M8.5 12.5l2.5 2.5 4.5-5'],
   // A sortable column's header: unsorted, ascending, descending (`SortHeader`).
   'arrow-up': ['M12 19V5', 'M6 11l6-6 6 6'],
+  minus: ['M5 12h14'],
   'arrow-down': ['M12 5v14', 'M6 13l6 6 6-6'],
+  'grip-vertical': ['M9 5h.01', 'M9 12h.01', 'M9 19h.01', 'M15 5h.01', 'M15 12h.01', 'M15 19h.01'],
   'arrows-up-down': ['M8 4v16', 'M4 8l4-4 4 4', 'M16 20V4', 'M12 16l4 4 4-4'],
   'sign-out': [
     'M14 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-2',

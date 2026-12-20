@@ -4,7 +4,6 @@ import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { client } from '@/api/client'
-import * as routeFocus from '@/app/routeFocus'
 import type { components } from '@/api/schema'
 import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 import { expectNoA11yViolations } from '@/test/a11y'
@@ -54,9 +53,9 @@ const FORBIDDEN = failed(403, { code: 'forbidden', message: '', details: {} })
 const STALE = "This task's place had changed, so the board has been reloaded."
 
 let wrapper: VueWrapper
-function mountBoard(tasks = TASKS, movable = true) {
+function mountBoard(tasks = TASKS, movable = true, phaseNames: Record<string, string> = {}) {
   wrapper = mount(TaskBoard, {
-    props: { projectKey: 'PMT', tasks, movable },
+    props: { projectKey: 'PMT', tasks, movable, phaseNames },
     global: { plugins: [PrimeVue], stubs: { transition: false } },
     attachTo: document.body,
   })
@@ -77,11 +76,6 @@ const card = (displayId: string) =>
   [...document.querySelectorAll<HTMLElement>('article[role=button]')].find((c) =>
     c.getAttribute('aria-label')!.startsWith(`${displayId} `),
   )!
-const menuButton = (name: RegExp) =>
-  [...document.querySelectorAll<HTMLButtonElement>('button[aria-haspopup=menu]')].find((b) =>
-    name.test(b.textContent!.trim()),
-  )!
-const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
 const live = () => document.querySelector('[aria-live=polite]')!.textContent
 // A badge on the card, by its text: its tone (from its fill) and whether it has its icon.
 function badge(displayId: string, text: string) {
@@ -101,15 +95,6 @@ async function dismissAlert() {
 }
 async function select(displayId: string) {
   card(displayId).click()
-  await flushPromises()
-}
-async function choose(button: RegExp, label: string) {
-  menuButton(button).click()
-  await flushPromises()
-  menuItems()
-    .find((li) => li.textContent!.trim() === label)!
-    .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
-    .click()
   await flushPromises()
 }
 // What SVAR's drag ends in: its own `move-card`, through the wrapper's intercept.
@@ -166,7 +151,7 @@ describe('TaskBoard', () => {
       'PMT-TA-1 Invoice run. To do. Critical priority. Severity S1. Assigned to Ana Ruiz',
     )
     expect(card('PMT-TA-2').getAttribute('aria-label')).toBe(
-      'PMT-TA-2 Tax codes. To do. Unassigned',
+      'PMT-TA-2 Tax codes. To do. Medium priority. Unassigned',
     )
   })
 
@@ -178,14 +163,14 @@ describe('TaskBoard', () => {
     await select('PMT-TA-2')
 
     expect(card('PMT-TA-2').getAttribute('aria-label')).toBe(
-      'PMT-TA-2 Tax codes. To do. Unassigned. Selected',
+      'PMT-TA-2 Tax codes. To do. Medium priority. Unassigned. Selected',
     )
     expect(card('PMT-TA-1').getAttribute('aria-label')).toBe(
-      'PMT-TA-1 Invoice run. To do. Unassigned',
+      'PMT-TA-1 Invoice run. To do. Medium priority. Unassigned',
     )
   })
 
-  it('describes the board: how to move a card without a drag (UI-SVR-4)', async () => {
+  it('describes the board: how to open a card without a drag (UI-SVR-4)', async () => {
     mountBoard()
     await flushPromises()
 
@@ -195,9 +180,7 @@ describe('TaskBoard', () => {
         .getElementById(region.getAttribute('aria-describedby')!)!
         .textContent!.replace(/\s+/g, ' ')
         .trim(),
-    ).toBe(
-      'Select a task with Enter or Space, then change its status, move it, or open it with Change status, Move, and Open.',
-    )
+    ).toBe('Select a task with Enter or Space, then open it with Open.')
   })
 
   it('keeps the instructions for screen readers only', async () => {
@@ -209,18 +192,18 @@ describe('TaskBoard', () => {
     expect(description.classList).toContain('sr-only')
   })
 
-  it('describes the board to a reader as how to open a card, and follows the right', async () => {
-    mountBoard(TASKS, false)
+  it('describes the board as how to open a card, and follows whether selecting opens', async () => {
+    mountBoard()
     await flushPromises()
     const region = document.querySelector('[role=region]')!
     const description = () =>
       document.getElementById(region.getAttribute('aria-describedby')!)!.textContent!.trim()
     expect(description()).toBe('Select a task with Enter or Space, then open it with Open.')
 
-    await wrapper.setProps({ movable: true })
+    await wrapper.setProps({ opensOnSelect: true })
     await flushPromises()
 
-    expect(description()).toContain('change its status, move it, or open it')
+    expect(description()).toBe('Select a task with Enter or Space to open it.')
   })
 
   describe('selecting opens, at split widths (DL-432)', () => {
@@ -237,7 +220,7 @@ describe('TaskBoard', () => {
       expect(buttons.some((b) => b.startsWith('Open'))).toBe(false)
       const region = document.querySelector('[role=region]')!
       expect(document.getElementById(region.getAttribute('aria-describedby')!)!.textContent).toBe(
-        'Select a task with Enter or Space to open it; change its status or move it with Change status and Move.',
+        'Select a task with Enter or Space to open it.',
       )
     })
 
@@ -247,7 +230,7 @@ describe('TaskBoard', () => {
       await wrapper.setProps({ opensOnSelect: true })
       await flushPromises()
 
-      // The move picker's dialog is there, closed, with its own Move button.
+      // Our own buttons only (not SVAR's).
       const ours = [...document.querySelectorAll('button:not(dialog *)')].filter((b) =>
         /^(Open|Change status|Move)/.test(b.textContent!.trim()),
       )
@@ -333,8 +316,10 @@ describe('TaskBoard', () => {
     await wrapper.setProps({ actionsTo: '#task-actions' })
     await flushPromises()
 
-    expect(target.querySelector('button[aria-haspopup=menu]')).not.toBeNull()
-    expect(wrapper.element.querySelector('button[aria-haspopup=menu]')).toBeNull()
+    expect(target.querySelector('button')).toBeNull()
+    await select('PMT-TA-2')
+    expect(target.querySelector('button')!.textContent!.trim()).toBe('Open PMT-TA-2')
+    expect(wrapper.element.textContent).not.toContain('Open PMT-TA-2')
   })
 
   it("lets its columns share the page's width (DL-433)", async () => {
@@ -364,13 +349,19 @@ describe('TaskBoard', () => {
     await wrapper.setProps({ tasks: [...TASKS] })
     await flushPromises()
 
-    expect(menuButton(/^Move$/).getAttribute('aria-disabled')).toBe('true')
+    expect(
+      [...document.querySelectorAll('button')].some((b) =>
+        b.textContent!.trim().startsWith('Open'),
+      ),
+    ).toBe(false)
     expect(card('PMT-TA-2').classList).not.toContain('wl-selected')
   })
 
   it.each([
     ['critical', 'Critical', 'danger'],
     ['high', 'High', 'warning'],
+    ['medium', 'Medium', 'neutral'],
+    ['low', 'Low', 'neutral'],
   ] as const)('marks %s priority with a badge', async (priority, label, tone) => {
     mountBoard([task(1, 'Invoice run', 'todo', { priority })])
     await flushPromises()
@@ -381,15 +372,30 @@ describe('TaskBoard', () => {
     })
   })
 
-  it.each(['medium', 'low'] as const)(
-    'leaves %s priority unmarked on the card',
-    async (priority) => {
-      mountBoard([task(1, 'Invoice run', 'todo', { priority })])
-      await flushPromises()
+  it('shows the title, the badges, then the phase and the ID, then the assignee', async () => {
+    mountBoard([task(1, 'Invoice run', 'todo', { priority: 'high', phase_id: 'p1' })], true, {
+      p1: 'Build',
+    })
+    await flushPromises()
 
-      expect(card('PMT-TA-1').textContent).toBe('PMT-TA-1Invoice runUnassigned')
-    },
-  )
+    const c = card('PMT-TA-1')
+    expect([...c.querySelectorAll('.flex-col > *')].map((e) => e.textContent)).toEqual([
+      'Invoice run',
+      'High',
+      'Build · PMT-TA-1',
+      'Unassigned',
+    ])
+    expect(c.querySelector('.font-semibold')!.className).toContain('line-clamp-3')
+    expect(c.querySelector('p span.font-mono')!.textContent).toBe('PMT-TA-1')
+  })
+
+  it('shows no phase when the task has none, or its phase is not known', async () => {
+    mountBoard([task(1, 'Invoice run', 'todo'), task(2, 'Tax codes', 'todo', { phase_id: 'p9' })])
+    await flushPromises()
+
+    expect(card('PMT-TA-1').querySelector('p')!.textContent).toBe('PMT-TA-1')
+    expect(card('PMT-TA-2').querySelector('p')!.textContent).toBe('PMT-TA-2')
+  })
 
   it("shows a bug's severity, read as Severity S2", async () => {
     mountBoard([task(1, 'Invoice run', 'todo', { type: 'bug', severity: 's2' })])
@@ -423,37 +429,28 @@ describe('TaskBoard', () => {
     expect(live()).toBe('PMT-TA-2 selected.')
   })
 
-  it.each([/^Change status$/, /^Move$/])(
-    'blocks the %s menu, saying why, until a card is selected (UI-TOK-10)',
-    async (name) => {
-      mountBoard()
-      await flushPromises()
+  it('has no Move or Change status', async () => {
+    mountBoard()
+    await flushPromises()
+    await select('PMT-TA-2')
 
-      const button = menuButton(name)
-      expect(button.getAttribute('aria-disabled')).toBe('true')
-      expect(document.getElementById(button.getAttribute('aria-describedby')!)!.textContent).toBe(
-        'Select a task to move or open it.',
-      )
-    },
-  )
+    expect(document.querySelector('button[aria-haspopup=menu]')).toBeNull()
+    const names = [...document.querySelectorAll('button')].map((b) => b.textContent!.trim())
+    expect(names.filter((n) => /^(Change status|Move)/.test(n))).toEqual([])
+  })
 
-  it('has no menus on a board the user may not change, but selects and opens a card (DL-431)', async () => {
+  it('shows Open only once a card is selected, with no sentence before (DL-431)', async () => {
     mountBoard(TASKS, false)
     await flushPromises()
-    expect(document.querySelector('button[aria-haspopup=menu]')).toBeNull()
     const open = () =>
-      [...document.querySelectorAll('button')].find((b) =>
-        b.textContent!.trim().startsWith('Open'),
-      )!
-    expect(open().getAttribute('aria-disabled')).toBe('true')
-    expect(document.getElementById(open().getAttribute('aria-describedby')!)!.textContent).toBe(
-      'Select a task to open it.',
-    )
+      [...document.querySelectorAll('button')].find((b) => b.textContent!.trim().startsWith('Open'))
+    expect(open()).toBeUndefined()
+    expect(document.body.textContent).not.toContain('Select a task to')
 
     await select('PMT-TA-2')
-    open().click()
+    open()!.click()
 
-    expect(open().textContent!.trim()).toBe('Open PMT-TA-2')
+    expect(open()!.textContent!.trim()).toBe('Open PMT-TA-2')
     expect(wrapper.emitted('open')).toEqual([[2]])
     // axe waits on its own timers.
     vi.useRealTimers()
@@ -490,7 +487,7 @@ describe('TaskBoard', () => {
     expect(document.querySelectorAll('article[role=button]')).toHaveLength(before)
   })
 
-  it('marks the card open in the panel, in its words and as current, keeping the selection (DL-324)', async () => {
+  it('marks the card open in the panel, as current, with no word, keeping the selection (DL-324)', async () => {
     mountBoard()
     await flushPromises()
     await select('PMT-TA-2')
@@ -498,8 +495,7 @@ describe('TaskBoard', () => {
     await wrapper.setProps({ openNumber: 2 })
     await flushPromises()
 
-    expect(card('PMT-TA-2').textContent).toContain('Open')
-    expect(card('PMT-TA-2').querySelector('.font-semibold')!.textContent).toBe('Tax codes')
+    expect(card('PMT-TA-2').textContent).not.toContain('Open')
     expect(card('PMT-TA-2').getAttribute('aria-current')).toBe('true')
     expect(card('PMT-TA-1').hasAttribute('aria-current')).toBe(false)
     // The selection the Open button acted on stays.
@@ -508,7 +504,6 @@ describe('TaskBoard', () => {
     await wrapper.setProps({ openNumber: null })
     await flushPromises()
     expect(card('PMT-TA-2').hasAttribute('aria-current')).toBe(false)
-    expect(card('PMT-TA-2').querySelector('.font-semibold')).toBeNull()
     expect(card('PMT-TA-2').classList).toContain('wl-selected')
   })
 
@@ -566,7 +561,8 @@ describe('TaskBoard', () => {
 
         expect(post).toHaveBeenCalledWith('/api/projects/{key}/tasks/{number}/move', {
           params: { path: { key: 'PMT', number: 2 } },
-          body,
+          // Card 2 sits between 1 and 4 in To do (DL-456).
+          body: { ...body, seen: { after_id: id(1), before_id: id(4), status: 'todo' } },
         })
         expect(inColumn(title)).toEqual(after)
       },
@@ -602,163 +598,17 @@ describe('TaskBoard', () => {
     })
   })
 
-  describe('the status menu', () => {
-    it("lists the board's columns for the selected card, its own marked current (DL-395)", async () => {
-      mountBoard()
-      await flushPromises()
-      await select('PMT-TA-3')
-
-      const button = menuButton(/^Change status$/)
-      expect(button.getAttribute('aria-label')).toBe('Change status of PMT-TA-3')
-      button.click()
-      await flushPromises()
-
-      expect(menuItems().map((li) => li.textContent!.trim())).toEqual([
-        'To do',
-        'In progress (current)',
-        'Blocked',
-        'In review',
-        'Done',
-      ])
-      expect(menuItems()[1]!.getAttribute('aria-disabled')).toBe('true')
-    })
-
-    it('moves the card to the end of that column once the server agrees, keeping focus on it', async () => {
-      const post = vi.spyOn(client, 'POST').mockResolvedValue(moved('in_progress'))
-      mountBoard()
-      await flushPromises()
-      await select('PMT-TA-1')
-
-      await choose(/^Change status$/, 'In progress')
-      vi.advanceTimersByTime(ANNOUNCE_DELAY_MS)
-      await flushPromises()
-
-      expect(post).toHaveBeenCalledWith('/api/projects/{key}/tasks/{number}/move', {
-        params: { path: { key: 'PMT', number: 1 } },
-        body: { status: 'in_progress' },
-      })
-      expect(inColumn('In progress')).toEqual(['PMT-TA-3', 'PMT-TA-1'])
-      expect(inColumn('To do')).toEqual(['PMT-TA-2', 'PMT-TA-4'])
-      expect(document.activeElement).toBe(card('PMT-TA-1'))
-      expect(live()).toBe('PMT-TA-1 moved to In progress.')
-      expect(card('PMT-TA-1').getAttribute('aria-label')).toBe(
-        'PMT-TA-1 Invoice run. In progress. Unassigned. Selected',
-      )
-    })
-
-    it('marks the new column current when reopened after a move', async () => {
-      vi.spyOn(client, 'POST').mockResolvedValue(moved('in_progress'))
-      mountBoard()
-      await flushPromises()
-      await select('PMT-TA-1')
-      await choose(/^Change status$/, 'In progress')
-
-      menuButton(/^Change status$/).click()
-      await flushPromises()
-
-      expect(menuItems().map((li) => li.textContent!.trim())).toContain('In progress (current)')
-      expect(menuItems().map((li) => li.textContent!.trim())).toContain('To do')
-    })
-  })
-
-  describe('the Move menu', () => {
-    it.each([
-      ['Move to top', 'PMT-TA-4', 4, { before_id: id(1) }, ['PMT-TA-4', 'PMT-TA-1', 'PMT-TA-2']],
-      ['Move up', 'PMT-TA-4', 4, { before_id: id(2) }, ['PMT-TA-1', 'PMT-TA-4', 'PMT-TA-2']],
-      ['Move down', 'PMT-TA-1', 1, { after_id: id(2) }, ['PMT-TA-2', 'PMT-TA-1', 'PMT-TA-4']],
-      ['Move to bottom', 'PMT-TA-1', 1, { after_id: id(4) }, ['PMT-TA-2', 'PMT-TA-4', 'PMT-TA-1']],
-    ] as const)(
-      '%s asks the server, then moves the card within its column',
-      async (label, displayId, number, body, after) => {
-        const post = vi.spyOn(client, 'POST').mockResolvedValue(moved('todo'))
-        mountBoard()
-        await flushPromises()
-        await select(displayId)
-
-        await choose(/^Move PMT-TA-\d$/, label)
-
-        expect(post).toHaveBeenCalledWith('/api/projects/{key}/tasks/{number}/move', {
-          params: { path: { key: 'PMT', number } },
-          body,
-        })
-        expect(inColumn('To do')).toEqual(after)
-        expect(document.activeElement).toBe(card(displayId))
-      },
-    )
-
-    it('makes a second move from where the first one put the card', async () => {
-      const post = vi.spyOn(client, 'POST').mockResolvedValue(moved('todo'))
-      mountBoard()
-      await flushPromises()
-      await select('PMT-TA-4')
-      await choose(/^Move PMT-TA-4$/, 'Move to top')
-
-      menuButton(/^Move PMT-TA-4$/).click()
-      await flushPromises()
-      const disabled = menuItems()
-        .filter((li) => li.getAttribute('aria-disabled') === 'true')
-        .map((li) => li.textContent!.trim())
-      expect(disabled).toEqual(['Move to top (already first)', 'Move up (already first)'])
-      menuItems()
-        .find((li) => li.textContent!.trim() === 'Move down')!
-        .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
-        .click()
-      await flushPromises()
-
-      expect(post).toHaveBeenLastCalledWith('/api/projects/{key}/tasks/{number}/move', {
-        params: { path: { key: 'PMT', number: 4 } },
-        body: { after_id: id(1) },
-      })
-      expect(inColumn('To do')).toEqual(['PMT-TA-1', 'PMT-TA-4', 'PMT-TA-2'])
-    })
-
-    it.each([
-      ['PMT-TA-1', ['Move to top (already first)', 'Move up (already first)']],
-      ['PMT-TA-4', ['Move down (already last)', 'Move to bottom (already last)']],
-      ['PMT-TA-3', ['Move to top (already first)', 'Move after… (no other task in this column)']],
-    ])("disables the moves %s's place rules out, saying why", async (displayId, blocked) => {
-      mountBoard()
-      await flushPromises()
-      await select(displayId)
-
-      menuButton(/^Move PMT-TA-\d$/).click()
-      await flushPromises()
-
-      const disabled = menuItems()
-        .filter((li) => li.getAttribute('aria-disabled') === 'true')
-        .map((li) => li.textContent!.trim())
-      expect(disabled).toEqual(expect.arrayContaining(blocked))
-    })
-
-    it('Move after… offers the column’s other cards and places it after the one chosen', async () => {
-      const post = vi.spyOn(client, 'POST').mockResolvedValue(moved('todo'))
-      mountBoard()
-      await flushPromises()
-      await select('PMT-TA-1')
-
-      await choose(/^Move PMT-TA-1$/, 'Move after…')
-      const picker = document.querySelector<HTMLSelectElement>('#move-picker')!
-      expect([...picker.options].map((o) => o.textContent)).toEqual([
-        'PMT-TA-2 Tax codes',
-        'PMT-TA-4 Credit notes',
-      ])
-      picker.value = id(4)
-      picker.dispatchEvent(new Event('change'))
-      document.querySelector('dialog form')!.dispatchEvent(new Event('submit'))
-      await flushPromises()
-
-      expect(post).toHaveBeenCalledWith('/api/projects/{key}/tasks/{number}/move', {
-        params: { path: { key: 'PMT', number: 1 } },
-        body: { after_id: id(4) },
-      })
-      expect(inColumn('To do')).toEqual(['PMT-TA-2', 'PMT-TA-4', 'PMT-TA-1'])
-    })
-  })
-
   describe('a refused move', () => {
     it.each([
       [403, FORBIDDEN, "You don't have permission to move this task.", ['refused']],
       [404, failed(404, { code: 'not_found', message: '', details: {} }), STALE, ['stale']],
+      // Moved from a board out of date (DL-456): reloaded, saying so.
+      [
+        409,
+        failed(409, { code: 'stale_version', message: '', details: {} }),
+        'The list changed since you loaded it. It now shows the latest; move the task again if you still need to.',
+        ['stale'],
+      ],
       [
         422,
         failed(422, { code: 'validation_error', message: 'The request is invalid.', details: {} }),
@@ -777,9 +627,8 @@ describe('TaskBoard', () => {
         vi.spyOn(client, 'POST').mockResolvedValue(answer)
         mountBoard()
         await flushPromises()
-        await select('PMT-TA-4')
 
-        await choose(/^Move PMT-TA-4$/, 'Move up')
+        await drop('PMT-TA-4', 'todo', id(2))
 
         expect(inColumn('To do')).toEqual(['PMT-TA-1', 'PMT-TA-2', 'PMT-TA-4'])
         expect(document.querySelector('[role=alert]')!.textContent).toContain(message)
@@ -791,39 +640,13 @@ describe('TaskBoard', () => {
       vi.spyOn(client, 'POST').mockRejectedValue(new TypeError('Failed to fetch'))
       mountBoard()
       await flushPromises()
-      await select('PMT-TA-4')
 
-      await choose(/^Move PMT-TA-4$/, 'Move up')
+      await drop('PMT-TA-4', 'todo', id(2))
 
       expect(document.querySelector('[role=alert]')!.textContent).toContain(
         "Couldn't move the task. Check your connection and try again.",
       )
     })
-
-    it.each([
-      ['the Move menu', /^Move PMT-TA-4$/, 'Move up'],
-      ['Change status', /^Change status$/, 'Done'],
-    ])(
-      'dismissing the message returns focus to %s, where the move came from (UI-FBK-13)',
-      async (_, button, item) => {
-        vi.spyOn(client, 'POST').mockResolvedValue(FORBIDDEN)
-        mountBoard()
-        await flushPromises()
-        await select('PMT-TA-4')
-        await choose(button, item)
-
-        await dismissAlert()
-
-        expect(document.querySelector('[role=alert]')).toBeNull()
-        expect(document.activeElement).toBe(menuButton(button))
-        // Said too (UI-FBK-13, DL-448).
-        await vi.waitFor(() =>
-          expect(
-            [...document.querySelectorAll('[aria-live=polite]')].map((p) => p.textContent!.trim()),
-          ).toContain('Alert dismissed'),
-        )
-      },
-    )
 
     it("dismissing a refused drag's message returns focus to the card", async () => {
       vi.spyOn(client, 'POST').mockResolvedValue(FORBIDDEN)
@@ -836,7 +659,7 @@ describe('TaskBoard', () => {
       expect(document.activeElement).toBe(card('PMT-TA-2'))
     })
 
-    it('a reload that takes the dragged card puts focus on the message, its dismiss on Change status', async () => {
+    it('a reload that takes the dragged card puts focus on the message', async () => {
       vi.spyOn(client, 'POST').mockResolvedValue(
         failed(404, { code: 'not_found', message: '', details: {} }),
       )
@@ -847,54 +670,27 @@ describe('TaskBoard', () => {
 
       await wrapper.setProps({ tasks: TASKS.filter((t) => t.number !== 2) })
       await flushPromises()
-      expect(document.activeElement).toBe(document.querySelector('[role=alert]'))
-      await dismissAlert()
-
-      expect(document.activeElement).toBe(menuButton(/^Change status$/))
-    })
-
-    it('moves focus to the message when a reload after a 403 takes the menus away', async () => {
-      vi.spyOn(client, 'POST').mockResolvedValue(FORBIDDEN)
-      mountBoard()
-      await flushPromises()
-      await select('PMT-TA-4')
-      await choose(/^Move PMT-TA-4$/, 'Move up')
-      menuButton(/^Move PMT-TA-4$/).focus()
-
-      await wrapper.setProps({ movable: false })
-      await flushPromises()
 
       expect(document.activeElement).toBe(document.querySelector('[role=alert]'))
     })
 
-    it('dismissing the message once the menus have gone focuses the card, still there', async () => {
-      const heading = vi.spyOn(routeFocus, 'focusHeading').mockResolvedValue()
-      vi.spyOn(client, 'POST').mockResolvedValue(FORBIDDEN)
+    it("dismissing the message of a card a reload took moves focus to the page's h1", async () => {
+      vi.spyOn(client, 'POST').mockResolvedValue(
+        failed(404, { code: 'not_found', message: '', details: {} }),
+      )
+      const main = document.createElement('main')
+      const h1 = main.appendChild(document.createElement('h1'))
+      document.body.prepend(main)
       mountBoard()
       await flushPromises()
-      await select('PMT-TA-4')
-      await choose(/^Move PMT-TA-4$/, 'Move up')
-      await wrapper.setProps({ movable: false })
+      await drop('PMT-TA-2', 'done')
+      await wrapper.setProps({ tasks: TASKS.filter((t) => t.number !== 2) })
       await flushPromises()
 
       await dismissAlert()
-
-      expect(document.activeElement).toBe(card('PMT-TA-4'))
-      expect(heading).not.toHaveBeenCalled()
-    })
-
-    it('dismissing it with the card gone too focuses Open, which readers keep', async () => {
-      vi.spyOn(client, 'POST').mockResolvedValue(FORBIDDEN)
-      mountBoard()
-      await flushPromises()
-      await select('PMT-TA-4')
-      await choose(/^Move PMT-TA-4$/, 'Move up')
-      await wrapper.setProps({ movable: false, tasks: TASKS.filter((t) => t.number !== 4) })
       await flushPromises()
 
-      await dismissAlert()
-
-      expect(document.activeElement!.textContent!.trim()).toBe('Open')
+      expect(document.activeElement).toBe(h1)
     })
   })
 })

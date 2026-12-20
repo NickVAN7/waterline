@@ -83,10 +83,12 @@ export const TASK_STATUS: Record<TaskStatus, BadgeLabel> = {
 /** The board's columns before sprints, in order: Cancelled left off (DL-346). */
 export const BOARD_STATUSES: TaskStatus[] = ['todo', 'in_progress', 'blocked', 'in_review', 'done']
 
-/** The priorities a task card marks with a badge; Medium and Low stay plain text (S3-C18). */
-export const PRIORITY_BADGE: Partial<Record<Priority, BadgeLabel>> = {
+/** Every priority has a badge (S4-C18). */
+export const PRIORITY_BADGE: Record<Priority, BadgeLabel> = {
   critical: { label: 'Critical', tone: 'danger', icon: 'alert' },
   high: { label: 'High', tone: 'warning', icon: 'warning' },
+  medium: { label: 'Medium', tone: 'neutral', icon: 'minus' },
+  low: { label: 'Low', tone: 'neutral', icon: 'arrow-down' },
 }
 
 /** A task due before today, on My work (S3-C29), never color alone (UI-FBK-5). */

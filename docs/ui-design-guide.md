@@ -506,8 +506,8 @@ render inside the full shell when signed in.
   are links, flat, in this order (DL-202): Home, Requirements, Tasks (Board and Backlog as tabs),
   Sprints, Timeline, Workstreams (DL-348), Test cases, Test runs, Settings. Settings shows to every
   member and holds General, Members, Activity and Trash as tabs, each with its own check (DL-470,
-  `ProjectSettingsTabs`); each list page whose items can be deleted also links Trash from its
-  header (DL-350). Each
+  `ProjectSettingsTabs`); the Requirements page also links Trash from its header (DL-350), the
+  Tasks page's link having gone in S4-C18 (R18.7). Each
   appears once its feature is built, and a turned-off or unshipped module's page is left out. A module that isn't
   shipped can't be enabled (DL-136), so a module page appears only once its module has shipped
   and is enabled. **Only the page you are on has `aria-current="page"`**: "All projects" is
@@ -626,7 +626,8 @@ render inside the full shell when signed in.
     form, a menu, a dialog opened from the panel); closing returns focus to the ID that opened
     it, or the page's `h1`. The open item's row is marked by more than color: the selected
     background, a bold title, and an "Open" label with a panel icon; its ID link has
-    `aria-current="true"`.
+    `aria-current="true"`. The board's open card is the selected one, its fill and leading bar,
+    with `aria-current="true"` (S4-C18).
   - **Unsaved edits:** Close, Esc from outside the edit form (in it, Esc does nothing), Back,
     another item's ID, and Open full page first ask **Discard your changes?**, naming the item and
     what happens, with **Keep editing** (initial focus) and **Discard changes** (danger).
@@ -920,9 +921,8 @@ render inside the full shell when signed in.
   | decision `rejected` | danger | Rejected |
   | decision `replaced` | neutral, with a pause icon | Replaced |
 
-  The task status, and a task card's priority and severity (owner, S3-C18). Medium and Low
-  priority have no badge, so most cards stay quiet; a severity reads "Severity S1" (a visually
-  hidden "Severity ").
+  The task status, and a task's priority and severity (owner, S3-C18). Every priority has a badge
+  (S4-C18, R18.4); a severity reads "Severity S1" (a visually hidden "Severity ").
 
   | Value | Tone | Label |
   |---|---|---|
@@ -934,6 +934,8 @@ render inside the full shell when signed in.
   | `cancelled` | neutral, with an x icon | Cancelled |
   | priority `critical` | danger, with an alert icon | Critical |
   | priority `high` | warning | High |
+  | priority `medium` | neutral, with a minus icon | Medium |
+  | priority `low` | neutral, with an arrow-down icon | Low |
   | severity `s1` | danger, with an alert icon | S1 |
   | severity `s2` | warning | S2 |
   | severity `s3`, `s4` | neutral | S3, S4 |
@@ -1252,12 +1254,12 @@ alternative.**
 - **UI-SVR-6** **The non-drag alternative is ours (UI-TBL-5, WCAG 2.5.7).** None of the three
   widgets has keyboard dragging, and Kanban's own card menu is unreachable by keyboard, so the
   alternative sits **outside** the widget and calls the store. Board: Enter or Space selects a
-  card (`select-card`); then the card's **status control** (design-doc §6: the alternative to a
-  cross-column drop) and our "Move to top / up / down / bottom / after…" menu (order inside a
-  column) call `api.exec('move-card', { id, column, before? })`. From 80rem selecting a card opens
-  it (DL-432); below, where the panel covers the board, **Open** beside them opens the selected
-  card (DL-431). They sit on the filter bar's line, at its end (DL-433), and the board's columns
-  share its width. SVAR's `readonly` also stops selecting, so the wrapper never sets it:
+  card (`select-card`); the open task's **Actions** menu changes its status (design-doc §6: the
+  alternative to a cross-column drop), and the backlog's Move menu sets its place, the board's
+  order within a column being the project's one order (DL-345; S4-C18, R18.6). From 80rem
+  selecting a card opens it (DL-432); below, where the panel covers the board, **Open**, shown
+  once a card is selected, opens it (DL-431). It sits on the filter bar's line, at its end
+  (DL-433), and the board's columns share its width. SVAR's `readonly` also stops selecting, so the wrapper never sets it:
   for those who may not move tasks it refuses every move itself and stops a drag's `pointerdown`
   before SVAR sees it, and readers select and open cards as anyone does. An ordered list (the tree,
   the backlog, both PrimeVue, DL-375): our row-actions menu (UI-TBL-4) moves a row up, down, to
@@ -1384,8 +1386,8 @@ Shared components live in `src/components/`; each has a spec that calls the axe 
 | `Skeleton` | §6.3 |
 | `EmptyState`, `ErrorState`, `ForbiddenView`, `NotFoundView`, `NoAccessView` | §6.1, UI-FBK-8, UI-FBK-14, UI-FBK-15 |
 | `DataTable`, `SelectionToolbar`, `Pagination` | §7 |
-| `TaskBoard`, `TaskCard`, `MoveToMenu` | The SVAR Kanban wrapper, its card's content, and the non-drag "Move to…" menu it shares with `RequirementsTree` and `TaskBacklog` (UI-SVR-4, UI-SVR-6); `TaskBoard` and any DataGrid wrapper are the only files that import `@svar-ui/*`, from S3-C18 |
-| `StatusMenu` | A "Change status" menu, the current status listed and marked (DL-395): the board's card's (S3-C18) |
+| `TaskBoard`, `TaskCard`, `MoveToMenu` | The SVAR Kanban wrapper, its card's content, and the non-drag "Move to…" menu of `RequirementsTree` and `TaskBacklog` (UI-SVR-4, UI-SVR-6); `TaskBoard` and any DataGrid wrapper are the only files that import `@svar-ui/*`, from S3-C18 |
+| `StatusMenu` | A "Change status" menu, the current status listed and marked (DL-395): `ItemActionsMenu`'s statuses and `ProjectHomeView`'s |
 | `ItemActionsMenu` | An item's one **Actions** menu (icon `menu`): Edit, the statuses as `StatusMenu` lists them, and ⋯'s actions, each group after a separator; the task's and the requirement's, in the panel and on the page (S4-C16, R16.8) |
 | `RequirementsTree` | The PrimeVue TreeTable wrapper for the requirement tree, with `MoveToMenu` (DL-174; UI-SVR-5, UI-SVR-6); one Tab stop for the rows, and only the focused row's ID link after it (DL-266); filtered, a flat list whose rows carry their parent path under the title, set apart by a lead-in "Under" at `--text-xs`, muted, IDs in mono, under the row's title in medium weight (DL-442, DL-443) |
 | `TaskBacklog` | The PrimeVue DataTable wrapper for the backlog, with row reorder, its virtual scroller, and `MoveToMenu` (DL-372; UI-SVR-2, UI-SVR-5, UI-SVR-6): the scroller a named scroll region, one Tab stop for the rows (the first drawn row once the focused one scrolls away), each row's place in the whole list (`aria-rowcount`, `aria-rowindex`), and the selection announced (from S3-C19) |

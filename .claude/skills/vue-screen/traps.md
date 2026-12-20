@@ -254,6 +254,12 @@ base`: PrimeVue's layer comes later and wins over `base`, and `!important` isn't
   already set, then sets the error, focuses it again, and checks the text is still there
   (S3-C23a review).
 
+- A PrimeVue slot that replaces a built-in control's element (`#rowreordericon`) renders as a
+  functional component and loses PrimeVue's `data-pc-*` attributes, which its own handlers look
+  for (a row drag starts only on `data-pc-section="reorderablerowhandle"`). Set the attribute on
+  the slot's root, `pointer-events-none` on what's inside, and prove the control with a real
+  pointer in an e2e (S4-C18 review).
+
 ## Specs and end-to-end tests
 
 - Whatever `createApp.ts` wires up (a plugin, the client's middleware, the session handler) has a

@@ -963,11 +963,13 @@ describe('MyWorkView', () => {
       expect(rows[0]).toBe(
         'Sign-in throttling ERP-TA-5 Project: ERP rollout Priority: Critical Status: In progress',
       )
-      // Due yesterday is overdue; due today isn't yet. Medium and Low get no badge.
+      // Due yesterday is overdue; due today isn't yet.
       expect(rows[1]).toBe(
         'Task 6 ERP-TA-6 Project: ERP rollout Due Dec 6, 2026 Overdue Priority: High Status: To do',
       )
-      expect(rows[2]).toBe('Task 7 ERP-TA-7 Project: ERP rollout Due Dec 7, 2026 Status: To do')
+      expect(rows[2]).toBe(
+        'Task 7 ERP-TA-7 Project: ERP rollout Due Dec 7, 2026 Priority: Low Status: To do',
+      )
       const reviews = section(wrapper, 'reviews')
       expect(reviews.get('h2').text()).toBe('Waiting for your review')
       expect(reviews.findAll('li a').map((a) => a.attributes('href'))).toEqual([
@@ -978,9 +980,9 @@ describe('MyWorkView', () => {
       // Whose work it is, on review rows only (DL-448); Assigned to you is the caller's own.
       expect(reviews.findAll('li').map((li) => row(li.element))).toEqual([
         // A deactivated assignee has the badge (UI-FBK-6); an active one doesn't.
-        'Task 9 PORTAL-TA-9 Project: ERP rollout Assignee: Ada Lovelace Deactivated Status: In review',
-        'Task 10 ERP-TA-10 Project: ERP rollout Unassigned Status: In review',
-        'Task 11 ERP-TA-11 Project: ERP rollout Assignee: Bo Ray Status: In review',
+        'Task 9 PORTAL-TA-9 Project: ERP rollout Assignee: Ada Lovelace Deactivated Priority: Medium Status: In review',
+        'Task 10 ERP-TA-10 Project: ERP rollout Unassigned Priority: Medium Status: In review',
+        'Task 11 ERP-TA-11 Project: ERP rollout Assignee: Bo Ray Priority: Medium Status: In review',
       ])
       expect(wrapper.get('p[data-announcement]').text()).toBe(
         '1 project, 0 approvals waiting for you, 3 tasks assigned to you, 3 tasks waiting for your review',

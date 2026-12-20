@@ -34,5 +34,6 @@ requirements; **Type** above the list filters by type. Find the requirement and 
 
 ## Restore a task
 
-On the project's **Tasks** page, select **Trash** at the top: it lists deleted tasks (project
-admins see them all; members, the tasks they reported). Find the task and select **Restore**.
+Open the **Trash** tab under the project's **Settings**, and choose **Task** in **Type**: it
+lists deleted tasks (project admins see them all; members, the tasks they reported). Find the
+task and select **Restore**.

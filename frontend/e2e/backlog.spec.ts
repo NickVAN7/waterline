@@ -68,6 +68,8 @@ test('the backlog: a long list moved by the menu, a task in the panel, in our co
   await move.focus()
   await page.keyboard.press('Enter')
   await page.getByRole('menuitem', { name: 'Move to bottom' }).click()
+  // The menu gone before focus moves on: closing, it still covers the last column's header.
+  await expect(page.getByRole('menu')).toHaveCount(0)
   const moved = page.locator('tbody tr[data-task-row]', { hasText: `Task 1 ${stamp}` })
   await expect(moved).toBeFocused()
   await expect(moved).toHaveAttribute('aria-rowindex', String(COUNT + 1))
@@ -301,4 +303,31 @@ test.describe('below 80rem, where the panel covers the list', () => {
     ).toBeFocused()
     await expectNoA11yViolations(page)
   })
+})
+
+test('a row dragged by its handle with the mouse moves', async ({ page }, testInfo) => {
+  await signIn(page, 'liam')
+  const stamp = `drag-${testInfo.project.name}-${Date.now()}`
+  const headers = { Origin: new URL(page.url()).origin }
+  for (const n of [1, 2]) {
+    const response = await page.request.post(`/api/projects/${KEY}/tasks`, {
+      headers,
+      data: { title: `Task ${n} ${stamp}` },
+    })
+    expect(response.status()).toBe(201)
+  }
+  await page.goto(`/acme/projects/${KEY}/tasks/backlog`)
+  await page.getByRole('searchbox', { name: 'Search tasks' }).fill(stamp)
+  await expect(rows(page)).toHaveCount(2)
+  await expect(rows(page).first()).toContainText(`Task 1 ${stamp}`)
+
+  // Pressed on the glyph, at the handle cell's centre, as a pointer user does (a press on its svg
+  // once started nothing).
+  const handle = rows(page).nth(1).locator('td').first()
+  await handle.dragTo(rows(page).first(), { targetPosition: { x: 40, y: 2 } })
+
+  await expect(rows(page).first()).toContainText(`Task 2 ${stamp}`)
+  await page.reload()
+  await page.getByRole('searchbox', { name: 'Search tasks' }).fill(stamp)
+  await expect(rows(page).first()).toContainText(`Task 2 ${stamp}`)
 })

@@ -366,7 +366,10 @@ Entry format:
 - **What:** one `wl check` run at S4-C2 failed at `mutmut run` with a fatal native stack dump,
   not a surviving mutant; `mutmut run` alone straight after killed all 765 mutants, and the next
   `wl check` was green. The mutant it crashed on wasn't recorded. TD-68's crash again, or a new
-  one (TD-68 was closed as accepted, to be reopened as a new entry at the next crash)
+  one (TD-68 was closed as accepted, to be reopened as a new entry at the next crash). Again at
+  S4-C18 (Dec 20, 2026): a segmentation fault in Hypothesis (`database.py` `choices_to_bytes`)
+  during mutmut's clean test run, before any mutant; the rerun killed all 765 (the machine's
+  other native crashes, exit 133/139, are of the same kind)
 - **Why:** not reproduced; outside S4-C2's scope
 - **Fix by:** S4-C21 (closed as accepted if it hasn't recurred; otherwise find the mutant)
 - **Status:** open
@@ -396,21 +399,6 @@ Entry format:
 - **Why:** older than S4-C10, outside its row, and reached only by typing such a URL
   (checkpoint-reviewer, minor)
 - **Fix by:** S4-C21 (one bounded path type in `routers/deps.py`, then `wl gen-client`)
-- **Status:** open
-
-### TD-155: An error e2e finds the create-task dialog's focus covered, now and then
-- **Added:** S4-C15
-- **What:** `errors.spec.ts` › "an unhandled error shows in the open dialog…" (a 1024×480
-  viewport) fails now and then, in dark, only in a full `wl e2e` (never alone: 40/40 on
-  `--repeat-each 5`): `expectFocusNotObscured` finds a control of the create-task dialog covered
-  on Shift+Tab: first its requirement list (made not a Tab stop in S4-C15's fix), since then a
-  Priority radio (1 of 2 full runs, Dec 18, 2026). What covers it isn't known yet: a full run that
-  logged the covering element passed. Since S4-C17 the helper's message names what covers the
-  control (`… under <element>`); it didn't fail in S4-C17's two full runs (Dec 19, 2026)
-- **Why:** intermittent and data-dependent (the dark pass runs after the light one's data); not
-  this row's screens, and it failed the same way in S4-C14a's CI before its fix
-- **Fix by:** S4-C21's tech-debt review, or at its next failure, whichever is first: fix what the
-  logged element shows; was S4-C17, whose logging was done (owner, S4-C17 review, Dec 19, 2026)
 - **Status:** open
 
 ### TD-156: An icon button's focus tooltip is hidden in the narrow panel, and its Esc closes the panel
@@ -1044,3 +1032,10 @@ Entry format:
 - **Added:** S4-C14
 - **Status:** resolved in S4-C15 (the owner's choice: a star on the org's project list rows, whose
   `GET /api/orgs/{org_id}/projects` now carries `is_favorite` and `allowed_actions`)
+
+### TD-155: An error e2e finds the create-task dialog's focus covered, now and then
+- **Added:** S4-C15
+- **Status:** resolved in S4-C18 (S4-C18's full run logged the cause: the requirement list, opened
+  upward in the short window, still covered a Priority radio while it faded out as focus left;
+  the backlog's Move menu did the same to a header. `expectFocusNotObscured` now waits for running
+  transitions to end before it judges each focus)

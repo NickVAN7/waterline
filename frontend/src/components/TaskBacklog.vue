@@ -13,7 +13,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import { ApiError, NETWORK_ERROR, api, client } from '@/api/client'
 import type { components } from '@/api/schema'
-import { PRIORITY, PRIORITY_BADGE, TASK_STATUS } from '@/app/labels'
+import { PRIORITY_BADGE, TASK_STATUS } from '@/app/labels'
 import { focusHeading } from '@/app/routeFocus'
 import { useActionFailure } from '@/composables/useActionFailure'
 import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
@@ -107,8 +107,12 @@ watch(() => props.openNumber, selectOpen)
 const selectedIndex = computed(() => (selection.value ? indexOf(selection.value.id) : -1))
 
 const STALE = "This task's place had changed, so the backlog has been reloaded."
+// DL-456's 409: the list the move was made on was out of date (DL-453's words).
+const OUT_OF_DATE =
+  'The list changed since you loaded it. It now shows the latest; move the task again if you still need to.'
 function messageFor(error: ApiError) {
   if (error.status === 403) return "You don't have permission to move this task."
+  if (error.status === 409) return OUT_OF_DATE
   if (error.status === 404 || error.status === 422) return STALE
   if (error.code === NETWORK_ERROR) {
     return "Couldn't move the task. Check your connection and try again."
@@ -140,22 +144,29 @@ async function focusRow(id: string) {
 let origin: 'menu' | 'row' = 'menu'
 let originId = ''
 
-/** Asks the server; once it agrees, the row goes before or after its neighbor, or last. */
-async function place(task: TaskItem, body: Placement, from: 'menu' | 'row') {
+/** Asks the server, with where the list shows the task now (`seen`, DL-456); once it agrees,
+ * the row goes before or after its neighbor, or last. */
+async function place(task: TaskItem, body: Omit<Placement, 'seen'>, from: 'menu' | 'row') {
   origin = from
   originId = task.id
+  const shownAt = indexOf(task.id)
+  const seen = {
+    after_id: rows.value[shownAt - 1]?.id ?? null,
+    before_id: rows.value[shownAt + 1]?.id ?? null,
+    status: task.status,
+  }
   pending.value = true
   try {
     await api(
       client.POST('/api/projects/{key}/tasks/{number}/move', {
         params: { path: { key: props.projectKey, number: task.number } },
-        body,
+        body: { ...body, seen },
       }),
     )
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
     if (error.status === 403) emit('refused')
-    else if (error.status === 404 || error.status === 422) emit('stale')
+    else if ([404, 409, 422].includes(error.status)) emit('stale')
     void failure.show(messageFor(error), error)
     return
   } finally {
@@ -412,6 +423,13 @@ defineExpose({ selectOpen })
     >
       <Column v-if="movable" row-reorder :pt="headerPt">
         <template #header><span class="sr-only">Reorder</span></template>
+        <!-- PrimeVue starts a row drag only on its data-pc-section, which a slot doesn't get. -->
+        <template #rowreordericon
+          ><span
+            data-pc-section="reorderablerowhandle"
+            class="inline-flex size-(--control-height-sm) cursor-grab items-center justify-center text-text"
+            ><Icon name="grip-vertical" class="pointer-events-none size-5" /></span
+        ></template>
       </Column>
       <Column :pt="columnPt(SORTS.id)">
         <template #header
@@ -443,27 +461,9 @@ defineExpose({ selectOpen })
           </span>
         </template>
       </Column>
-      <!-- Status by the ID: with the side panel open the columns after Title scroll out of view
-           (S3-C20's critique). -->
-      <Column :pt="columnPt(SORTS.status)">
-        <template #header
-          ><SortHeader
-            v-if="sort !== undefined"
-            label="Status"
-            :values="SORTS.status"
-            :sort="sort"
-            @sort="(value: string) => onSort(SORTS.status, value)"
-          /><template v-else>Status</template></template
-        >
-        <template #body="{ data }">
-          <Badge :tone="statusOf(data).tone" :icon="statusOf(data).icon">{{
-            statusOf(data).label
-          }}</Badge>
-        </template>
-      </Column>
       <!-- The open task's title bold, as the tree's (DL-324): not the tint alone. While the panel
-           is open, titles end in an ellipsis so Priority and Assignee stay in view (S3-C20's
-           critique); the whole title is still the text a screen reader reads. -->
+           is open, titles end in an ellipsis so Assignee stays in view beside the ID and Title
+           (S3-C20's critique); the whole title is still the text a screen reader reads. -->
       <Column :pt="columnPt(SORTS.title)">
         <template #header
           ><SortHeader
@@ -484,26 +484,6 @@ defineExpose({ selectOpen })
           ></template
         >
       </Column>
-      <Column :pt="columnPt(SORTS.priority)">
-        <template #header
-          ><SortHeader
-            v-if="sort !== undefined"
-            label="Priority"
-            :values="SORTS.priority"
-            :sort="sort"
-            @sort="(value: string) => onSort(SORTS.priority, value)"
-          /><template v-else>Priority</template></template
-        >
-        <template #body="{ data }">
-          <Badge
-            v-if="priorityOf(data)"
-            :tone="priorityOf(data)!.tone"
-            :icon="priorityOf(data)!.icon"
-            >{{ priorityOf(data)!.label }}</Badge
-          >
-          <template v-else>{{ PRIORITY[(data as TaskItem).priority] }}</template>
-        </template>
-      </Column>
       <Column :pt="columnPt(SORTS.assignee)">
         <template #header
           ><SortHeader
@@ -515,6 +495,38 @@ defineExpose({ selectOpen })
           /><template v-else>Assignee</template></template
         >
         <template #body="{ data }">{{ data.assignee_name ?? 'Unassigned' }}</template>
+      </Column>
+      <Column :pt="columnPt(SORTS.status)">
+        <template #header
+          ><SortHeader
+            v-if="sort !== undefined"
+            label="Status"
+            :values="SORTS.status"
+            :sort="sort"
+            @sort="(value: string) => onSort(SORTS.status, value)"
+          /><template v-else>Status</template></template
+        >
+        <template #body="{ data }">
+          <Badge :tone="statusOf(data).tone" :icon="statusOf(data).icon">{{
+            statusOf(data).label
+          }}</Badge>
+        </template>
+      </Column>
+      <Column :pt="columnPt(SORTS.priority)">
+        <template #header
+          ><SortHeader
+            v-if="sort !== undefined"
+            label="Priority"
+            :values="SORTS.priority"
+            :sort="sort"
+            @sort="(value: string) => onSort(SORTS.priority, value)"
+          /><template v-else>Priority</template></template
+        >
+        <template #body="{ data }">
+          <Badge :tone="priorityOf(data).tone" :icon="priorityOf(data).icon">{{
+            priorityOf(data).label
+          }}</Badge>
+        </template>
       </Column>
     </DataTable>
   </div>

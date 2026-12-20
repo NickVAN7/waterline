@@ -5,7 +5,7 @@ import { signIn } from './support/demo'
 import { expectOnlyTokenColors } from './support/theme'
 
 // The board (DL-346, DL-430, DL-431; UI-SVR-1 to 7): a real drag across columns that the server
-// agrees to, a drag it refuses snapping back with its message, the status menu, and Open. Each
+// agrees to, a drag it refuses snapping back with its message, the panel's Change status, and Open. Each
 // theme run makes its own tasks, named by the run, and searches for them.
 const KEY = 'ERP'
 
@@ -30,8 +30,6 @@ async function createTask(page: Page, title: string, assignee?: string) {
 const column = (page: Page, label: string) =>
   page.locator('.wx-column').filter({ has: page.locator('.wx-title', { hasText: label }) })
 const card = (page: Page, title: string) => page.getByRole('button', { name: new RegExp(title) })
-// The board's Change status, Move, and Open, on the filters' line (DL-433).
-const actions = (page: Page) => page.locator('#task-actions')
 
 // A pointer drag, step by step, as a person makes it: SVAR starts a drag past a few pixels.
 async function drag(page: Page, from: Locator, to: Locator) {
@@ -48,7 +46,7 @@ async function drag(page: Page, from: Locator, to: Locator) {
 // (narrower, the board scrolls sideways).
 test.use({ viewport: { width: 1800, height: 900 } })
 
-test('the board: full width, a drag and Change status allowed and refused, selecting opens', async ({
+test('the board: full width, a drag and the panel Change status allowed and refused, selecting opens', async ({
   page,
 }, testInfo) => {
   await signIn(page, 'liam')
@@ -107,11 +105,6 @@ test('the board: full width, a drag and Change status allowed and refused, selec
   })
   expect(Math.abs(edges.board - edges.last)).toBeLessThan(2)
   expect(edges.first).toBeGreaterThan(280)
-  // Change status and Move on the filters' line (DL-433).
-  const search = (await page.getByRole('searchbox', { name: 'Search tasks' }).boundingBox())!
-  const status = (await page.getByRole('button', { name: /^Change status/ }).boundingBox())!
-  expect(Math.abs(status.y + status.height - (search.y + search.height))).toBeLessThan(4)
-
   // Enter selects the card, which opens it beside the board (DL-432): no Open button, the open
   // card marked, in our colors.
   await expect(page.getByRole('button', { name: /^Open/ })).toHaveCount(0)
@@ -138,11 +131,13 @@ test('the board: full width, a drag and Change status allowed and refused, selec
   await card(page, `Liam's ${stamp}`).click()
   await page.getByRole('button', { name: 'Close' }).click()
 
-  // Change status, the drag's alternative (UI-SVR-6), on the filters' line: the server agrees to
-  // Blocked, with the menu open checked for axe.
-  await actions(page)
-    .getByRole('button', { name: /^Change status/ })
-    .click()
+  // The board has no Move or Change status (R18.6): the panel's Change status is the drag's
+  // alternative (UI-SVR-6). The server agrees to Blocked, with the menu open checked for axe.
+  await expect(page.getByRole('button', { name: /^(Move|Change status)/ })).toHaveCount(0)
+  await card(page, `Liam's ${stamp}`).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 2, name: `Liam's ${stamp}` })).toBeVisible()
+  await page.getByRole('button', { name: 'Actions', exact: true }).click()
   await expect(page.getByRole('menuitem', { name: 'Blocked' })).toBeVisible()
   await expectNoA11yViolations(page)
   await page.getByRole('menuitem', { name: 'Blocked' }).click()
@@ -158,17 +153,13 @@ test('the board: full width, a drag and Change status allowed and refused, selec
   await expect(column(page, 'Blocked').getByRole('button', { name: /Liam's/ })).toBeVisible()
   await expect(column(page, 'Done').getByRole('button', { name: /Liam's/ })).toHaveCount(0)
   await expectNoA11yViolations(page)
-  // And through Change status: refused the same way, the card where it was.
+  // The panel's Change status leaves Done out for Ben, so no refusal reaches it (hidden, DL-232).
   await page.getByRole('button', { name: 'Dismiss' }).click()
   await card(page, `Liam's ${stamp}`).click()
   await expect(page.getByRole('heading', { level: 2, name: `Liam's ${stamp}` })).toBeVisible()
-  // The board's own, not the open task's in the panel.
-  await actions(page)
-    .getByRole('button', { name: /^Change status/ })
-    .click()
-  await page.getByRole('menuitem', { name: 'Done' }).click()
-  await expect(page.getByRole('alert')).toContainText(`You can't move ERP-TA-${mine} to Done.`)
-  await expect(column(page, 'Blocked').getByRole('button', { name: /Liam's/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Actions', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: 'Blocked (current)' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Done' })).toHaveCount(0)
 })
 
 test('a reader selects and opens a card, with no menus and no drag (DL-431)', async ({

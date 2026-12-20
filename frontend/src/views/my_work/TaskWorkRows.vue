@@ -59,11 +59,8 @@ defineProps<{ tasks: TaskWorkItem[]; today: string; assignee?: boolean }>()
         >
           {{ OVERDUE.label }}
         </Badge>
-        <Badge
-          v-if="PRIORITY_BADGE[task.priority]"
-          :tone="PRIORITY_BADGE[task.priority]!.tone"
-          :icon="PRIORITY_BADGE[task.priority]!.icon"
-          ><span class="sr-only">Priority: </span>{{ PRIORITY_BADGE[task.priority]!.label }}</Badge
+        <Badge :tone="PRIORITY_BADGE[task.priority].tone" :icon="PRIORITY_BADGE[task.priority].icon"
+          ><span class="sr-only">Priority: </span>{{ PRIORITY_BADGE[task.priority].label }}</Badge
         >
         <Badge :tone="TASK_STATUS[task.status].tone" :icon="TASK_STATUS[task.status].icon"
           ><span class="sr-only">Status: </span>{{ TASK_STATUS[task.status].label }}</Badge

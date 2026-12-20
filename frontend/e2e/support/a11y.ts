@@ -40,6 +40,16 @@ export async function expectFocusNotObscured(page: Page, maxPresses = 100): Prom
   for (const key of ['Tab', 'Shift+Tab']) {
     for (let press = 0; press < maxPresses; press += 1) {
       await page.keyboard.press(key)
+      // A popup closing as focus leaves it still covers the next control until its transition
+      // ends (TD-155): judge what stays, not a frame of the fade. Endless shimmers are skipped.
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+            .map((animation) => animation.finished.catch(() => undefined)),
+        ),
+      )
       const focus = await page.evaluate(() => {
         const element = document.activeElement
         if (!element || element === document.body) return undefined

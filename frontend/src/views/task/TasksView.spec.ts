@@ -1,4 +1,5 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { Kanban } from '@svar-ui/vue-kanban'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -252,11 +253,11 @@ describe('TasksView: the backlog', () => {
     expect(listQueries(get)).toEqual([])
   })
 
-  it('links Trash in its header, filtered to tasks (DL-350)', async () => {
+  it('has no Trash link', async () => {
     await mountAt(BACKLOG, [READER])
 
-    const trash = [...document.querySelectorAll('a')].find((a) => a.textContent === 'Trash')!
-    expect(trash.getAttribute('href')).toBe('/acme/projects/ERP/trash?type=task')
+    const trash = [...document.querySelectorAll('a')].filter((a) => a.textContent === 'Trash')
+    expect(trash).toEqual([])
   })
 
   it('links Export CSV to the file of what the list shows (S3-C14)', async () => {
@@ -741,6 +742,18 @@ describe('TasksView: the backlog', () => {
       ])
     })
 
+    it("names each card's phase from the project's phases (R18.5)", async () => {
+      await mountAt(BOARD, [CONTENT], {
+        lists: [ok({ items: [item(1, 'Invoice run', { phase_id: id(31) })], truncated: false })],
+        others: REFERENCE_LISTS,
+      })
+
+      const card = document.querySelector('article[role=button]')!
+      expect(card.querySelector('p')!.textContent!.replace(/\s+/g, ' ').trim()).toBe(
+        'Build · ERP-TA-1',
+      )
+    })
+
     it('opens the selected card in the side panel with Open', async () => {
       const { router } = await mountAt(BOARD, [MOVER], { tasks: [ok(read(2, 'Tax codes'))] })
       const card = [...document.querySelectorAll<HTMLElement>('article[role=button]')].find((c) =>
@@ -762,44 +775,35 @@ describe('TasksView: the backlog', () => {
       [...document.querySelectorAll<HTMLElement>('article[role=button]')].find((c) =>
         c.getAttribute('aria-label')!.startsWith(`${displayId} `),
       )!
-    async function changeStatus(label: string) {
-      boardCard('ERP-TA-1').click()
-      await flushPromises()
-      ;[...document.querySelectorAll<HTMLButtonElement>('button[aria-haspopup=menu]')]
-        .find((b) => b.textContent!.trim().startsWith('Change status'))!
-        .click()
-      await flushPromises()
-      ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
-        .find((li) => li.textContent!.trim() === label)!
-        .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
-        .click()
+    // What SVAR's drag ends in: its own `move-card`, to another column.
+    async function dropOnColumn(wrapper: VueWrapper, column: string) {
+      const kanban = wrapper.findComponent(Kanban).vm as unknown as {
+        exec: (action: string, data: object) => void
+      }
+      kanban.exec('move-card', { id: boardCard('ERP-TA-1').dataset.id!.slice(1), column })
       await flushPromises()
     }
 
     it('reloads the board when a move finds it out of date (TD-85)', async () => {
-      const { get } = await mountAt(BOARD)
+      const { wrapper, get } = await mountAt(BOARD)
       vi.spyOn(client, 'POST').mockResolvedValue(
         failed(404, { code: 'not_found', message: '', details: {} }),
       )
 
-      await changeStatus('In progress')
+      await dropOnColumn(wrapper, 'in_progress')
 
       expect(listQueries(get)).toHaveLength(2)
     })
 
-    it("reloads what the user may do after a refused move's 403, and the menus go (TD-85)", async () => {
-      const { get } = await mountAt(BOARD, [MOVER, READER])
+    it("reloads what the user may do after a refused move's 403, and the drag is refused (TD-85)", async () => {
+      const { wrapper, get } = await mountAt(BOARD, [MOVER, READER])
       vi.spyOn(client, 'POST').mockResolvedValue(
         failed(403, { code: 'forbidden', message: '', details: {} }),
       )
 
-      await changeStatus('In progress')
+      await dropOnColumn(wrapper, 'in_progress')
 
       expect(get.mock.calls.filter((call) => call[0] === '/api/projects/{key}')).toHaveLength(2)
-      const menus = [...document.querySelectorAll('button[aria-haspopup=menu]')].map((b) =>
-        b.textContent!.trim(),
-      )
-      expect(menus.filter((m) => /^(Change status|Move)/.test(m))).toEqual([])
       expect(document.body.textContent).toContain("You can't move ERP-TA-1 to In progress.")
     })
 
@@ -1024,7 +1028,7 @@ describe('TasksView: the backlog', () => {
       expect(row('ERP-TA-1').getAttribute('aria-selected')).toBe('true')
     })
 
-    it("opens the board card selected, with Change status and Move on the filters' line and no Open (DL-433)", async () => {
+    it("opens the board card selected, with no Change status, Move or Open on the filters' line (DL-433)", async () => {
       stubWidth(true)
       const { router } = await mountAt('/acme/projects/ERP/tasks/board', [MOVER], {
         tasks: [ok(read(2, 'Tax codes'))],
@@ -1034,9 +1038,7 @@ describe('TasksView: the backlog', () => {
       expect(
         actions.parentElement!.querySelector('[role=group][aria-label=Filters]'),
       ).not.toBeNull()
-      expect(
-        [...actions.querySelectorAll('button')].map((b) => b.textContent!.trim().split(' ')[0]),
-      ).toEqual(['Change', 'Move'])
+      expect(actions.querySelectorAll('button')).toHaveLength(0)
 
       ;[...document.querySelectorAll<HTMLElement>('article[role=button]')]
         .find((c) => c.getAttribute('aria-label')!.startsWith('ERP-TA-2 '))!

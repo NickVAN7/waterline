@@ -48,6 +48,8 @@ const TASKS = [task(1, 'Invoice run'), task(2, 'Tax codes'), task(3, 'Bank feed'
 const MOVED = ok({} as components['schemas']['TaskRead'])
 const error = (status: number) => failed(status, { code: 'x', message: '', details: {} })
 const STALE = "This task's place had changed, so the backlog has been reloaded."
+const OUT_OF_DATE =
+  'The list changed since you loaded it. It now shows the latest; move the task again if you still need to.'
 
 let wrapper: VueWrapper
 let router: Router
@@ -125,7 +127,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 describe('TaskBacklog', () => {
-  it('lists the tasks in the order given, with ID, status, title, priority, and assignee', async () => {
+  it('lists the tasks in the order given, with ID, title, assignee, status, and priority', async () => {
     mountBacklog([
       task(4, 'Invoice run', {
         status: 'blocked',
@@ -139,8 +141,8 @@ describe('TaskBacklog', () => {
     expect(
       rows().map((r) => [...r.querySelectorAll('td')].slice(1).map((c) => c.textContent!.trim())),
     ).toEqual([
-      ['PMT-TA-4', 'Blocked', 'Invoice run', 'Critical', 'Ana Ruiz'],
-      ['PMT-TA-2', 'To do', 'Tax codes', 'Low', 'Unassigned'],
+      ['PMT-TA-4', 'Invoice run', 'Ana Ruiz', 'Blocked', 'Critical'],
+      ['PMT-TA-2', 'Tax codes', 'Unassigned', 'To do', 'Low'],
     ])
   })
 
@@ -177,13 +179,50 @@ describe('TaskBacklog', () => {
 
     expect([...document.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual([
       'ID',
-      'Status',
       'Title',
-      'Priority',
       'Assignee',
+      'Status',
+      'Priority',
     ])
     await select('PMT-TA-1')
     expect(menuButton()).toBeNull()
+  })
+
+  it('orders the columns ID, Title, Assignee, the handle first', async () => {
+    mountBacklog()
+    await flushPromises()
+
+    expect([...document.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual([
+      'Reorder',
+      'ID',
+      'Title',
+      'Assignee',
+      'Status',
+      'Priority',
+    ])
+  })
+
+  it.each([
+    ['critical', 'Critical'],
+    ['high', 'High'],
+    ['medium', 'Medium'],
+    ['low', 'Low'],
+  ] as const)('shows %s priority as a badge', async (priority, label) => {
+    mountBacklog([task(1, 'Task 1', { priority })])
+    await flushPromises()
+
+    const badge = rows()[0]!.querySelector('td:last-child span.border')!
+    expect([badge.textContent, badge.querySelector('svg') !== null]).toEqual([label, true])
+  })
+
+  it('draws the drag handle as a size-5 icon in a control-height square, text-text (R18.2)', async () => {
+    mountBacklog()
+    await flushPromises()
+
+    const handle = row('PMT-TA-1').querySelector('td span.cursor-grab')!
+    expect(handle.className).toContain('size-(--control-height-sm)')
+    expect(handle.className).toContain('text-text')
+    expect(handle.querySelector('svg')!.getAttribute('class')).toContain('size-5')
   })
 
   it("links each ID to the task in the side panel, keeping the list's query (UI-SHL-11)", async () => {
@@ -466,9 +505,14 @@ describe('TaskBacklog', () => {
 
       await choose(label)
 
+      // Where the list showed it, its neighbors there (DL-456).
+      const seen = {
+        'PMT-TA-1': { after_id: null, before_id: id(2), status: 'todo' },
+        'PMT-TA-3': { after_id: id(2), before_id: null, status: 'todo' },
+      }[displayId]
       expect(post.mock.calls[0]![1]).toEqual({
         params: { path: { key: 'PMT', number: Number(displayId.slice(-1)) } },
-        body,
+        body: { ...body, seen },
       })
       expect(ids()).toEqual(order)
       expect(document.activeElement).toBe(row(displayId))
@@ -520,7 +564,7 @@ describe('TaskBacklog', () => {
 
       expect(post.mock.calls[0]![1]).toEqual({
         params: { path: { key: 'PMT', number: 1 } },
-        body: { after_id: id(3) },
+        body: { after_id: id(3), seen: { after_id: null, before_id: id(2), status: 'todo' } },
       })
       expect(ids()).toEqual(['PMT-TA-2', 'PMT-TA-3', 'PMT-TA-1'])
     })
@@ -539,6 +583,8 @@ describe('TaskBacklog', () => {
     it.each([
       [403, "You don't have permission to move this task.", ['refused']],
       [404, STALE, ['stale']],
+      // Moved from a list out of date (DL-456): reloaded, saying so.
+      [409, OUT_OF_DATE, ['stale']],
       [422, STALE, ['stale']],
       [500, "Couldn't move the task. Try again in a moment.", []],
     ])(
@@ -702,10 +748,10 @@ describe('TaskBacklog: sortable columns (S4-C15)', () => {
     expect(headers().map((th) => th.textContent!.trim())).toEqual([
       'Reorder',
       'ID',
-      'Status',
       'Title',
-      'Priority',
       'Assignee',
+      'Status',
+      'Priority',
     ])
   })
 
@@ -719,10 +765,10 @@ describe('TaskBacklog: sortable columns (S4-C15)', () => {
 
     expect(headers().map((th) => [th.textContent!.trim(), th.getAttribute('aria-sort')])).toEqual([
       ['ID', 'none'],
-      ['Status', 'none'],
       ['Title', 'none'],
-      ['Priority', 'descending'],
       ['Assignee', 'none'],
+      ['Status', 'none'],
+      ['Priority', 'descending'],
     ])
     expect(headers().every((th) => th.querySelectorAll('button').length === 1)).toBe(true)
     await expectNoA11yViolations(wrapper)

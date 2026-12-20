@@ -17783,11 +17783,21 @@
                 "type": "null"
               }
             ]
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "title": "TaskMove",
-        "description": "`POST …/tasks/{number}/move`: the place in the project's one order (DL-345), and for a\ncross-column drop on the board the new `status`, both in one request: the transition is\nchecked first, and nothing is saved if it's denied (design-doc §6, \"Manual ordering\")."
+        "description": "`POST …/tasks/{number}/move`: the place in the project's one order (DL-345), and for a\ncross-column drop on the board the new `status`, both in one request: the transition is\nchecked first, and nothing is saved if it's denied (design-doc §6, \"Manual ordering\").\n`seen`: where the client's list showed it; when that's no longer true, a 409 (DL-456)."
       },
       "TaskRead": {
         "properties": {
@@ -18195,6 +18205,45 @@
         ],
         "title": "TaskRestrictionUpdate",
         "description": "`PUT …/tasks/{number}/restriction` (DL-162): `level` (null: inherit the project's) and\n`categories` replace the current ones. No `version` (DL-168)."
+      },
+      "TaskSeen": {
+        "properties": {
+          "after_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Id"
+          },
+          "before_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "after_id",
+          "before_id",
+          "status"
+        ],
+        "title": "TaskSeen",
+        "description": "Where the client's list showed a task: the tasks just before (`after_id`) and just after\n(`before_id`) it there (null at an end), and the column (`status`) it was in. A list is a\nfiltered view of the project's one order (DL-345), so these are the neighbors it could see."
       },
       "TaskStatus": {
         "type": "string",
