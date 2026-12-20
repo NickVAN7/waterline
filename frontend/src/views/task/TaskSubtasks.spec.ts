@@ -102,9 +102,9 @@ describe('TaskSubtasks', () => {
     await flushPromises()
 
     expect(rows()).toEqual([
-      'Draft the mapping ERP-TA-5.1',
-      'Load the vendors ERP-TA-5.2',
-      'Reconcile ERP-TA-5.4',
+      'Draft the mapping ERP-TA-5.1 Add description',
+      'Load the vendors ERP-TA-5.2 Add description',
+      'Reconcile ERP-TA-5.4 Add description',
     ])
     expect(count()).toBe('1 of 3 done')
     expect(box('Draft the mapping').checked).toBe(true)
@@ -237,7 +237,7 @@ describe('TaskSubtasks', () => {
       params: { path: { key: 'ERP', number: 5 } },
       body: { title: 'Sign off', description: '' },
     })
-    expect(rows().at(-1)).toBe('Sign off ERP-TA-5.5')
+    expect(rows().at(-1)).toBe('Sign off ERP-TA-5.5 Add description')
     expect(count()).toBe('1 of 4 done')
     expect(addField().value).toBe('')
     expect(document.activeElement).toBe(addField())
@@ -340,7 +340,7 @@ describe('TaskSubtasks', () => {
         body: { title: 'Load all vendors' },
       },
     )
-    expect(rows()[1]).toBe('Load all vendors ERP-TA-5.2')
+    expect(rows()[1]).toBe('Load all vendors ERP-TA-5.2 Add description')
     expect(document.activeElement).toBe(menuButton('ERP-TA-5.2'))
 
     await choose('ERP-TA-5.4', 'Rename')
@@ -348,7 +348,7 @@ describe('TaskSubtasks', () => {
     document.activeElement!.dispatchEvent(esc)
     await flushPromises()
     expect(esc.defaultPrevented).toBe(true)
-    expect(rows()[2]).toBe('Reconcile ERP-TA-5.4')
+    expect(rows()[2]).toBe('Reconcile ERP-TA-5.4 Add description')
     expect(document.activeElement).toBe(menuButton('ERP-TA-5.4'))
     // The cancelled rename sent nothing: still only the first one's.
     expect(patch.mock.calls).toHaveLength(1)
@@ -556,5 +556,324 @@ describe('TaskSubtasks', () => {
 
     expect(del).not.toHaveBeenCalled()
     expect(rows()).toHaveLength(3)
+  })
+
+  describe('descriptions', () => {
+    const WITH = [{ ...subtask(1, 'Draft the mapping'), description: 'Use the **vendor** sheet.' }]
+    const li = (n: number) =>
+      document.querySelector<HTMLElement>(`li[data-subtask="${taskId(100 + n)}"]`)!
+    const inRow = (n: number, text: string) =>
+      [...li(n).querySelectorAll<HTMLButtonElement>('button')].find(
+        (b) => b.textContent!.trim() === text,
+      )!
+    const disclosure = (n: number) =>
+      li(n).querySelector<HTMLButtonElement>('button[data-description]')!
+    const inDialog = async (text: string) => {
+      const dialog = document.querySelector('dialog[open]')!
+      ;[...dialog.querySelectorAll('button')].find((b) => b.textContent!.trim() === text)!.click()
+      await flushPromises()
+    }
+    const type = async (value: string) => {
+      const area = document.querySelector<HTMLTextAreaElement>('textarea')!
+      area.value = value
+      area.dispatchEvent(new Event('input'))
+      await flushPromises()
+    }
+
+    it("opens a subtask's description, read with Edit for a manager", async () => {
+      mountChecklist(MANAGER, listOf([...WITH, subtask(2, 'Load the vendors')]))
+      await flushPromises()
+
+      expect(disclosure(1).textContent!.trim()).toBe('Description')
+      expect(disclosure(1).getAttribute('aria-label')).toBe('Description of ERP-TA-5.1')
+      expect(disclosure(1).getAttribute('aria-expanded')).toBe('false')
+      expect(disclosure(2).getAttribute('aria-label')).toBe('Add description to ERP-TA-5.2')
+      disclosure(1).click()
+      await flushPromises()
+
+      expect(disclosure(1).getAttribute('aria-expanded')).toBe('true')
+      expect(li(1).querySelector('strong')!.textContent).toBe('vendor')
+      // Several may be open: each Edit is told apart by its row's ID.
+      const described = inRow(1, 'Edit').getAttribute('aria-describedby')!
+      expect(document.getElementById(described)!.textContent).toBe('ERP-TA-5.1')
+      await expectNoA11yViolations(document.body)
+    })
+
+    it('adds a description and saves it', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const { wrapper } = mountChecklist(MANAGER, listOf(THREE))
+      await flushPromises()
+      const dirty = () => (wrapper.vm as unknown as { dirty: boolean }).dirty
+      const patch = vi
+        .spyOn(client, 'PATCH')
+        .mockResolvedValueOnce(ok({ ...THREE[1]!, description: 'Needs the new sheet.' }))
+
+      disclosure(2).click()
+      await flushPromises()
+      expect(document.activeElement).toBe(document.querySelector('textarea'))
+      expect(dirty()).toBe(false)
+      await type('Needs the new sheet.')
+      expect(dirty()).toBe(true)
+      inRow(2, 'Save').click()
+      await flushPromises()
+
+      expect(patch).toHaveBeenCalledWith('/api/projects/{key}/tasks/{number}/subtasks/{n}', {
+        params: { path: { key: 'ERP', number: 5, n: 2 } },
+        body: { description: 'Needs the new sheet.' },
+      })
+      expect(disclosure(2).textContent!.trim()).toBe('Description')
+      expect(li(2).textContent).toContain('Needs the new sheet.')
+      expect(document.activeElement).toBe(disclosure(2))
+      expect(await said()).toContain('ERP-TA-5.2 description saved.')
+      expect(dirty()).toBe(false)
+    })
+
+    it('cancels with Cancel or Esc, sending nothing, and closes an empty one', async () => {
+      mountChecklist(MANAGER, listOf([...WITH, subtask(2, 'Load the vendors')]))
+      await flushPromises()
+      const patch = vi.spyOn(client, 'PATCH')
+
+      disclosure(2).click()
+      await flushPromises()
+      await type('x')
+      inRow(2, 'Cancel').click()
+      await flushPromises()
+      expect(li(2).querySelector('textarea')).toBeNull()
+      expect(disclosure(2).getAttribute('aria-expanded')).toBe('false')
+      expect(document.activeElement).toBe(disclosure(2))
+
+      disclosure(1).click()
+      await flushPromises()
+      inRow(1, 'Edit').click()
+      await flushPromises()
+      const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      document.querySelector('textarea')!.dispatchEvent(esc)
+      await flushPromises()
+      // Cancelled here, so the side panel around it stays open.
+      expect(esc.defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(disclosure(1))
+      expect(li(1).querySelector('textarea')).toBeNull()
+      expect(li(1).querySelector('strong')).toBeTruthy()
+      expect(patch).not.toHaveBeenCalled()
+    })
+
+    it('closes the row when an empty description is saved, and offers Add description', async () => {
+      mountChecklist(MANAGER, listOf(WITH))
+      await flushPromises()
+      vi.spyOn(client, 'PATCH').mockResolvedValueOnce(ok({ ...WITH[0]!, description: '' }))
+
+      disclosure(1).click()
+      await flushPromises()
+      inRow(1, 'Edit').click()
+      await flushPromises()
+      await type('')
+      inRow(1, 'Save').click()
+      await flushPromises()
+
+      expect(disclosure(1).textContent!.trim()).toBe('Add description')
+      expect(disclosure(1).getAttribute('aria-expanded')).toBe('false')
+    })
+
+    it('a viewer sees Description only where there is one, and no Edit', async () => {
+      mountChecklist(READER, listOf([...WITH, subtask(2, 'Load the vendors')]))
+      await flushPromises()
+
+      expect(disclosure(1).textContent!.trim()).toBe('Description')
+      expect(li(2).querySelector('button')).toBeNull()
+      disclosure(1).click()
+      await flushPromises()
+      expect(li(1).textContent).toContain('vendor')
+      expect(inRow(1, 'Edit')).toBeUndefined()
+      await expectNoA11yViolations(document.body)
+    })
+
+    it('shows a 422 at the editor with the text kept, then a 403 in the alert with a reload', async () => {
+      const { reload, get } = mountChecklist(MANAGER, listOf(THREE), listOf(THREE))
+      await flushPromises()
+      const patch = vi.spyOn(client, 'PATCH').mockResolvedValueOnce(
+        validationFailed([
+          {
+            loc: ['body', 'description'],
+            message: 'Use fewer characters.',
+            type: 'string_too_long',
+          },
+        ]),
+      )
+      disclosure(2).click()
+      await flushPromises()
+      await type('too long')
+      inRow(2, 'Save').click()
+      await flushPromises()
+      expect(li(2).textContent).toContain('Use fewer characters.')
+      expect(document.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('too long')
+
+      patch.mockResolvedValueOnce(FORBIDDEN)
+      inRow(2, 'Save').click()
+      await flushPromises()
+      expect(reload).toHaveBeenCalled()
+      expect(get).toHaveBeenCalledTimes(2)
+      expect(document.querySelector('[role=alert]')!.textContent).toContain(
+        "You can't change ERP-TA-5.2.",
+      )
+      // Refused with no description to read, the row closes rather than show an empty view.
+      expect(li(2).querySelector('textarea')).toBeNull()
+      expect(disclosure(2).getAttribute('aria-expanded')).toBe('false')
+    })
+
+    it('says any other failed save in the alert, the text kept', async () => {
+      mountChecklist(MANAGER, listOf(THREE))
+      await flushPromises()
+      vi.spyOn(client, 'PATCH').mockResolvedValueOnce(
+        failed(500, { code: 'internal_error', message: '', details: {} }),
+      )
+      disclosure(2).click()
+      await flushPromises()
+      await type('x')
+      inRow(2, 'Save').click()
+      await flushPromises()
+
+      expect(document.querySelector('[role=alert]')!.textContent).toContain(
+        "Couldn't save the description. Try again in a moment.",
+      )
+      expect(document.querySelector('textarea')!.value).toBe('x')
+    })
+
+    it("renders a heading in a subtask's description under the Subtasks h2", async () => {
+      mountChecklist(MANAGER, listOf([{ ...subtask(1, 'Draft'), description: '# Steps' }]))
+      await flushPromises()
+      disclosure(1).click()
+      await flushPromises()
+
+      expect(li(1).querySelector('h3')!.textContent).toBe('Steps')
+    })
+
+    it("asks before another row's editor drops typed text, and keeps it on Keep editing", async () => {
+      const { wrapper } = mountChecklist(MANAGER, listOf(THREE))
+      await flushPromises()
+      const dirty = () => (wrapper.vm as unknown as { dirty: boolean }).dirty
+      disclosure(2).click()
+      await flushPromises()
+      await type('typed for two')
+
+      disclosure(4).click()
+      await flushPromises()
+      expect(document.querySelector('dialog[open] h2')!.textContent).toBe('Discard your changes?')
+      expect(document.querySelector('dialog[open]')!.textContent).toContain(
+        "Your edits to the description of ERP-TA-5.2 aren't saved. Opening the editor of ERP-TA-5.4 discards them.",
+      )
+      await inDialog('Keep editing')
+      expect(li(2).querySelector('textarea')!.value).toBe('typed for two')
+      expect(disclosure(4).getAttribute('aria-expanded')).toBe('false')
+      expect(dirty()).toBe(true)
+
+      disclosure(4).click()
+      await flushPromises()
+      await inDialog('Discard changes')
+      expect(li(2).querySelector('textarea')).toBeNull()
+      expect(disclosure(2).getAttribute('aria-expanded')).toBe('false')
+      expect(document.activeElement).toBe(li(4).querySelector('textarea'))
+      expect(dirty()).toBe(false)
+    })
+
+    it('closes an open editor with its disclosure: at once when untouched, asking first when typed in', async () => {
+      const { wrapper } = mountChecklist(MANAGER, listOf([...WITH, subtask(2, 'Load the vendors')]))
+      await flushPromises()
+      const dirty = () => (wrapper.vm as unknown as { dirty: boolean }).dirty
+
+      disclosure(2).click()
+      await flushPromises()
+      disclosure(2).click()
+      await flushPromises()
+      expect(document.querySelector('dialog[open]')).toBeNull()
+      expect(li(2).querySelector('textarea')).toBeNull()
+      expect(disclosure(2).getAttribute('aria-expanded')).toBe('false')
+
+      disclosure(1).click()
+      await flushPromises()
+      inRow(1, 'Edit').click()
+      await flushPromises()
+      await type('changed')
+      disclosure(1).click()
+      await flushPromises()
+      expect(document.querySelector('dialog[open]')!.textContent).toContain(
+        'Closing it discards them.',
+      )
+      await inDialog('Discard changes')
+      expect(li(1).querySelector('textarea')).toBeNull()
+      expect(disclosure(1).getAttribute('aria-expanded')).toBe('false')
+      expect(document.activeElement).toBe(disclosure(1))
+      expect(dirty()).toBe(false)
+    })
+
+    it('a 404 on save: the subtask is gone, the list reloads and the alert says so', async () => {
+      const { get } = mountChecklist(MANAGER, listOf(THREE), listOf(THREE))
+      await flushPromises()
+      vi.spyOn(client, 'PATCH').mockResolvedValueOnce(
+        failed(404, { code: 'not_found', message: '', details: {} }),
+      )
+      disclosure(2).click()
+      await flushPromises()
+      await type('x')
+      inRow(2, 'Save').click()
+      await flushPromises()
+
+      expect(get).toHaveBeenCalledTimes(2)
+      expect(document.querySelector('[role=alert]')!.textContent).toContain(
+        "ERP-TA-5.2 isn't there any more.",
+      )
+      expect(document.querySelector('textarea')).toBeNull()
+    })
+
+    it('keeps the editor while its save is in flight: another row waits, asking nothing', async () => {
+      mountChecklist(MANAGER, listOf(THREE))
+      await flushPromises()
+      type Patched = Awaited<ReturnType<typeof client.PATCH>>
+      let land!: (value: Patched) => void
+      vi.spyOn(client, 'PATCH').mockReturnValueOnce(
+        new Promise<Patched>((resolve) => (land = resolve)),
+      )
+      disclosure(2).click()
+      await flushPromises()
+      await type('typed for two')
+      inRow(2, 'Save').click()
+      await flushPromises()
+
+      disclosure(4).click()
+      await flushPromises()
+      expect(document.querySelector('dialog[open]')).toBeNull()
+      expect(li(2).querySelector('textarea')!.value).toBe('typed for two')
+      expect(disclosure(4).getAttribute('aria-expanded')).toBe('false')
+
+      land(ok({ ...THREE[1]!, description: 'typed for two' }) as Patched)
+      await flushPromises()
+      expect(li(2).textContent).toContain('typed for two')
+    })
+
+    it('closes the edit of a subtask deleted from its menu', async () => {
+      const { wrapper } = mountChecklist(MANAGER, listOf(THREE), listOf([THREE[0]!, THREE[2]!]))
+      await flushPromises()
+      const dirty = () => (wrapper.vm as unknown as { dirty: boolean }).dirty
+      vi.spyOn(client, 'DELETE').mockResolvedValueOnce(noContent())
+      disclosure(2).click()
+      await flushPromises()
+      await type('typed for two')
+
+      await choose('ERP-TA-5.2', 'Delete…')
+      await inDialog('Delete')
+
+      expect(rows()).toHaveLength(2)
+      expect(dirty()).toBe(false)
+    })
+
+    it('offers no Rename while the description is in the editor', async () => {
+      mountChecklist(MANAGER, listOf(THREE))
+      await flushPromises()
+      disclosure(2).click()
+      await flushPromises()
+      menuButton('ERP-TA-5.2').click()
+      await flushPromises()
+
+      expect(menuItems()).not.toContain('Rename')
+    })
   })
 })

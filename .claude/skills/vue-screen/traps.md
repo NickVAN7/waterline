@@ -236,6 +236,11 @@ base`: PrimeVue's layer comes later and wins over `base`, and `!important` isn't
 - A control repeated per row (a checkbox, a row's menu) is told apart by the row's identity: when
   its visible label can repeat (a subtask's title), the row's ID is tied to it by
   `aria-describedby` (S3-C24 review).
+- An in-place editor that can open on more than one row (a subtask's description) closes when
+  another opens or its disclosure collapses, asking first when it has typed text (as the panel's
+  Discard your changes?, DL-323), and refuses to switch while its save is in flight; its row leaving
+  the list closes it: its open state never outlives what's shown, or Esc, the dirty prompt and menu
+  items act on an editor the user can't see (S4-C17 review).
 - A PrimeVue control's built-in icon button (a date field's calendar button) is named for its
   field through `pt` (`Choose the due date`), never left on PrimeVue's locale default: two on one
   form never share a name (S3-C23a review).

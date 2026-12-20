@@ -155,6 +155,9 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
 - Linked tasks are either kept without a requirement (restoring doesn't link them again) or
   deleted too (they don't come back with the requirement; a task deleted with it is restored on
   its own and keeps its link, DL-413, DL-440).
+- A task's reporter (as a member) and project admins may delete it, from its Actions menu, on the
+  panel or its page; its subtasks stay with it, hidden, and come back with it. Deleted from its
+  page, you land on the backlog, which says where the task went.
 - Trash lists what you may restore: admins see everything, a member the never-approved
   requirements and the tasks they reported. Restoring brings back the children deleted with it, not those
   deleted on their own; a requirement whose parent is still in the Trash comes back at the bottom

@@ -37,6 +37,11 @@ test('the backlog: a long list moved by the menu, a task in the panel, in our co
     .getByRole('link', { name: 'Tasks' })
     .click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('ERP Rollout tasks')
+  // The empty deleted-task message takes no space (UI-SHL-11): the views' tabs sit as close under
+  // the header as with no message there at all (the stack's gap-6 less the tabs' -mt-3).
+  const header = await page.locator('main header').first().boundingBox()
+  const views = await page.getByRole('navigation', { name: 'Task views' }).boundingBox()
+  expect(Math.round(views!.y - (header!.y + header!.height))).toBe(12)
   await page.getByRole('searchbox', { name: 'Search tasks' }).fill(stamp)
   await expect(page.locator('p[aria-live="polite"]', { hasText: `${COUNT} tasks` })).toBeAttached()
   // The match count, shown too (R15.5), not only said.

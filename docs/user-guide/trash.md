@@ -5,8 +5,8 @@ order: 7
 description: Delete a requirement, and bring a deleted requirement or task back.
 ---
 
-Deleting a requirement moves it to its project's Trash, where it can be restored. Nothing is
-removed from the Trash automatically.
+Deleting a requirement or a task moves it to its project's Trash, where it can be restored.
+Nothing is removed from the Trash automatically.
 
 ![A project's Trash, listing deleted requirements with who deleted them and when, each with a Restore button.](images/trash.webp)
 

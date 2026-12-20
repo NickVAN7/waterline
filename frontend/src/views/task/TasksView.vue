@@ -44,9 +44,11 @@ import FilterBar, { type EnumFilter, type FilterChanges } from '@/components/Fil
 import { pickFilters } from '@/components/filters'
 import ItemPanel from '@/components/ItemPanel.vue'
 import Skeleton from '@/components/Skeleton.vue'
+import SuccessStatus from '@/components/SuccessStatus.vue'
 import TaskBacklog from '@/components/TaskBacklog.vue'
 import TaskBoard from '@/components/TaskBoard.vue'
 import { type Action, allows } from '@/composables/allowedActions'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 import { useListQuery } from '@/composables/useListQuery'
 import { useMemberNames, UUID } from '@/composables/useMemberNames'
 import { useLoad } from '@/composables/useLoad'
@@ -440,6 +442,29 @@ const countText = computed(() => {
   return `${n.toLocaleString()}${data.truncated ? '+' : ''} ${n === 1 && !data.truncated ? 'task' : 'tasks'}`
 })
 
+// Where a deleted task went: from the task's page (`history.state.deleted`, said once, not again
+// on a reload of this entry) or from the panel; its region is its own, apart from the count's.
+const { said: done, announce } = useAnnouncer()
+const sayDeleted = (id: string) => announce(`${id} moved to Trash.`)
+const arrived = router.options.history.state.deleted as string | undefined
+if (window.history.state?.deleted)
+  window.history.replaceState({ ...window.history.state, deleted: undefined }, '')
+watch(
+  () => !!loaded.value && allowed.value,
+  (shownNow) => {
+    if (shownNow && arrived && !done.value) sayDeleted(arrived)
+  },
+  { immediate: true },
+)
+// Deleted in the panel: it closes onto the list, focus on the h1 rather than the row's link, which
+// is gone.
+async function panelDeleted(id: string) {
+  panel.value?.close({ returnFocus: false })
+  sayDeleted(id)
+  await tasks.run()
+  await focusHeading()
+}
+
 const announcement = computed(() => {
   if (project.loading.value && !loaded.value) return 'Loading the project…'
   // On every load, a filter change's too: the count it then says may not have changed (UI-TBL-3).
@@ -483,6 +508,14 @@ const announcement = computed(() => {
         >
         <Button v-if="allows(loaded, 'task.create')" @click="creating?.open()">New task</Button>
       </ProjectHeader>
+      <!-- Empty, it cancels its own gap: an empty live region takes no space (UI-SHL-11). -->
+      <SuccessStatus :message="done" class="not-empty:-mb-3 empty:-mb-6">
+        <RouterLink
+          :to="{ name: 'project-trash', params: { key: loaded.key }, query: { type: 'task' } }"
+          class="ml-1 underline"
+          >Open Trash</RouterLink
+        >
+      </SuccessStatus>
       <!-- Tasks' views: the current one marked by more than color (UI-TOK-9). -->
       <div class="flex flex-col gap-3">
         <nav aria-label="Task views" class="-mt-3 flex gap-4 border-b border-border-subtle">
@@ -655,6 +688,7 @@ const announcement = computed(() => {
             :focus-heading="() => panel?.focusTitle()"
             @changed="detailChanged"
             @gone="tasks.run"
+            @deleted="panelDeleted"
           />
         </ItemPanel>
       </div>

@@ -114,6 +114,7 @@ async function mountAt(
         component: TaskView,
         meta: { settlesItself: true },
       },
+      { path: '/:orgSlug/projects/:key/tasks/backlog', name: 'project-backlog', component: Page },
     ]),
   })
   installRouteFocus(router)
@@ -952,5 +953,59 @@ describe('TaskView', () => {
 
     expect(facts()).toContainEqual(['Requirement', 'ERP-RQ-3 Vendor master Deleted'])
     expect(document.querySelector('main a[href$="/requirements/3"]')).toBeNull()
+  })
+
+  describe('deleting (R17.2, DL-287)', () => {
+    const deletable: TaskRead = {
+      ...EDITABLE,
+      allowed_actions: [...EDITABLE.allowed_actions, 'task.delete'],
+    }
+
+    it('offers Delete… last, only with task.delete', async () => {
+      await mountAt([READER], [ok(EDITABLE)])
+      actions()!.click()
+      await flushPromises()
+      expect(menuItems().map((li) => li.textContent!.trim())).not.toContain('Delete…')
+      actions()!.click()
+      await flushPromises()
+      document.body.innerHTML = ''
+      await mountAt([READER], [ok(deletable)])
+      actions()!.click()
+      await flushPromises()
+      expect(
+        menuItems()
+          .map((li) => li.textContent!.trim())
+          .at(-1),
+      ).toBe('Delete…')
+    })
+
+    it('leaves the page for the backlog, which is told what was deleted', async () => {
+      const del = vi.spyOn(client, 'DELETE').mockResolvedValue(ok(undefined))
+      const { router } = await mountAt([READER], [ok(deletable)])
+
+      await chooseAction('Delete…')
+      document.querySelector<HTMLFormElement>('dialog[open] form')!.requestSubmit()
+      await flushPromises()
+
+      expect(del).toHaveBeenCalledWith('/api/projects/{key}/tasks/{number}', {
+        params: { path: { key: 'ERP', number: 7 } },
+      })
+      expect(router.currentRoute.value.name).toBe('project-backlog')
+      expect(router.options.history.state.deleted).toBe('ERP-TA-7')
+    })
+
+    it('a 404: the task was already deleted, and the page becomes not found', async () => {
+      vi.spyOn(client, 'DELETE').mockResolvedValue(
+        failed(404, { code: 'not_found', message: '', details: {} }),
+      )
+      const gone = failed(404, { code: 'not_found', message: '', details: {} })
+      const { wrapper } = await mountAt([READER], [ok(deletable), gone])
+
+      await chooseAction('Delete…')
+      document.querySelector<HTMLFormElement>('dialog[open] form')!.requestSubmit()
+      await flushPromises()
+
+      expect(wrapper.get('h1').text()).toBe('Page not found')
+    })
   })
 })

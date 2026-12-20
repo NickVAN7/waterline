@@ -266,4 +266,39 @@ test.describe('below 80rem, the panel a modal dialog', () => {
     await expect(dialog.getByRole('tab', { name: 'History' })).toBeVisible()
     await expect(dialog.getByText('created the task')).toBeVisible()
   })
+
+  // A subtask's description (R17.1, TD-145): added in place, kept after a reload.
+  test('adds a description to a subtask, and it is there after a reload', async ({
+    page,
+  }, testInfo) => {
+    await signIn(page, 'liam')
+    const stamp = `subdesc-${testInfo.project.name}-${Date.now()}`
+    const origin = { Origin: new URL(page.url()).origin }
+    const created = await page.request.post('/api/projects/ERP/tasks', {
+      headers: origin,
+      data: { title: `Described ${stamp}` },
+    })
+    const { number } = await created.json()
+    await page.request.post(`/api/projects/ERP/tasks/${number}/subtasks`, {
+      headers: origin,
+      data: { title: 'Map', description: '' },
+    })
+    await page.goto(`/acme/projects/ERP/tasks/backlog?open=TA-${number}`)
+    const dialog = page.getByRole('dialog', { name: `Described ${stamp}` })
+    const id = `ERP-TA-${number}.1`
+    const row = dialog.getByRole('listitem').filter({ hasText: id })
+
+    await row.getByRole('button', { name: `Add description to ${id}` }).click()
+    await row
+      .getByRole('textbox', { name: `Description of ${id}`, exact: true })
+      .fill('Use the vendor sheet.')
+    await row.getByRole('button', { name: 'Save' }).click()
+    await expect(row.getByRole('button', { name: `Description of ${id}` })).toBeFocused()
+
+    await page.reload()
+    await row.getByRole('button', { name: `Description of ${id}` }).click()
+    await expect(row.getByText('Use the vendor sheet.')).toBeVisible()
+    // The open description's ghost buttons, in this theme (contrast, target size).
+    await expectNoA11yViolations(page)
+  })
 })

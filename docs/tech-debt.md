@@ -341,14 +341,6 @@ Entry format:
 - **Fix by:** Slice 5 (sprints give the board its cut-off)
 - **Status:** open
 
-### TD-145: No screen shows or edits a subtask's description
-- **Added:** DL-439 (S3-C24's re-cut)
-- **What:** a subtask has a plain-text description (design-doc §6, "Subtask"), which the API
-  reads and writes, but the task's checklist shows and edits titles only
-- **Why:** nothing in the app or the seed writes one yet; the owner kept the checklist to titles
-- **Fix by:** S4-C17; was Slice 4 (its tech-debt review: the owner picks the row) (owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
 ### TD-148: Saved filters show the first 200 only
 - **Added:** S3-C32
 - **What:** Account settings' Saved filters asks for one page of 200, the API's page limit, and
@@ -413,11 +405,12 @@ Entry format:
   `--repeat-each 5`): `expectFocusNotObscured` finds a control of the create-task dialog covered
   on Shift+Tab: first its requirement list (made not a Tab stop in S4-C15's fix), since then a
   Priority radio (1 of 2 full runs, Dec 18, 2026). What covers it isn't known yet: a full run that
-  logged the covering element passed
+  logged the covering element passed. Since S4-C17 the helper's message names what covers the
+  control (`… under <element>`); it didn't fail in S4-C17's two full runs (Dec 19, 2026)
 - **Why:** intermittent and data-dependent (the dark pass runs after the light one's data); not
   this row's screens, and it failed the same way in S4-C14a's CI before its fix
-- **Fix by:** S4-C17, or at its next CI failure, whichever is first: log what covers the control
-  (the helper's `elementFromPoint` hit) in a full run
+- **Fix by:** S4-C21's tech-debt review, or at its next failure, whichever is first: fix what the
+  logged element shows; was S4-C17, whose logging was done (owner, S4-C17 review, Dec 19, 2026)
 - **Status:** open
 
 ### TD-156: An icon button's focus tooltip is hidden in the narrow panel, and its Esc closes the panel
@@ -1026,6 +1019,10 @@ Entry format:
 ### TD-144: No screen reassigns a requirement's or a task's reporter
 - **Added:** DL-438 (S3-C23a's re-cut)
 - **Status:** resolved in S4-C16a (a Reporter picker in Edit for `task.reassign_reporter` and `requirement.reassign_reporter`)
+
+### TD-145: No screen shows or edits a subtask's description
+- **Added:** DL-439 (S3-C24's re-cut)
+- **Status:** resolved in S4-C17 (WTL-106: each subtask row's Description button opens it, read or edited in place)
 
 ### TD-146: The tasks and requirements lists check a link's filter values with `in`
 - **Added:** S3-C28

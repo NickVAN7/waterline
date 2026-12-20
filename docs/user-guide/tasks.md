@@ -80,9 +80,17 @@ in **New subtask** and press Enter (or **Add**); the field stays ready for the n
 subtask's box when it's done. Its **⋯** menu renames it, moves it up or down the list, or deletes
 it, for good.
 
+A subtask can have a description. Select **Description** on its row to read it, and **Edit** to
+change it; a subtask without one shows **Add description**.
+
 **History**, below the subtasks, lists who changed the task and when: its status, people,
 dates, and the rest. Changes to its title, description, type, time taken, and subtasks aren't
 listed.
+
+## Delete a task
+
+Open the task, then **Actions** and **Delete…**. It moves to the project's Trash with its
+subtasks, where it can be restored.
 
 ## Add a task
 
@@ -114,6 +122,6 @@ spreadsheet.
 
 | Who | Can |
 |---|---|
-| Project admins | What members can, and lower a task's restriction |
-| Project admins and members | See the backlog and the board, add and edit tasks and their subtasks, put them in order, change their status, and raise a task's restriction |
+| Project admins | What members can, lower a task's restriction, and delete any task |
+| Project admins and members | See the backlog and the board, add and edit tasks and their subtasks, put them in order, change their status, raise a task's restriction, and delete the tasks they reported |
 | Viewers | See the backlog and the board |

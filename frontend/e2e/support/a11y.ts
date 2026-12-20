@@ -48,11 +48,13 @@ export async function expectFocusNotObscured(page: Page, maxPresses = 100): Prom
         const bottom = Math.min(box.bottom, window.innerHeight)
         const hit = document.elementFromPoint(box.left + box.width / 2, (top + bottom) / 2)
         const name = element.outerHTML.slice(0, 80)
-        return { name, clear: hit !== null && (hit === element || element.contains(hit)) }
+        const clear = hit !== null && (hit === element || element.contains(hit))
+        // What covers it, so an intermittent failure names its cause (TD-155).
+        return { name, clear, by: hit?.outerHTML.slice(0, 120) ?? 'nothing (off screen)' }
       })
       // Past the last element focus goes to the browser's UI (body here), which ends the pass.
       if (!focus) break
-      if (!focus.clear) covered.push(`${key}: ${focus.name}`)
+      if (!focus.clear) covered.push(`${key}: ${focus.name} under ${focus.by}`)
     }
   }
   expect(covered, 'focused elements drawn under something else').toEqual([])

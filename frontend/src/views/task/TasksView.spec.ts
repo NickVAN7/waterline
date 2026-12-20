@@ -62,6 +62,7 @@ async function mountAt(
     lists = [ok(LIST)] as unknown[],
     tasks = [] as unknown[],
     others = {} as Record<string, unknown>,
+    state = undefined as Record<string, string> | undefined,
   } = {},
 ) {
   useCurrentUserStore().me = me()
@@ -112,7 +113,7 @@ async function mountAt(
     { template: '<main><RouterView /></main>' },
     { global: { plugins: [router, PrimeVue] }, attachTo: document.body },
   )
-  await router.push(at)
+  await router.push(state ? { path: at, state } : at)
   await flushPromises()
   return { wrapper, get, router }
 }
@@ -136,7 +137,9 @@ async function selectFirstRow() {
   document.querySelector<HTMLElement>('tbody tr[data-task-row]')?.click()
   await flushPromises()
 }
-const live = () => document.querySelector('main > div > p[aria-live=polite]')?.textContent?.trim()
+// The count's region is the page's last; the deleted message's (SuccessStatus) comes before it.
+const live = () =>
+  [...document.querySelectorAll('main > div > p[aria-live=polite]')].at(-1)?.textContent?.trim()
 const BACKLOG = '/acme/projects/ERP/tasks/backlog'
 // The open task's Actions menu (R16.8): open it, choose an item.
 async function panelAction(label: string) {
@@ -1218,6 +1221,91 @@ describe('TasksView: the backlog', () => {
       await panelAction('Blocked')
 
       expect(listQueries(get)).toHaveLength(2)
+    })
+
+    describe('deleting (R17.2, DL-287)', () => {
+      const deletable = read(2, 'Tax codes', { allowed_actions: ['task.view', 'task.delete'] })
+      const menu = async () => {
+        document.querySelector<HTMLButtonElement>('button[aria-label="Actions"]')!.click()
+        await flushPromises()
+        return [...document.querySelectorAll('[role=menuitem]')].map((li) => li.textContent!.trim())
+      }
+
+      it('offers Delete… only with task.delete', async () => {
+        await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], {
+          tasks: [ok(read(2, 'Tax codes', { allowed_actions: ['task.view', 'task.update'] }))],
+        })
+        expect(await menu()).not.toContain('Delete…')
+
+        document.body.innerHTML = ''
+        await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], { tasks: [ok(deletable)] })
+        expect((await menu()).at(-1)).toBe('Delete…')
+      })
+
+      it('closes the panel, reloads the list, says where the task went, and focuses the heading', async () => {
+        const del = vi.spyOn(client, 'DELETE').mockResolvedValue(ok(undefined))
+        const { get, router } = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], {
+          tasks: [ok(deletable)],
+        })
+
+        await panelAction('Delete…')
+        ;[...document.querySelectorAll<HTMLFormElement>('dialog[open] form')]
+          .at(-1)!
+          .requestSubmit()
+        await flushPromises()
+
+        expect(del).toHaveBeenCalledWith('/api/projects/{key}/tasks/{number}', {
+          params: { path: { key: 'ERP', number: 2 } },
+        })
+        expect(listQueries(get)).toHaveLength(2)
+        expect(document.querySelector('dialog[open]')).toBeNull()
+        const status = await vi.waitFor(() => {
+          const found = [...document.querySelectorAll('main [aria-live=polite]')].find((p) =>
+            p.textContent!.includes('moved to Trash'),
+          )
+          expect(found).toBeDefined()
+          return found!
+        })
+        expect(status.textContent!.trim()).toBe('ERP-TA-2 moved to Trash.Open Trash')
+        expect(status.querySelector('a')!.getAttribute('href')).toBe(
+          '/acme/projects/ERP/trash?type=task',
+        )
+        expect(document.activeElement).toBe(document.querySelector('h1'))
+        expect(router.currentRoute.value.query.open).toBeUndefined()
+      })
+
+      it('a 404: the task was already deleted, so the panel says so and the list reloads', async () => {
+        vi.spyOn(client, 'DELETE').mockResolvedValue(
+          failed(404, { code: 'not_found', message: '', details: {} }),
+        )
+        const { get } = await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], {
+          tasks: [ok(deletable), failed(404, { code: 'not_found', message: '', details: {} })],
+        })
+
+        await panelAction('Delete…')
+        ;[...document.querySelectorAll<HTMLFormElement>('dialog[open] form')]
+          .at(-1)!
+          .requestSubmit()
+        await flushPromises()
+
+        expect(listQueries(get)).toHaveLength(2)
+        expect(document.body.textContent).toContain("This task isn't there any more")
+        expect(document.body.textContent).not.toContain('moved to Trash')
+      })
+
+      it('says a task deleted on its page once, from the entry state', async () => {
+        await mountAt(BACKLOG, [MOVER], { state: { deleted: 'ERP-TA-7' } })
+
+        const status = await vi.waitFor(() => {
+          const found = [...document.querySelectorAll('main [aria-live=polite]')].find((p) =>
+            p.textContent!.includes('moved to Trash'),
+          )
+          expect(found).toBeDefined()
+          return found!
+        })
+        expect(status.textContent!.trim()).toBe('ERP-TA-7 moved to Trash.Open Trash')
+        expect(window.history.state?.deleted).toBeUndefined()
+      })
     })
 
     it('asks before closing the panel over unsaved edits (DL-323)', async () => {

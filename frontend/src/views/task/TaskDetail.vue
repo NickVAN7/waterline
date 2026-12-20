@@ -44,6 +44,7 @@ import NotFoundView from '@/views/errors/NotFoundView.vue'
 
 import RestrictionDialog from '@/views/requirement/RestrictionDialog.vue'
 
+import DeleteTaskDialog from './DeleteTaskDialog.vue'
 import EditTaskForm from './EditTaskForm.vue'
 import TaskFacts from './TaskFacts.vue'
 import TaskSubtasks from './TaskSubtasks.vue'
@@ -58,7 +59,7 @@ const props = defineProps<{
   reloadProject: () => Promise<boolean>
   focusHeading: () => void | Promise<void>
 }>()
-const emit = defineEmits<{ changed: [task: Task]; gone: [] }>()
+const emit = defineEmits<{ changed: [task: Task]; gone: []; deleted: [id: string] }>()
 
 const descriptionId = useId()
 const id = computed(() => `${props.project.key}-TA-${props.number}`)
@@ -139,8 +140,10 @@ const statusOptions = computed(() =>
 )
 
 // ⋯ More actions (DL-325): Change restriction…, for those who may raise or lower it (DL-251, as the
-// requirement's); an empty menu isn't shown.
+// requirement's), then Delete… after a separator, for those who may delete (R17.2); an empty menu
+// isn't shown.
 const restricting = ref<InstanceType<typeof RestrictionDialog>>()
+const deleting = ref<InstanceType<typeof DeleteTaskDialog>>()
 const restrictable = computed(
   () =>
     allows(task.value, 'task.raise_restriction') || allows(task.value, 'task.lower_restriction'),
@@ -148,9 +151,14 @@ const restrictable = computed(
 const moreActions = computed<MoreAction[]>(() => {
   const shown = task.value
   if (!shown) return []
-  return restrictable.value
-    ? [{ label: 'Change restriction…', run: () => restricting.value?.open(shown) }]
-    : []
+  return [
+    ...(restrictable.value
+      ? [{ label: 'Change restriction…', run: () => restricting.value?.open(shown) }]
+      : []),
+    ...(allows(shown, 'task.delete')
+      ? [{ label: 'Delete…', danger: true, run: () => deleting.value?.open(shown) }]
+      : []),
+  ]
 })
 
 // Typed in the edit form, or the subtasks' Add or Rename, and not saved: the side panel asks
@@ -358,6 +366,15 @@ defineExpose({
       :fallback-focus="focusHeading"
       @saved="announce('Restriction saved.')"
       @refused="reload"
+    />
+    <!-- Not behind the delete action: a 403 may reload it away while the dialog is open. -->
+    <DeleteTaskDialog
+      ref="deleting"
+      :project-key="project.key"
+      :fallback-focus="focusHeading"
+      @deleted="(deletedId) => emit('deleted', deletedId)"
+      @refused="reload"
+      @gone="editGone"
     />
     <!-- Outside the busy region, where a screen reader holds changes back until they're done. -->
     <p class="sr-only" aria-live="polite">
