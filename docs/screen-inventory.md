@@ -648,7 +648,7 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 | No access | page | `/account/no-access` | 1 | Built |
 | My work | page | `/` | 1, sections in 2, 3, 6 | Projects and approvals built; grouped by organization (each org's first 5 open ones, DL-368; the rest on the org's project list, DL-475), approvals below the projects, past decisions removed, in S3-C0f (DL-329 to DL-334, DL-349, DL-359); summary tiles and the task sections built in S3-C29 (DL-349), "Show all" in place (DL-447) |
 | Favorite projects | section of My work, first; star on My work's project rows (DL-302, DL-305) | `/` | 2 (S2-C21c, DL-238) | Built |
-| Documentation | pages, from the user menu: a landing page (Start here, then each group's cards, DL-339) and an article per guide page (trail, group, title, lead, the page, Previous and Next, On this page, DL-340), the guide's pages in the sidebar (DL-338), each group collapsing, Next a secondary button (S4-C20) | `/docs`, `/docs/<page>` | 2 (S2-C21d, DL-238); 3 (S3-C0g, DL-335 to DL-342) | Built |
+| Documentation | pages, from the user menu: a landing page (Start here, then each group's cards, DL-339) and an article per guide page (trail, group, title, lead, the page, Previous and Next, On this page, DL-340), the guide's pages in the sidebar (DL-338), each group collapsing, Previous and Next alike, each with an arrow (S4-C20, the owner) | `/docs`, `/docs/<page>` | 2 (S2-C21d, DL-238); 3 (S3-C0g, DL-335 to DL-342) | Built |
 | Search results | page, from the header search bar | `/search` | 7 | — |
 | System status | page, no sign-in | `/status` | 0 | Built |
 | Page not found (404) / Forbidden (403) | page in the shell | any | 1 | Built |

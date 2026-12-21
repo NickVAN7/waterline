@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
 import { installRouteFocus } from '@/app/routeFocus'
-import { VARIANTS } from '@/components/Button.vue'
 import { expectNoA11yViolations } from '@/test/a11y'
 
 import DocsArticleView from './DocsArticleView.vue'
@@ -109,20 +108,23 @@ describe('DocsArticleView', () => {
     const link = (word: string) =>
       nav
         .findAll('a')
-        .find((a) => a.text().startsWith(word))
-        ?.text()
-        .slice(word.length)
+        .map((a) => a.text().replace(/\s*[←→]\s*/g, ''))
+        .find((text) => text.startsWith(word))
+        ?.slice(word.length)
     expect(link('Previous')).toBe(previous)
     expect(link('Next')).toBe(next)
   })
 
-  it('Next is drawn as a button, Previous stays a link', async () => {
+  it('Previous and Next are alike, each link with its arrow hidden from screen readers', async () => {
     const { wrapper } = await mountAt('/docs/trash')
 
-    const nav = wrapper.get('nav[aria-label="Previous and next pages"]')
-    const link = (word: string) => nav.findAll('a').find((a) => a.text().startsWith(word))!
-    expect(link('Next').classes().join(' ')).toContain(VARIANTS.secondary)
-    expect(link('Previous').classes().join(' ')).not.toContain(VARIANTS.secondary)
+    const [previous, next] = wrapper.findAll('nav[aria-label="Previous and next pages"] a')
+    expect(previous!.get('[aria-hidden="true"]').text()).toBe('←')
+    expect(next!.get('[aria-hidden="true"]').text()).toBe('→')
+    expect(next!.get('span').classes()).toEqual(previous!.get('span').classes())
+    expect(next!.classes().filter((c) => c !== 'ms-auto' && c !== 'text-end')).toEqual(
+      previous!.classes(),
+    )
   })
 
   it('Next opens the next page and focuses its h1 (UI-SHL-9)', async () => {

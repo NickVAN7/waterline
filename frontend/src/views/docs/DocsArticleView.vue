@@ -8,7 +8,6 @@ import { useRoute } from 'vue-router'
 
 import { focusHeading, settlePage, syncTitle } from '@/app/routeFocus'
 import Breadcrumbs from '@/components/Breadcrumbs.vue'
-import { BUTTON_BASE, VARIANTS } from '@/components/Button.vue'
 import MarkdownView, { sections } from '@/components/MarkdownView.vue'
 import NotFoundView from '@/views/errors/NotFoundView.vue'
 
@@ -94,14 +93,16 @@ function reselect(id: string) {
           :to="{ name: 'docs-page', params: { slug: previous.slug } }"
           class="flex flex-col"
         >
-          <span class="text-sm text-text-muted">Previous</span>{{ previous.title }}
+          <span class="text-sm text-text-muted"><span aria-hidden="true">← </span>Previous</span
+          >{{ previous.title }}
         </RouterLink>
         <RouterLink
           v-if="next"
           :to="{ name: 'docs-page', params: { slug: next.slug } }"
-          :class="[BUTTON_BASE, VARIANTS.secondary, 'ms-auto flex-col items-end text-end']"
+          class="ms-auto flex flex-col text-end"
         >
-          <span class="text-sm text-text-muted">Next</span>{{ next.title }}
+          <span class="text-sm text-text-muted">Next<span aria-hidden="true"> →</span></span
+          >{{ next.title }}
         </RouterLink>
       </nav>
     </article>

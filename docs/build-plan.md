@@ -1925,7 +1925,7 @@ or an owner's look finds more than five items.
 | 17 | Subtasks and deleting a task | Subtasks as a checklist (Q13 (a)), with a subtask's description (TD-145); a screen deletes a task (DL-454 (2)) |
 | 18 | Backlog and board *(auto-continue)* | Bigger Backlog/Board tabs; drag handles; Title then Assignee; one priority display; board tiles; Move and Change status off the board; a task move on an out-of-date view is a 409 (O1) |
 | 19 | Timeline and Workstreams *(auto-continue)* | Drag to reorder and `useRowActions` (O2); the "Move to bottom" indent; Start/End vs Baseline (Q14); what a workstream is, on screen and in the guide |
-| 20 | Documentation | The humanizer pass over `docs/user-guide/`; collapsible sidebar sections; Next as a button |
+| 20 | Documentation | The humanizer pass over `docs/user-guide/`; collapsible sidebar sections; Previous and Next alike, with arrows (the owner, at review: not a button) |
 | 21 | Slice verification | `slice-end`: reviewers (`docs-consistency` and `user-guide-verifier` on Opus, Q3), an Impeccable critique of the changed screens (Q21), TD-109, TD-110 and TD-139 re-verified (Q15), the tech-debt review (TD-19, 64, 86, 116), screenshots, the trial's numbers against Slice 3, the retro, the merge |
 
 ## Later slices — placements decided so far
