@@ -5,8 +5,8 @@ order: 2
 description: Run an organization's members, projects, and settings.
 ---
 
-Organization owners and admins find their organization's pages in the organization menu, its name
-in the header: **Overview**, **Members**, and **Settings**. The organization's name on
+Organization owners and admins open their organization's pages from the organization menu, which
+is the organization's name in the header: **Overview**, **Members**, and **Settings**. The organization's name on
 [My work](/docs/my-work), when you belong to more than one, opens its overview too, as does
 **Organization overview** on its project list.
 

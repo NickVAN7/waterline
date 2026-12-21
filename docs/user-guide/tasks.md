@@ -52,23 +52,27 @@ board; on a smaller screen, choose **Open** once it's selected.
 ## Read and change a task
 
 Select a task to read it beside the list, or choose **Open full page** to give it a page of its
-own. Its type, priority, assignee, and phase are on one line at the top; **More details** opens
-the rest, in three groups: **Overview** (a defect's severity, the requirement it delivers or **No
-requirement**, one in the trash marked **Deleted**, and its restriction), **People** (who reviews
-it and who reported it), and **Planning** (its workstream, dates, estimate, and time taken). Then
-comes its description. A requirement's or task's ID in a
-description links to it.
+own. Its type, priority, assignee, and phase are on one line at the top. **More details** opens
+the rest, in three groups:
 
-Select **Actions**, then **Edit**, to change its **Title**, **Type**, **Priority**, **Assignee**, **Reviewer**,
-**Requirement**, **Phase**, **Workstream**, **Start date**, **Due date**, **Estimate**, **Time
-taken**, **Severity** (for a defect), or **Description**, then **Save**; a project admin can change
-the **Reporter** too. Each field is in the
-group its value was in. Type a date, or pick it
-from the calendar beside it; leave a field empty to clear it. The assignee and reviewer are
-people who can change the project's tasks, and so is the reporter. To move it along, open **Actions**: it lists only the
-statuses you can move it to. To change who may see it as restricted, choose **Actions**, then
-**Change restriction…**: members can raise a task's restriction; only the project's admins can lower it,
-and never below the project's own.
+- **Overview**: a defect's severity, the requirement it delivers or **No requirement** (one in
+  the trash marked **Deleted**), and its restriction.
+- **People**: who reviews it and who reported it.
+- **Planning**: its workstream, dates, estimate, and time taken.
+
+The description comes after them. A requirement's or task's ID in a description links to it.
+
+Select **Actions**, then **Edit**, to change its **Title**, **Type**, **Priority**,
+**Assignee**, **Reviewer**, **Requirement**, **Phase**, **Workstream**, **Start date**, **Due
+date**, **Estimate**, **Time taken**, **Severity** (for a defect), or **Description**, then
+**Save**. A project admin can change the **Reporter** too. Each field is in the group its value
+was in. Type a date, or pick it from the calendar beside it; leave a field empty to clear it. The
+assignee, the reviewer, and the reporter are people who can change the project's tasks.
+
+To move the task along, open **Actions**, which lists only the statuses you can move it to. To
+change who may see it as restricted, choose **Actions**, then **Change restriction…**. Members can
+raise a task's restriction; only the project's admins can lower it, and never below the project's
+own.
 
 > [!WARNING]
 > If someone else saved the task while you were editing, your save is refused. Copy what you
@@ -97,9 +101,9 @@ subtasks, where it can be restored.
 
 Choose **New task** above the list or the board. Give it a **Title**, and choose its **Type**,
 **Priority**, and the **Requirement** it delivers, if any: type part of its ID or title to find it.
-Describe the task if that helps. **Open as a
-full page** gives you more room, keeping what you typed. Select **Create task**: it opens beside
-the list. Its assignee is set on the task once it's created.
+Describe the task if that helps. **Open as a full page** gives you more room and keeps what you
+typed. Select **Create task**, and it opens beside the list. Its assignee is set on the task once
+it's created.
 
 You can also add a task from a requirement: open the requirement and choose **Add task**. The
 requirement is filled in for you, and the new task opens in the backlog.

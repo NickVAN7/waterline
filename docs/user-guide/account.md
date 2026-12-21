@@ -12,8 +12,7 @@ Open the menu with your name at the top right and choose **Account settings**.
 ## Change your profile
 
 Change your **Name** or **Username**, then select **Save profile**, which is available once
-something has changed. To change your email, ask an
-administrator.
+something has changed. To change your email, ask an administrator.
 
 ## Choose light or dark
 

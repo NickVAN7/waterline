@@ -19,8 +19,8 @@ cancelled.
 ## Restore a requirement
 
 On the project's **Requirements** page, select **Trash** at the top, or open the **Trash** tab
-under the project's **Settings**. It lists deleted
-requirements; **Type** above the list filters by type. Find the requirement and select
+under the project's **Settings**. It lists deleted requirements, and **Type** above the list
+filters them by type. Find the requirement and select
 **Restore**. The children deleted with it come back too.
 
 | Who | Sees and restores |
@@ -34,6 +34,6 @@ requirements; **Type** above the list filters by type. Find the requirement and 
 
 ## Restore a task
 
-Open the **Trash** tab under the project's **Settings**, and choose **Task** in **Type**: it
-lists deleted tasks (project admins see them all; members, the tasks they reported). Find the
+Open the **Trash** tab under the project's **Settings**, and choose **Task** in **Type** to list
+deleted tasks. Project admins see them all, and members see the tasks they reported. Find the
 task and select **Restore**.

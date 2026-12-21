@@ -23,9 +23,10 @@ If the description has no **Acceptance Criteria** heading, Waterline warns you b
 approval or approve by hand. You can still go ahead.
 
 A **Rejected** requirement can't be sent for approval or approved by hand until its status
-changes; a request already pending on it can still be decided or cancelled. Only one request can be pending at a time. If the requirement changes while it's pending, the
-approvers still decide on the revision you asked about: cancel and request again to have them
-review the latest.
+changes, though a request already pending on it can still be decided or cancelled. Only one
+request can be pending at a time. If the requirement changes while it's pending, the approvers
+still decide on the revision you asked about; to have them review the latest, cancel and request
+again.
 
 ## Approve or reject
 

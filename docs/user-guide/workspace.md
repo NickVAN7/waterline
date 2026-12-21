@@ -12,9 +12,9 @@ sidebar: **Staff**, **Organizations**, **Users**, and **Settings**.
 
 ## Add staff
 
-**Staff** lists the people who work across the workspace. Select **Add member**, enter their **Email**
-and choose a **Role**. If they have no account yet, you create one with a temporary password. Copy it
-and give it to them: it's shown only once.
+**Staff** lists the people who work across the workspace. Select **Add member**, enter their
+**Email** and choose a **Role**. If they have no account yet, you create one with a temporary
+password. Copy it and give it to them, because it's shown only once.
 
 ## Create an organization
 

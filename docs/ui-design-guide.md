@@ -491,7 +491,9 @@ render inside the full shell when signed in.
   the sidebar becomes a "Menu" disclosure button in the header (`aria-expanded`,
   `aria-controls`); nothing depends on hover. On a docs route the sidebar shows My work, then
   Documentation (the landing page), then the guide's groups (a label naming each list) and pages,
-  the current one marked as an admin page's is (DL-338; from S3-C0g).
+  the current one marked as an admin page's is (DL-338; from S3-C0g). Each group collapses, a
+  `<details>` open when it holds the current page (reset on every page change, so a group the reader opened or closed keeps that only until then), its `<summary>` the group's name in
+  `text-text`, a rule above each group after the first, its pages indented (S4-C20).
 - **UI-SHL-6** **Project selector and project pages.** The selector is a menu button showing the
   current project ("Choose a project" with none, as on My work, which clears it; S4-C13) that opens a disclosure popover of **links** (not a Select or listbox),
   headed by the current org's name (it lists that org's projects only, the first 50): the user's favorites first in a

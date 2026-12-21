@@ -33,5 +33,6 @@ Select **⋯ More actions** on the phase's row, then **Move to top**, **Move up*
 ## Delete a phase
 
 Select **⋯ More actions** on the phase's row, then **Delete…**, and confirm. A deleted phase
-can't be restored. A phase that any task is in can't be deleted, even if the task is in the Trash:
-first change those tasks' **Phase**, restoring any in the Trash to change it.
+can't be restored. A phase that any task is in can't be deleted, even if the task is in the Trash.
+First change those tasks' **Phase**; a task in the Trash has to be restored before you can change
+it.

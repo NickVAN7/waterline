@@ -259,6 +259,11 @@ test('the user menu opens Documentation, whose pages and sections open from the 
   )
   await expectNoA11yViolations(page)
 
+  // On the landing every group is closed (S4-C20): open one by its name, by keyboard.
+  await expect(sidebar.getByRole('link', { name: 'Requirements' })).toBeHidden()
+  const group = sidebar.locator('summary', { hasText: 'Using Waterline' })
+  await group.focus()
+  await page.keyboard.press('Enter')
   await sidebar.getByRole('link', { name: 'Requirements' }).click()
   await expect(page).toHaveURL('/docs/requirements')
   await expect(page.getByRole('heading', { level: 1, name: 'Requirements' })).toBeFocused()

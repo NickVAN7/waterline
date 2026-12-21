@@ -5,9 +5,9 @@ order: 6
 description: Who's on a project, what each role can do, and how to add people.
 ---
 
-Open **Settings** in the sidebar under a project, then **Members**, to see who's on it and their roles. Anyone on the
-project can see the list, search it by name, email, or username, and narrow it by role with **Add
-filter**; **Clear** shows the whole list again.
+Open **Settings** in the sidebar under a project, then **Members**, to see who's on it and their
+roles. Anyone on the project can see the list, search it by name, email, or username, and narrow
+it by role with **Add filter**. **Clear** shows the whole list again.
 
 ![A project's members, each with their email and role, and the Add member button.](images/project-members.webp)
 
@@ -43,5 +43,5 @@ anyone's role, their own included.
 
 ## See who can reach a project
 
-Project admins can open **Access review** from the **⋯** menu at the top of **Members**. It lists everyone who can open the project, and why: their project role, or an
-admin role above it.
+Project admins can open **Access review** from the **⋯** menu at the top of **Members**. It lists
+everyone who can open the project, and why: their project role, or an admin role above it.
