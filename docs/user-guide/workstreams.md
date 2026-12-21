@@ -13,6 +13,16 @@ Open it from **Workstreams** in the sidebar, under the project. Anyone who can r
 requirements and tasks can see it; members and admins can change it, unless the project is
 archived.
 
+## Workstreams and phases
+
+A workstream is who owns the work; a phase is when it happens. Each workstream goes through
+every phase (design, build, test), so a phase's work is spread across workstreams.
+
+A workstream isn't the requirement tree either. The tree is the business process, what the
+business does; the workstream is the team that owns it. They usually line up, but don't have
+to: converting vendor records sits under Procure-to-Pay in the tree but belongs to Data
+Migration.
+
 ## Add a workstream
 
 Select **New workstream**. Give it a name; the lead and the description are optional. The lead is
@@ -28,7 +38,7 @@ deactivated is marked **Deactivated** and stays the lead until you choose anothe
 ## Reorder workstreams
 
 Select **⋯ More actions** on the workstream's row, then **Move to top**, **Move up**, **Move
-down**, or **Move to bottom**.
+down**, or **Move to bottom**, or drag the row by its handle.
 
 ## Archive a workstream
 

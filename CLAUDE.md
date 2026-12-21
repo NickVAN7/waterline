@@ -7,7 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S4-C18 (Backlog and board) done; next: S4-C19 (Timeline and Workstreams).
+S4-C19 (Timeline and Workstreams) done; next: S4-C20 (Documentation).
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)

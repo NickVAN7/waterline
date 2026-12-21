@@ -55,15 +55,44 @@ test('the Timeline: create a phase, move it, a bad date refused at its field, de
   await more.focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('menuitem', { name: 'Move down (already last)' })).toBeVisible()
+  // A blocked item's label starts where the others' do, its wrapped line too, not right-aligned
+  // by the actions cell (R19.2).
+  // Every line of every label, measured in one frame: the menu may still be sliding in.
+  const starts = await page
+    .getByRole('menu', { name: `More actions for ${design}` })
+    .evaluate((menu) =>
+      Array.from(menu.querySelectorAll('[data-pc-section=itemlabel]')).flatMap((label) => {
+        const range = document.createRange()
+        range.selectNodeContents(label)
+        return Array.from(range.getClientRects(), (line) => Math.round(line.left))
+      }),
+    )
+  // Edit…, Move to top, Move up and Delete… on one line each; the two blocked ones wrap to two,
+  // the case that showed the shift.
+  expect(starts).toHaveLength(8)
+  expect(new Set(starts).size).toBe(1)
   // Focus is on the menu with no item active: Down reaches Edit…, then Move to top.
   await expect(page.getByRole('menu', { name: `More actions for ${design}` })).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(page.getByText(`${design} moved to the top.`)).toBeVisible()
-  const names = page.locator('tbody tr td:first-child')
+  // The drag handle's cell comes first, then the name's.
+  const names = page.locator('tbody tr td:nth-child(2)')
   await expect(names.first()).toHaveText(design)
   await expect(more).toBeFocused()
+
+  // Drag it below the next one, by its handle with the mouse (R19.1): pressed on the grip (the
+  // cell's centre may miss it, the column being wider than the grip), dropped on the next row's lower half.
+  const second = await names.nth(1).innerText()
+  const rows = page.locator('tbody tr')
+  const box = (await rows.nth(1).boundingBox())!
+  await rows
+    .first()
+    .locator('[data-pc-section=reorderablerowhandle]')
+    .dragTo(rows.nth(1), { targetPosition: { x: 40, y: box.height - 2 } })
+  await expect(page.getByText(`${design} moved after ${second}.`)).toBeVisible()
+  await expect(names.nth(1)).toHaveText(design)
 
   // An end before its start: the server's reason at the field, focus there.
   await more.click()

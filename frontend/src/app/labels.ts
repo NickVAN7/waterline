@@ -37,6 +37,12 @@ export const PHASE_STATUS: Record<components['schemas']['PhaseStatus'], BadgeLab
 export const PROJECT_ARCHIVED: BadgeLabel = { label: 'Archived', tone: 'neutral', icon: 'pause' }
 /** An archived workstream's badge on the Workstreams page, as a project's (DL-444). */
 export const WORKSTREAM_ARCHIVED: BadgeLabel = PROJECT_ARCHIVED
+/** A phase whose end is later than its baseline end, in its End cell (S4-C19, R19.3). */
+export const phaseLate = (days: number): BadgeLabel => ({
+  label: days === 1 ? '1 day late' : `${days} days late`,
+  tone: 'warning',
+  icon: 'warning',
+})
 
 /** Project types (design-doc §1.1): the type seeds the modules and picks the labels. */
 export const PROJECT_TYPE: Record<ProjectType, string> = {

@@ -321,9 +321,9 @@ test('a row dragged by its handle with the mouse moves', async ({ page }, testIn
   await expect(rows(page)).toHaveCount(2)
   await expect(rows(page).first()).toContainText(`Task 1 ${stamp}`)
 
-  // Pressed on the glyph, at the handle cell's centre, as a pointer user does (a press on its svg
-  // once started nothing).
-  const handle = rows(page).nth(1).locator('td').first()
+  // Pressed on the grip, as a pointer user does (a press on its svg once started nothing; the
+  // cell's centre misses the grip in a column wider than it, S4-C19).
+  const handle = rows(page).nth(1).locator('[data-pc-section=reorderablerowhandle]')
   await handle.dragTo(rows(page).first(), { targetPosition: { x: 40, y: 2 } })
 
   await expect(rows(page).first()).toContainText(`Task 2 ${stamp}`)

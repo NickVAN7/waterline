@@ -413,6 +413,17 @@ Entry format:
 - **Fix by:** S4-C21's tech-debt review (a tooltip of our own, or accepted by the owner)
 - **Status:** open
 
+### TD-157: A row drag's drop line vanishes in forced-colors mode
+- **Added:** S4-C19
+- **What:** while a row of the backlog, the Timeline or Workstreams is dragged, where it will land
+  shows only as PrimeVue's inset `box-shadow` on the row (`.p-datatable-dragpoint-top/bottom`),
+  which forced-colors mode drops: a high-contrast pointer user drags without the cue. The ⋯ and
+  Move menus still work there (UI-SVR-6)
+- **Why:** on the backlog since S4-C18; found by S4-C19's UI review, outside the row's scope
+- **Fix by:** S4-C21's tech-debt review (an unlayered `forced-colors` rule in `base.css` drawing
+  the drop point as a `CanvasText` border, checked in an e2e)
+- **Status:** open
+
 ## Resolved
 
 ### TD-1: pre-commit has no frontend or generated-file hooks

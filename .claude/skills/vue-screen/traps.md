@@ -258,7 +258,11 @@ base`: PrimeVue's layer comes later and wins over `base`, and `!important` isn't
   functional component and loses PrimeVue's `data-pc-*` attributes, which its own handlers look
   for (a row drag starts only on `data-pc-section="reorderablerowhandle"`). Set the attribute on
   the slot's root, `pointer-events-none` on what's inside, and prove the control with a real
-  pointer in an e2e (S4-C18 review).
+  pointer in an e2e (S4-C18 review). The e2e presses on that element itself, not its cell's centre: in a column
+  wider than the handle the centre misses it and no drag starts (S4-C19).
+- Text followed by a badge in the same container has a space between them: a flex `gap`
+  separates them on screen, not in the text a screen reader or an accessible name reads
+  ("Feb 27, 20267 days late"; S4-C19 review).
 
 ## Specs and end-to-end tests
 

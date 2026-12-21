@@ -87,8 +87,10 @@ const vTooltip = Tooltip
     >
       <Icon name="more" />
     </button>
-    <!-- Esc closes the menu alone, as `StatusMenu`'s: uncancelled, it would close the panel too. -->
-    <div :id="layerId" ref="layer" class="fixed z-(--z-popover)" @keydown.esc.prevent />
+    <!-- Esc closes the menu alone, as `StatusMenu`'s: uncancelled, it would close the panel too.
+         `text-left`: the layer sits in the button's cell, often a table's right-aligned actions
+         cell, whose alignment would shift a longer (blocked) label against the others (S4-C19). -->
+    <div :id="layerId" ref="layer" class="fixed z-(--z-popover) text-left" @keydown.esc.prevent />
     <Menu
       :id="id"
       ref="menu"

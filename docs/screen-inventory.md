@@ -683,7 +683,7 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 | Members (add, role, remove; "Show deactivated" for admins) | page + dialogs; a Settings tab | `…/:key/members` | 1 | Built (deactivated filter in S2-C21a, DL-238, DL-293 to DL-295) |
 | Project access review | page (from the Members tab's ⋯ menu) | `…/:key/access` | 1 | Built |
 | Project settings (details, modules, restriction, archive) | page; its General tab | `…/:key/settings` | 1 | Built |
-| Workstreams | page, after Timeline in the project nav (DL-348) | `…/:key/workstreams` | 3 | Built (S3-C27a) |
+| Workstreams | page, after Timeline in the project nav (DL-348) | `…/:key/workstreams` | 3 | Built (S3-C27a; S4-C19: drag to reorder, the sentence saying what a workstream is) |
 | Phases; milestones, gates, releases | section of Timeline | `…/:key/timeline` | 3 (phases), 5 | Built (phases S3-C27) |
 | Repositories (connect, webhook health, disconnect) | section of Settings | `…/:key/settings` | 9 | — |
 | Activity feed | page; a Settings tab | `…/:key/activity` | 3 | Built (S3-C28) |
@@ -713,7 +713,7 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 | Send back from review (optional comment) | dialog | — | 3 (prompt 7) | — |
 | Sprints page and sprint summary | page | `…/:key/sprints`, `…/:key/sprints/:id` | 5 | — |
 | Create / edit sprint; complete sprint (where unfinished tasks go) | dialogs | — | 5 | — |
-| Timeline (phases and milestones, baseline vs. current, slippage) | page | `…/:key/timeline` | 3 (basic, phases), 5 (milestones, slippage) | Built (S3-C27, phases) |
+| Timeline (phases and milestones, baseline vs. current, slippage) | page | `…/:key/timeline` | 3 (basic, phases), 5 (milestones, slippage) | Built (S3-C27, phases; S4-C19: drag to reorder, the baseline columns replaced by "<n> days late" on the End date) |
 
 ### Testing
 

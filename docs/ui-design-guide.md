@@ -895,6 +895,10 @@ render inside the full shell when signed in.
   **Archived** (neutral, the pause icon) beside its status (DL-475). An archived workstream, listed with **Show archived** on the
   Workstreams page, carries the same badge beside its name (DL-444, S3-C27a).
 
+  A phase whose end date is later than its baseline end carries **<n> days late** ("1 day late";
+  warning, the warning icon) after the date in its Timeline End cell, a space between them so they
+  read apart (S4-C19).
+
   The requirement status (DL-148), with "Approved · modified" for an approved requirement
   edited since (design-doc §6.1):
 
@@ -1206,7 +1210,10 @@ alternative.**
   tab stop in the rows (DL-372, after S3-C0i's spike). Its page fits the viewport under the
   header (the route's `fitsViewport`): the list fills what the header, tabs and filters leave, at
   least `min-h-80`, so only the list scrolls and its sticky header, whose column buttons take
-  focus, never sits under the app's (S4-C15, the owner). The choice for each Task and Requirements list is written in
+  focus, never sits under the app's (S4-C15, the owner). A short ordered list with no virtual
+  scroller (the Timeline's phases, the Workstreams page) is PrimeVue DataTable with `row-reorder`
+  in the view itself, with the backlog's handle column (managers only) and the row's ⋯ menu as its
+  single-pointer way; a drop sends the menu's request and leaves focus where it was (S4-C19). The choice for each Task and Requirements list is written in
   `screen-inventory.md` when that screen is specified, and **one list never ships with two
   implementations**. (The Oct 10 spike did not decide the per-list split; that is the owner's call
   per list.)

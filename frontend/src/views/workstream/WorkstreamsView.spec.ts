@@ -1,6 +1,7 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
+import DataTable from 'primevue/datatable'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 
@@ -115,9 +116,10 @@ const cells = () =>
   [...document.querySelectorAll('tbody tr')].map((tr) =>
     [...tr.querySelectorAll('td')].map((td) => td.textContent!.replace(/\s+/g, ' ').trim()),
   )
+// The name is each row's first bold text (the handle's cell, first for a manager, has none).
 const names = () =>
-  [...document.querySelectorAll('tbody td:first-child .font-medium')].map((n) =>
-    n.textContent!.trim(),
+  [...document.querySelectorAll('tbody tr')].map((tr) =>
+    tr.querySelector('.font-medium')!.textContent!.trim(),
   )
 const actionsButton = (name: string) =>
   document.querySelector<HTMLButtonElement>(`button[aria-label="More actions for ${name}"]`)
@@ -198,6 +200,14 @@ describe('WorkstreamsView', () => {
     expect(toggle().checked).toBe(false)
     await vi.waitFor(() => expect(live()).toContain('3 workstreams'))
     await expectNoA11yViolations(wrapper)
+  })
+
+  it('says what a workstream is under the heading (R19.4)', async () => {
+    const { wrapper } = await mountAt([READER], [list([FINANCE])])
+
+    expect(wrapper.get('p.text-text-muted').text()).toBe(
+      'A workstream is a functional area with its own lead, such as Finance or Data Migration. It cuts across phases: each workstream goes through design, build, and test.',
+    )
   })
 
   it('Show archived asks for the archived too, keeps it in the URL, and badges them', async () => {
@@ -301,11 +311,14 @@ describe('WorkstreamsView', () => {
       project({ archived: true, allowed_actions: ['project.view', 'workstream.view'] }),
       "Workstreams can't be added while the project is archived.",
     ],
-  ])('says what workstreams are when there are none, and who adds them', async (who, sentence) => {
+  ])('says who adds workstreams when there are none', async (who, sentence) => {
     const { wrapper } = await mountAt([who], [list([])])
 
     const empty = wrapper.get('section').text()
     expect(empty).toContain('No workstreams yet')
+    // What a workstream is, the page says once, under its heading (the owner, S4-C19).
+    expect(wrapper.text().match(/A workstream is a functional area/g)).toHaveLength(1)
+    expect(empty).not.toContain('Workstreams split')
     expect(empty).toContain(sentence)
     expect(empty).toContain('To include them, select Show archived.')
     expect(button('New workstream', wrapper.get('section').element as HTMLElement)).toBeUndefined()
@@ -563,6 +576,82 @@ describe('WorkstreamsView', () => {
     })
   })
 
+  describe('dragging a workstream (R19.1)', () => {
+    // What a drag ends in: PrimeVue's `row-reorder`, `value` the list reordered (as the backlog's).
+    async function drop(wrapper: VueWrapper, shown: Workstream[], from: number, to: number) {
+      const value = [...shown]
+      value.splice(to, 0, ...value.splice(from, 1))
+      wrapper
+        .findComponent(DataTable)
+        .vm.$emit('row-reorder', { dragIndex: from, dropIndex: to, value })
+      await flushPromises()
+    }
+
+    it('gives a manager a handle on every row', async () => {
+      await mountAt([MANAGER], [list([FINANCE, DATA])])
+
+      expect(document.querySelector('thead th')!.textContent!.trim()).toBe('Reorder')
+      // Ours, not PrimeVue's default (which has the same attribute): the grip in its square.
+      const handles = [...document.querySelectorAll('tbody [data-pc-section=reorderablerowhandle]')]
+      expect(handles.map((h) => h.className.includes('size-(--control-height-sm)'))).toEqual([
+        true,
+        true,
+      ])
+      expect(handles.every((h) => h.querySelector('svg'))).toBe(true)
+    })
+
+    it('a drop moves the workstream after its new neighbor, says so, and leaves focus where it was', async () => {
+      const post = vi.spyOn(client, 'POST').mockResolvedValue(read(FINANCE))
+      const { wrapper } = await mountAt(
+        [MANAGER],
+        [list([FINANCE, SUPPLY, DATA]), list([SUPPLY, FINANCE, DATA])],
+      )
+
+      const before = document.activeElement
+      await drop(wrapper, [FINANCE, SUPPLY, DATA], 0, 1)
+
+      expect(post).toHaveBeenCalledWith('/api/projects/{key}/workstreams/{workstream_id}/move', {
+        params: { path: { key: 'ERP', workstream_id: 'w-1' } },
+        body: { after_id: 'w-2' },
+      })
+      expect(names()).toEqual(['Supply chain', 'Finance', 'Data migration'])
+      // Not on the row's ⋯ button, whose tooltip would show after a drag (the owner, S4-C19).
+      expect(document.activeElement).toBe(before)
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain('Finance moved after Supply chain.'),
+      )
+      await expectNoA11yViolations(wrapper)
+    })
+
+    it('a drop at the top sends the workstream now below it', async () => {
+      const post = vi.spyOn(client, 'POST').mockResolvedValue(read(DATA))
+      const { wrapper } = await mountAt([MANAGER], [list([FINANCE, DATA]), list([DATA, FINANCE])])
+
+      await drop(wrapper, [FINANCE, DATA], 1, 0)
+
+      expect(post.mock.calls[0]![1]).toMatchObject({ body: { before_id: 'w-1' } })
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain('Data migration moved to the top.'),
+      )
+    })
+
+    it('a drop the list has changed under reloads it and says so, as the menu does', async () => {
+      vi.spyOn(client, 'POST').mockResolvedValue(
+        validationFailed([
+          { loc: ['body', 'after_id'], message: 'No such workstream.', type: 'not_found' },
+        ]),
+      )
+      const { wrapper } = await mountAt([MANAGER], [list([FINANCE, DATA]), list([SUPPLY, DATA])])
+
+      await drop(wrapper, [FINANCE, DATA], 0, 1)
+
+      expect(names()).toEqual(['Supply chain', 'Data migration'])
+      expect(document.querySelector('[role=alert]')!.textContent).toContain(
+        "Couldn't move Finance: the workstreams changed. Try again.",
+      )
+    })
+  })
+
   describe('Archive and Unarchive', () => {
     it('archives at once; the row leaves the list and focus goes to the row now in its place', async () => {
       const post = vi.spyOn(client, 'POST').mockResolvedValue(read({ ...FINANCE, archived: true }))
@@ -739,7 +828,8 @@ describe('WorkstreamsView', () => {
         '/api/projects/{key}/workstreams/{workstream_id}/unarchive',
         { params: { path: { key: 'ERP', workstream_id: 'w-4' } } },
       )
-      expect(cells()[1]![0]).toBe('Legacy reports')
+      // The handle's cell first, then the name's, its Archived badge gone.
+      expect(cells()[1]![1]).toBe('Legacy reports')
       expect(document.activeElement).toBe(actionsButton('Legacy reports'))
       await vi.waitFor(() =>
         expect(document.body.textContent).toContain('Legacy reports unarchived.'),

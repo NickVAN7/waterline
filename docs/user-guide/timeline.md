@@ -6,9 +6,9 @@ description: Plan a project's phases, with their dates and baselines.
 ---
 
 A project's **Timeline** lists its phases, such as Discover, Design, Build, Test, and Deploy, in
-the order you set. Each shows its status, its start and end dates, and its baseline start and
-end: the dates first agreed, to compare the current ones against. Phases can overlap, so more than
-one can be active at a time.
+the order you set. Each shows its status and its start and end dates; a phase whose end is later
+than its baseline end shows how many days late it is. The baseline dates, the dates first agreed,
+are in the phase's **Edit…** dialog. Phases can overlap, so more than one can be active at a time.
 
 Open it from **Timeline** in the sidebar, under the project. Anyone who can read the project's
 requirements and tasks can see it; members and admins can change it, unless the project is
@@ -28,7 +28,7 @@ Select **⋯ More actions** on the phase's row, then **Edit…**. Change what yo
 ## Reorder phases
 
 Select **⋯ More actions** on the phase's row, then **Move to top**, **Move up**, **Move down**, or
-**Move to bottom**.
+**Move to bottom**, or drag the row by its handle.
 
 ## Delete a phase
 
