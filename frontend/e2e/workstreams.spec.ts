@@ -66,13 +66,15 @@ test('Workstreams: create one with a lead, move it, archive it, show and unarchi
   await expect(names).toContainText([made, first])
   await expect(more).toBeFocused()
 
-  // Drag the other back to the top, by its handle with the mouse (R19.1): pressed on the grip (the
-  // cell's centre may miss it, the column being wider than the grip), dropped on the top row's upper edge, as the backlog's.
-  await page
-    .getByRole('row', { name: new RegExp(first) })
+  // Drag it back below the other, by its grip with the mouse (R19.1): pressed on the grip (the
+  // cell's centre may miss it, the column being wider), dropped on the other row's lower half.
+  // Only these two rows are this run's: others may sit above them, so nothing says "top".
+  const other = page.getByRole('row', { name: new RegExp(first) })
+  const box = (await other.boundingBox())!
+  await row
     .locator('[data-pc-section=reorderablerowhandle]')
-    .dragTo(row, { targetPosition: { x: 40, y: 2 } })
-  await expect(page.getByText(`${first} moved to the top.`)).toBeVisible()
+    .dragTo(other, { targetPosition: { x: 40, y: box.height - 2 } })
+  await expect(page.getByText(`${made} moved after ${first}.`)).toBeVisible()
   // A drop leaves focus where it was, not on a row's ⋯ button and its tooltip (the owner, S4-C19).
   await expect(page.locator('tbody button:focus')).toHaveCount(0)
   await expect(names).toContainText([first, made])
