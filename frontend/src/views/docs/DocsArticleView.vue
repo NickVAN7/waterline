@@ -40,13 +40,20 @@ function focusSection(): boolean {
   return true
 }
 
-/** The section being read: the last whose heading has scrolled into the top third. */
+/** The section being read: the last whose heading has scrolled into the top third. At the page's
+ * end, where the last headings never get there, the hash's section while it's on screen, else the
+ * last (S4-C21). */
 function track() {
   const line = window.innerHeight / 3
-  const passed = contents.filter(
-    (s) => (sectionHeading(s.id)?.getBoundingClientRect().top ?? 0) <= line,
-  )
-  current.value = (passed.at(-1) ?? contents[0])?.id
+  const top = (id: string) => sectionHeading(id)?.getBoundingClientRect().top ?? 0
+  const passed = contents.filter((s) => top(s.id) <= line)
+  const { scrollHeight } = document.documentElement
+  const atEnd =
+    scrollHeight > window.innerHeight && window.scrollY + window.innerHeight >= scrollHeight - 1
+  const chosen = contents.find((s) => `#${s.id}` === route.hash)
+  const onScreen = chosen && top(chosen.id) >= 0 && top(chosen.id) < window.innerHeight
+  if (atEnd) current.value = onScreen ? chosen.id : contents.at(-1)?.id
+  else current.value = (passed.at(-1) ?? contents[0])?.id
 }
 
 onMounted(async () => {
@@ -62,6 +69,8 @@ watch(
   () => route.hash,
   async () => {
     if (!focusSection()) await focusHeading()
+    // A section chosen at the page's end scrolls nothing, so no scroll event marks it.
+    track()
   },
 )
 

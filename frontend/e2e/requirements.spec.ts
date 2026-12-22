@@ -1,6 +1,10 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
-import { expectFocusNotObscured, expectNoA11yViolations } from './support/a11y'
+import {
+  expectFocusNotObscured,
+  expectNoA11yViolations,
+  expectNotOverlapping,
+} from './support/a11y'
 import { signIn } from './support/demo'
 import { expectOnlyTokenColors } from './support/theme'
 
@@ -47,6 +51,15 @@ test('the requirements page: the tree and its moves, in our colors', async ({ pa
   await expectNoA11yViolations(page)
   await expectOnlyTokenColors(page, '.p-treetable')
   await expectFocusNotObscured(page)
+
+  // At 1100px Add filter stays clear of the match count beside it (WCAG 1.4.10).
+  const viewport = page.viewportSize()!
+  await page.setViewportSize({ width: 1100, height: 800 })
+  await expectNotOverlapping(
+    page.getByRole('button', { name: 'Add filter' }),
+    page.locator('span').getByText(/^\d+ requirements?$/),
+  )
+  await page.setViewportSize(viewport)
 
   // One Tab stop for the rows, then the focused row's link, then out of the tree (DL-266).
   await page.getByRole('row', { name: /Billing/ }).focus()

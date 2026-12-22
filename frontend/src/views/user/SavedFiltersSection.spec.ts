@@ -103,6 +103,9 @@ describe('SavedFiltersSection', () => {
     const wrapper = await mountSection()
 
     expect(wrapper.get('h3').text()).toBe('No saved filters')
+    expect(wrapper.text()).toContain(
+      "set filters on a project's list, then choose Add filter, Save current filters….",
+    )
     expect(wrapper.find('table').exists()).toBe(false)
   })
 

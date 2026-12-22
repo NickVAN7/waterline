@@ -11,7 +11,8 @@ to see it, so it's the place to look when something isn't working.
 ## Check the status
 
 Open the status page from the link on any page-not-found page. When you're signed out, an
-unknown address takes you to sign in instead, so go to `/status` directly. The page says
+unknown address takes you to sign in instead, so add **status** after your Waterline address to
+open it directly. The page says
 everything is up, or what's wrong; if something is wrong, select **Check again**.
 
 > [!TIP]

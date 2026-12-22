@@ -30,7 +30,7 @@ if anything is refused.
 
 ## Rename the organization
 
-**Settings** changes the organization's name and its web address. Links to its projects keep
+**Settings** changes the organization's name and its **Slug**, its web address. Links to its projects keep
 working after the address changes.
 
 | Action | Who can do this |

@@ -30,7 +30,7 @@ Project admins can add people by email:
 2. Select **Continue**. If they have no account yet, you create one with a temporary password,
    which they change when they first sign in.
 
-To choose from a list instead, select **Add current … member** (it names your organization). It
+To choose from a list instead, select **Add current … member** (it names your organization by its slug). It
 offers people already in the organization and the workspace's staff: start typing a name or email
 in **Person**, choose them, and give them a **Role**.
 

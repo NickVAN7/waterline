@@ -101,4 +101,13 @@ td[data-p-today='true'] > .p-datepicker-day {
     outline: var(--focus-ring-width) solid Highlight;
     outline-offset: calc(-1 * var(--focus-ring-width));
   }
+
+  /* A row drag's drop point is Aura's inset box-shadow, which forced colors drops (TD-157): a
+     border instead, as thick as the focus ring. */
+  .p-datatable-tbody > tr.p-datatable-dragpoint-top > td {
+    border-top: var(--focus-ring-width) solid CanvasText;
+  }
+  .p-datatable-tbody > tr.p-datatable-dragpoint-bottom > td {
+    border-bottom: var(--focus-ring-width) solid CanvasText;
+  }
 }

@@ -176,8 +176,7 @@ function refocus() {
       />
       <Skeleton v-else-if="!page.data.value" />
       <EmptyState v-else-if="!rows.length" heading="No saved filters" :level="3">
-        To save one, set filters on a project's list, then choose Saved filters, Save current
-        filters.
+        To save one, set filters on a project's list, then choose Add filter, Save current filters….
       </EmptyState>
       <div
         v-else

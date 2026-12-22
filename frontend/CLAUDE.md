@@ -7,8 +7,9 @@ what it holds (DL-317).
 ## Rules
 
 - **All API calls go through the generated client:** `await api(client.GET('/api/...'))`, which
-  returns the data or throws an `ApiError` (`status`, `code`, `message`, `details`). Never
-  hand-write API types (ESLint stops `fetch` and `openapi-fetch` outside `src/api/`).
+  returns the data or throws an `ApiError` (`status`, `code`, `message`, `details`,
+  `requestId`). Never hand-write API types (ESLint stops `fetch` and `openapi-fetch` outside
+  `src/api/`).
 - **The server is authoritative.** The UI may hide actions a user can't take, but never enforces
   permissions or duplicates business rules (send neighbor IDs, not rank values). Two exceptions:
   `PasswordRequirements` (DL-91) and the add-person flow's email-shape check (UI-FRM-4, UI-FRM-13).

@@ -572,7 +572,7 @@ render inside the full shell when signed in.
   - **Where:** at 80rem and wider (DL-383), a split pane right of the page, from under the app
     header to the window's foot, the page (its header too) narrowing beside it (DL-356); the list
     stays usable (scroll, select, expand, open another item); below 80rem, a modal overlay (the page inert, focus kept
-    in it, Esc closes). Crossing the width keeps what the panel holds, and the focus in it. On the
+    in it, Esc closes). Crossing the width keeps what the panel holds, and the focus in it; a dialog opened from the panel (Delete…) closes, as Cancel would (TD-109). On the
     backlog and the board, at split widths the selected task is the open one: selecting a row or a
     card opens it, another swaps in, and closing leaves it selected with focus on it; below 80rem
     selecting only selects (DL-432). A selection that opens it keeps focus on the row or card, so

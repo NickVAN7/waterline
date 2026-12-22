@@ -83,7 +83,7 @@ Entry format:
   latest. npm's only "fix" downgrades `@vue/eslint-config-typescript` from 14.9.0 to 14.0.1.
   The vulnerable code only expands glob patterns from the repository's own ESLint
   configuration, never untrusted input, and never ships in the app.
-- **Fix by:** S4-C21; was Slice 4 (its tech-debt review): still no fixed `braces` at S3-C33 (3.0.3 is the latest) (owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** Slice 5 (its tech-debt review); was S4-C21: still no fixed `braces` (3.0.3 is the latest) (owner, S4-C21 tech-debt review, Dec 21, 2026)
 - **Status:** open
 
 ### TD-28: A user's name is one field, so username suggestions guess first and last names
@@ -142,7 +142,7 @@ Entry format:
   Slice 1's actions), rather than per-area policy files; it grows with every area.
 - **Why:** the owner kept the one registry Slice 1 built (DL-151), and expects it will likely
   need splitting as the app grows.
-- **Fix by:** S4-C21; was Slice 4 (its slice-end tech-debt review, and each one after: split it into per-area files once it passes about 600 lines, 387 at S2-C22, 471 at S3-C33, or a slice-end audit recommends it) (owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** Slice 5 (its slice-end tech-debt review, and each one after: split it into per-area files once it passes about 600 lines, 471 at S3-C33 and S4-C21, or a slice-end audit recommends it) (owner, S4-C21 tech-debt review, Dec 21, 2026)
 - **Status:** open
 
 ### TD-70: The requirement tree stops at 2,000 rows
@@ -214,7 +214,7 @@ Entry format:
   GHSA-3g3m-2fjr-6pw4).
 - **Why:** the parents hadn't released versions that pull the fixed ones; an override silently
   outlives its need, so it's logged here.
-- **Fix by:** S4-C21; was Slice 4 (its tech-debt review), and at any dependency bump before it: remove the `overrides`, reinstall, and rerun `uv run wl audit`; still needed at S2-C22, on Dec 1 and Dec 5, 2026, and at S3-C33 (removing them brings back the `minimatch` and `glob` advisories) (owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** Slice 5 (its tech-debt review), and at any dependency bump before it: remove the `overrides`, reinstall, and rerun `uv run wl audit`; was S4-C21: still needed (removing them brings back the `minimatch` and `glob` advisories) (owner, S4-C21 tech-debt review, Dec 21, 2026)
 - **Status:** open
 
 ### TD-87: The CSP allows inline styles
@@ -263,30 +263,6 @@ Entry format:
 - **Fix by:** Slice 7 (the site-wide search): revisit a docs-only search as the docs grow
 - **Status:** open
 
-### TD-109: A dialog opened from the panel may stop being modal when the window crosses 80rem
-- **Added:** S3-C0d
-- **What:** Change restriction…, Delete…, and Request approval are `<dialog>`s inside the side
-  panel's teleported content. If one is open when the window crosses 80rem (64rem until
-  S3-C0o, DL-383), the move takes it
-  out of the top layer: by the HTML spec it stays open but isn't modal any more, so the page
-  behind isn't inert and its Esc may reach the panel instead (ui-reviewer, S3-C0d pass 2).
-- **Why:** unconfirmed: it needs a real browser to see what happens, and crossing the width with
-  a dialog open (a tablet turned, a zoom) is rare; the fix, if needed, is to close or reopen the
-  nested dialog on the breakpoint change.
-- **Fix by:** S4-C21 (re-verified by hand, then fixed, kept, or closed by the owner; S4 plan Q15); was Slice 4 (its first polish row if the manual pass shows it at 1280px) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
-### TD-110: Focus on the trail's "…" or a middle crumb drops when the window crosses 40rem
-- **Added:** S3-C0e
-- **What:** the fold and the middle crumbs switch with CSS at 40rem (UI-SHL-14), so a resize or
-  zoom across it while one of them has focus hides that control and focus falls to `<body>`.
-- **Why:** it needs a resize while focus is on that one control; a fix (focus the nearest shown
-  crumb when the media query flips) adds a listener to every page for a rare case (ui-reviewer,
-  S3-C0e, note).
-- **Fix by:** S4-C21 (re-verified by hand, then fixed, kept, or closed by the owner; S4 plan Q15); was Slice 4 (its first polish row if the manual pass, zooming across 40rem with focus
-  on the trail, shows it) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
 ### TD-115: The org add's projects step shows only the first 200 projects
 - **Added:** S3-C0m
 - **What:** the add-person dialog's **Add to projects** loads one page of
@@ -308,18 +284,16 @@ Entry format:
   latest. npm's only "fix" is a major `vitest` downgrade. The vulnerable code only matches glob
   patterns from the repository's own build, test and lint configuration, never untrusted input,
   and never ships in the app.
-- **Fix by:** S4-C21; was Slice 4 (its tech-debt review), or sooner when `wl audit` shows a fixed release: still none at S3-C33 (4.0.7 is the latest) (owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** Slice 5 (its tech-debt review), or sooner when `wl audit` shows a fixed release; was S4-C21: still none (4.0.7 is the latest) (owner, S4-C21 tech-debt review, Dec 21, 2026)
 - **Status:** open
 
-### TD-139: The backlog's Home and End stop at the drawn rows; its drop line is a shadow
+### TD-139: The backlog's Home and End stop at the drawn rows
 - **Added:** S3-C19 (ui-reviewer notes)
 - **What:** PrimeVue DataTable's Home and End move focus to the first and last **drawn** row, so
-  in a long virtual backlog End stops at the drawn window's edge, not the last task; and Aura's
-  drop indicator during a drag is an inset `box-shadow`, which forced colors removes
-- **Why:** neither is a guide rule: Home and End aren't required of a table (the Move menu is
-  the way to move), and the drag is a pointer convenience with the menu beside it (UI-SVR-6);
-  both need a real browser to judge
-- **Fix by:** S4-C21 (re-verified by hand, then fixed, kept, or closed by the owner; S4 plan Q15); was Slice 4 (its first polish row if the manual keyboard pass asks for a fix) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
+  in a long virtual backlog End stops at the drawn window's edge, not the last task
+- **Why:** not a guide rule: Home and End aren't required of a table (the Move menu is the way
+  to move), and it needs a real browser with a long backlog to judge
+- **Fix by:** Slice 5's manual pass, on a backlog longer than the drawn window (the dev data's 7 tasks are all drawn, so End reached the last one); was S4-C21. Its drop line, the other half, was fixed with TD-157 in S4-C21 (owner, S4-C21 tech-debt review, Dec 21, 2026)
 - **Status:** open
 
 ### TD-140: The backlog's Requirement filter offers only the requirements list's first 2,000
@@ -361,46 +335,6 @@ Entry format:
 - **Fix by:** Slice 8 (one set-based `UPDATE` per model, with one log entry per item kept)
 - **Status:** open
 
-### TD-151: mutmut crashed once with a native stack dump
-- **Added:** S4-C2
-- **What:** one `wl check` run at S4-C2 failed at `mutmut run` with a fatal native stack dump,
-  not a surviving mutant; `mutmut run` alone straight after killed all 765 mutants, and the next
-  `wl check` was green. The mutant it crashed on wasn't recorded. TD-68's crash again, or a new
-  one (TD-68 was closed as accepted, to be reopened as a new entry at the next crash). Again at
-  S4-C18 (Dec 20, 2026): a segmentation fault in Hypothesis (`database.py` `choices_to_bytes`)
-  during mutmut's clean test run, before any mutant; the rerun killed all 765 (the machine's
-  other native crashes, exit 133/139, are of the same kind)
-- **Why:** not reproduced; outside S4-C2's scope
-- **Fix by:** S4-C21 (closed as accepted if it hasn't recurred; otherwise find the mutant)
-- **Status:** open
-
-### TD-152: The xdist coverage gate's test failed once on a corrupted coverage file
-- **Added:** S4-C9
-- **What:** one `wl check` run (Dec 16, 2026) failed at
-  `test_under_xdist_the_controller_checks_the_combined_data`: its inner run passed all 5,521 tests,
-  then combining their coverage raised `sqlite3.DatabaseError: database disk image is malformed` on
-  the test's own file in `/tmp`, which is held in memory. The test alone passed 8 times straight
-  after. The file wasn't kept
-- **Why:** not reproduced. The workstation lost power or froze twice that day, each time during long
-  test runs, so its hardware is a possible cause, as it is for TD-151's crash; neither is shown.
-  At S4-C10 the same day, two `wl check` runs in a row died of a segmentation fault inside the
-  Python interpreter, in unrelated places (xdist's controller, then mutmut). Its processor, an Intel
-  i9-14900K, is a model known to fail this way
-- **Fix by:** S4-C21 (closed as accepted if it hasn't recurred; at the next failure, copy the
-  `.coverage` file out of `/tmp/pytest-of-*` before running anything else)
-- **Status:** open
-
-### TD-153: An item number too large for its column is a 500
-- **Added:** S4-C10
-- **What:** `number` in a requirement's or task's URL has no upper limit, but its column is a 32-bit
-  integer, so `GET /api/projects/PMT/requirements/99999999999999` is a 500, as are the routes
-  below it. A subtask's `n` and `revision_number` are probably the same (not tried). The fuzz tests
-  generate bodies, not paths, so they don't see it
-- **Why:** older than S4-C10, outside its row, and reached only by typing such a URL
-  (checkpoint-reviewer, minor)
-- **Fix by:** S4-C21 (one bounded path type in `routers/deps.py`, then `wl gen-client`)
-- **Status:** open
-
 ### TD-156: An icon button's focus tooltip is hidden in the narrow panel, and its Esc closes the panel
 - **Added:** S4-C16a
 - **What:** the focus tooltips that resolved TD-107 (PrimeVue's `v-tooltip.focus`) are appended
@@ -410,18 +344,91 @@ Entry format:
   (WCAG 1.4.13 asks that it dismiss the tooltip alone)
 - **Why:** the installed PrimeVue tooltip has no `appendTo` or Esc option; the owner picked it
   over a tooltip of our own (S4-C16a, Dec 19, 2026)
-- **Fix by:** S4-C21's tech-debt review (a tooltip of our own, or accepted by the owner)
+- **Fix by:** Slice 5 (a row of its own: a small tooltip of our own, placed at Slice 5's planning); was S4-C21: an AA failure (WCAG 1.4.13), so not accepted, and a new component isn't the slice-end's (owner, S4-C21 tech-debt review, Dec 21, 2026)
 - **Status:** open
 
-### TD-157: A row drag's drop line vanishes in forced-colors mode
-- **Added:** S4-C19
-- **What:** while a row of the backlog, the Timeline or Workstreams is dragged, where it will land
-  shows only as PrimeVue's inset `box-shadow` on the row (`.p-datatable-dragpoint-top/bottom`),
-  which forced-colors mode drops: a high-contrast pointer user drags without the cue. The ⋯ and
-  Move menus still work there (UI-SVR-6)
-- **Why:** on the backlog since S4-C18; found by S4-C19's UI review, outside the row's scope
-- **Fix by:** S4-C21's tech-debt review (an unlayered `forced-colors` rule in `base.css` drawing
-  the drop point as a `CanvasText` border, checked in an e2e)
+### TD-158: The requirements toolbar stacks onto three lines in the split pane
+- **Added:** S4-C21
+- **What:** with a requirement open in the split pane, the filter bar, the match count, "Select a requirement to expand or move it.", Expand requirement and Move stack into three lines over the tree, about 140px of the 560px pane; the backlog shows its Move only once a row is selected (DL-433 placed these on the filters' line)
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-159: The split pane leaves the tree's Title column too narrow
+- **Added:** S4-C21
+- **What:** at 1440px with the panel open, the tree's titles wrap to two or three lines while Status and Tasks keep spare width (UI-SHL-11's pane sizing; a proposal, not a redesign)
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-160: A subtask row is noisy to scan
+- **Added:** S4-C21
+- **What:** each subtask row has an "Add description" button drawn as plain text and a ⋯ button; on the full page the title sits at the left and the ID about 600px away at the right
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-161: The tree's match count counts rows the collapsed tree doesn't show
+- **Added:** S4-C21
+- **What:** Requirements says "11 requirements" while the collapsed tree shows 6 top-level rows; it could say how many are shown
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-162: The board cuts off its last column at 1100px without a hint
+- **Added:** S4-C21
+- **What:** at 1100px the board's Done column is cut off at the right edge, with nothing saying the board scrolls sideways (SVAR's board, UI-SVR)
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-163: Activity has no day headings
+- **Added:** S4-C21
+- **What:** Project settings › Activity is a flat list: a lead asking what changed this week reads each row's time, and a burst of edits to one item takes a row each; day headings over the feed (and History's) would fix the first (UI-TBL-9)
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-164: Trash filters with a native select, not the filter bar
+- **Added:** S4-C21
+- **What:** Project settings › Trash's Type filter is a native select from S2-C21, while its sibling tabs (Members, Activity) use the filter bar (UI-TBL-10); it also shows above an empty trash
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-165: My work's tiles fill a phone's first screen
+- **Added:** S4-C21
+- **What:** at 390px My work's four summary tiles stack about 420px tall, zeros included, before any work shows; a 2×2 grid at small widths, or quieter zero tiles, would fix it
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-166: No keyboard shortcuts on the lists, and reordering takes three steps
+- **Added:** S4-C21
+- **What:** the backlog, the board and the tree have no shortcut to move between rows, focus search or open the selected row; reordering is select, Move, then a choice; no bulk status change or move
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-167: The Timeline doesn't mark overlapping phases
+- **Added:** S4-C21
+- **What:** the Timeline is a table: a phase starting before the one above ends ("Test – Pre-Architecture" from Dec 15 under "Planning" to Dec 31) shows nothing; the Gantt chart is v2 (DL-199), so this is a hint only, if wanted
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-168: A workspace admin's Add member offers Owner, then refuses it
+- **Added:** S4-C21
+- **What:** on the workspace's staff, a workspace admin's Add member dialog offers the Owner role and refuses it ("You don't have permission to do that.") only once the account details are filled in; the rank rule says each control offers only what you may do (design-doc §5)
+- **Why:** found by S4-C21's `user-guide-verifier` in Slice 1's dialog, outside this slice's rows; minor (the server refuses it, nothing is changed)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-169: A suggested username may count as empty on a quick submit
+- **Added:** S4-C21
+- **What:** once, in the workspace's Add member "create account" step, selecting Create account about 0.3 s after typing the Name gave "Username: This is required." while the suggested username showed in the field; with a longer pause it worked. Not reproduced
+- **Why:** found by S4-C21's `user-guide-verifier` once, in Slice 1's dialog; minor and not reproduced, so its cause is unknown
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
 - **Status:** open
 
 ## Resolved
@@ -870,6 +877,14 @@ Entry format:
   opens narrower than 560px where the list would keep less than 30rem, never below 400px
   (DL-385). A stored 800px still leaves the list less, as the viewer chose.
 
+### TD-109: A dialog opened from the panel may stop being modal when the window crosses 80rem
+- **Added:** S3-C0d
+- **Status:** resolved in S4-C21 (re-verified in Chromium: the Delete dialog stayed open but not modal after 1400 → 1200px, and one Esc closed it and the panel; now `ItemPanel` closes a dialog opened from it when the window crosses 80rem, as Cancel would; `ItemPanel.spec.ts` › "closes the dialog when the window narrows / widens, and the panel stays open"; UI-SHL-11)
+
+### TD-110: Focus on the trail's "…" or a middle crumb drops when the window crosses 40rem
+- **Added:** S3-C0e
+- **Status:** resolved in S4-C21 (closed as accepted: re-verified in Chromium: focus on the "…" at 600 → 700px, and on a middle crumb at 700 → 600px, fell to the body; a fix adds a listener to every page for a rare case, and Tab goes on from the body) (owner, S4-C21 tech-debt review, Dec 21, 2026)
+
 ### TD-111: No test loads a bundled guide image under the CSP
 - **Added:** S3-C0g
 - **Status:** resolved in S3-C0h: `csp.spec.ts` opens a guide page's screenshot, in each theme
@@ -1039,6 +1054,18 @@ Entry format:
 - **Status:** resolved in S4-C15 (the value dropped, S4 plan Q17: a migration deletes any saved
   filter on it and removes it from `ck_saved_filter_list`; the enum, label and schema doc lose it)
 
+### TD-151: mutmut crashed once with a native stack dump
+- **Added:** S4-C2
+- **Status:** resolved in S4-C21 (closed as accepted: no crash since S4-C18's, which came before any mutant; a native crash on this workstation, as TD-152's; a new one gets a new entry with its mutant or file kept) (owner, S4-C21 tech-debt review, Dec 21, 2026)
+
+### TD-152: The xdist coverage gate's test failed once on a corrupted coverage file
+- **Added:** S4-C9
+- **Status:** resolved in S4-C21 (closed as accepted: not recurred since S4-C9; at a new failure, a new entry with the `.coverage` file copied out first) (owner, S4-C21 tech-debt review, Dec 21, 2026)
+
+### TD-153: An item number too large for its column is a 500
+- **Added:** S4-C10
+- **Status:** resolved in S4-C21 (`ItemNumber`, a path type bounded at 1 and 2³¹ − 1 in `routers/deps.py`, for a requirement's and task's `number`, a subtask's `n` and a revision's `revision_number`: outside it a 422; `tests/api/test_item_numbers.py`; `wl gen-client`)
+
 ### TD-154: A completed or cancelled project can't be starred
 - **Added:** S4-C14
 - **Status:** resolved in S4-C15 (the owner's choice: a star on the org's project list rows, whose
@@ -1050,3 +1077,7 @@ Entry format:
   upward in the short window, still covered a Priority radio while it faded out as focus left;
   the backlog's Move menu did the same to a header. `expectFocusNotObscured` now waits for running
   transitions to end before it judges each focus)
+
+### TD-157: A row drag's drop line vanishes in forced-colors mode
+- **Added:** S4-C19
+- **Status:** resolved in S4-C21 (an unlayered `forced-colors` rule in `base.css` draws the drop point as a `CanvasText` border, as thick as the focus ring; `e2e/timeline.spec.ts` drags in forced colors and checks the border; it also resolves TD-139's drop line)

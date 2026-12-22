@@ -116,11 +116,14 @@ function fillDetails(data: Project) {
   values.value = detailsValues(data)
   detailsSaved.value = detailsValues(data)
 }
+// What's saved, for Save restriction blocked until it differs (UI-TOK-10), as Details'.
+const restrictionSaved = ref({ ...restriction.value })
 function fillRestriction(data: Project) {
   restriction.value = {
     level: data.restriction_level ?? '',
     categories: [...data.restriction_categories],
   }
+  restrictionSaved.value = { ...restriction.value, categories: [...restriction.value.categories] }
 }
 
 // The page's own loads (the first, and Try again's) fill both forms. A reload after an action (a
@@ -251,6 +254,7 @@ const details = useSettingsSave({
 })
 const restrict = useSettingsSave({
   values: restriction,
+  saved: () => restrictionSaved.value,
   form: restrictionForm,
   errors: restrictionErrors,
   focus: focusRestriction,
@@ -567,6 +571,7 @@ const dismissArchiveAlert = () => dismissToSubmit(archiveErrors, archiveForm)
                 id="project-settings-lead-id"
                 v-model="values.lead_id"
                 label="Lead"
+                wide
                 :options="leadOptions"
                 :help="leadHelp"
                 :error="detailsErrors.fieldErrors.value.lead_id"
@@ -711,9 +716,21 @@ const dismissArchiveAlert = () => dismissToSubmit(archiveErrors, archiveForm)
                 @edit-level="restrict.edited('level')"
                 @edit-categories="restrict.edited('categories')"
               />
-              <div>
-                <!-- Primary: one per form (UI-FRM-15), as Save settings. -->
-                <Button type="submit" :pending="restrict.pending.value">Save restriction</Button>
+              <div class="flex flex-wrap items-center gap-3">
+                <!-- Primary: one per form (UI-FRM-15), and blocked until changed, as Save settings. -->
+                <Button
+                  type="submit"
+                  :pending="restrict.pending.value"
+                  :blocked="restrict.unchanged.value"
+                  :aria-describedby="restrict.unchanged.value ? 'restriction-unchanged' : undefined"
+                  >Save restriction</Button
+                >
+                <span
+                  v-if="restrict.unchanged.value"
+                  id="restriction-unchanged"
+                  class="text-sm text-text-muted"
+                  >No changes to save</span
+                >
               </div>
               <SuccessStatus :message="restrict.done.value" />
               <p class="sr-only" aria-live="polite">

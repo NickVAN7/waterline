@@ -189,6 +189,38 @@ describe('ProjectSettingsView', () => {
     expect(nav.project).toEqual(next)
   })
 
+  it('blocks Save restriction until the restriction changes (UI-TOK-10)', async () => {
+    const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }))
+    const blocked = () => button(wrapper, 'Save restriction').attributes('aria-disabled') === 'true'
+
+    expect(blocked()).toBe(true)
+    expect(wrapper.get('#restriction-unchanged').text()).toBe('No changes to save')
+    expect(button(wrapper, 'Save restriction').attributes('aria-describedby')).toBe(
+      'restriction-unchanged',
+    )
+
+    await wrapper.get('input[type=radio][value=confidential]').setValue(true)
+    expect(blocked()).toBe(false)
+    expect(wrapper.find('#restriction-unchanged').exists()).toBe(false)
+  })
+
+  it('blocks Save restriction for the restriction as loaded, and again once a change is saved', async () => {
+    const shown = project({ restriction_level: 'confidential', allowed_actions: ADMIN })
+    const { wrapper } = await mountAt(shown)
+    vi.spyOn(client, 'PUT').mockResolvedValue(
+      ok(project({ ...shown, restriction_categories: ['pii'] })),
+    )
+    const blocked = () => button(wrapper, 'Save restriction').attributes('aria-disabled') === 'true'
+    expect(blocked()).toBe(true)
+
+    await wrapper.get('input[type=checkbox][value=pii]').setValue(true)
+    expect(blocked()).toBe(false)
+    await submitForm(wrapper, 1)
+
+    expect(wrapper.text()).toContain('Restriction saved.')
+    expect(blocked()).toBe(true)
+  })
+
   it('blocks Save until a field changes', async () => {
     const shown = project({ allowed_actions: ADMIN })
     const { wrapper } = await mountAt(shown)
@@ -269,6 +301,8 @@ describe('ProjectSettingsView', () => {
       'Ann Lee (ann@acme.example)',
       'Casey Cole (casey@acme.example)',
     ])
+    // Name and email in full, not cut off at 20rem (S4-C21).
+    expect(wrapper.get('#project-settings-lead-id').classes()).toContain('max-w-full')
     await wrapper.get('#project-settings-lead-id').setValue('')
     expect(wrapper.text()).toContain('This project has no lead.')
     await submitForm(wrapper, 0)
@@ -406,6 +440,8 @@ describe('ProjectSettingsView', () => {
 
   it('gives Save restriction the primary tone, as Save settings (UI-FRM-15: one per form)', async () => {
     const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }))
+    // Blocked until changed (UI-TOK-10), so changed first.
+    await wrapper.get('input[type=radio][value=confidential]').setValue(true)
 
     const save = wrapper.findAll('button').find((b) => b.text() === 'Save restriction')!
     expect(save.classes()).toContain('bg-accent')

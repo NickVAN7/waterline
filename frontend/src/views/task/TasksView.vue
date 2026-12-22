@@ -533,7 +533,7 @@ const announcement = computed(() => {
         <div class="flex flex-wrap items-end gap-4">
           <FilterBar
             ref="bar"
-            class="min-w-0 flex-1"
+            class="min-w-0 grow"
             search-label="Search tasks"
             :search="list.filter.value.q"
             :filters="filters"

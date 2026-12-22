@@ -32,6 +32,14 @@ describe('SelectField', () => {
     await expectNoA11yViolations(wrapper)
   })
 
+  it('stops at 20rem, or with `wide` takes the whole width of the field for long choices', () => {
+    expect(mountField().get('select').classes()).toContain('max-w-80')
+
+    const wide = mountField({ wide: true }).get('select').classes()
+    expect(wide).toContain('max-w-full')
+    expect(wide).not.toContain('max-w-80')
+  })
+
   it('reports a choice', async () => {
     const wrapper = mountField()
 

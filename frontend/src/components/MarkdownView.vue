@@ -358,6 +358,16 @@ function follow(event: MouseEvent) {
   /* A long URL or word wraps instead of scrolling the page at 320 px (WCAG 1.4.10). */
   overflow-wrap: anywhere;
 }
+/* But not in a table's cells: "anywhere" lets a column shrink to one letter, breaking every word
+   ("memb/ers") on a phone; there a word breaks only when it can't fit (S4-C21). */
+.markdown :deep(:where(th, td)) {
+  overflow-wrap: break-word;
+}
+/* A URL or code in a cell is one long word, which break-word wouldn't let the column shrink for:
+   it breaks anywhere, so the table still fits at 320 px. */
+.markdown :deep(:where(th, td) :where(a, code)) {
+  overflow-wrap: anywhere;
+}
 /* A link in running text is underlined: --color-link against --color-text is about 1.7:1, so
    color alone can't mark it (WCAG 1.4.1). */
 .markdown :deep(a) {

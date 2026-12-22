@@ -196,9 +196,14 @@ function finish(): void {
 
 // Across the breakpoint while open: the overlay opens or closes around the same content. Moving
 // the content blurs what had focus, and the dialog's own focusing moves it again, so it's put
-// back where it was, or on the title.
+// back where it was, or on the title. A dialog opened from the panel (Delete…) closes, as Cancel
+// would: moved with the content it would stay open but not modal, and its Esc would close the panel
+// too (TD-109).
 watch(wide, async (isWide) => {
   if (!isOpen.value) return
+  content.value
+    ?.querySelectorAll<HTMLDialogElement>('dialog[open]')
+    .forEach((nested) => nested.close())
   // Opened as the overlay, it fits the room it has now (DL-385), unless the viewer chose a width.
   if (isWide && storedWidth() === null) width.value = fittingWidth()
   const active = document.activeElement

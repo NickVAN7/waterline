@@ -29,8 +29,8 @@ finds those no task covers yet.
 The tree then becomes a list of the matching requirements only. Under each title, the
 requirements above it are named in small text, so you can see where it sits. Moving and **Expand
 requirement** are off while the tree is filtered. Select a requirement's ID to read it in the
-panel while the list stays filtered. **Clear** brings back the whole tree, and a requirement you
-selected first stays selected, opened to where it sits, so you can move it.
+panel while the list stays filtered. **Clear** brings back the whole tree, and a requirement whose
+row you selected first stays selected, opened to where it sits, so you can move it.
 
 **Export CSV** saves the requirements the tree shows, as filtered, as a file you can open in a
 spreadsheet. Parents shown only for context are left out.
@@ -52,8 +52,10 @@ New requirements start as **Draft**, at the bottom of their level.
 ## Open and edit a requirement
 
 Select a requirement's ID in the tree to open it in a side panel. On a wide window you can keep
-working in the tree while it's open, and open other requirements from it. **Open full page**
-gives the requirement a page of its own, and **Copy link** copies its address to share. Its priority and
+working in the tree while it's open, and open other requirements from it. The icons at the top
+of the panel name themselves when you point at them: **Open full page** gives the requirement a
+page of its own, **Copy link** copies its address to share, and **Actions** (≡) holds what you
+can do with it. Its priority and
 who reported it are on one line at the top; **More details** opens its parent and restriction.
 
 ![A project's requirements as a tree, with one requirement open in a panel beside it showing its status, details, and description.](images/requirement-panel.webp)
@@ -86,8 +88,9 @@ See [Approvals](/docs/approvals) for how a request works and how to decide on on
 
 ## See what changed
 
-**History** lists every change, who made it, and when, including each approval request: when
-approval was requested, approved, rejected, or cancelled, and when an approver was replaced.
+**History** lists changes such as the status, priority, and restriction, who made each, and
+when, including each approval request: when approval was requested, approved, rejected, or
+cancelled, and when an approver was replaced. Edits to the title or description are revisions.
 
 **Revisions** lists the saved versions of the title and description; select **Compare
 revisions** to see what changed between any two.

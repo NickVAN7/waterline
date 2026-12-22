@@ -39,11 +39,14 @@ npm ci --prefix frontend         # frontend tools (frontend/node_modules). Its
 (cd frontend && sudo env "PATH=$PATH" npx playwright install-deps chromium)
                                  # its system libraries, once per machine (apt; `env PATH`
                                  # because sudo resets PATH and won't find an npx installed by
-                                 # fnm or nvm); skip it if they're there: `wl e2e` exiting 127
+                                 # fnm or nvm); it asks for your password, and only `wl e2e`
+                                 # needs it; skip it if they're there: `wl e2e` exiting 127
                                  # means they aren't (see Troubleshooting)
 uv run pre-commit install        # git hooks: ruff, Prettier, ESLint, generated files
 cp .env.example .env             # local settings (never committed); edit if needed, and
                                  # set VITE_PRIMEUI_LICENSE (below)
+                                 # a second checkout beside yours: `export
+                                 # COMPOSE_PROJECT_NAME=<name>` first (section 5)
 uv run wl up                     # build and start the stack; applies migrations
 uv run wl check                  # the commit gate; should be green on a fresh clone
                                  # (`wl check --full` is what CI runs, section 10)
@@ -95,7 +98,7 @@ docker/postgres/initdb/   first-start scripts for the postgres container (test d
                 new-area, design-change, vue-screen), agents (checkpoint-reviewer,
                 security-reviewer, fresh-clone-verifier, user-guide-verifier,
                 docs-consistency, spec-test-writer, repo-auditor, ui-reviewer,
-                simplicity-auditor),
+                simplicity-auditor, builder),
                 hooks (see section 11)
 ```
 
@@ -143,7 +146,7 @@ underlying commands instead of running them, and stops at the first failing step
 | `wl own up` | Waterline's own instance ("The own instance" in section 5): build it from the working tree and start it, migrating it; when its database already exists, back it up first (`wl own backup`) |
 | `wl own down` | Stop the own instance. Its data stays: it takes no arguments, so no `-v` |
 | `wl own backup` | `pg_dump -Fc` of the own database to `~/.waterline/backups/own-<YYYYMMDD-HHMMSS>.dump` |
-| `wl own restore <file name>` | Asks first, then replaces the own database with that backup (a file name in `~/.waterline/backups`), the api and web stopped meanwhile. `--yes` skips the question, for tests only |
+| `wl own restore <file name>` | Asks first, then backs the current database up (as `wl own backup`) and replaces it with that backup (a file name in `~/.waterline/backups`), the api and web stopped meanwhile. `--yes` skips the question, for tests only |
 | `wl own admin <args>` | `python -m app.cli <args>` on the own instance, as `wl admin` |
 | `wl own seed [flags]` | Its workspace and first system admin, as `wl seed`; refuses `--demo` and `--manual-pass` |
 
@@ -600,8 +603,8 @@ no `-v`.
   account, as `wl seed`), then sign in at `http://own.localhost:5273`.
 - **Updating it:** `uv run wl own up` again rebuilds it from the working tree and migrates it, so
   the API changes only then. It backs the database up first, every time the volume exists.
-- **Backups** are `~/.waterline/backups/own-<YYYYMMDD-HHMMSS>.dump`, written by `wl own backup`
-  and by every `wl own up`. Nothing prunes them or copies them elsewhere.
+- **Backups** are `~/.waterline/backups/own-<YYYYMMDD-HHMMSS>.dump`, written by `wl own backup`,
+  by every `wl own up`, and by every `wl own restore` (before it restores). Nothing prunes them or copies them elsewhere.
 - **A branch's migration** reaches the own data when `wl own up` runs on that branch. If the
   branch is dropped, restore the latest backup taken before it:
   `uv run wl own restore own-<YYYYMMDD-HHMMSS>.dump` (it asks first). It recreates the whole

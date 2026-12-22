@@ -244,7 +244,9 @@ tested, what each kind of test is for, and the gates every change passes.
     `file://x`), an unparseable `Origin`, and a missing `Host`, including for a request with
     no session or with `must_change_password` set (the check runs first). Each exempt
     endpoint (from Slice 9) is reachable without `Origin` and still rejects a request that
-    fails its own authentication.
+    fails its own authentication. A mutating request with exactly one `Authorization: Bearer` header and no
+    `Cookie` skips the check, on any route (DL-471); with a cookie too it isn't exempt, and
+    authentication refuses it (401 `ambiguous_credentials`).
   - Disabled-module endpoints return 404.
   - The API test client uses an `https://` base URL (a shared fixture): httpx won't send the
     `Secure` session cookie over `http://`, which would make a signed-in test silently

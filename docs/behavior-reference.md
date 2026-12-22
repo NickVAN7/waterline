@@ -226,8 +226,8 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
 
 ## Saved filters
 
-- A saved filter is yours alone. It keeps the search, the filters, and the toggle, never the page,
-  the order, or an open item. Applied, it replaces what the bar shows; a filter the list no longer
+- A saved filter is yours alone. It keeps the search, the filters, the sort, and the toggle,
+  never the page or an open item. Applied, it replaces what the bar shows; a filter the list no longer
   offers is dropped, and a value the list no longer has is treated as in an old link.
 - A saved filter on a project you can no longer open isn't listed, and comes back if you're
   added again.

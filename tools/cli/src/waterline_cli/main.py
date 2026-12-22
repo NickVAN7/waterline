@@ -415,13 +415,14 @@ def own_restore(
     yes: Annotated[bool, typer.Option("--yes", help="Skip the question (for tests only).")] = False,
     dry_run: DryRun = False,
 ) -> None:
-    """Replace the own database with a backup, the api and web stopped meanwhile."""
+    """Replace the own database with a backup, the api and web stopped meanwhile; backs the
+    current one up first."""
     if "/" in name or not (steps.OWN_BACKUPS / name).is_file():
         _refuse(f"No backup {name} in ~/.waterline/backups.")
     question = f"Restore {name} into the own instance? Its current data is replaced."
     if not (dry_run or yes or typer.confirm(question)):
         raise typer.Exit(1)
-    run_steps(steps.own_restore(name), dry_run=dry_run)
+    run_steps(steps.own_restore(name, _backup_name()), dry_run=dry_run)
 
 
 @own.command("admin", context_settings=PASS_THROUGH)

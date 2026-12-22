@@ -87,10 +87,15 @@ test('the Timeline: create a phase, move it, a bad date refused at its field, de
   const second = await names.nth(1).innerText()
   const rows = page.locator('tbody tr')
   const box = (await rows.nth(1).boundingBox())!
-  await rows
-    .first()
-    .locator('[data-pc-section=reorderablerowhandle]')
-    .dragTo(rows.nth(1), { targetPosition: { x: 40, y: box.height - 2 } })
+  // In forced colors, where the drop lands still shows: a CanvasText border (TD-157).
+  await page.emulateMedia({ forcedColors: 'active' })
+  await rows.first().locator('[data-pc-section=reorderablerowhandle]').hover()
+  await page.mouse.down()
+  await rows.nth(1).hover({ position: { x: 40, y: box.height - 4 } })
+  await rows.nth(1).hover({ position: { x: 41, y: box.height - 2 } })
+  await expect(rows.nth(1).locator('td').first()).toHaveCSS('border-bottom-width', '2px')
+  await page.mouse.up()
+  await page.emulateMedia({ forcedColors: 'none' })
   await expect(page.getByText(`${design} moved after ${second}.`)).toBeVisible()
   await expect(names.nth(1)).toHaveText(design)
 

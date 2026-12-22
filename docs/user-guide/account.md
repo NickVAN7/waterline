@@ -21,7 +21,7 @@ applies at once and is remembered in this browser.
 
 ## Change your password
 
-Select **Change password**, enter your current password and a new one, and confirm. The
+Select **Change password**, enter your current password and a new one, and select **Change password**. The
 requirements for a new password are listed under the field and ticked off as you type. Changing
 it signs you out of every other browser.
 

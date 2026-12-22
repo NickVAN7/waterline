@@ -428,7 +428,7 @@ async function panelDeleted(id: string) {
         <div class="mb-3 flex flex-wrap items-end gap-4">
           <FilterBar
             ref="bar"
-            class="min-w-0 flex-1"
+            class="min-w-0 grow"
             :filters="filters"
             :values="chosen"
             :saved="loaded ? { projectId: loaded.id, list: 'requirements' } : undefined"

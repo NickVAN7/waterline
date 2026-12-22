@@ -189,6 +189,48 @@ describe('DocsArticleView', () => {
     expect(current()).toEqual(['Create a requirement'])
   })
 
+  it("at the page's end marks the last section, or the one chosen while it's on screen (DL-340)", async () => {
+    const { wrapper, router } = await mountAt('/docs/requirements')
+    const current = () =>
+      wrapper
+        .findAll('nav[aria-label="On this page"] a[aria-current="location"]')
+        .map((a) => a.text())
+    // Scrolled to the bottom: the last sections' headings never reach the top third.
+    const end = { scrollHeight: 5000, scrollY: 5000 - window.innerHeight }
+    Object.defineProperty(document.documentElement, 'scrollHeight', {
+      configurable: true,
+      value: end.scrollHeight,
+    })
+    vi.spyOn(window, 'scrollY', 'get').mockReturnValue(end.scrollY)
+    const line = window.innerHeight / 3
+    placeHeadings({
+      'browse-the-tree': -3000,
+      'filter-and-export-the-tree': -2600,
+      'create-a-requirement': -2200,
+      'open-and-edit-a-requirement': -1800,
+      'change-its-status-or-restriction': -1200,
+      'get-it-approved': -600,
+      'see-what-changed': line - 10,
+      'move-or-delete-a-requirement': line + 100,
+      'who-can-do-this': line + 300,
+    })
+
+    window.dispatchEvent(new Event('scroll'))
+    await flushPromises()
+    expect(current()).toEqual(['Who can do this'])
+
+    await router.push('/docs/requirements#move-or-delete-a-requirement')
+    await flushPromises()
+    expect(current()).toEqual(['Move or delete a requirement'])
+
+    // A section chosen but scrolled above the window since: the last one again.
+    await router.push('/docs/requirements#get-it-approved')
+    await flushPromises()
+    expect(current()).toEqual(['Who can do this'])
+
+    delete (document.documentElement as { scrollHeight?: number }).scrollHeight
+  })
+
   it("doesn't move focus on the first page load without a hash (UI-FRM-16)", async () => {
     await mountAt('/docs/trash')
 

@@ -4,7 +4,8 @@
  * a failed save's errors. After a 403, or a refusal for a changed export control or member list
  * (DL-116, DL-120), the page's data is reloaded: the form keeps what was typed if they still may
  * save, or goes read-only with its alert focused (UI-FRM-7). `unchanged` is true while the values are
- * what's saved, for a Save blocked until something changes (UI-TOK-10, R14.4).
+ * what's saved, for a Save blocked until something changes (UI-TOK-10, R14.4); a list's order
+ * doesn't count (a category ticked off and on again is no change).
  */
 import { computed, ref, type Ref } from 'vue'
 
@@ -25,9 +26,7 @@ export function useSettingsSave<F extends string, V extends object>(options: {
   const pending = ref(false)
   const status = ref('')
   const done = ref('')
-  const unchanged = computed(
-    () => !!saved && JSON.stringify(values.value) === JSON.stringify(saved()),
-  )
+  const unchanged = computed(() => !!saved && same(values.value, saved()))
 
   /** `required` holds the required fields' values; `request` saves and resolves the success
    * message ('' for none, when the page moves and says it there). */
@@ -68,3 +67,7 @@ export function useSettingsSave<F extends string, V extends object>(options: {
 
   return { pending, status, done, unchanged, save, edited, dismissed }
 }
+
+const sortLists = (_key: string, value: unknown) =>
+  Array.isArray(value) ? [...(value as unknown[])].sort() : value
+const same = (a: object, b: object) => JSON.stringify(a, sortLists) === JSON.stringify(b, sortLists)

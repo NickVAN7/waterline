@@ -771,6 +771,7 @@ def ran_steps(monkeypatch: pytest.MonkeyPatch) -> list[object]:
 def test_own_restore_asks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(steps, "OWN_BACKUPS", tmp_path)
     (tmp_path / "own-20261214-120000.dump").write_bytes(b"")
+    monkeypatch.setattr(main, "_backup_name", lambda: "own-now.dump")
     ran = ran_steps(monkeypatch)
 
     result = runner.invoke(app, ["own", "restore", "own-20261214-120000.dump"], input="n\n")
@@ -785,17 +786,20 @@ def test_own_restore_asks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     result = runner.invoke(app, ["own", "restore", "own-20261214-120000.dump"], input="y\n")
 
     assert result.exit_code == 0, result.output
-    assert ran == [steps.own_restore("own-20261214-120000.dump")]
+    assert ran == [steps.own_restore("own-20261214-120000.dump", "own-now.dump")]
 
 
-def test_own_restore_stops_the_app_while_it_restores(
+def test_own_restore_stops_the_app_and_backs_up_before_it_restores(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(steps, "OWN_BACKUPS", tmp_path)
     (tmp_path / "own-1.dump").write_bytes(b"")
 
-    assert dry_run("own", "restore", "own-1.dump") == [
-        f"{OWN_COMPOSE} stop api web",
+    stop, backup, *rest = dry_run("own", "restore", "own-1.dump")
+
+    assert stop == f"{OWN_COMPOSE} stop api web"
+    assert BACKUP.fullmatch(backup)
+    assert rest == [
         f"{OWN_COMPOSE} exec -T --user {HOST_USER} postgres sh -c 'pg_restore --clean"
         """ --if-exists --create --exit-on-error --no-owner -U "$POSTGRES_USER" -d postgres"""
         " /backups/own-1.dump'",
@@ -804,7 +808,7 @@ def test_own_restore_stops_the_app_while_it_restores(
 
 
 def test_own_restore_quotes_the_file_name_for_the_container_shell() -> None:
-    (_stop, restore, _start) = steps.own_restore("own copy;1.dump")
+    (_stop, _backup, restore, _start) = steps.own_restore("own copy;1.dump", "own-1.dump")
     (backup,) = steps.own_backup("own copy;1.dump")
 
     assert restore.cmd[-1].endswith(" /backups/'own copy;1.dump'")

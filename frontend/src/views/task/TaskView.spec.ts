@@ -887,7 +887,7 @@ describe('TaskView', () => {
     ])('the restriction in edit mode says how it changes to one who %s', async (_, more, said) => {
       await editWith([ok({ ...EDITABLE, allowed_actions: [...EDITABLE.allowed_actions, ...more] })])
 
-      expect(document.body.textContent!.includes('Changed from More actions')).toBe(said)
+      expect(document.body.textContent!.includes('Changed from Actions once')).toBe(said)
     })
 
     it("shows the requirement as a fact to one who can't read requirements, and doesn't load them", async () => {

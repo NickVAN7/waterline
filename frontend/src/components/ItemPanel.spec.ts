@@ -293,6 +293,30 @@ describe('ItemPanel at 80rem and wider', () => {
   })
 })
 
+describe('ItemPanel, a dialog opened from it, across the breakpoint', () => {
+  // Moved with the content, it would stay open but not modal, and one Esc would close the panel
+  // too (TD-109): it closes, as Cancel would.
+  it.each([
+    ['narrows', true, false],
+    ['widens', false, true],
+  ])('closes the dialog when the window %s, and the panel stays open', async (_, from, to) => {
+    const { wrapper, width } = await mountPanel({
+      wide: from,
+      extra: '<dialog id="nested" open><button>Cancel</button></dialog>',
+    })
+    const nested = document.getElementById('nested') as HTMLDialogElement
+    const closed = vi.fn()
+    nested.addEventListener('close', closed)
+
+    width.resize(to)
+    await flushPromises()
+
+    expect(nested.hasAttribute('open')).toBe(false)
+    expect(closed).toHaveBeenCalledOnce()
+    expect(wrapper.emitted('closed')).toBeUndefined()
+  })
+})
+
 describe("ItemPanel's separator", () => {
   it('is a vertical separator at 560px, from 400 to 800, named for what it does', async () => {
     await mountPanel({ wide: true })

@@ -444,6 +444,37 @@ test('the shell reflows to 320 CSS px with no horizontal scroll', async ({ page 
   await page.goto('/account')
   await expect(page.getByRole('heading', { level: 1, name: 'Account settings' })).toBeVisible()
   expect(await overflow()).toBe(0)
+
+  // A guide table's cells keep their words whole ("members", not "memb / ers"), and still fit.
+  await page.goto('/docs/tasks')
+  await expect(page.getByRole('table')).toBeVisible()
+  const brokenWords = await page.evaluate(() => {
+    const cells = document.querySelector('.markdown')!
+    const walker = document.createTreeWalker(cells, NodeFilter.SHOW_TEXT)
+    const broken: string[] = []
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.parentElement!.closest('th, td')) continue
+      for (const word of node.textContent!.matchAll(/[\w']+/g)) {
+        const range = document.createRange()
+        range.setStart(node, word.index)
+        range.setEnd(node, word.index + word[0].length)
+        if (range.getClientRects().length > 1) broken.push(word[0])
+      }
+    }
+    return broken
+  })
+  expect(brokenWords).toEqual([])
+  expect(await overflow()).toBe(0)
+
+  // But a URL or code in a cell is one long word: it breaks, so the table still fits.
+  await page.locator('.markdown').evaluate((markdown) => {
+    const url = 'https://example.com/a/very/long/path/that/never/stops/for/a/space/anywhere'
+    markdown.insertAdjacentHTML(
+      'beforeend',
+      `<table><tr><td><a href="${url}">${url}</a></td><td><code>${url}</code></td></tr></table>`,
+    )
+  })
+  expect(await overflow()).toBe(0)
 })
 
 // R13.4: an admin's four tabs, the most there are, with WCAG 1.4.12's letter and word spacing.

@@ -35,6 +35,13 @@ describe("useSettingsSave's `unchanged` (R14.4)", () => {
     expect(unchanged.value).toBe(false)
   })
 
+  it("doesn't count a list's order: a choice ticked off and on again is no change", () => {
+    const { values, unchanged } = setup(() => ({ name: 'Acme', modules: ['raid', 'budget'] }))
+    values.value.modules = ['budget', 'raid']
+
+    expect(unchanged.value).toBe(true)
+  })
+
   it('follows what is saved: a save makes the typed values the unchanged ones', () => {
     const saved = ref<Values>({ name: 'Acme', modules: ['raid'] })
     const { values, unchanged } = setup(() => saved.value)

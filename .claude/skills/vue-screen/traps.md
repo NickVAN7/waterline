@@ -263,6 +263,9 @@ base`: PrimeVue's layer comes later and wins over `base`, and `!important` isn't
 - Text followed by a badge in the same container has a space between them: a flex `gap`
   separates them on screen, not in the text a screen reader or an accessible name reads
   ("Feb 27, 20267 days late"; S4-C19 review).
+- A child of a wrapping flex row that should grow takes `grow`, not `flex-1`: `flex-1`'s zero
+  basis lets it shrink under its own content (Add filter wrapped over the match count at 1100px)
+  instead of wrapping to the next line (`e2e/requirements.spec.ts`; S4-C21 critique).
 
 ## Specs and end-to-end tests
 

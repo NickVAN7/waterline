@@ -5,7 +5,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 
-from fastapi import Cookie, Depends, Header, Request, status
+from fastapi import Cookie, Depends, Header, Path, Request, status
 
 from app.authz.authorize import authorize, ensure, module_enabled
 from app.authz.context import AuthzContext
@@ -124,6 +124,10 @@ async def get_authz_context(user: SignedInUserDep, auth: AuthServiceDep) -> Auth
 
 AuthzContextDep = Annotated[AuthzContext, Depends(get_authz_context)]
 
+# An item's number in a URL: numbers start at 1 and the column is a 32-bit integer, so anything
+# outside that is a 422, not a 500 from the database (TD-153).
+ItemNumber = Annotated[int, Path(ge=1, le=2**31 - 1)]
+
 
 def authorized[E](
     loader: Callable[..., Awaitable[tuple[E, Target] | None]],
@@ -196,24 +200,26 @@ async def load_workstream(
     return await WorkstreamService(session).load(key, workstream_id)
 
 
-async def load_task(key: str, number: int, session: SessionDep) -> tuple[TaskEntity, Target] | None:
+async def load_task(
+    key: str, number: ItemNumber, session: SessionDep
+) -> tuple[TaskEntity, Target] | None:
     return await TaskService(session).load(key, number)
 
 
 async def load_deleted_task(
-    key: str, number: int, session: SessionDep
+    key: str, number: ItemNumber, session: SessionDep
 ) -> tuple[TaskEntity, Target] | None:
     return await TaskService(session).load_deleted(key, number)
 
 
 async def load_subtask(
-    key: str, number: int, n: int, session: SessionDep
+    key: str, number: ItemNumber, n: ItemNumber, session: SessionDep
 ) -> tuple[SubtaskEntity, Target] | None:
     return await SubtaskService(session).load(key, number, n)
 
 
 async def load_requirement(
-    key: str, number: int, session: SessionDep
+    key: str, number: ItemNumber, session: SessionDep
 ) -> tuple[RequirementEntity, Target] | None:
     return await RequirementService(session).load(key, number)
 
@@ -231,6 +237,6 @@ async def load_approval_request_to_decide(
 
 
 async def load_deleted_requirement(
-    key: str, number: int, session: SessionDep
+    key: str, number: ItemNumber, session: SessionDep
 ) -> tuple[RequirementEntity, Target] | None:
     return await RequirementService(session).load_deleted(key, number)

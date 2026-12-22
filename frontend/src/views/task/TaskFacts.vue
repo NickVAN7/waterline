@@ -140,7 +140,7 @@ const planning = computed(() => [
       <template v-else>{{ NO_RESTRICTION.label }}</template>
       <!-- In edit mode: it's changed apart from the form (DL-251). -->
       <span v-if="part === 'restriction' && restrictable" class="block text-sm text-text-muted"
-        >Changed from More actions once you've saved or cancelled.</span
+        >Changed from Actions once you've saved or cancelled.</span
       >
     </dd>
   </div>

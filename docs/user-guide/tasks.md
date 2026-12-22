@@ -51,9 +51,10 @@ board; on a smaller screen, choose **Open** once it's selected.
 
 ## Read and change a task
 
-Select a task to read it beside the list, or choose **Open full page** to give it a page of its
-own. Its type, priority, assignee, and phase are on one line at the top. **More details** opens
-the rest, in three groups:
+Select a task to read it beside the list, or choose **Open full page** (an icon at the top of the
+panel, like **Copy link** and the **Actions** menu, ≡) to give it a page of its own. Its type,
+priority, assignee, and phase are on one line at the top. **More details** opens the rest, in
+three groups:
 
 - **Overview**: a defect's severity, the requirement it delivers or **No requirement** (one in
   the trash marked **Deleted**), and its restriction.
@@ -92,11 +93,6 @@ change it; a subtask without one shows **Add description**.
 dates, and the rest. Changes to its title, description, type, time taken, and subtasks aren't
 listed.
 
-## Delete a task
-
-Open the task, then **Actions** and **Delete…**. It moves to the project's Trash with its
-subtasks, where it can be restored.
-
 ## Add a task
 
 Choose **New task** above the list or the board. Give it a **Title**, and choose its **Type**,
@@ -107,6 +103,11 @@ it's created.
 
 You can also add a task from a requirement: open the requirement and choose **Add task**. The
 requirement is filled in for you, and the new task opens in the backlog.
+
+## Delete a task
+
+Open the task, then **Actions** and **Delete…**. It moves to the project's Trash with its
+subtasks, where it can be restored.
 
 ## Put the tasks in order
 
@@ -128,6 +129,6 @@ spreadsheet.
 
 | Who | Can |
 |---|---|
-| Project admins | What members can, lower a task's restriction, and delete any task |
-| Project admins and members | See the backlog and the board, add and edit tasks and their subtasks, put them in order, change their status, raise a task's restriction, and delete the tasks they reported |
 | Viewers | See the backlog and the board |
+| Project admins and members | See the backlog and the board, add and edit tasks and their subtasks, put them in order, change their status, raise a task's restriction, and delete the tasks they reported |
+| Project admins | What members can, lower a task's restriction, and delete any task |

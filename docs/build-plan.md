@@ -2,8 +2,9 @@
 
 Companion to `design-doc.md`, `schema-doc.md`, and `testing-strategy.md` (section references
 like §3 point to the design doc). This document covers **Slice 0 (skeleton)**, **Slice 1 (auth,
-tenancy, projects)**, **Slice 2 (requirements and approvals)**, and **Slice 3 (tasks)**, plus
-placements for later slices. Later slices get the same treatment when they're next up.
+tenancy, projects)**, **Slice 2 (requirements and approvals)**, **Slice 3 (tasks)**, and **Slice 4
+(workflow and readiness)**, plus placements for later slices. Later slices get the same treatment
+when they're next up.
 
 ## How slices work
 
@@ -266,7 +267,8 @@ The sections below describe the content; the table above is the order of work.
 │   ├── agents/                         checkpoint-reviewer.md, security-reviewer.md,
 │   │                                   fresh-clone-verifier.md, docs-consistency.md,
 │   │                                   spec-test-writer.md, repo-auditor.md, ui-reviewer.md,
-│   │                                   simplicity-auditor.md, user-guide-verifier.md
+│   │                                   simplicity-auditor.md, user-guide-verifier.md, builder.md
+│   ├── spec-freeze.txt                 the spec tests the file tools may not edit (DL-459)
 │   └── skills/                         checkpoint/, slice-end/, test-writer/, migration/,
 │                                       new-area/, design-change/, vue-screen/ (with traps.md)
 ├── docs/                         design-doc.md, schema-doc.md, build-plan.md,
@@ -280,6 +282,8 @@ The sections below describe the content; the table above is the order of work.
 │                                 the source of truth (DL-14)
 ├── .github/workflows/            CI: lint, type check, tests, migration check, client freshness
 ├── docker-compose.yml            postgres, migrate, api, worker, web
+├── docker-compose.e2e.yml        the `wl e2e` stack's overrides
+├── docker-compose.own.yml        the own instance's overrides (DL-454)
 ├── docker/postgres/initdb/       first-start scripts for postgres (creates the test database)
 ├── tools/cli/                    developer CLI (`waterline`, alias `wl`); own pyproject, Typer
 ├── pyproject.toml                root uv workspace; makes `wl` runnable from the repo root
@@ -316,7 +320,7 @@ halves of the repo. It replaces a `justfile`/Makefile and needs nothing beyond u
   |---|---|---|
   | Whole repo | `wl check`, `wl test`, `wl lint`, `wl fmt` | both halves in sequence; stops at the first failure |
   | Scoped | `wl backend <cmd>`, `wl frontend <cmd>`, `wl cli check` (DL-392) (e.g. `wl backend test -k approval`, `wl backend migration "add phase"`, `wl backend mutate`) | one half; extra arguments pass straight through |
-  | Stack | `wl up`, `wl down`, `wl logs [service]`, `wl migrate`, `wl seed`, `wl seed --demo` (from S1-C13a, DL-83), `wl admin <command>` (from Slice 1; e.g. `wl admin grant-system-admin <email>`) | `docker compose`, including commands in the backend image's containers (`wl migrate` runs the migrate service) |
+  | Stack | `wl up`, `wl down`, `wl logs [service]`, `wl migrate`, `wl seed`, `wl seed --demo` (from S1-C13a, DL-83), `wl admin <command>` (from Slice 1; e.g. `wl admin grant-system-admin <email>`), `wl own up\|down\|backup\|restore\|admin\|seed` and `wl manual-pass [--down]` (from S4-C3, DL-454) | `docker compose`, including commands in the backend image's containers (`wl migrate` runs the migrate service) |
   | Cross-cutting | `wl gen-client`, `wl doctor`, `wl audit`, `wl review-copy <dir>`, `wl discard-copy <dir>` (DL-392), `wl e2e` (from S1-C14, DL-65), `wl docs-screenshots` (from S3-C0h, DL-343), `wl spec-freeze` (from S4-C1, DL-459), `wl fast` (from S4-C2), `wl tokens <since>` (from S4-C5) | OpenAPI export → frontend types; toolchain check (Git, Docker, uv, Node 22, Python version); supply-chain gates (`uv audit` on both lockfiles, `npm audit`, gitleaks over the git history); the reviewers' throwaway copy of the repository as about to be committed (DL-29), and its test databases dropped with it; Playwright against an isolated, seeded stack it starts and always tears down; the guide's screenshots, on that stack; the list of spec tests the file tools may not edit during their checkpoint; the inner loop (not a gate); the tokens Claude Code's sessions used, per agent |
 
   `wl backend mutate` (added in Slice 1) runs mutmut over `app/rules/` and `app/authz/` and fails
@@ -1927,6 +1931,31 @@ or an owner's look finds more than five items.
 | 19 | Timeline and Workstreams *(auto-continue)* | Drag to reorder and `useRowActions` (O2); the "Move to bottom" indent; Start/End vs Baseline (Q14); what a workstream is, on screen and in the guide |
 | 20 | Documentation | The humanizer pass over `docs/user-guide/`; collapsible sidebar sections; Previous and Next alike, with arrows (the owner, at review: not a button) |
 | 21 | Slice verification | `slice-end`: reviewers (`docs-consistency` and `user-guide-verifier` on Opus, Q3), an Impeccable critique of the changed screens (Q21), TD-109, TD-110 and TD-139 re-verified (Q15), the tech-debt review (TD-19, 64, 86, 116), screenshots, the trial's numbers against Slice 3, the retro, the merge |
+
+### Done when
+
+Written at S4-C21 from what the slice delivered (the owner, Dec 21, 2026); the rows' own Done-whens
+are in `docs/reviews/s4/rows/`.
+
+- [ ] Waterline's own instance (`wl own up`) keeps its data across `wl own down` and `up`; no
+      other `wl` command seeds or wipes it.
+- [ ] A token from `wl admin token create` reads and updates a task with `Authorization: Bearer`;
+      a revoked token is a 401, and a bearer request that also sends a cookie is a 401.
+- [ ] Every error body carries `request_id`, and an error a screen shows gives it as its reference.
+- [ ] My work shows its tiles and counts for open projects only; the org's project list orders
+      projects by status, with Show archived and a star on each row.
+- [ ] Project settings holds Members, Activity and Trash as tabs; a settings form's Save waits for
+      a change.
+- [ ] The requirements and task lists keep saved filters inside Add filter and show the match
+      count; the task list also shows a sort as a chip with sortable column headers, and keeps Show
+      done and cancelled in a list settings menu.
+- [ ] The item panel has its buttons on top and one actions menu; a task's subtasks are a
+      checklist, and a task can be deleted from its screen.
+- [ ] The backlog moves tasks by a drag handle and by Move, and the board by drag; a move made on
+      an out-of-date view is refused and the list reloads.
+- [ ] Timeline and Workstreams reorder by drag and from the row's menu; a phase past its baseline
+      end shows how many days late it is.
+- [ ] Documentation's sidebar groups collapse, and Previous and Next look alike.
 
 ## Later slices — placements decided so far
 

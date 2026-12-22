@@ -225,8 +225,9 @@ def own_backup(name: str) -> list[Step]:
     return [_own_postgres(f'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f {dump}')]
 
 
-def own_restore(name: str) -> list[Step]:
-    """Replace the own database with a backup, with nothing using it meanwhile. `--create`
+def own_restore(name: str, backup: str) -> list[Step]:
+    """Replace the own database with a backup, with nothing using it meanwhile, backing the current
+    one up first (`backup` is its file name), so a wrong file can be undone. `--create`
     from the `postgres` database drops and recreates the whole database, so tables a later
     migration added go too (`--clean` alone drops only what the dump holds). `--exit-on-error`:
     the drop fails while another session is connected, and pg_restore would otherwise go on
@@ -234,6 +235,7 @@ def own_restore(name: str) -> list[Step]:
     restore = "pg_restore --clean --if-exists --create --exit-on-error --no-owner"
     return [
         step(*OWN_COMPOSE, "stop", "api", "web"),
+        *own_backup(backup),
         _own_postgres(f'{restore} -U "$POSTGRES_USER" -d postgres /backups/{shlex.quote(name)}'),
         step(*OWN_COMPOSE, "start", "api", "web"),
     ]

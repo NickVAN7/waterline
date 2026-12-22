@@ -3,7 +3,7 @@
  * layout, so contrast and target size are really checked.
  */
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 export const A11Y_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
@@ -68,4 +68,16 @@ export async function expectFocusNotObscured(page: Page, maxPresses = 100): Prom
     }
   }
   expect(covered, 'focused elements drawn under something else').toEqual([])
+}
+
+/** The two elements are drawn without overlapping (WCAG 1.4.10: a squeezed toolbar wraps, never
+ * stacks one control over another). */
+export async function expectNotOverlapping(a: Locator, b: Locator): Promise<void> {
+  const [one, two] = [(await a.boundingBox())!, (await b.boundingBox())!]
+  const apart =
+    one.x + one.width <= two.x ||
+    two.x + two.width <= one.x ||
+    one.y + one.height <= two.y ||
+    two.y + two.height <= one.y
+  expect(apart, `${JSON.stringify(one)} overlaps ${JSON.stringify(two)}`).toBe(true)
 }
