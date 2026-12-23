@@ -152,10 +152,10 @@ name is decided, design-doc §1), which is pushed to GitHub. Workstations need G
 or later, and Node 22 (verified by `wl doctor`), and the GitHub CLI (`gh`, signed in) for the
 pull-request workflow (not checked by `wl doctor`).
 
-From S4-C5 on, every Slice 4 row's requirements and tasks are also in the own instance's `WTL`
-project (a done row's tasks as Done); a builder row's task carries its eight-point block. The
-row's file in `docs/reviews/s4/rows/` stays the source (DL-462). Each row's work log is
-`docs/reviews/s<n>/work-logs/<row>.md`, one section per task.
+Each row's requirements and tasks are written in its file, `docs/reviews/s<n>/rows/<row>.md`,
+their only copy (a builder row's task as its eight-point block); the own instance's `WTL` project
+holds each one's key and status, a done row's tasks as Done (DL-478). A builder's questions and
+their answers go in the row's review record, not a separate log (DL-478).
 
 ---
 
@@ -267,7 +267,8 @@ The sections below describe the content; the table above is the order of work.
 │   ├── agents/                         checkpoint-reviewer.md, security-reviewer.md,
 │   │                                   fresh-clone-verifier.md, docs-consistency.md,
 │   │                                   spec-test-writer.md, repo-auditor.md, ui-reviewer.md,
-│   │                                   simplicity-auditor.md, user-guide-verifier.md, builder.md
+│   │                                   simplicity-auditor.md, user-guide-verifier.md, builder.md,
+│   │                                   row-test-writer.md
 │   ├── spec-freeze.txt                 the spec tests the file tools may not edit (DL-459)
 │   └── skills/                         checkpoint/, slice-end/, test-writer/, migration/,
 │                                       new-area/, design-change/, vue-screen/ (with traps.md)
@@ -1901,7 +1902,8 @@ checked by `checkpoint-reviewer` against the diff. A row marked *(auto-continue)
 next after its report when every gate is green, every finding is fixed, and nothing is open for
 the owner, which a builder's question or a try-out (Q11, Q12) is (DL-393, DL-454 (4)). The trial
 stops, and the rest of G4 is built as in Slice 3, if two G4 rows running need a `fix(...)` commit
-or an owner's look finds more than five items.
+or an owner's look finds more than five items. The trial ended at S4-C21's retro: DL-477 to
+DL-479 replaced these rules for every slice.
 
 ### Checkpoints
 
@@ -1962,6 +1964,10 @@ are in `docs/reviews/s4/rows/`.
 Journey decisions (Oct 6–7, 2026) placed in the slice that builds their feature. These are
 notes for each slice's planning, not plans.
 
+- **Slice 5** (DL-481, the Slice 4 retro): S5-C0 places, as `S5-C0a` rows onward, the accepted
+  `simplicity-auditor` findings from S4-C21 (1 to 7, 12 and 13, and the six smaller items, to
+  revisit; `docs/reviews/s4/S4-C21.md`), the CSV exports' restriction marking (design-doc §3.1),
+  and every item of the owner's `docs/reviews/s4/S4-ui-feedback.md`.
 - **Slice 5** (DL-346): the backlog narrows to tasks without a sprint, beside its sprint
   sections (design-doc §6, "Manual ordering").
 - **Slice 5** (DL-199): the Sprints page and a completed sprint's summary (from `activity_log`);

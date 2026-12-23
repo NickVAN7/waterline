@@ -48,9 +48,9 @@ services:
     # takes up to 8 workers' connections and the concurrency tests' pools; the default is 100.
     command: ["postgres", "-c", "max_connections=300"]
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env (copy .env.example)}
-      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env (copy .env.example)}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (copy .env.example)}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env (the first uv run wl up makes it)}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env (the first uv run wl up makes it)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (the first uv run wl up makes it)}
     ports:
       # Loopback only: the dev password is public, and the proxy is the one origin to use.
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"

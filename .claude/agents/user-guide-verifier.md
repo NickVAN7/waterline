@@ -25,8 +25,8 @@ the slice whose "Done when" list to walk (none if the caller says so).
 ## Rules
 
 - **Never modify the original repository.** All work happens in the temporary directory.
-- Run every Compose command with `--project-name waterline-guide` and the two files
-  `-f docker-compose.yml -f docker-compose.e2e.yml`. Never touch another Compose project.
+- Run every Compose command with `--project-name waterline-guide`, `--env-file .env.example`,
+  and the two files `-f docker-compose.yml -f docker-compose.e2e.yml`. Never touch another Compose project.
 - The stack's web app is published on `http://localhost:5174`. If that port is in use, report it
   and stop; don't stop other containers yourself.
 - Drive the browser only through what a user has: the screen's visible text, roles, and
@@ -38,10 +38,12 @@ the slice whose "Done when" list to walk (none if the caller says so).
 ## Procedure
 
 1. **Copy what is about to be committed:** `mktemp -d`, then from `<repo>`,
-   `uv run wl review-copy <that directory>/waterline --with-env` (the `.env` holds the PrimeUI
-   license key, DL-135).
-2. **Start and seed the stack** in the copy:
-   `docker compose --project-name waterline-guide -f docker-compose.yml -f docker-compose.e2e.yml up --detach --wait --build`,
+   `uv run wl review-copy <that directory>/waterline` (without `--with-env`: no `.env` is read
+   or copied, DL-480).
+2. **Start and seed the stack** in the copy, its settings from `.env.example` and the PrimeUI
+   license key from the environment (`VITE_PRIMEUI_LICENSE`, set in the owner's
+   `.claude/settings.local.json`; DL-135, DL-480):
+   `docker compose --project-name waterline-guide --env-file .env.example -f docker-compose.yml -f docker-compose.e2e.yml up --detach --wait --build`,
    then the same prefix with `run --rm api python -m app.cli seed --demo`. The demo accounts
    and their password are in the developer guide's "Demo data"; use them as the people the
    reference addresses (an org owner for an org owner's step, and so on).
@@ -73,7 +75,7 @@ the slice whose "Done when" list to walk (none if the caller says so).
 7. **Report** in the format below.
 8. **Clean up:** confirm with `docker compose ls` that the project being removed is
    `waterline-guide`, then run
-   `docker compose --project-name waterline-guide -f docker-compose.yml -f docker-compose.e2e.yml down --volumes`
+   `docker compose --project-name waterline-guide --env-file .env.example -f docker-compose.yml -f docker-compose.e2e.yml down --volumes`
    in the copy, then delete the `mktemp -d` directory.
 
 ## Output format

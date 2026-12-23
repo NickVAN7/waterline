@@ -11,8 +11,9 @@ tested, what each kind of test is for, and the gates every change passes.
 - **Every checkpoint ships its tests.** No code lands without the tests that prove it; no step
   starts while anything is red.
 - **Every test must be able to fail.** A test exists to catch a specific bug. Test-first (for
-  `rules/` and `authz/`, by `spec-test-writer`) and the sabotage check (everywhere else) prove each
-  test can fail; mutation testing measures it. A test no plausible bug would break is fixed or
+  `rules/` and `authz/` by `spec-test-writer`; for every row's other tests by `row-test-writer`,
+  DL-479) and the sabotage check (review fixes, tooling) prove each test can fail; mutation
+  testing measures it. A test no plausible bug would break is fixed or
   removed.
 - **Deterministic.** Fake data uses a fixed seed; tests never depend on each other or on run
   order; a failure reproduces the same way every time.
@@ -286,6 +287,18 @@ saying why.
   ("Spec tests"); if the implementation can't pass one, the owner decides whether the doc or the
   test is wrong, and any change they approve is listed there. `checkpoint-reviewer` compares the
   committed files with the recorded hashes, and an unlisted change is a blocker.
+- **Test-first for every row, by the `row-test-writer` agent** (Opus, DL-479): before any of a
+  row's code, it writes the row's tests (backend, component and end-to-end) from the row's file
+  and the docs, reading the repository as it stands but none of the row's code, which doesn't
+  exist yet. It asks instead of guessing where the row leaves a value open (a label, a role, a
+  status code), most of all for an end-to-end test of a screen not yet built, and proves each test
+  fails before the row, on its assertion or the missing code. Its files and their `git
+  hash-object` go in the review record ("Row tests"); only it changes them afterwards (a change
+  and its new hash recorded there), and `checkpoint-reviewer` compares the committed files with the
+  hashes: an unlisted change is a blocker. The implementer adds a test only when a gate needs one
+  (coverage, a surviving mutant), listed in the record. Review fixes' tests stay with the session
+  that fixes, with their fail-first proof. Every row that changes code also runs `wl e2e` locally
+  before its commit (the `checkpoint` skill, step 2).
 - **Sabotage check** everywhere else, where a test might not catch its bug: make the smallest
   change that breaks the behavior (invert a condition, remove a `log_change()` call, drop an org
   filter), confirm a test fails, and restore the code. It isn't recorded: outside `rules/` and
@@ -295,10 +308,11 @@ saying why.
   temporary copy of the repository, and records which test caught it. None failing is a major
   finding (a blocker in `rules/` or `authz/`). The author's own checks are evidence, not
   verification: nothing counts as verified because the session that did the work says so.
-- Tests are written **alongside** the code: in the same checkpoint and commit.
+- A row's tests are written first, by `row-test-writer`, and land with the code in the same
+  checkpoint and commit (DL-479).
 - The `test-writer` skill (`.claude/skills/test-writer/`) is the working procedure: a behavior
   table with a source, layer, and the bug each test catches, plus the proof it fails for
-  `rules/` and `authz/` only (DL-393); rules for assertions; banned patterns.
+  `rules/` and `authz/` (DL-393) and for every `row-test-writer` test (DL-479); rules for assertions; banned patterns.
 
 ## Mutation testing
 

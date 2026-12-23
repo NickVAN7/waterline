@@ -8,7 +8,14 @@
     "IMPECCABLE_LIVE_COPY_AGENT": "off"
   },
   "permissions": {
-    "allow": ["Bash(uv run wl:*)"],
+    "allow": [
+      "Bash(uv run wl:*)",
+      "Bash(docker ps:*)",
+      "Bash(docker compose ls:*)",
+      "Bash(docker compose ps:*)",
+      "Bash(docker compose logs:*)",
+      "Bash(docker compose config:*)"
+    ],
     "ask": [
       "Bash(uv add:*)",
       "Bash(uv remove:*)",
@@ -17,7 +24,13 @@
       "Bash(npm i:*)",
       "Bash(npm uninstall:*)",
       "Bash(npx --yes:*)",
-      "Bash(docker:*)",
+      "Bash(docker volume rm:*)",
+      "Bash(docker volume prune:*)",
+      "Bash(docker system prune:*)",
+      "Bash(uv run wl down -v:*)",
+      "Bash(uv run wl down --volumes:*)",
+      "Bash(uv run wl own restore:*)",
+      "Bash(uv run wl own admin:*)",
       "WebFetch"
     ],
     "deny": [

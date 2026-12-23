@@ -12,33 +12,51 @@ unless the checkpoint is marked auto-continue (DL-393).
 **Last checkpoint of a slice:** also follow the `slice-end` skill, whose steps join steps 2, 4,
 5, 6, and 7 here.
 
-## 0. A builder row
+## 0. Before the row's code
 
-Only when the row's file says the builder builds it (DL-464). Before step 1:
+**The row's tests come first, in every row that changes code** (DL-479). Invoke
+`row-test-writer` with the row ID (for a builder row, after its readiness run, below). Answer
+its questions as in "A question" below, resuming the same agent with `SendMessage`. Start
+`docs/reviews/s<n>/<ID>.md` now with a "Row tests" section: its output (the tests table and
+the files table with each file's `git hash-object`). From then on only `row-test-writer`
+changes those files: when the code can't pass one, or one looks wrong, resume it with the
+question, and its change and the file's new hash go in the section. The implementer (you or the
+`builder`) adds a test only when a gate needs it (coverage, a surviving mutant), listed in the
+section. An existing test the row breaks that `row-test-writer` didn't list (step 2's `wl e2e`
+finds one) goes back to it too, and the file joins the section. Spec tests for `app/rules/` and
+`app/authz/` stay `spec-test-writer`'s (step 4), and
+review fixes' tests are written by the session that fixes (step 5).
 
-1. **The orchestrator's tasks first:** the ones marked **(O)**, with their tests, `uv run wl fast`
-   green; each task's files and tests go in the work log under "Orchestrator".
+**A builder row** (the row's file says the builder builds it, DL-464, DL-478):
+
+1. **The stop rule, first:** if the last two builder rows each needed a `fix(<row>)` commit, or
+   the owner's last look at a group found more than five items, stop and ask the owner whether
+   the builder builds this row.
 2. **The readiness run:** invoke `builder` with the row ID and `--readiness`. Answer each question
-   as in 4, amend the task in the row's file and in Waterline (the same text), and run it again,
-   until it replies `READY`. The record says how many questions each run returned.
-3. **One builder per task,** in the row's order, one at a time: invoke `builder` with the row ID
+   as in 5, amend the task in the row's file (its only copy; Waterline holds each task's key and
+   status), and run it again, until it replies `READY`. The record says how many questions each
+   run returned. Then the row's tests (above).
+3. **The orchestrator's tasks:** the ones marked **(O)**, until their tests pass and `uv run wl
+   fast` is green.
+4. **One builder per task,** in the row's order, one at a time: invoke `builder` with the row ID
    and the task's key.
-4. **A question (`BLOCKED`):** answer only from a written source (the task, the plan, a doc
-   section, a decision, the code), quoted. During the trial (G4 of Slice 4), the owner sees every
-   question, with your recommendation and its source ("no source: my judgment" when there is
-   none), and confirms or overrules it before the builder resumes. Record the recommendation, the
-   owner's answer, and whether they agreed in the work log; when the answer fills a gap, put it in
-   the task (the row's file and Waterline). Resume the same builder with `SendMessage`, never a
-   fresh one.
-5. **After each `DONE`:** read the log and the diff, then accept it (move the task to Done),
-   re-task it (a new task in Waterline that links the first), or fix it yourself, logged in the
-   work log under "Orchestrator".
+5. **A question (`BLOCKED`), from the builder or `row-test-writer`:** when a written source (the
+   task, the plan, a doc section, a decision, the code) answers it, answer with the quote and
+   resume the agent at once. When none does, the owner decides: give your recommendation, marked
+   "no source: my judgment", and wait (DL-477). Record each question in the review record's
+   "Questions and answers" (who asked, the question, the answer, its source or "judgment", and the
+   owner's answer when asked); when the answer fills a gap, put it in the task in the row's file.
+   Resume the same agent with `SendMessage`, never a fresh one.
+6. **After each `DONE`:** read its reply and the diff, then accept it (move the task to Done),
+   re-task it (a new task in the row's file, and its key in Waterline, linking the first), or fix
+   it yourself, listed in the record.
 
-Then step 1 onward, with `checkpoint-reviewer`'s builder-row checks.
+Then step 1 onward, with `checkpoint-reviewer`'s row-test checks.
 
-**Writing a task.** The requirement is a Waterline requirement; each task is a task under it
-(`requirement_id`), its description this block filled in ("unchanged" or "none" where a heading
-doesn't apply). The builder reads no design doc on its own, so the block says everything:
+**Writing a task.** The task's text is this block filled in, in the row's file ("unchanged" or
+"none" where a heading doesn't apply); in Waterline the requirement is a requirement and each
+task a task under it (`requirement_id`), by key and title only (DL-478). The builder and
+`row-test-writer` read only the doc sections the row cites, so the block says everything else:
 
 ```markdown
 - **Files:** every file it changes or adds; nothing else changes.
@@ -68,6 +86,8 @@ doesn't apply). The builder reads no design doc on its own, so the block says ev
   import-linter contracts, migration checks, generated-client freshness, and mutation testing
   (when anything it depends on changed). The supply-chain audit and the end-to-end tests run in
   CI (`wl check --full`, DL-99), whose green run step 6 waits for.
+- Then, for a row that changes code, `uv run wl e2e` (DL-479): an end-to-end test the row broke
+  is found before the push, not by CI.
 - Fix failures and rerun until green. Never lower a threshold or skip a test to get green.
 
 ## 3. Update the docs
@@ -107,6 +127,7 @@ doesn't apply). The builder reads no design doc on its own, so the block says ev
   those files the owner approved (what and why). `checkpoint-reviewer` compares the files with
   the recorded hashes. The files stay frozen from when `spec-test-writer` reported (the
   `test-writer` skill runs `uv run wl spec-freeze`, DL-459); run it again here if they aren't.
+  It compares the "Row tests" section's files (step 0) the same way (DL-479).
 - Invoke the `checkpoint-reviewer` agent with the checkpoint ID and the base commit: the last
   commit before this checkpoint's work started (DL-17), so design-change commits between
   checkpoints stay out of its review. For a checkpoint parked for a design change, that's the
@@ -250,9 +271,8 @@ Then:
   fixed with a follow-up commit, `fix(<ID>): <what>` (rerun `wl check`, push), before the
   report. Never report a checkpoint whose CI isn't green.
 - Never merge: the PR is merged at the slice's end, as the `slice-end` skill says.
-- In Slice 4, once CI is green, move the row's tasks in the own instance's `WTL` project to Done
-  (`WL_OWNER_TOKEN`; the row's file has their keys), and make any change to the row's text there
-  too (DL-462).
+- Once CI is green, move the row's tasks in the own instance's `WTL` project to Done
+  (`WL_OWNER_TOKEN`; the row's file has their keys; DL-478).
 - `uv run wl spec-freeze --clear` before the commit, so the freeze list is committed empty.
 - Under the git guard (DL-391), run each git or gh command as its own Bash call: `git add …`,
   then `git commit -F - <<'EOF'` with the message, then the push above. When it blocks a command,
@@ -271,6 +291,11 @@ Send the owner:
   repo-auditor, simplicity-auditor, the readiness review) with
   the resolution of each finding (as recorded in `docs/reviews/s<n>/<ID>.md`);
 - the `docs-consistency` Decisions, unresolved, with their options;
+- **the row's Decisions** (DL-477): every answer you gave during the row (the readiness run's,
+  `row-test-writer`'s and the builder's questions, and any other choice the row's text didn't
+  settle), each with its source quoted or "judgment", and what it changed. The owner confirms or
+  overrules each; an overruled one is fixed in the next row, or in a `fix(<ID>)` commit when what
+  was pushed is wrong;
 - any open questions from the review. Each decision or question says what it is, why it
   matters, the options, and a recommendation (DL-130); every open question in the review record
   is in the report;
@@ -291,8 +316,9 @@ Send the owner:
 - what the next checkpoint will cover.
 
 Then **stop**. Do not begin the next checkpoint until the owner explicitly approves, with one
-exception (DL-393; a trial carried into Slice 4's workflow trial, DL-454): a
-checkpoint the owner has marked **auto-continue** in its build-plan row goes on to the next
-checkpoint after its report when every gate is green, every reviewer finding is fixed, and there
-are no open questions, deviations, or decisions for the owner. The owner reviews the group at its
+exception (DL-393, DL-454, DL-478): a checkpoint the owner has marked **auto-continue** in its
+build-plan row goes on to the next checkpoint after its report when every gate is green, every
+reviewer finding is fixed, and there are no open questions, deviations, or decisions for the
+owner. A Decisions entry with a written source doesn't stop it (the owner confirms it at the next
+stop); one from judgment does. The owner reviews the group at its
 last checkpoint, which always stops.

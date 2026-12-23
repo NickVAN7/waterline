@@ -6019,7 +6019,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   repo (the plan record, the build plan) and in Waterline's own instance; a change is made in
   both. Where they differ, the repo wins and Waterline is corrected.
 - **Supersedes:** none
-- **Superseded by:** none
+- **Superseded by:** DL-478
 - **Applies to:** build plan (Slice 4, "Where the work happens" at S4-C5)
 - **Source:** owner, Dec 11–12, 2026 (S4-C0, the Slice 4 plan's review; `docs/reviews/s4/S4-plan.md`)
 
@@ -6049,7 +6049,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   which `checkpoint-reviewer` checks against the diff and the plan. A builder row starts only
   after a readiness run (the builder reading its tasks, changing nothing) returns no questions.
 - **Supersedes:** none
-- **Superseded by:** none
+- **Superseded by:** DL-477, DL-478, DL-479 (in part)
 - **Applies to:** `.claude/agents/builder.md`, `checkpoint` skill, `checkpoint-reviewer` (at
   S4-C5); build plan (Slice 4)
 - **Source:** owner, Dec 11–12, 2026 (S4-C0, the Slice 4 plan's review; `docs/reviews/s4/S4-plan.md`)
@@ -6226,3 +6226,94 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Applies to:** ui-design-guide (UI-SHL-6, UI-SHL-15, UI-TOK-10, UI-FBK-6); the user guide (S4-C14a)
 - **Source:** owner, Dec 12, 2026 (S4-C0, Q25 (a) and R14.4, R14.6, R14.7 in
   `docs/reviews/s4/S4-plan.md`); (3) and (5) owner, Dec 17, 2026 (S4-C14a review)
+
+### DL-477: The orchestrator answers from a written source; the owner confirms at the row's end
+- **Date:** 2026-12-22
+- **Decision:** When a written source (the task, the plan, a doc section, a decision, the code)
+  answers a builder's or `row-test-writer`'s question, the orchestrator answers it, quoting the
+  source, and the agent goes on; a question no written source answers waits for the owner, with
+  the orchestrator's recommendation. Each row's report ends with a Decisions list: every answer
+  given during the row, with its source or "judgment", and what it changed; the owner confirms or
+  overrules each, and an overruled one is fixed in the next row or in a `fix(<row>)` commit. A
+  sourced entry doesn't stop an auto-continue row; a judgment one does. (In the trial the owner
+  accepted 44 of 51 recommendations, 34 of 38 of those with a written source; the work logs in
+  `docs/reviews/s4/work-logs/`.)
+- **Supersedes:** DL-464 in part (the owner confirming every question before the builder resumes)
+- **Superseded by:** none
+- **Applies to:** `checkpoint` skill (steps 0 and 7)
+- **Source:** owner, Dec 22, 2026 (the Slice 4 retro, S4-C21; `docs/reviews/s4/S4-C21.md`)
+
+### DL-478: Builder rows after the trial: the row's file only, the stop rule checked, no work log
+- **Date:** 2026-12-22
+- **Decision:** (1) A row's requirements and tasks are written only in its file under
+  `docs/reviews/s<n>/rows/`; the own instance's `WTL` project holds each one's key and status, and
+  a row's tasks move to Done once its CI is green, in every slice. (2) The builder row's stop rule
+  is checked at each builder row's start: when the last two builder rows each needed a
+  `fix(<row>)` commit, or the owner's last look found more than five items, the owner decides
+  whether the builder builds the row. (3) The per-row work log ends: the builder's questions and
+  answers go in the row's review record ("Questions and answers"), and its `DONE` reply lists its
+  files, its gap check's values and its tests' results. (4) The rules written for "Slice 4" or "the
+  trial" (the `checkpoint` skill, `builder.md`, the build plan's "Where the work happens") hold in
+  every slice. Resolves docs-consistency decision 2 and `simplicity-auditor` findings 8 to 10
+  (S4-C21).
+- **Supersedes:** DL-462; DL-464 in part (the work log)
+- **Superseded by:** none
+- **Applies to:** `checkpoint` skill, `builder.md`, `checkpoint-reviewer.md`; build plan ("Where the
+  work happens"); developer guide section 11
+- **Source:** owner, Dec 22, 2026 (the Slice 4 retro, S4-C21; `docs/reviews/s4/S4-C21.md`)
+
+### DL-479: A separate agent writes the tests of every row that changes code, first
+- **Date:** 2026-12-22
+- **Decision:** The `row-test-writer` agent (Opus) writes each row's tests (backend, component and
+  end-to-end) before any of the row's code, from the row's file and the docs, and proves each
+  fails; where the row leaves a value open, most of all for a screen not yet built, it asks
+  instead of guessing. Its files and their hashes go in the review record ("Row tests"); only it
+  changes them, and `checkpoint-reviewer` compares the hashes (an unlisted change is a blocker).
+  The implementer adds a test only when a gate needs one; a review fix's test stays with the
+  session that fixes; `spec-test-writer` keeps `app/rules/` and `app/authz/`. Every row that
+  changes code runs `wl e2e` locally before its commit. (In the trial, the builder's own tests
+  passed while existing end-to-end tests broke: S4-C15, S4-C16a.)
+- **Supersedes:** DL-464 in part (the builder writing its task's tests); testing-strategy's
+  "Tests are written alongside the code" by the implementing session
+- **Superseded by:** none
+- **Applies to:** `.claude/agents/row-test-writer.md` (new), `builder.md`, `checkpoint-reviewer.md`;
+  `checkpoint`, `test-writer`, `vue-screen`, `new-area` and `migration` skills; testing-strategy; developer guide section 11; root
+  `CLAUDE.md`
+- **Source:** owner, Dec 22, 2026 (the Slice 4 retro, S4-C21; `docs/reviews/s4/S4-C21.md`)
+
+### DL-480: The verifiers' `.env`, and which commands ask
+- **Date:** 2026-12-22
+- **Decision:** (1) The first `wl up` makes `.env` from `.env.example` when there's none, never
+  overwriting one, and the setup guide drops its `cp` step, so `fresh-clone-verifier` follows the
+  guide without writing a `.env` itself (S4-C1's deny rules). (2) `user-guide-verifier` copies no
+  `.env` (`wl review-copy` without `--with-env`): its Compose commands read `--env-file
+  .env.example`, and the PrimeUI key comes from the environment, which the owner sets once in the
+  gitignored `.claude/settings.local.json` (`env`); the key ships in the browser bundle anyway, as
+  every `VITE_` variable does, so no secret gets that prefix. (3) The read-only `docker` commands
+  (`ps`, `compose ls|ps|logs|config`) are allowed; `docker volume rm|prune` and `docker system
+  prune`, which lose data, ask the owner; every other `docker` command goes to the permission
+  prompt, or in auto mode to its check (a list of every changing subcommand can't be complete,
+  and an ask overrides an allow, so the asks name only the data-losing ones). In Slice 4, about
+  120 docker commands asked, nearly all read-only. (4) Of `uv run wl`, which runs without asking,
+  the commands that wipe or overwrite data ask: `wl down -v`/`--volumes` (the dev database),
+  `wl own restore` and `wl own admin` (the own instance). (5) Every command that may ask the
+  owner says, in its description, what it does and why (the step it's for).
+- **Supersedes:** developer guide section 2's `cp .env.example .env`; the `Bash(docker:*)` ask
+  (S4-C1)
+- **Superseded by:** none
+- **Applies to:** `wl up` (`tools/cli`); developer guide sections 2, 3, 11 and Troubleshooting;
+  README; `user-guide-verifier.md`; root `CLAUDE.md`; `.claude/settings.json` (the owner's edit)
+- **Source:** owner, Dec 22–23, 2026 (the Slice 4 retro, S4-C21; `docs/reviews/s4/S4-C21.md`)
+
+### DL-481: The Slice 4 retro's placements for Slice 5
+- **Date:** 2026-12-22
+- **Decision:** (1) S4-C21's `simplicity-auditor` findings: 1 to 7, 12 and 13 accepted, for S5-C0
+  to place as rows from `S5-C0a`; 8 to 10 applied by DL-478; 11 rejected (`branch_name` stays,
+  design-doc §6 keeps it in the API); the six smaller items revisited at S5-C0. (2) CSV exports
+  carry the restriction as an HTTP response header and in the file name, never as a line in the
+  file (`repo-auditor` finding 3), a Slice 5 row. (3) Every item of the owner's
+  `docs/reviews/s4/S4-ui-feedback.md` is placed at S5-C0.
+- **Supersedes:** design-doc §3.1's "Exports carry a restriction header | when exports exist"
+- **Superseded by:** none
+- **Applies to:** design-doc §3.1; build plan ("Later slices", Slice 5)
+- **Source:** owner, Dec 22, 2026 (the Slice 4 retro, S4-C21; `docs/reviews/s4/S4-C21.md`)

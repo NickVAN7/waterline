@@ -97,6 +97,9 @@ Open the generated file and check each item against the schema doc:
 
 ## 7. Test
 
+A row's constraint tests are written by `row-test-writer` before the migration (DL-479); the
+steps below are the session's own checks.
+
 - `uv run wl migrate` applies it to the dev database.
 - The migration checks in `uv run wl check` must pass: upgrade from empty, downgrade one step
   and upgrade again, no autogenerate drift.

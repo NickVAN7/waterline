@@ -43,11 +43,12 @@ npm ci --prefix frontend         # frontend tools (frontend/node_modules). Its
                                  # needs it; skip it if they're there: `wl e2e` exiting 127
                                  # means they aren't (see Troubleshooting)
 uv run pre-commit install        # git hooks: ruff, Prettier, ESLint, generated files
-cp .env.example .env             # local settings (never committed); edit if needed, and
-                                 # set VITE_PRIMEUI_LICENSE (below)
+uv run wl up                     # build and start the stack; applies migrations; the
+                                 # first run makes .env (local settings, never committed)
+                                 # from .env.example (DL-480): set VITE_PRIMEUI_LICENSE
+                                 # in it (below), then `wl up` again
                                  # a second checkout beside yours: `export
                                  # COMPOSE_PROJECT_NAME=<name>` first (section 5)
-uv run wl up                     # build and start the stack; applies migrations
 uv run wl check                  # the commit gate; should be green on a fresh clone
                                  # (`wl check --full` is what CI runs, section 10)
                                  # the first run also mutation-tests the backend
@@ -63,7 +64,11 @@ http://localhost:8000/api/health` answers `{"status":"ok","database":"ok"}`.
 page shows an "Invalid PrimeUI License" notice and `wl e2e` (so `wl check --full`) fails on it.
 Ask the owner for the key and put it in `.env` as `VITE_PRIMEUI_LICENSE` (never committed; CI has
 it as the repository secret of the same name). Vite builds it into the app, so `wl up` after
-changing it; it ships in the browser bundle, which is expected.
+changing it; it ships in the browser bundle, which is expected. Vite builds every variable whose
+name starts with `VITE_` into that bundle, so a secret never gets that prefix. Claude Code's
+agents read no `.env` (its deny rules): for their copies, such as `user-guide-verifier`'s, put
+the key in the gitignored `.claude/settings.local.json` too, as `"env": {"VITE_PRIMEUI_LICENSE":
+"<key>"}`; Compose takes it from the environment (DL-480).
 
 Nothing is installed on the workstation beyond the tools above: Postgres, the API, the worker,
 and the Vite dev server run in Docker. Tests and the other `wl` tools run on the host and reach
@@ -93,12 +98,12 @@ pyproject.toml  root uv workspace: makes `wl` and pre-commit runnable from the r
 docker-compose.yml   the local stack: postgres, migrate, api, web, and worker (`jobs` profile; section 5)
 .github/workflows/ci.yml   CI: `wl check --full` on every push to main and every pull request (section 10)
 docker/postgres/initdb/   first-start scripts for the postgres container (test database)
-.env.example    local settings template; copy to .env (gitignored)
+.env.example    local settings template; the first `wl up` copies it to .env (gitignored)
 .claude/        Claude Code setup: skills (checkpoint, slice-end, test-writer, migration,
                 new-area, design-change, vue-screen), agents (checkpoint-reviewer,
                 security-reviewer, fresh-clone-verifier, user-guide-verifier,
-                docs-consistency, spec-test-writer, repo-auditor, ui-reviewer,
-                simplicity-auditor, builder),
+                docs-consistency, spec-test-writer, row-test-writer, repo-auditor,
+                ui-reviewer, simplicity-auditor, builder),
                 hooks (see section 11)
 ```
 
@@ -137,7 +142,7 @@ underlying commands instead of running them, and stops at the first failing step
 | `wl cli check` | The same, the developer CLI and the hooks only, after the repository-state step; CI's `cli` job (DL-392) |
 | `wl frontend test <args>` | `vitest run <args>`, e.g. `wl frontend test src/api -t network`, without the coverage gate |
 | `wl gen-client` | Export `backend/openapi.json` from the code, then generate `frontend/src/api/schema.d.ts` from it. Run after any API change and commit both files |
-| `wl up [args]` | `docker compose up --detach --wait --build --renew-anon-volumes`: build the images, start the stack (migrations first), and wait until it's up. Extra args go to compose (e.g. `wl up postgres`) |
+| `wl up [args]` | `docker compose up --detach --wait --build --renew-anon-volumes`: build the images, start the stack (migrations first), and wait until it's up. Extra args go to compose (e.g. `wl up postgres`). With no `.env`, first makes one from `.env.example`, and never overwrites one (DL-480) |
 | `wl down [args]` | `docker compose --profile '*' down`, so the `jobs` worker stops too. Data survives in the named volume; `wl down -v` deletes it |
 | `wl logs [service]` | `docker compose logs --follow`, for one service when named (e.g. `wl logs api`) |
 | `wl migrate` | `docker compose run --rm --build migrate`: `alembic upgrade head` against the dev database, in the Compose `migrate` service (its image rebuilt first if dependencies changed) |
@@ -1567,17 +1572,23 @@ its one full list (DL-317); the root `CLAUDE.md` keeps only the rules for when t
   `design-change`, `vue-screen` (the recipe for a screen or dialog).
 - **Agents** (`.claude/agents/`): `checkpoint-reviewer`, `security-reviewer`,
   `fresh-clone-verifier`, `user-guide-verifier`, `docs-consistency`, `spec-test-writer`,
-  `repo-auditor`, `ui-reviewer`, `simplicity-auditor`, `builder`.
-- **builder** (Sonnet, DL-463): builds one task of a builder row from its eight-point description,
-  asks instead of guessing (DL-464), writes its work log, never commits. Started by the
+  `row-test-writer`, `repo-auditor`, `ui-reviewer`, `simplicity-auditor`, `builder`.
+- **row-test-writer** (Opus, DL-479): writes the tests of every row that changes code (backend, component and
+  end-to-end) before the row's code, from the row's file and the docs, asking instead of
+  guessing, and proves each fails; only it changes them afterwards. Started by the `checkpoint`
+  skill's step 0.
+- **builder** (Sonnet, DL-463): builds one task of a builder row from its eight-point description
+  in the row's file until `row-test-writer`'s tests pass, asks instead of guessing (DL-464,
+  DL-478), never changes those tests, never commits. Started by the
   `checkpoint` skill's step 0. The session needs `WL_BUILDER_TOKEN` (the own instance's
   `claude-builder` user) and `WL_OWNER_TOKEN` (the orchestrator's) in the environment it was
   started with, so no token is in a prompt: make each with `wl own admin token create` (section 3).
 - **Models** (DL-463): `builder`, `fresh-clone-verifier`, and `docs-consistency` run on Sonnet
-  (`model:` in their files); `slice-end` runs `docs-consistency` on Opus. The others use the
-  session's model.
-- **When the agents run:** `spec-test-writer` at the start of a checkpoint that adds or changes
-  `app/rules/` or `app/authz/`; the reviewers at its close, in parallel, each running tests only
+  (`model:` in their files); `slice-end` runs `docs-consistency` on Opus, and `row-test-writer`
+  is on Opus (`model: opus`, DL-479). The others use the session's model.
+- **When the agents run:** `row-test-writer` at the start of every row that changes code (DL-479);
+  `spec-test-writer` at the start of a checkpoint that adds or changes `app/rules/` or
+  `app/authz/`; the reviewers at its close, in parallel, each running tests only
   in its own copy (`wl review-copy --with-env`, DL-392); the slice-end agents at a slice's last
   checkpoint; a slice's planning checkpoint (`S<n>-C0`) the readiness review (a read-only
   `general-purpose` agent) and `docs-consistency` instead of `checkpoint-reviewer` (DL-457);
@@ -1605,10 +1616,17 @@ its one full list (DL-317); the root `CLAUDE.md` keeps only the rules for when t
     edited by the file tools. Defends against an accidental edit to a spec test during its
     checkpoint; `wl spec-freeze --clear` by an agent is out of scope (the review record's hashes
     catch the edit).
-  - **Permissions** (`.claude/settings.json` `permissions`): `uv run wl` runs without asking;
-    adding or removing a package, `npx --yes`, `docker` and web fetches ask; reading or editing
-    a `.env` file is denied. Stop a slip (reading a secret, adding a package unasked); a `Bash`
-    command that reads a file (`cat .env`) is out of scope.
+  - **Permissions** (`.claude/settings.json` `permissions`, DL-480): `uv run wl` runs without
+    asking, except `wl down -v`/`--volumes`, `wl own restore` and `wl own admin`, which wipe or
+    overwrite data and ask. The read-only `docker` commands (`ps`, `compose ls|ps|logs|config`)
+    run without asking; `docker volume rm|prune` and `docker system prune` ask; any other
+    `docker` command prompts, or in auto mode goes to its check. Adding or removing a package,
+    `npx --yes` and web fetches ask. Reading or editing a `.env` file is denied, and Claude Code
+    applies that to the `Bash` commands it recognizes as reading or writing one too (`cat`,
+    `grep`, `cp`). A command that may ask says in its description what it does and why. Stop a
+    slip (reading a secret, adding a package, or losing data unasked); a script that reads a
+    file, and a flag placed before the subcommand or flag a rule names (`docker -H x volume rm`,
+    `wl down --remove-orphans -v`), are out of scope.
   - After Claude edits a file, it is formatted with the backend's ruff (backend), the developer
     CLI's ruff (`tools/cli/` and `.claude/hooks/`, as `wl lint` checks them), or Prettier
     (frontend). Then that file alone is linted (`ruff check`, or ESLint for `.ts` and `.vue`
@@ -1711,8 +1729,8 @@ its one full list (DL-317); the root `CLAUDE.md` keeps only the rules for when t
 | `wl check` fails at `openapi_export --check` or `check:client` | The API changed without regenerating the client: `uv run wl gen-client` and commit `backend/openapi.json` and `frontend/src/api/schema.d.ts`. |
 | The status page (`/status`) says "Could not reach the server" | The API isn't running or reachable from Vite: `wl logs api`; for a host-run Vite, check `API_PROXY_TARGET`. |
 | A job change has no effect | The `worker` doesn't reload: `docker compose restart worker`. Plain `wl up` doesn't start it at all: `COMPOSE_PROFILES=jobs uv run wl up`. |
-| `wl up`: `set POSTGRES_DB in .env` | No `.env` yet: `cp .env.example .env`. |
-| The API fails at startup with a validation error for `postgres_user` | No `.env` (or the variables aren't set): `cp .env.example .env`. |
+| `docker compose up`: `set POSTGRES_DB in .env` | No `.env` yet: `uv run wl up` makes one from `.env.example`. |
+| The API fails at startup with a validation error for `postgres_user` | No `.env` (or the variables aren't set): `uv run wl up` makes one from `.env.example`. |
 | `MissingGreenlet` when reading `created_at`/`updated_at` | The model replaced `__mapper_args__` without keeping `eager_defaults`; merge `TimestampMixin.__mapper_args__` (see "Models"). The convention checks catch this. |
 | `InvalidRequestError: 'Task.subtasks' is not available due to lazy='raise'` | The repository didn't load that relationship; add `selectinload(Task.subtasks)` to its query. |
 | A versioned model never raises `StaleDataError` | `VersionMixin` is listed after `BaseModel`/`TimestampMixin`; list it first. The convention checks catch this. |

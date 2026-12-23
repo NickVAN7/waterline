@@ -409,7 +409,7 @@ v1 they drive badges, logging, and the export-control access rules below. Column
   | Changes logged: `audit_event` for projects (§10.1), `activity_log` for items (§10) | v1 |
   | The export-controlled rules above | v1 |
   | Notifications show no content for Confidential and above, only a link | v1.5 |
-  | Exports carry a restriction header | when exports exist |
+  | Exports carry the restriction (level and categories) as an HTTP response header and in the file name, never as a line inside the file, which would break a spreadsheet import (DL-481) | Slice 5 |
   | AI features: never `export_controlled`; Confidential only through a workspace-approved provider | v2 |
   | Retention rules per level or category | v2+ |
 

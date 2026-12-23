@@ -63,7 +63,7 @@ A polite announcement (a count, a saved message) sits outside the busy region (`
 
 ## 5. Tests
 
-Use the `test-writer` skill. A screen's spec, next to it, covers at least:
+Written by `row-test-writer` before the code (DL-479); this list is what its tests cover, and the implementer adds a test only when a gate needs one. Use the `test-writer` skill. A screen's spec, next to it, covers at least:
 
 - each page state from section 3, from typed responses (`src/test/api.ts`);
 - each action shown and hidden by `allowed_actions`, with the request it sends;
