@@ -63,6 +63,20 @@ afterEach(() => {
 })
 
 describe('ItemPanel below 80rem', () => {
+  // TD-107. Bug: the icon buttons named on hover only (`title`), bare icons to a keyboard user.
+  it.each(['Open full page', 'Copy link', 'Close'])(
+    'shows %s as a tooltip on keyboard focus too',
+    async (name) => {
+      await mountPanel({ wide: true })
+
+      button(name).dispatchEvent(new FocusEvent('focus'))
+      // It shows on the next tick (its `showDelay`, 0).
+      await new Promise((resolve) => setTimeout(resolve))
+
+      expect(document.querySelector('[role=tooltip]')?.textContent).toBe(name)
+    },
+  )
+
   it('is a modal dialog named by its title, with its ID, the item, and the three buttons', async () => {
     const { wrapper } = await mountPanel()
 
@@ -80,15 +94,16 @@ describe('ItemPanel below 80rem', () => {
     await expectNoA11yViolations(wrapper)
   })
 
-  // DL-387 (F16): Tab from the focused title reaches the buttons. Bug: the buttons before the
-  // title in the DOM, reachable only with Shift+Tab.
-  it('puts the icon buttons after the title, in reading and Tab order', async () => {
+  // DL-469 (1): the buttons first, so Shift+Tab from the focused title reaches Close.
+  it('puts Open full page, Copy link and Close above the title, in that Tab order', async () => {
     await mountPanel()
 
     const follows = (a: Node, b: Node) =>
       !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-    for (const name of ['Open full page', 'Copy link', 'Close'])
-      expect(follows(heading(), button(name))).toBe(true)
+    const names = ['Open full page', 'Copy link', 'Close']
+    for (const name of names) expect(follows(button(name), heading())).toBe(true)
+    expect(follows(button(names[0]!), button(names[1]!))).toBe(true)
+    expect(follows(button(names[1]!), button(names[2]!))).toBe(true)
     expect(follows(document.querySelector('dialog span')!, heading())).toBe(true)
   })
 
@@ -99,6 +114,21 @@ describe('ItemPanel below 80rem', () => {
 
     const describedBy = heading().getAttribute('aria-describedby')!
     expect(document.getElementById(describedBy)!.textContent).toContain('ERP-RQ-7')
+  })
+
+  // TD-119. Bug: the focused title drawn with a field-like ring beside Edit.
+  it('the focused title shows an underline, not a ring', async () => {
+    await mountPanel()
+
+    expect(heading().className.split(' ')).toEqual(
+      expect.arrayContaining([
+        'focus-visible:outline-none',
+        'focus-visible:underline',
+        'focus-visible:decoration-focus',
+        'focus-visible:decoration-2',
+        'focus-visible:underline-offset-4',
+      ]),
+    )
   })
 
   // F15 (owner, Nov 19: text-xl in the pane), F18. Bug: the title no bigger than its sections
@@ -260,6 +290,30 @@ describe('ItemPanel at 80rem and wider', () => {
     await flushPromises()
 
     expect(document.activeElement).toBe(input)
+  })
+})
+
+describe('ItemPanel, a dialog opened from it, across the breakpoint', () => {
+  // Moved with the content, it would stay open but not modal, and one Esc would close the panel
+  // too (TD-109): it closes, as Cancel would.
+  it.each([
+    ['narrows', true, false],
+    ['widens', false, true],
+  ])('closes the dialog when the window %s, and the panel stays open', async (_, from, to) => {
+    const { wrapper, width } = await mountPanel({
+      wide: from,
+      extra: '<dialog id="nested" open><button>Cancel</button></dialog>',
+    })
+    const nested = document.getElementById('nested') as HTMLDialogElement
+    const closed = vi.fn()
+    nested.addEventListener('close', closed)
+
+    width.resize(to)
+    await flushPromises()
+
+    expect(nested.hasAttribute('open')).toBe(false)
+    expect(closed).toHaveBeenCalledOnce()
+    expect(wrapper.emitted('closed')).toBeUndefined()
   })
 })
 

@@ -27,7 +27,7 @@ from tests.factories.org import MembershipFactory, OrganizationFactory
 from tests.factories.project import ProjectFactory, ProjectMembershipFactory
 from tests.factories.user import FACTORY_PASSWORD, UserFactory
 from tests.factories.workspace import WorkspaceFactory, WorkspaceMembershipFactory
-from tests.support.api import api_client
+from tests.support.api import api_client, body_without_request_id
 
 pytestmark = [pytest.mark.anyio, pytest.mark.security, pytest.mark.usefixtures("session")]
 
@@ -200,7 +200,7 @@ async def test_a_wrong_password_is_invalid_credentials_with_no_session(
     response = await sign_in(client, "ann@example.com", "not the password")
 
     assert response.status_code == 401
-    assert response.json() == {
+    assert body_without_request_id(response) == {
         "code": "invalid_credentials",
         "message": "The email or password is incorrect.",
         "details": {},
@@ -224,7 +224,7 @@ async def test_an_unknown_email_is_the_same_error_and_still_verifies_a_password(
     response = await sign_in(client, "nobody@example.com", "a guess")
 
     assert response.status_code == 401
-    assert response.json() == {
+    assert body_without_request_id(response) == {
         "code": "invalid_credentials",
         "message": "The email or password is incorrect.",
         "details": {},
@@ -394,7 +394,7 @@ async def test_me_without_a_session_is_401(client: AsyncClient) -> None:
     response = await client.get("/api/auth/me")
 
     assert response.status_code == 401
-    assert response.json() == {
+    assert body_without_request_id(response) == {
         "code": "not_authenticated",
         "message": "Sign in to continue.",
         "details": {},
@@ -857,7 +857,7 @@ async def test_a_forced_change_blocks_every_other_endpoint(gated_client: AsyncCl
     response = await gated_client.post("/api/test/needs-a-user")
 
     assert response.status_code == 403
-    assert response.json() == {
+    assert body_without_request_id(response) == {
         "code": "password_change_required",
         "message": "Choose a new password to continue.",
         "details": {},

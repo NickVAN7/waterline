@@ -43,3 +43,13 @@ async def test_the_list_is_one_of_the_project_lists(session: AsyncSession) -> No
         await session.execute(
             text("UPDATE saved_filter SET list = 'board' WHERE id = :id"), {"id": row.id}
         )
+
+
+async def test_the_list_is_no_longer_trash(session: AsyncSession) -> None:
+    """Dropped in S4-C15 (TD-149): Trash has no filter bar."""
+    row = await SavedFilterFactory.create_async()
+
+    with pytest.raises(IntegrityError, match="ck_saved_filter_list"):
+        await session.execute(
+            text("UPDATE saved_filter SET list = 'trash' WHERE id = :id"), {"id": row.id}
+        )

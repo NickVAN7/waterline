@@ -7,6 +7,43 @@
     "IMPECCABLE_NO_STALENESS_CHECK": "1",
     "IMPECCABLE_LIVE_COPY_AGENT": "off"
   },
+  "permissions": {
+    "allow": [
+      "Bash(uv run wl:*)",
+      "Bash(docker ps:*)",
+      "Bash(docker compose ls:*)",
+      "Bash(docker compose ps:*)",
+      "Bash(docker compose logs:*)",
+      "Bash(docker compose config:*)"
+    ],
+    "ask": [
+      "Bash(uv add:*)",
+      "Bash(uv remove:*)",
+      "Bash(uv pip install:*)",
+      "Bash(npm install:*)",
+      "Bash(npm i:*)",
+      "Bash(npm uninstall:*)",
+      "Bash(npx --yes:*)",
+      "Bash(docker volume rm:*)",
+      "Bash(docker volume prune:*)",
+      "Bash(docker system prune:*)",
+      "Bash(uv run wl down -v:*)",
+      "Bash(uv run wl down --volumes:*)",
+      "Bash(uv run wl own restore:*)",
+      "Bash(uv run wl own admin:*)",
+      "WebFetch"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.*.local)",
+      "Read(./**/.env)",
+      "Edit(./.env)",
+      "Edit(./.env.local)",
+      "Edit(./.env.*.local)",
+      "Edit(./**/.env)"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {

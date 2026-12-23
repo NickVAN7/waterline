@@ -56,12 +56,14 @@ describe('AccountView', () => {
 
     expect(wrapper.get('h1').text()).toBe('Account settings')
     // Each section's heading; a closed dialog's title isn't one.
-    expect(wrapper.findAll('section > h2').map((h) => h.text())).toEqual([
+    expect(
+      wrapper.findAll('section > h2, section > div > h2, summary > h2').map((h) => h.text()),
+    ).toEqual([
       'Profile',
       'Appearance',
       'Password',
-      'Sessions',
       'Saved filters',
+      expect.stringMatching(/^Sessions/),
     ])
     expect((wrapper.get('#name').element as HTMLInputElement).value).toBe('Casey Cole')
     expect((wrapper.get('#username').element as HTMLInputElement).value).toBe('casey')
@@ -71,6 +73,30 @@ describe('AccountView', () => {
     expect(wrapper.find('#new_password').exists()).toBe(false)
     expect(wrapper.get('a[href="/account/password"]').text()).toBe('Change password')
     expect(wrapper.findAll('button').map((b) => b.text())).not.toContain('Sign out')
+    await expectNoA11yViolations(wrapper)
+  })
+
+  it('Sessions is the last section', async () => {
+    const wrapper = await mountView()
+
+    const sections = wrapper.findAll('section')
+    expect(sections.at(-1)!.get('h2').text()).toMatch(/^Sessions/)
+  })
+
+  it('shows each section under an h2, divided from the one before', async () => {
+    const wrapper = await mountView()
+
+    const sections = wrapper
+      .findAll('section > h2, section > div > h2, summary > h2')
+      .map((h) => h.element.closest('section')!.classList)
+    expect(sections[0]!.contains('first-of-type:border-t-0')).toBe(true)
+    expect(sections.map((classes) => classes.contains('border-t'))).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+    ])
     await expectNoA11yViolations(wrapper)
   })
 
@@ -113,6 +139,39 @@ describe('AccountView', () => {
     const wrapper = await mountView()
 
     expect(wrapper.get<HTMLInputElement>('input[value=light]').element.checked).toBe(true)
+  })
+
+  it('blocks Save until a field changes', async () => {
+    const patch = vi
+      .spyOn(client, 'PATCH')
+      .mockResolvedValueOnce(ok({ ...me().user, name: 'Casey Cole' }))
+    const wrapper = await mountView()
+    const blocked = () => saveButton(wrapper).attributes('aria-disabled') === 'true'
+    const reason = () => wrapper.find('#profile-unchanged')
+
+    expect(blocked()).toBe(true)
+    expect(reason().text()).toBe('No changes to save')
+    expect(saveButton(wrapper).attributes('aria-describedby')).toBe('profile-unchanged')
+    await saveButton(wrapper).trigger('click')
+    expect(patch).not.toHaveBeenCalled()
+
+    await wrapper.get('#name').setValue('Casey C')
+    expect(blocked()).toBe(false)
+    expect(reason().exists()).toBe(false)
+    expect(saveButton(wrapper).attributes('aria-describedby')).toBeUndefined()
+
+    await wrapper.get('#name').setValue('Casey Cole')
+    expect(blocked()).toBe(true)
+
+    // The server trims the name: what it answers is what's saved.
+    await wrapper.get('#name').setValue('Casey Cole ')
+    expect(blocked()).toBe(false)
+    await saveButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(patch).toHaveBeenCalledOnce()
+    expect(blocked()).toBe(true)
+    expect(reason().text()).toBe('No changes to save')
+    expect((wrapper.get('#name').element as HTMLInputElement).value).toBe('Casey Cole')
   })
 
   it("sends only the field changed, so an admin's change to the other stands (TD-56)", async () => {

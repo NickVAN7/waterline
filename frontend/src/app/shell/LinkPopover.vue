@@ -9,8 +9,8 @@
 // ("12 projects.", "No projects match.") in a polite region outside the list's `aria-busy`, which a
 // screen reader holds back while it's set (DL-424).
 import Popover from 'primevue/popover'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import type { RouteLocationRaw } from 'vue-router'
+import { computed, h, nextTick, onBeforeUnmount, ref, watch, type FunctionalComponent } from 'vue'
+import { RouterLink, type RouteLocationRaw } from 'vue-router'
 
 import { SEARCH_DELAY_MS } from '@/components/FilterBar.vue'
 import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
@@ -22,6 +22,8 @@ const props = defineProps<{
   /** The popover's accessible name, and the filter's subject ("Projects"). */
   name: string
   links: PopoverLink[]
+  /** `links` in headed groups, shown while no filter is typed; an empty group isn't shown. */
+  groups?: { label: string; links: PopoverLink[] }[]
   currentId?: string
   /** The links are loading (the list is `aria-busy`). */
   busy?: boolean
@@ -62,6 +64,32 @@ const shown = computed(() => {
     `${link.label} ${link.detail ?? ''}`.toLowerCase().includes(term),
   )
 })
+
+const grouped = computed(() => {
+  const groups = props.groups?.filter((group) => group.links.length)
+  return !filter.value.trim() && groups?.length ? groups : undefined
+})
+
+// The one link row, for the flat list and the groups.
+const LinkRow: FunctionalComponent<{ link: PopoverLink }> = ({ link }) =>
+  h('li', [
+    h(
+      RouterLink,
+      {
+        to: link.to,
+        'aria-current': link.id === props.currentId ? 'true' : undefined,
+        class:
+          'flex min-h-(--control-height) flex-col justify-center rounded-md px-2 text-text no-underline hover:bg-hover',
+        onClick: () => popover.value?.hide(),
+      },
+      () => [
+        h('span', { class: link.id === props.currentId ? 'font-semibold' : '' }, link.label),
+        // So the name and detail aren't read as one word.
+        ' ',
+        link.detail ? h('span', { class: 'font-mono text-sm text-text-muted' }, link.detail) : null,
+      ],
+    ),
+  ])
 
 const more = computed(() =>
   props.total !== undefined && props.total > props.links.length ? props.total : 0,
@@ -211,25 +239,31 @@ function onHide() {
         </button>
       </template>
       <p v-if="search" class="sr-only" aria-live="polite">{{ announcement }}</p>
+      <div
+        v-if="grouped"
+        :aria-busy="busy ? 'true' : 'false'"
+        class="flex max-h-80 flex-col overflow-y-auto"
+      >
+        <div
+          v-for="(group, i) in grouped"
+          :key="group.label"
+          role="group"
+          :aria-labelledby="`${popoverId}-g${i}`"
+        >
+          <p :id="`${popoverId}-g${i}`" class="m-0 px-2 text-sm text-text-muted">
+            {{ group.label }}
+          </p>
+          <ul class="m-0 flex list-none flex-col p-0">
+            <LinkRow v-for="link in group.links" :key="link.id" :link="link" />
+          </ul>
+        </div>
+      </div>
       <ul
+        v-else
         :aria-busy="busy ? 'true' : 'false'"
         class="m-0 flex max-h-80 list-none flex-col overflow-y-auto p-0"
       >
-        <li v-for="link in shown" :key="link.id">
-          <RouterLink
-            :to="link.to"
-            :aria-current="link.id === currentId ? 'true' : undefined"
-            class="flex min-h-(--control-height) flex-col justify-center rounded-md px-2 text-text no-underline hover:bg-hover"
-            @click="popover?.hide()"
-          >
-            <span :class="link.id === currentId ? 'font-semibold' : ''">{{ link.label }}</span>
-            <!-- So the name and detail aren't read as one word. -->
-            {{ ' ' }}
-            <span v-if="link.detail" class="font-mono text-sm text-text-muted">{{
-              link.detail
-            }}</span>
-          </RouterLink>
-        </li>
+        <LinkRow v-for="link in shown" :key="link.id" :link="link" />
         <li v-if="!shown.length" class="px-2 py-1 text-text-muted">
           <slot name="empty">No {{ name.toLowerCase() }} match.</slot>
         </li>

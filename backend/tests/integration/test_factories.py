@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.approval import Approval, ApprovalRequest
 from app.models.audit import ActivityLog
 from app.models.audit_event import AuditEvent
-from app.models.auth import UserSession
+from app.models.auth import ApiToken, UserSession
 from app.models.numbering import ProjectCounter
 from app.models.org import Membership, Organization
 from app.models.phase import Phase
@@ -26,7 +26,7 @@ from tests.factories import BaseFactory, fake_slug, reset_factories
 from tests.factories.approval import ApprovalFactory, ApprovalRequestFactory
 from tests.factories.audit import ActivityLogFactory
 from tests.factories.audit_event import AuditEventFactory
-from tests.factories.auth import UserSessionFactory
+from tests.factories.auth import ApiTokenFactory, UserSessionFactory
 from tests.factories.numbering import ProjectCounterFactory
 from tests.factories.org import MembershipFactory, OrganizationFactory
 from tests.factories.phase import PhaseFactory
@@ -45,6 +45,7 @@ pytestmark = pytest.mark.anyio
     [
         (UserFactory, User),
         (UserSessionFactory, UserSession),
+        (ApiTokenFactory, ApiToken),
         (WorkspaceFactory, Workspace),
         (WorkspaceMembershipFactory, WorkspaceMembership),
         (OrganizationFactory, Organization),

@@ -7,15 +7,15 @@
 // approved requirement (DL-195), pre-filled after a rejection; Cancel request; Re-request on a
 // flagged one, which cancels and opens the dialog pre-filled (DL-281); and Approve by hand
 // (DL-148), whose change it tells the host (`changed`). The section's next step (Request approval,
-// Re-request, or an approver's decision) is its one primary button; Approve by hand is a quiet
-// action after a divider, its confirmation in the danger tone, naming the approvers it bypasses,
+// Re-request, or an approver's decision) is its one primary button; Approve by hand is an outlined
+// (`secondary`) action after a divider (DL-469), its confirmation in the danger tone, naming the approvers it bypasses,
 // while a request is pending; a blocked Request approval comes after what can be done, its reason
 // beside it (F14, DL-377). A 403 waits for the host's reload of what
 // the user may do (`reloadPage`) and reloads the request's own; a 409 waits for the requirement's
 // (`reloadRequirement`); only then does it look where focus is (UI-FRM-7). A named approver whose
 // row is pending decides in the decide panel (S2-C20a, DL-284); a decision that ends the request
 // reloads the requirement, whose status it may change (design-doc §6.2).
-import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 
 import { api, ApiError, client } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -34,7 +34,7 @@ import ErrorState from '@/components/ErrorState.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import { allows } from '@/composables/allowedActions'
 import { useActionFailure } from '@/composables/useActionFailure'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 import { useLoad } from '@/composables/useLoad'
 
 import DecidePanel from './DecidePanel.vue'
@@ -99,17 +99,22 @@ const canRequest = computed(() => allows(props.requirement, 'approval_request.cr
 const canCancel = computed(() => allows(request.value, 'approval_request.cancel'))
 const canApprove = computed(() => allows(props.requirement, 'requirement.approve_manually'))
 const canDecide = computed(() => allows(request.value, 'approval.decide'))
-// Request approval as the next step, or blocked by a pending request (its reason beside it).
+// A rejected requirement takes no new approval until its status changes (design-doc §6.2): the
+// server refuses it, so Request approval and Approve by hand show blocked, the reason beside them.
+const rejected = computed(() => props.requirement.status === 'rejected')
+// Request approval as the next step, or blocked by a pending request or the rejected status.
 const showRequest = computed(
   () => canRequest.value && latest.data.value !== undefined && !request.value?.flagged,
 )
-const requestBlocked = computed(() => showRequest.value && isPending.value)
+const requestBlocked = computed(() => showRequest.value && (isPending.value || rejected.value))
+const approveBlocked = computed(() => canApprove.value && rejected.value)
 const showReRequest = computed(
   () =>
     canRequest.value &&
     latest.data.value !== undefined &&
     !!request.value?.flagged &&
-    canCancel.value,
+    canCancel.value &&
+    !rejected.value,
 )
 // One primary per section: the decide panel's Approve, when the viewer is an approver.
 const requestVariant = computed(() => (canDecide.value ? 'secondary' : 'primary'))
@@ -133,15 +138,12 @@ const approversOf = (shown: Request): Earlier[] =>
       approver_email,
     }))
 
-const said = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
+const announcer = useAnnouncer()
+const { said } = announcer
 function announce(text: string) {
-  clearTimeout(announcing)
-  said.value = ''
   quiet()
-  announcing = setTimeout(() => (said.value = text), ANNOUNCE_DELAY_MS)
+  announcer.announce(text)
 }
-onUnmounted(() => clearTimeout(announcing))
 
 const {
   message: failure,
@@ -151,6 +153,7 @@ const {
   show,
   dismiss: dismissAlert,
   quiet,
+  reference: failureReference,
 } = useActionFailure()
 // The action under way, shown on its own button (UI-FRM-8); the one that failed, for focus on
 // dismissing its alert (UI-FBK-13).
@@ -176,8 +179,7 @@ async function keepFocus() {
 // `redo`: what to do again after a 409, in the failed action's own verb (TD-123).
 async function fail(error: unknown, retryText: string, redo: string) {
   if (!(error instanceof ApiError)) throw error
-  clearTimeout(announcing)
-  said.value = ''
+  announcer.quiet()
   failedAct = acting.value
   let text = retryText
   if (error.status === 403) {
@@ -196,7 +198,7 @@ async function fail(error: unknown, retryText: string, redo: string) {
     await props.reloadRequirement()
     await latest.run()
   }
-  await show(text)
+  await show(text, error)
 }
 
 // What the user may do changed: the page's and the request's, both loaded before focus is looked at.
@@ -357,15 +359,23 @@ const dismiss = () =>
       }}<template v-if="requirement.approved_at">, {{ when(requirement.approved_at) }}</template
       >.
     </p>
-    <Alert v-if="failure" ref="failureAlert" :key="failures" live dismissible @dismiss="dismiss">{{
-      failure
-    }}</Alert>
+    <Alert
+      v-if="failure"
+      ref="failureAlert"
+      :key="failures"
+      :reference="failureReference"
+      live
+      dismissible
+      @dismiss="dismiss"
+      >{{ failure }}</Alert
+    >
     <div :aria-busy="latest.loading.value ? 'true' : 'false'" class="flex flex-col gap-3">
       <ErrorState
         v-if="latest.error.value && !request"
         :key="latest.failures.value"
         :live="latest.failures.value > 1"
         thing="the approval requests"
+        :error="latest.error.value"
         :pending="latest.loading.value"
         @retry="retryLoad"
       />
@@ -476,7 +486,7 @@ const dismiss = () =>
         >Cancel request</Button
       >
       <template v-if="canApprove">
-        <!-- A divider, drawn as a border (it stays in forced colors), before the quiet action. -->
+        <!-- A divider, drawn as a border (it stays in forced colors), before the exceptional action. -->
         <span
           v-if="(showRequest && !requestBlocked) || showReRequest || canCancel"
           aria-hidden="true"
@@ -484,7 +494,9 @@ const dismiss = () =>
         />
         <Button
           ref="approveButton"
-          variant="ghost"
+          variant="secondary"
+          :blocked="approveBlocked"
+          :aria-describedby="approveBlocked ? blockedId : undefined"
           :pending="acting === 'approve'"
           pending-label="Approving…"
           @click="approveByHand"
@@ -492,14 +504,20 @@ const dismiss = () =>
         >
       </template>
       <!-- Blocked: after what can be done, with its reason beside it (S3-C0o's critique, 4). -->
-      <template v-if="requestBlocked">
-        <Button ref="blockedButton" variant="secondary" blocked :aria-describedby="blockedId">{{
-          reopens ? 'Re-open approval' : 'Request approval'
-        }}</Button>
-        <p :id="blockedId" class="m-0 text-sm">
-          A request is pending: cancel it to request approval again.
-        </p>
-      </template>
+      <Button
+        v-if="requestBlocked"
+        ref="blockedButton"
+        variant="secondary"
+        blocked
+        :aria-describedby="blockedId"
+        >{{ reopens ? 'Re-open approval' : 'Request approval' }}</Button
+      >
+      <p v-if="rejected && (requestBlocked || approveBlocked)" :id="blockedId" class="m-0 text-sm">
+        A rejected requirement can't be approved: change its status first.
+      </p>
+      <p v-else-if="requestBlocked" :id="blockedId" class="m-0 text-sm">
+        A request is pending: cancel it to request approval again.
+      </p>
     </div>
     <RequestApprovalDialog
       ref="dialog"

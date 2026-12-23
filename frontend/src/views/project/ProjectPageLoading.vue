@@ -26,6 +26,7 @@ defineEmits<{ retry: [] }>()
         :key="project.failures.value"
         :live="project.failures.value > 1"
         thing="this project"
+        :error="project.error.value"
         :pending="project.loading.value"
         @retry="$emit('retry')"
       />

@@ -99,7 +99,7 @@ const roster = computed<Roster>(() => ({
   },
 }))
 
-// The workspace comes first, so the rows and Add person (and their dialogs) appear only once the
+// The workspace comes first, so the rows and Add member (and their dialogs) appear only once the
 // user check can run; a failure of either is the list's error, with Try again.
 async function list(query: RosterListQuery<components['schemas']['OrgRole']>) {
   if (!workspaceId.value) {

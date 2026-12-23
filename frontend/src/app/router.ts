@@ -135,7 +135,7 @@ export const routes: RouteRecordRaw[] = [
     path: '/:orgSlug/projects/:key/tasks/backlog',
     name: 'project-backlog',
     component: () => import('@/views/task/TasksView.vue'),
-    meta: { settlesItself: true },
+    meta: { settlesItself: true, fitsViewport: true },
   },
   // Creating a task on a full page (DL-434).
   {

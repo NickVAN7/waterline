@@ -18,29 +18,31 @@ const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', tim
 <template>
   <!-- Running text with real spaces, not a flex row's gaps: the words are read as a sentence
        ("Ben Ortiz changed…"), not run together. -->
-  <p class="m-0">
-    <slot name="item" />
-    <span class="font-medium">{{ entry.changed_by_name ?? SYSTEM_ACTOR }}</span>
-    <template v-if="entry.changed_by_is_active === false"
-      >{{ ' '
-      }}<Badge :tone="DEACTIVATED.tone" :icon="DEACTIVATED.icon">{{
-        DEACTIVATED.label
-      }}</Badge></template
-    >
-    <template v-for="(part, index) in entrySentence(entry)" :key="index"
-      >{{ ' ' }}<template v-if="typeof part === 'string'">{{ part }}</template
-      ><template v-else
-        ><span class="font-medium">{{ part.text }}</span
-        ><template v-if="part.badge"
-          >{{ ' '
-          }}<Badge :tone="part.badge.tone" :icon="part.badge.icon">{{
-            part.badge.label
-          }}</Badge></template
+  <div class="flex flex-wrap items-baseline gap-x-2">
+    <p class="m-0">
+      <slot name="item" />
+      <span class="font-medium">{{ entry.changed_by_name ?? SYSTEM_ACTOR }}</span>
+      <template v-if="entry.changed_by_is_active === false"
+        >{{ ' '
+        }}<Badge :tone="DEACTIVATED.tone" :icon="DEACTIVATED.icon">{{
+          DEACTIVATED.label
+        }}</Badge></template
+      >
+      <template v-for="(part, index) in entrySentence(entry)" :key="index"
+        >{{ ' ' }}<template v-if="typeof part === 'string'">{{ part }}</template
+        ><template v-else
+          ><span class="font-medium">{{ part.text }}</span
+          ><template v-if="part.badge"
+            >{{ ' '
+            }}<Badge :tone="part.badge.tone" :icon="part.badge.icon">{{
+              part.badge.label
+            }}</Badge></template
+          ></template
         ></template
-      ></template
-    >
-  </p>
-  <time :datetime="entry.changed_at" class="text-sm text-text-muted">{{
-    timeFormat.format(new Date(entry.changed_at))
-  }}</time>
+      >
+    </p>
+    <time :datetime="entry.changed_at" class="ml-auto text-sm whitespace-nowrap text-text-muted">{{
+      timeFormat.format(new Date(entry.changed_at))
+    }}</time>
+  </div>
 </template>

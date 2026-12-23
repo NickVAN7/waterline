@@ -6,7 +6,7 @@
 // With `more`, a section past its first items says how many it shows and has "Show all N"
 // (S3-C29, TD-37): the section's own endpoint, from the top, a page of 200 at a time, the rows
 // shown in place of the first ones; focus goes to the first row the press brought.
-import { computed, nextTick, onUnmounted, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 
 import { ApiError, NETWORK_ERROR } from '@/api/client'
 import Alert from '@/components/Alert.vue'
@@ -15,7 +15,8 @@ import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import { useActionFailure } from '@/composables/useActionFailure'
-import { ANNOUNCE_DELAY_MS, FORM_MESSAGES } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
+import { FORM_MESSAGES } from '@/composables/useFormErrors'
 
 type Page = { items: T[]; total: number }
 
@@ -60,6 +61,7 @@ async function showMore() {
       `Couldn't load ${props.thing}. ${
         error.code === NETWORK_ERROR ? FORM_MESSAGES.network : FORM_MESSAGES.generic
       }`,
+      error,
     )
     return
   } finally {
@@ -80,14 +82,7 @@ async function showMore() {
 }
 
 // A polite message, cleared and set again after a pause, so the same words are said again.
-const said = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
-onUnmounted(() => clearTimeout(announcing))
-function say(message: string) {
-  clearTimeout(announcing)
-  said.value = ''
-  announcing = setTimeout(() => (said.value = message), ANNOUNCE_DELAY_MS)
-}
+const { said, announce: say } = useAnnouncer()
 
 // The alert held focus: it goes back to the button that failed (UI-FBK-13).
 const dismissFailure = () => failure.dismiss(() => moreButton()?.focus())
@@ -127,6 +122,7 @@ const dismissFailure = () => failure.dismiss(() => moreButton()?.focus())
         v-if="failure.message.value"
         ref="failureAlert"
         :key="failure.count.value"
+        :reference="failure.reference.value"
         live
         dismissible
         @dismiss="dismissFailure"

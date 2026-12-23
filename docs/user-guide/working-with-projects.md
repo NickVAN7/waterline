@@ -13,8 +13,8 @@ want to plan and track. Every item in it is numbered after the project's key.
 ## Create a project
 
 1. Open the project selector in the sidebar and select **New project**.
-2. Give the project a **Name** and a short **Key**. The key starts every item's number, and it can't be
-   changed later, so pick it with care. You're told as you type if it's taken.
+2. Give the project a **Name** and a short **Key**. The key starts every item's number and can't
+   be changed later, so pick it with care. You're told as you type if it's taken.
 3. Choose its **Type**: **Software**, **ERP implementation**, or **General**. The type sets the
    labels and the template new requirements start from.
 4. Set its **Restriction** if its content is sensitive.
@@ -25,9 +25,12 @@ search for the person to be its first admin and lead.
 
 ## Find a project
 
-The project selector lists the organization's projects. In a long list, select **Filter
-projects** and type part of a name or key to search them all. **All projects**, below the list,
-opens the organization's project list, which you can narrow by status and type.
+The project selector lists the organization's projects, your favorites first. In a long list,
+select **Filter projects** and type part of a name or key to search them all.
+
+**All projects**, below the list, opens the organization's project list with active projects
+first. You can narrow it by status and type. To see the archived projects too, open **List
+settings** (**⋯**) and choose **Show archived**.
 
 ## A project's home
 
@@ -44,7 +47,8 @@ Project admins change the project's status from the menu beside its name.
 
 ## Change a project's settings
 
-Open **Settings** in the sidebar under the project.
+Open **Settings** in the sidebar under the project. **General** holds the project's own settings;
+**Members**, **Activity**, and **Trash** are beside it.
 
 | Part | Who can do this |
 |---|---|

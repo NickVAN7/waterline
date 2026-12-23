@@ -10,11 +10,11 @@ created, edited, deleted, and restored, approvals requested and decided, phases 
 project's own status and lead. Each change starts with the item it was made to, then says who
 made it and what they changed. **System** marks a change no person made.
 
-Open it from **Activity** in the sidebar, under the project. Anyone who can read the project's
-requirements and tasks can see it.
+Open **Settings** in the sidebar under the project, then **Activity**. Anyone who can read the
+project's requirements and tasks can see it.
 
-The list shows the latest changes first; select **Show more** at the end for earlier ones. Select a
-requirement's or task's ID to open it. An item that has since been deleted is marked **Deleted**.
+Select **Show more** at the end of the list for earlier changes. Select a requirement's or task's
+ID to open it. An item that has since been deleted is marked **Deleted**.
 
 ## Narrow the list
 

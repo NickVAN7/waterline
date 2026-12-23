@@ -22,4 +22,10 @@ describe('Icon', () => {
     expect(wrapper.get('svg').attributes('aria-hidden')).toBeUndefined()
     await expectNoA11yViolations(wrapper)
   })
+
+  it.each(['minus', 'grip-vertical'] as const)('draws %s', (name) => {
+    const wrapper = mount(Icon, { props: { name } })
+
+    expect(wrapper.findAll('svg path').length).toBeGreaterThan(0)
+  })
 })

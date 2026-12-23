@@ -26,7 +26,12 @@ const OLD: Row = {
   last_seen_at: '2026-11-03T10:30:00Z',
   is_current: false,
 }
-const SERVER = failed(500, { code: 'internal_error', message: '', details: {} })
+const SERVER = failed(500, {
+  code: 'internal_error',
+  message: '',
+  details: {},
+  request_id: 'abc12345',
+})
 const when = (value: string) =>
   new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
     new Date(value),
@@ -48,6 +53,25 @@ afterEach(() => {
 })
 
 describe('SessionsSection', () => {
+  it('is closed by default, its summary counting the sessions', async () => {
+    const { wrapper } = await mountWith([THIS, OLD])
+
+    const details = wrapper.get('details')
+    expect((details.element as HTMLDetailsElement).open).toBe(false)
+    expect(details.get('summary').text()).toBe('Sessions (2)')
+  })
+
+  it('opens to show the sessions', async () => {
+    const { wrapper } = await mountWith([THIS, OLD])
+
+    // jsdom neither toggles <details> on a click nor hides closed content: this proves the list
+    // is inside the details element (opening is the browser's own <details> behavior).
+    ;(wrapper.get('details').element as HTMLDetailsElement).open = true
+    await flushPromises()
+
+    expect(wrapper.get('details').findAll('li')).toHaveLength(2)
+  })
+
   it('lists each session by device, marks this one, and shows when each signed in and was last active (DL-298, DL-299, DL-301)', async () => {
     const { wrapper, get } = await mountWith([THIS, OLD])
 
@@ -101,6 +125,7 @@ describe('SessionsSection', () => {
     expect(alert.text()).toContain(
       "Couldn't sign out your other sessions. Something went wrong. Try again.",
     )
+    expect(alert.text()).toContain('Reference: abc12345')
     expect(alert.element.contains(document.activeElement)).toBe(true)
     await alert.get('button').trigger('click')
     expect(document.activeElement).toBe(signOut(wrapper).element)

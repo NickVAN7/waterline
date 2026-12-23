@@ -1,7 +1,8 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { FORM_MESSAGES } from '@/composables/useFormErrors'
+import { ApiError } from '@/api/client'
+import { FORM_MESSAGES, useFormErrors } from '@/composables/useFormErrors'
 import { expectNoA11yViolations } from '@/test/a11y'
 
 import FormAlert from './FormAlert.vue'
@@ -48,5 +49,21 @@ describe('FormAlert', () => {
 
     expect(wrapper.findAll('button')).toHaveLength(1)
     expect(wrapper.emitted('dismiss')).toHaveLength(1)
+  })
+
+  it.each([
+    ["a server error's reference", 500, 'internal_error', true],
+    ['none for a 403', 403, 'forbidden', false],
+    ['none for a network failure', 0, 'network_error', false],
+  ])('shows %s (UI-FBK-17)', async (_case, status, code, shown) => {
+    const errors = useFormErrors({ name: 'Name' })
+    errors.apply(new ApiError(status, { code, message: '', details: {}, request_id: 'abc12345' }))
+    const wrapper = mount(FormAlert, {
+      props: { alert: errors.alert.value! },
+      attachTo: document.body,
+    })
+
+    expect(wrapper.text().includes('Reference: abc12345')).toBe(shown)
+    await expectNoA11yViolations(wrapper)
   })
 })

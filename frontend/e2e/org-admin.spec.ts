@@ -111,7 +111,8 @@ test("the members table's columns are fixed, and scroll in their region on a nar
   await expect(table).toHaveCSS('table-layout', 'fixed')
   await expect(table.locator('colgroup > col')).toHaveCount(4)
 
-  await page.getByRole('checkbox', { name: 'Show deactivated' }).check()
+  await page.getByRole('button', { name: 'List settings' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Show deactivated' }).click()
   await expect(page).toHaveURL(/deactivated/)
   await expectNoA11yViolations(page)
 
@@ -136,14 +137,14 @@ test('adding someone to the org adds them to the projects chosen on the last ste
   await signIn(page, 'olivia')
   await page.goto('/acme/members')
 
-  await page.getByRole('button', { name: 'Add person' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Add a person' })
+  await page.getByRole('button', { name: 'Add member' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add member' })
   await dialog.getByRole('textbox', { name: 'Email', exact: true }).fill(`${handle}@harbor.example`)
   await dialog.getByRole('button', { name: 'Continue' }).click()
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Pia Projects')
   await dialog.getByRole('textbox', { name: 'Username', exact: true }).fill(handle)
 
-  const step = dialog.getByRole('group', { name: /Also add to projects/ })
+  const step = dialog.getByRole('group', { name: 'Add to projects' })
   await step.getByRole('checkbox', { name: /^ERP Rollout/ }).check()
   await expect(step.getByRole('combobox', { name: 'Role on ERP Rollout' })).toHaveValue('member')
   await expectNoA11yViolations(page)

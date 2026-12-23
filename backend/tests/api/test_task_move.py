@@ -4,6 +4,7 @@ rewrite of the whole order on a tie or past the cap, and who may move (design-do
 ordering", §10; build plan S3-C7). The move adds no action: `task.update`, as an edit."""
 
 import uuid
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -352,3 +353,120 @@ async def test_write_ranks_leaves_a_loaded_task_current_and_its_version_alone(
         ("i5", 1, LONG_AGO),
         ("i3", 1, LONG_AGO),
     ]
+
+
+# --- A move from a list that's out of date (DL-456) -----------------------------------------------
+
+
+def seen(after: Task | None, before: Task | None, status: TaskStatus) -> dict[str, object]:
+    return {
+        "after_id": str(after.id) if after else None,
+        "before_id": str(before.id) if before else None,
+        "status": status.value,
+    }
+
+
+async def test_a_move_from_a_place_still_true_is_made(
+    client: AsyncClient, session: AsyncSession, t: Tenancy, member: User
+) -> None:
+    one = await task(t, 1, "i0")
+    await task(t, 2, "i1")
+    three = await task(t, 3, "i2")
+
+    r = await client.post(
+        f"{TASKS}/2/move",
+        json={"after_id": str(three.id), "seen": seen(one, three, TaskStatus.TODO)},
+    )
+
+    assert r.status_code == 200
+    assert await order(session, t) == [1, 3, 2]
+
+
+async def test_a_seen_place_with_an_end_names_no_neighbor_there(
+    client: AsyncClient, session: AsyncSession, t: Tenancy, member: User
+) -> None:
+    """A filtered list's first row has no neighbor above it to check, whatever the project has."""
+    await task(t, 1, "i0")
+    await task(t, 2, "i1")
+    three = await task(t, 3, "i2")
+
+    r = await client.post(
+        f"{TASKS}/2/move",
+        json={"after_id": str(three.id), "seen": seen(None, None, TaskStatus.TODO)},
+    )
+
+    assert r.status_code == 200
+    assert await order(session, t) == [1, 3, 2]
+
+
+Seen = dict[str, object]
+
+
+async def neighbor_moved_past(
+    session: AsyncSession, t: Tenancy, one: Task, three: Task, place: Seen
+) -> Seen:
+    await write_ranks(session, Task, [(one.id, "i5")])
+    return place
+
+
+async def neighbor_deleted(
+    session: AsyncSession, t: Tenancy, one: Task, three: Task, place: Seen
+) -> Seen:
+    three.deleted_at = datetime.now(UTC)
+    return place
+
+
+async def status_changed(
+    session: AsyncSession, t: Tenancy, one: Task, three: Task, place: Seen
+) -> Seen:
+    (await stored(session, 2)).status = TaskStatus.IN_PROGRESS
+    return place
+
+
+async def neighbor_elsewhere(
+    session: AsyncSession, t: Tenancy, one: Task, three: Task, place: Seen
+) -> Seen:
+    other_project = await ProjectFactory.create_async(organization=t.org, key="LDG")
+    elsewhere = await TaskFactory.create_async(project=other_project, rank="i0")
+    return {**place, "after_id": str(elsewhere.id)}
+
+
+@pytest.mark.parametrize(
+    "change",
+    [neighbor_moved_past, neighbor_deleted, status_changed, neighbor_elsewhere],
+    ids=lambda change: change.__name__,
+)
+async def test_a_move_from_a_list_out_of_date_is_a_409_and_moves_nothing(
+    client: AsyncClient,
+    session: AsyncSession,
+    t: Tenancy,
+    member: User,
+    change: Callable[[AsyncSession, Tenancy, Task, Task, Seen], Awaitable[Seen]],
+) -> None:
+    """Bug: a move made on an old list undoing what changed since (DL-456, as DL-453)."""
+    one = await task(t, 1, "i0")
+    await task(t, 2, "i1")
+    three = await task(t, 3, "i2")
+    seen_place = await change(session, t, one, three, seen(one, three, TaskStatus.TODO))
+    await session.flush()
+    before = await order(session, t)
+
+    r = await client.post(f"{TASKS}/2/move", json={"before_id": str(one.id), "seen": seen_place})
+
+    assert r.status_code == 409
+    assert r.json()["code"] == "stale_version"
+    assert await order(session, t) == before
+
+
+async def test_a_move_without_seen_is_not_checked(
+    client: AsyncClient, session: AsyncSession, t: Tenancy, member: User
+) -> None:
+    one = await task(t, 1, "i0")
+    await task(t, 2, "i1")
+    await write_ranks(session, Task, [(one.id, "i5")])
+    await session.flush()
+
+    r = await client.post(f"{TASKS}/2/move", json={"after_id": str(one.id)})
+
+    assert r.status_code == 200
+    assert await order(session, t) == [1, 2]

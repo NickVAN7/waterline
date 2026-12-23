@@ -9,11 +9,11 @@
 // scroll region, and one Tab stop in the rows (PrimeVue's own leaves two once scrolled).
 import Column from 'primevue/column'
 import DataTable, { type DataTableRowReorderEvent } from 'primevue/datatable'
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import { ApiError, NETWORK_ERROR, api, client } from '@/api/client'
 import type { components } from '@/api/schema'
-import { PRIORITY, PRIORITY_BADGE, TASK_STATUS } from '@/app/labels'
+import { PRIORITY_BADGE, TASK_STATUS } from '@/app/labels'
 import { focusHeading } from '@/app/routeFocus'
 import { useActionFailure } from '@/composables/useActionFailure'
 import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
@@ -23,6 +23,7 @@ import Badge from './Badge.vue'
 import Icon from './Icon.vue'
 import MovePickerDialog from './MovePickerDialog.vue'
 import MoveToMenu, { type MoveAction } from './MoveToMenu.vue'
+import SortHeader, { sortState } from './SortHeader.vue'
 import { listMoves } from './listMoves'
 
 type TaskItem = components['schemas']['TaskItem']
@@ -38,9 +39,16 @@ const props = defineProps<{
   opensOnSelect?: boolean
   /** Where the Move menu goes (the page's filter bar line, DL-435); in place without one. */
   actionsTo?: string
+  /** The list's sort ('' for Manual): with it, every column but the handle's sorts (S4-C15). */
+  sort?: string
 }>()
 // `select`: the user chose a row, its number; the page opens it at split widths (DL-432).
-const emit = defineEmits<{ stale: []; refused: []; select: [number: number] }>()
+const emit = defineEmits<{
+  stale: []
+  refused: []
+  select: [number: number]
+  sort: [value: string]
+}>()
 
 const NAME = 'Backlog'
 // Every row is `h-12` (3rem), and the virtual scroller's `itemSize` the same in px, from the
@@ -64,7 +72,6 @@ const failure = useActionFailure()
 const failureAlert = failure.alert
 const moveMenu = ref<InstanceType<typeof MoveToMenu>>()
 const picker = ref<InstanceType<typeof MovePickerDialog>>()
-const reasonId = useId()
 
 // A reload draws the rows afresh, unselected, as the board's. One after a refused drag (`stale`)
 // can take the dragged row, which had focus: focus goes to the failure.
@@ -100,8 +107,12 @@ watch(() => props.openNumber, selectOpen)
 const selectedIndex = computed(() => (selection.value ? indexOf(selection.value.id) : -1))
 
 const STALE = "This task's place had changed, so the backlog has been reloaded."
+// DL-456's 409: the list the move was made on was out of date (DL-453's words).
+const OUT_OF_DATE =
+  'The list changed since you loaded it. It now shows the latest; move the task again if you still need to.'
 function messageFor(error: ApiError) {
   if (error.status === 403) return "You don't have permission to move this task."
+  if (error.status === 409) return OUT_OF_DATE
   if (error.status === 404 || error.status === 422) return STALE
   if (error.code === NETWORK_ERROR) {
     return "Couldn't move the task. Check your connection and try again."
@@ -133,23 +144,30 @@ async function focusRow(id: string) {
 let origin: 'menu' | 'row' = 'menu'
 let originId = ''
 
-/** Asks the server; once it agrees, the row goes before or after its neighbor, or last. */
-async function place(task: TaskItem, body: Placement, from: 'menu' | 'row') {
+/** Asks the server, with where the list shows the task now (`seen`, DL-456); once it agrees,
+ * the row goes before or after its neighbor, or last. */
+async function place(task: TaskItem, body: Omit<Placement, 'seen'>, from: 'menu' | 'row') {
   origin = from
   originId = task.id
+  const shownAt = indexOf(task.id)
+  const seen = {
+    after_id: rows.value[shownAt - 1]?.id ?? null,
+    before_id: rows.value[shownAt + 1]?.id ?? null,
+    status: task.status,
+  }
   pending.value = true
   try {
     await api(
       client.POST('/api/projects/{key}/tasks/{number}/move', {
         params: { path: { key: props.projectKey, number: task.number } },
-        body,
+        body: { ...body, seen },
       }),
     )
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
     if (error.status === 403) emit('refused')
-    else if (error.status === 404 || error.status === 422) emit('stale')
-    void failure.show(messageFor(error))
+    else if ([404, 409, 422].includes(error.status)) emit('stale')
+    void failure.show(messageFor(error), error)
     return
   } finally {
     pending.value = false
@@ -221,7 +239,8 @@ const dismiss = () =>
     if (!props.movable) return focusHeading()
     const row = origin === 'row' ? rowElement(originId) : undefined
     if (row) row.focus()
-    else moveMenu.value?.focus()
+    else if (moveMenu.value) moveMenu.value.focus()
+    else return focusHeading()
   })
 
 function onFocusin(event: FocusEvent) {
@@ -318,6 +337,38 @@ function onUnselect(event: { data: TaskItem }) {
   emit('select', event.data.number)
 }
 const headerPt = { headerCell: { scope: 'col' } }
+
+// The sortable columns' sorts, ascending then descending (S4-C15).
+const SORTS = {
+  id: ['number', '-number'],
+  status: ['status', '-status'],
+  title: ['title', '-title'],
+  priority: ['priority', '-priority'],
+  assignee: ['assignee', '-assignee'],
+} satisfies Record<string, [string, string]>
+const columnPt = (values: [string, string]) => ({
+  ...cellPt,
+  headerCell: {
+    scope: 'col',
+    'aria-sort': props.sort === undefined ? undefined : sortState(values, props.sort),
+  },
+})
+// The header clicked keeps focus: the handle column comes and goes with Manual, redrawing the row.
+let sortedBy = ''
+function onSort(values: [string, string], value: string) {
+  sortedBy = values[0]
+  emit('sort', value)
+}
+watch(
+  () => props.sort,
+  async () => {
+    const key = sortedBy
+    sortedBy = ''
+    if (!key) return
+    await nextTick()
+    root.value?.querySelector<HTMLElement>(`[data-sort="${key}"]`)?.focus()
+  },
+)
 const cellPt = { bodyCell: { class: 'whitespace-nowrap' } }
 
 // For the page: an opening it cancelled (Keep editing) puts the selection back on the open task.
@@ -328,15 +379,11 @@ defineExpose({ selectOpen })
   <div ref="root" class="flex min-h-0 flex-1 flex-col gap-3">
     <!-- Deferred: the page's target renders in the same pass as the list. -->
     <Teleport v-if="movable" :to="actionsTo" :disabled="!actionsTo" defer>
-      <div class="flex flex-wrap items-center justify-end gap-3">
-        <span v-if="!selection" :id="reasonId" class="text-sm text-text-muted"
-          >Select a task to move it.</span
-        >
+      <div v-if="selection" class="flex flex-wrap items-center justify-end gap-3">
         <MoveToMenu
           ref="moveMenu"
-          :name="selection ? displayId(selection) : null"
+          :name="displayId(selection)"
           :actions="moveActions"
-          :reason-shown-at="reasonId"
           :pending="pending"
         />
       </div>
@@ -348,6 +395,7 @@ defineExpose({ selectOpen })
       v-if="failure.message.value"
       ref="failureAlert"
       :key="failure.count.value"
+      :reference="failure.reference.value"
       live
       dismissible
       @dismiss="dismiss"
@@ -355,7 +403,7 @@ defineExpose({ selectOpen })
     >
     <MovePickerDialog
       ref="picker"
-      :fallback-focus="() => moveMenu?.focus()"
+      :fallback-focus="() => (moveMenu ? moveMenu.focus() : void focusHeading())"
       @chosen="(value: string) => picked(value)"
     />
     <!-- `flex`: the page gives the list its height, and the scroller fills it. -->
@@ -375,8 +423,24 @@ defineExpose({ selectOpen })
     >
       <Column v-if="movable" row-reorder :pt="headerPt">
         <template #header><span class="sr-only">Reorder</span></template>
+        <!-- PrimeVue starts a row drag only on its data-pc-section, which a slot doesn't get. -->
+        <template #rowreordericon
+          ><span
+            data-pc-section="reorderablerowhandle"
+            class="inline-flex size-(--control-height-sm) cursor-grab items-center justify-center text-text"
+            ><Icon name="grip-vertical" class="pointer-events-none size-5" /></span
+        ></template>
       </Column>
-      <Column header="ID" :pt="{ ...headerPt, ...cellPt }">
+      <Column :pt="columnPt(SORTS.id)">
+        <template #header
+          ><SortHeader
+            v-if="sort !== undefined"
+            label="ID"
+            :values="SORTS.id"
+            :sort="sort"
+            @sort="(value: string) => onSort(SORTS.id, value)"
+          /><template v-else>ID</template></template
+        >
         <!-- The ID opens the task in the page's side panel (`?open=TA-7`, UI-SHL-11); a click
              elsewhere on the row selects it, and only the Tab stop's link is in the Tab order
              after it (DL-264, DL-266), as the tree's. -->
@@ -397,19 +461,19 @@ defineExpose({ selectOpen })
           </span>
         </template>
       </Column>
-      <!-- Status by the ID: with the side panel open the columns after Title scroll out of view
-           (S3-C20's critique). -->
-      <Column header="Status" :pt="{ ...headerPt, ...cellPt }">
-        <template #body="{ data }">
-          <Badge :tone="statusOf(data).tone" :icon="statusOf(data).icon">{{
-            statusOf(data).label
-          }}</Badge>
-        </template>
-      </Column>
       <!-- The open task's title bold, as the tree's (DL-324): not the tint alone. While the panel
-           is open, titles end in an ellipsis so Priority and Assignee stay in view (S3-C20's
-           critique); the whole title is still the text a screen reader reads. -->
-      <Column header="Title" :pt="{ ...headerPt, ...cellPt }">
+           is open, titles end in an ellipsis so Assignee stays in view beside the ID and Title
+           (S3-C20's critique); the whole title is still the text a screen reader reads. -->
+      <Column :pt="columnPt(SORTS.title)">
+        <template #header
+          ><SortHeader
+            v-if="sort !== undefined"
+            label="Title"
+            :values="SORTS.title"
+            :sort="sort"
+            @sort="(value: string) => onSort(SORTS.title, value)"
+          /><template v-else>Title</template></template
+        >
         <template #body="{ data }"
           ><span
             :class="{
@@ -420,19 +484,49 @@ defineExpose({ selectOpen })
           ></template
         >
       </Column>
-      <Column header="Priority" :pt="{ ...headerPt, ...cellPt }">
+      <Column :pt="columnPt(SORTS.assignee)">
+        <template #header
+          ><SortHeader
+            v-if="sort !== undefined"
+            label="Assignee"
+            :values="SORTS.assignee"
+            :sort="sort"
+            @sort="(value: string) => onSort(SORTS.assignee, value)"
+          /><template v-else>Assignee</template></template
+        >
+        <template #body="{ data }">{{ data.assignee_name ?? 'Unassigned' }}</template>
+      </Column>
+      <Column :pt="columnPt(SORTS.status)">
+        <template #header
+          ><SortHeader
+            v-if="sort !== undefined"
+            label="Status"
+            :values="SORTS.status"
+            :sort="sort"
+            @sort="(value: string) => onSort(SORTS.status, value)"
+          /><template v-else>Status</template></template
+        >
         <template #body="{ data }">
-          <Badge
-            v-if="priorityOf(data)"
-            :tone="priorityOf(data)!.tone"
-            :icon="priorityOf(data)!.icon"
-            >{{ priorityOf(data)!.label }}</Badge
-          >
-          <template v-else>{{ PRIORITY[(data as TaskItem).priority] }}</template>
+          <Badge :tone="statusOf(data).tone" :icon="statusOf(data).icon">{{
+            statusOf(data).label
+          }}</Badge>
         </template>
       </Column>
-      <Column header="Assignee" :pt="{ ...headerPt, ...cellPt }">
-        <template #body="{ data }">{{ data.assignee_name ?? 'Unassigned' }}</template>
+      <Column :pt="columnPt(SORTS.priority)">
+        <template #header
+          ><SortHeader
+            v-if="sort !== undefined"
+            label="Priority"
+            :values="SORTS.priority"
+            :sort="sort"
+            @sort="(value: string) => onSort(SORTS.priority, value)"
+          /><template v-else>Priority</template></template
+        >
+        <template #body="{ data }">
+          <Badge :tone="priorityOf(data).tone" :icon="priorityOf(data).icon">{{
+            priorityOf(data).label
+          }}</Badge>
+        </template>
       </Column>
     </DataTable>
   </div>

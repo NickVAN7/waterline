@@ -91,6 +91,7 @@ const announcement = computed(() => {
         :key="page.failures.value"
         :live="page.failures.value > 1"
         thing="the organizations"
+        :error="page.error.value"
         :pending="page.loading.value"
         @retry="page.retry"
       />
@@ -117,7 +118,7 @@ const announcement = computed(() => {
                 <!-- Counts and owners (S3-C0k): the archived projects and deactivated people left out. -->
                 <th scope="col" class="p-2 text-right">Projects</th>
                 <th scope="col" class="p-2 text-right">Members</th>
-                <th scope="col" class="p-2">Owners</th>
+                <th scope="col" class="p-2 text-center">Owners</th>
               </tr>
             </thead>
             <tbody>
@@ -134,7 +135,7 @@ const announcement = computed(() => {
                 <td class="p-2 font-mono">{{ org.slug }}</td>
                 <td class="p-2 text-right tabular-nums">{{ org.project_count }}</td>
                 <td class="p-2 text-right tabular-nums">{{ org.member_count }}</td>
-                <td class="p-2">
+                <td class="p-2 text-center">
                   <template v-if="org.owners.length">{{
                     org.owners.map((owner) => owner.name).join(', ')
                   }}</template>

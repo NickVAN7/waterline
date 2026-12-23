@@ -37,6 +37,19 @@ describe('Alert', () => {
     await expectNoA11yViolations(wrapper)
   })
 
+  it('shows a reference only when it has one (UI-FBK-17)', async () => {
+    const wrapper = mount(Alert, {
+      props: { reference: 'abc12345' },
+      slots: { default: 'Something went wrong.' },
+      attachTo: document.body,
+    })
+
+    expect(wrapper.text()).toContain('Reference: abc12345')
+    await expectNoA11yViolations(wrapper)
+    await wrapper.setProps({ reference: undefined })
+    expect(wrapper.text()).not.toContain('Reference')
+  })
+
   it('takes focus when asked, so a failed submit can move focus to it', () => {
     const wrapper = mount(Alert, { slots: { default: 'Failed.' }, attachTo: document.body })
 

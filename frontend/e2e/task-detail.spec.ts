@@ -26,13 +26,15 @@ test('a task: opened by selecting it, its page, Edit, and Change status', async 
   await expect(page.getByRole('heading', { level: 2, name: `Ledger ${stamp}` })).toBeVisible()
   await expect(row).toBeFocused()
   const panel = page.getByRole('complementary', { name: `Task ERP-TA-${number}` })
+  // The facts beyond the summary line are behind More details (R16.2).
+  await panel.getByText('More details').click()
   await expect(panel.getByText('No requirement')).toBeVisible()
   await expectNoA11yViolations(page)
 
   // Its facts go to two columns by the pane's width, not the window's (TD-121): one at 400px.
   const columns = () =>
     panel
-      .locator('dl')
+      .locator('details dl')
       .first()
       .evaluate((dl) => getComputedStyle(dl).gridTemplateColumns.split(' ').length)
   expect(await columns()).toBe(2)
@@ -45,6 +47,26 @@ test('a task: opened by selecting it, its page, Edit, and Change status', async 
   await page.mouse.up()
   await expect(separator).toHaveAttribute('aria-valuenow', '400')
   await expect.poll(columns).toBe(1)
+  // Nothing scrolls sideways at the pane's narrowest: the summary's names and phase break when
+  // they must (WCAG 1.4.10, S4-C16a's review).
+  // The test task has no phase: a long unbroken one written into the summary's Phase value.
+  await panel
+    .locator('section > dl dt', { hasText: 'Phase' })
+    .locator('xpath=following-sibling::dd')
+    .evaluate((dd) => (dd.textContent = 'Phase'.repeat(16)))
+  expect(
+    await panel.evaluate((aside) =>
+      [aside, ...Array.from(aside.querySelectorAll('*'))].every(
+        (e) =>
+          !['auto', 'scroll'].includes(getComputedStyle(e).overflowX) ||
+          e.scrollWidth <= e.clientWidth,
+      ),
+    ),
+  ).toBe(true)
+  // An icon button's name shows on keyboard focus too, in our tokens (TD-107, UI-STY-6).
+  await panel.getByRole('button', { name: 'Copy link' }).focus()
+  await expect(page.getByRole('tooltip')).toHaveText('Copy link')
+  await expectOnlyTokenColors(page, '[role=tooltip]')
   await row.focus()
 
   // Its own page, from the panel.
@@ -55,7 +77,8 @@ test('a task: opened by selecting it, its page, Edit, and Change status', async 
   await expectNoA11yViolations(page)
 
   // Edit: the title, saved, the page renamed.
-  await page.getByRole('button', { name: 'Edit' }).click()
+  await page.getByRole('button', { name: 'Actions', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
   await expect(
     page.getByRole('heading', { level: 1, name: `Editing ERP-TA-${number}` }),
   ).toBeVisible()
@@ -83,22 +106,31 @@ test('a task: opened by selecting it, its page, Edit, and Change status', async 
   await page.keyboard.press('Escape')
   await expect(page.locator('.p-datepicker-panel')).toBeHidden()
   await page.getByRole('spinbutton', { name: 'Estimate', exact: true }).fill('5')
+  // The reporter, reassigned by the project's admin (TD-144), from its picker by keyboard.
+  const reporter = page.getByRole('combobox', { name: 'Reporter' })
+  await reporter.fill('chloe')
+  await expect(page.getByRole('option', { name: /^Chloe/ })).toBeVisible()
+  await reporter.press('ArrowDown')
+  await reporter.press('Enter')
+  await expect(reporter).toHaveValue(/^Chloe/)
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(
     page.getByRole('heading', { level: 1, name: `Ledger posted ${stamp}` }),
   ).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Edit' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Actions', exact: true })).toBeFocused()
   const fact = (term: string) =>
     page.locator('main dl > div', { has: page.getByText(term, { exact: true }) })
   await expect(fact('Assignee')).toContainText('Ben')
+  await page.getByText('More details').click()
   // The day itself, as the browser's locale writes it: never a day off (UI-SVR-8).
   await expect(fact('Due date')).toContainText(
     new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(2026, 11, 20)),
   )
   await expect(fact('Estimate')).toContainText('5')
+  await expect(fact('Reporter')).toContainText('Chloe')
 
   // Change status: In progress (the badge under the h1, not the live region saying so).
-  await page.getByRole('button', { name: /^Change status/ }).click()
+  await page.getByRole('button', { name: 'Actions', exact: true }).click()
   await page.getByRole('menuitem', { name: 'In progress' }).click()
   await expect(page.locator('main header').getByText('Status: In progress')).toBeVisible()
   await page.reload()
@@ -122,7 +154,8 @@ test.describe('below 80rem, the panel a modal dialog', () => {
     const dialog = page.getByRole('dialog', { name: `Calendar ${stamp}` })
     await expect(dialog).toBeVisible()
 
-    await dialog.getByRole('button', { name: 'Edit' }).click()
+    await dialog.getByRole('button', { name: 'Actions', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Edit' }).click()
     // Named "Editing ERP-TA-n" now (F17).
     const editing = page.getByRole('dialog', { name: `Editing ERP-TA-${number}` })
     const start = editing.getByRole('combobox', { name: 'Start date', exact: true })
@@ -151,8 +184,9 @@ test.describe('below 80rem, the panel a modal dialog', () => {
     await page.goto(`/acme/projects/ERP/tasks/backlog?open=TA-${number}`)
     await page
       .getByRole('dialog', { name: `Assignee ${stamp}` })
-      .getByRole('button', { name: 'Edit' })
+      .getByRole('button', { name: 'Actions', exact: true })
       .click()
+    await page.getByRole('menuitem', { name: 'Edit' }).click()
     const editing = page.getByRole('dialog', { name: `Editing ERP-TA-${number}` })
     const assignee = editing.getByRole('combobox', { name: 'Assignee' })
     await assignee.focus()
@@ -231,5 +265,40 @@ test.describe('below 80rem, the panel a modal dialog', () => {
 
     await expect(dialog.getByRole('tab', { name: 'History' })).toBeVisible()
     await expect(dialog.getByText('created the task')).toBeVisible()
+  })
+
+  // A subtask's description (R17.1, TD-145): added in place, kept after a reload.
+  test('adds a description to a subtask, and it is there after a reload', async ({
+    page,
+  }, testInfo) => {
+    await signIn(page, 'liam')
+    const stamp = `subdesc-${testInfo.project.name}-${Date.now()}`
+    const origin = { Origin: new URL(page.url()).origin }
+    const created = await page.request.post('/api/projects/ERP/tasks', {
+      headers: origin,
+      data: { title: `Described ${stamp}` },
+    })
+    const { number } = await created.json()
+    await page.request.post(`/api/projects/ERP/tasks/${number}/subtasks`, {
+      headers: origin,
+      data: { title: 'Map', description: '' },
+    })
+    await page.goto(`/acme/projects/ERP/tasks/backlog?open=TA-${number}`)
+    const dialog = page.getByRole('dialog', { name: `Described ${stamp}` })
+    const id = `ERP-TA-${number}.1`
+    const row = dialog.getByRole('listitem').filter({ hasText: id })
+
+    await row.getByRole('button', { name: `Add description to ${id}` }).click()
+    await row
+      .getByRole('textbox', { name: `Description of ${id}`, exact: true })
+      .fill('Use the vendor sheet.')
+    await row.getByRole('button', { name: 'Save' }).click()
+    await expect(row.getByRole('button', { name: `Description of ${id}` })).toBeFocused()
+
+    await page.reload()
+    await row.getByRole('button', { name: `Description of ${id}` }).click()
+    await expect(row.getByText('Use the vendor sheet.')).toBeVisible()
+    // The open description's ghost buttons, in this theme (contrast, target size).
+    await expectNoA11yViolations(page)
   })
 })

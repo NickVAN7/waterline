@@ -4,7 +4,8 @@ import type { Project } from '@/stores/currentOrg'
 
 import { ACME } from './api'
 
-type Item = components['schemas']['ProjectItem']
+// A project row: My work's and the org's project list's, with its star and allowed actions (DL-306).
+type Item = components['schemas']['MyProjectItem']
 
 export function projectItem(key: string, overrides: Partial<Item> = {}): Item {
   return {
@@ -19,6 +20,9 @@ export function projectItem(key: string, overrides: Partial<Item> = {}): Item {
     organization_slug: ACME.slug,
     organization_name: ACME.name,
     my_access: 'admin',
+    archived: false,
+    is_favorite: false,
+    allowed_actions: [],
     ...overrides,
   }
 }
@@ -45,20 +49,6 @@ export function project(overrides: Partial<Project> = {}): Project {
     home_numbers: null,
     current_phase: null,
     allowed_actions: [],
-    ...overrides,
-  }
-}
-
-/** A project on My work: a project item with its star and its allowed actions (DL-302, DL-306). */
-export function myProjectItem(
-  key: string,
-  overrides: Partial<components['schemas']['MyProjectItem']> = {},
-): components['schemas']['MyProjectItem'] {
-  return {
-    ...projectItem(key),
-    is_favorite: false,
-    allowed_actions: [],
-    archived: false,
     ...overrides,
   }
 }

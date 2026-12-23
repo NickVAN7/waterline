@@ -16,6 +16,10 @@ test("a project's members are added by email and from the picker, changed, remov
   await page.goto('/acme/projects/PORTAL')
   await page
     .getByRole('navigation', { name: 'Project' })
+    .getByRole('link', { name: 'Settings' })
+    .click()
+  await page
+    .getByRole('navigation', { name: 'Project settings' })
     .getByRole('link', { name: 'Members' })
     .click()
 
@@ -29,8 +33,9 @@ test("a project's members are added by email and from the picker, changed, remov
   await expectFocusNotObscured(page)
 
   // By email: no account yet, so one is created, its temporary password shown once.
-  await page.getByRole('button', { name: 'Add by email' }).click()
-  const adder = page.getByRole('dialog', { name: 'Add a person' })
+  const addMember = page.getByRole('main').getByRole('button', { name: 'Add member' })
+  await addMember.click()
+  const adder = page.getByRole('dialog', { name: 'Add member' })
   await adder.getByRole('textbox', { name: 'Email', exact: true }).fill(`${run}@pat.example`)
   await adder.getByRole('button', { name: 'Continue' }).click()
   await adder.getByRole('textbox', { name: 'Name', exact: true }).fill(name)
@@ -41,7 +46,7 @@ test("a project's members are added by email and from the picker, changed, remov
   await adder.getByRole('button', { name: 'Done' }).click()
   // Focus goes back to the opener once the dialog's close event comes (UI-FRM-14).
   await expect(adder).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Add by email' })).toBeFocused()
+  await expect(addMember).toBeFocused()
   const row = members.getByRole('row', { name: new RegExp(name) })
   // Added as a Member, the form's default (S3-C0l).
   await expect(row).toContainText('Member')
@@ -65,11 +70,18 @@ test("a project's members are added by email and from the picker, changed, remov
   await expect(row).toHaveCount(0)
 
   // Back from the picker: they're still one of the org's members.
-  await page.getByRole('button', { name: 'Add member' }).click()
-  const picker = page.getByRole('dialog', { name: 'Add a member' })
+  await addMember.click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Add current acme member' }).click()
+  const picker = page.getByRole('dialog', { name: 'Add member' })
   const person = picker.getByRole('combobox', { name: 'Person' })
   // It starts on its title, the picker's list closed until the user moves to it (S3-C0l).
-  await expect(picker.getByRole('heading', { name: 'Add a member' })).toBeFocused()
+  await expect(picker.getByRole('heading', { name: 'Add member' })).toBeFocused()
+  // Cancel returns to the page's Add member, which opened the email dialog first.
+  await picker.getByRole('button', { name: 'Cancel' }).click()
+  await expect(picker).toBeHidden()
+  await expect(addMember).toBeFocused()
+  await addMember.click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Add current acme member' }).click()
   await expect(picker.getByRole('listbox')).toHaveCount(0)
   await page.keyboard.press('Tab')
   await expect(person).toBeFocused()
@@ -82,7 +94,8 @@ test("a project's members are added by email and from the picker, changed, remov
   await expect(row).toContainText('Member')
 
   // The access review: them by their role, and olivia through the org.
-  await page.getByRole('link', { name: 'Access review' }).click()
+  await page.getByRole('button', { name: 'More actions for Customer Portal' }).click()
+  await page.getByRole('menuitem', { name: 'Access review' }).click()
   await expect(
     page.getByRole('heading', { level: 1, name: 'Customer Portal project access review' }),
   ).toBeFocused()
@@ -103,8 +116,10 @@ test("a project member who isn't its admin reads the list, with nothing to chang
   await expect(
     page.getByRole('table', { name: 'Members' }).getByRole('row', { name: /Casey Cole/ }),
   ).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Add member' })).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'Access review' })).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('button', { name: 'Add member' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'More actions for Customer Portal' })).toHaveCount(
+    0,
+  )
   await expectNoA11yViolations(page)
   await page.goto('/acme/projects/PORTAL/access')
   await expect(
@@ -116,15 +131,20 @@ test("a project member who isn't its admin reads the list, with nothing to chang
 // Slice 1's "Done when" (build plan): a viewer sees the project but can't change its settings; a
 // workspace admin sees it and has project admin on it. `hana` is a viewer on `PORTAL`, `wendy` the
 // workspace admin, on no project.
-test('a project viewer sees the project but not its settings', async ({ page }) => {
+test('a project viewer sees the project but not its general settings', async ({ page }) => {
   await signIn(page, 'hana')
 
   await page.goto('/acme/projects/PORTAL')
   await expect(page.getByRole('heading', { level: 1, name: 'Customer Portal' })).toBeVisible()
-  const pages = page.getByRole('navigation', { name: 'Project' })
-  // The pages are there (Members), so no Settings among them is a real absence.
-  await expect(pages.getByRole('link', { name: 'Members' })).toBeVisible()
-  await expect(pages.getByRole('link', { name: 'Settings' })).toHaveCount(0)
+  // Settings is there for every member and opens on Members: General is for admins (DL-470).
+  await page
+    .getByRole('navigation', { name: 'Project' })
+    .getByRole('link', { name: 'Settings' })
+    .click()
+  await expect(page).toHaveURL('/acme/projects/PORTAL/members')
+  const tabs = page.getByRole('navigation', { name: 'Project settings' })
+  await expect(tabs.getByRole('link', { name: 'Members' })).toBeVisible()
+  await expect(tabs.getByRole('link', { name: 'General' })).toHaveCount(0)
   await page.goto('/acme/projects/PORTAL/settings')
   await expect(
     page.getByRole('heading', { level: 1, name: "You can't open this page" }),
@@ -139,8 +159,8 @@ test('a workspace admin has project admin on a project they are not on', async (
   await expect(
     page.getByRole('heading', { level: 1, name: 'Customer Portal members' }),
   ).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Add member' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Access review' })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('button', { name: 'Add member' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'More actions for Customer Portal' })).toBeVisible()
   await expect(
     page.getByRole('navigation', { name: 'Project' }).getByRole('link', { name: 'Settings' }),
   ).toBeVisible()
@@ -164,8 +184,9 @@ test('a long people search pages on, the next page added from its last row', asy
   })
   await signIn(page, 'olivia')
   await page.goto('/acme/projects/PORTAL/members')
-  await page.getByRole('button', { name: 'Add member' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Add a member' })
+  await page.getByRole('main').getByRole('button', { name: 'Add member' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Add current acme member' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add member' })
   await page.keyboard.press('Tab')
   // The people's list: the Role select has options too.
   const options = dialog.getByRole('listbox').getByRole('option')

@@ -76,13 +76,13 @@ test('a new staff member is created email first, the password shown once', async
   await signIn(page, 'wendy')
   await page.goto('/workspace/staff')
 
-  await page.getByRole('button', { name: 'Add person' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Add a person' })
+  await page.getByRole('button', { name: 'Add member' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add member' })
   await expect(dialog.getByRole('textbox', { name: 'Email', exact: true })).toBeFocused()
   await dialog.getByRole('textbox', { name: 'Email', exact: true }).fill(`${handle}@harbor.example`)
   await dialog.getByRole('button', { name: 'Continue' }).click()
 
-  await expect(dialog.getByText('No account has this email yet.')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Create account' })).toBeVisible()
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Ellie Two')
   await dialog.getByRole('textbox', { name: 'Username', exact: true }).fill(handle)
   await expectNoA11yViolations(page)
@@ -93,7 +93,7 @@ test('a new staff member is created email first, the password shown once', async
   await dialog.getByRole('button', { name: 'Done' }).click()
 
   await expect(dialog).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Add person' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Add member' })).toBeFocused()
   await expect(page.getByText("Ellie Two added to the workspace's staff.")).toBeVisible()
   await expect(page.getByRole('cell', { name: `${handle}@harbor.example` })).toBeVisible()
 })

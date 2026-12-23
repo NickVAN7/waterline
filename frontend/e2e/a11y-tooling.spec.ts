@@ -50,7 +50,8 @@ test('the focus helper fails when focus lands under the sticky header', async ({
 }) => {
   await browser.setContent(page(`<header><a href="#top">Home</a></header>${links}`, stickyHeader))
 
-  await expect(expectFocusNotObscured(browser)).rejects.toThrow(/drawn under something else/)
+  // The message names what covers the control (TD-155).
+  await expect(expectFocusNotObscured(browser)).rejects.toThrow(/under <header>/)
 })
 
 test('the focus helper keeps going past identical elements', async ({ page: browser }) => {

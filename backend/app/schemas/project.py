@@ -52,7 +52,7 @@ class ProjectUpdate(BaseModel):
 class GetStarted(BaseModel):
     """The home's Get started checklist (design-doc §11, DL-201, DL-354), each step ticked from
     the project's data; loose: a step started counts. Start your project's parts are its
-    requirement and its task (a test case joins in Slice 5)."""
+    requirement and its task (a test case joins in Slice 6)."""
 
     hidden: bool
     invite_team: bool
@@ -63,7 +63,7 @@ class GetStarted(BaseModel):
 
 class HomeNumbers(BaseModel):
     """The home's headline numbers (design-doc §11, Q11); untested requirements join in
-    Slice 5."""
+    Slice 6."""
 
     blocked_tasks: int
     pending_approvals: int
@@ -129,6 +129,7 @@ class ProjectItem(BaseModel):
     organization_name: str
     # The user's explicit project role, or `inherited_admin` without one (DL-153).
     my_access: ProjectRole | Literal["inherited_admin"]
+    archived: bool
 
 
 class MemberProject(BaseModel):
@@ -168,19 +169,17 @@ class WorkSection[T](BaseModel):
 
 
 class MyProjectItem(ProjectItem):
-    """A project on My work (DL-302, DL-306): whether the user starred it, and what they may do
-    on it, so the star shows only where `project.favorite` is allowed."""
+    """A project on My work (DL-302, DL-306) or the org's project list (S4-C15): whether the user
+    starred it, and what they may do on it, so the star shows only where `project.favorite` is
+    allowed."""
 
     is_favorite: bool
     allowed_actions: list[Action]
-    # Archived projects are on My work's organization lists, behind the toggle (DL-330).
-    archived: bool
 
 
 class OrgWork(BaseModel):
     """One organization's section on My work (DL-329, DL-330, DL-349, DL-359): its first open
-    projects (Active, Planning, On hold, each by name) and how many there are, its first hidden
-    ones (Completed, Cancelled, then archived, each by name) and how many, and how many its org
+    projects (Active, Planning, On hold, each by name), how many there are, and how many its org
     list shows (all but the archived)."""
 
     id: uuid.UUID
@@ -188,8 +187,6 @@ class OrgWork(BaseModel):
     name: str
     projects: list[MyProjectItem]
     total: int
-    hidden: list[MyProjectItem]
-    hidden_total: int
     listed_total: int
 
 

@@ -1,6 +1,10 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
-import { expectFocusNotObscured, expectNoA11yViolations } from './support/a11y'
+import {
+  expectFocusNotObscured,
+  expectNoA11yViolations,
+  expectNotOverlapping,
+} from './support/a11y'
 import { signIn } from './support/demo'
 import { expectOnlyTokenColors } from './support/theme'
 
@@ -47,6 +51,15 @@ test('the requirements page: the tree and its moves, in our colors', async ({ pa
   await expectNoA11yViolations(page)
   await expectOnlyTokenColors(page, '.p-treetable')
   await expectFocusNotObscured(page)
+
+  // At 1100px Add filter stays clear of the match count beside it (WCAG 1.4.10).
+  const viewport = page.viewportSize()!
+  await page.setViewportSize({ width: 1100, height: 800 })
+  await expectNotOverlapping(
+    page.getByRole('button', { name: 'Add filter' }),
+    page.locator('span').getByText(/^\d+ requirements?$/),
+  )
+  await page.setViewportSize(viewport)
 
   // One Tab stop for the rows, then the focused row's link, then out of the tree (DL-266).
   await page.getByRole('row', { name: /Billing/ }).focus()
@@ -395,7 +408,8 @@ test('creating a requirement: the editor and its Preview, its full page, then ed
   await page.setViewportSize(size)
 
   // Edited in place, with a change note (DL-263).
-  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Actions', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
   const title = page.getByRole('textbox', { name: 'Title', exact: true })
   await expect(title).toBeFocused()
   await expectNoA11yViolations(page)
@@ -403,15 +417,16 @@ test('creating a requirement: the editor and its Preview, its full page, then ed
   await page.getByRole('textbox', { name: 'Change note' }).fill('Returns too')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Refunds and returns' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Actions', exact: true })).toBeFocused()
 
-  // Revisions: the edit is revision 2, compared with revision 1 by default, the title its own
+  // Revisions: the edit is revision 2, compared with revision 1 by default once opened, the title its own
   // field, word by word (DL-145, DL-267).
   await page.getByRole('tab', { name: 'Revisions' }).click()
   const revisions = page.getByRole('tabpanel', { name: 'Revisions' })
   await expect(revisions.getByRole('listitem').first()).toContainText('Revision 2 by')
   await expect(revisions.getByRole('listitem').first()).toContainText('Returns too')
   await expect(revisions.getByRole('listitem').last()).toContainText('No change note.')
+  await revisions.getByRole('button', { name: 'Compare revisions' }).click()
   await expect(revisions.getByRole('combobox', { name: 'From' })).toHaveValue('1')
   await expect(revisions.getByRole('combobox', { name: 'To' })).toHaveValue('2')
   await expect(revisions.locator('ins').first()).toHaveText('Added: and returns')
@@ -426,15 +441,9 @@ test('creating a requirement: the editor and its Preview, its full page, then ed
   await page.setViewportSize(size)
 })
 
-// S2-C18: the requirement's page, opened from the tree, and a stored XSS payload that doesn't run
-// (DL-245, UI-MD-1): markdown-it with raw HTML off, then DOMPurify, then the CSP.
-test("a requirement's side panel and page: a stored payload doesn't run, and its status changes", async ({
-  page,
-}, testInfo) => {
-  // 60 s: about 33 s on a 4-core machine, past the 30 s default; 8 s on CI (TD-125).
-  test.setTimeout(60_000)
-  const { user, key } = runFor(testInfo)
-  await signIn(page, user)
+// S2-C18: a stored XSS payload that doesn't run (DL-245, UI-MD-1): markdown-it with raw HTML off,
+// then DOMPurify, then the CSP. A requirement titled `title` whose description holds it.
+async function createWithPayload(page: Page, key: string, title: string) {
   const payload = [
     '## Acceptance Criteria',
     '',
@@ -445,13 +454,21 @@ test("a requirement's side panel and page: a stored payload doesn't run, and its
     "![x](javascript:window.__xss='image')",
     '1. Works',
   ].join('\n')
-  const created = await createRequirement(page, key, 'Stored payload')
+  const created = await createRequirement(page, key, title)
   const patched = await page.request.patch(`/api/projects/${key}/requirements/${created.number}`, {
     headers: { Origin: new URL(page.url()).origin },
     data: { version: 1, description_md: payload },
   })
   expect(patched.status()).toBe(200)
+  return created
+}
 
+test("a requirement's side panel: a stored payload doesn't run, and its status changes", async ({
+  page,
+}, testInfo) => {
+  const { user, key } = runFor(testInfo)
+  await signIn(page, user)
+  const created = await createWithPayload(page, key, 'Stored payload')
   const other = await createRequirement(page, key, 'Another requirement')
 
   await page.goto(`/acme/projects/${key}/requirements`)
@@ -568,7 +585,7 @@ test("a requirement's side panel and page: a stored payload doesn't run, and its
   await expectOnlyTokenColors(page, 'aside')
 
   // A change in the panel, from the keyboard; the row beside it follows.
-  const change = panel.getByRole('button', { name: `Change status of ${key}-RQ-${created.number}` })
+  const change = panel.getByRole('button', { name: 'Actions', exact: true })
   await change.focus()
   await page.keyboard.press('Enter')
   await expect(panel.getByRole('menu')).toBeFocused()
@@ -609,10 +626,10 @@ test("a requirement's side panel and page: a stored payload doesn't run, and its
   await expectOnlyTokenColors(page, 'aside')
 
   // ⋯ More actions from the keyboard (DL-325): its menu under its button, in our colors.
-  const more = panel.getByRole('button', { name: `More actions for ${key}-RQ-${created.number}` })
+  const more = change
   await more.focus()
   await page.keyboard.press('Enter')
-  const moreMenu = page.getByRole('menu', { name: `More actions for ${key}-RQ-${created.number}` })
+  const moreMenu = page.getByRole('menu', { name: 'Actions' })
   await expect(moreMenu).toBeFocused()
   const moreBox = (await more.boundingBox())!
   const moreOpened = (await moreMenu.boundingBox())!
@@ -632,7 +649,8 @@ test("a requirement's side panel and page: a stored payload doesn't run, and its
   await expect(more).toBeFocused()
 
   // Esc in the edit form keeps the panel and what was typed.
-  await panel.getByRole('button', { name: 'Edit' }).click()
+  await panel.getByRole('button', { name: 'Actions', exact: true }).click()
+  await panel.getByRole('menuitem', { name: 'Edit' }).click()
   const title = panel.getByRole('textbox', { name: 'Title', exact: true })
   await title.fill('Stored payload, edited')
   await page.keyboard.press('Escape')
@@ -678,7 +696,8 @@ test("a requirement's side panel and page: a stored payload doesn't run, and its
 
   // Narrowing the window with an edit open keeps the edit and the focus in it (UI-SHL-11).
   await idLink.click()
-  await panel.getByRole('button', { name: 'Edit' }).click()
+  await panel.getByRole('button', { name: 'Actions', exact: true }).click()
+  await panel.getByRole('menuitem', { name: 'Edit' }).click()
   await title.fill('Typed before narrowing')
   await title.focus()
   await page.setViewportSize({ width: 900, height: 900 })
@@ -703,21 +722,32 @@ test("a requirement's side panel and page: a stored payload doesn't run, and its
   await expect(page).not.toHaveURL(listUrl)
   await page.goForward()
 
-  // Browser Back closes it too; Open full page goes to the requirement's page.
+  // Browser Back closes it too.
   await idLink.click()
   await expect(panel).toBeVisible()
   await page.goBack()
   await expect(panel).toBeHidden()
   await expect(page).toHaveURL(listUrl)
-  await idLink.click()
-  // Tab from the focused title reaches its icon buttons, after it on its row (DL-387, F16).
-  await expect(panel.getByRole('heading', { name: 'Stored payload' })).toBeFocused()
-  await page.keyboard.press('Tab')
-  await expect(panel.getByRole('link', { name: 'Open full page' })).toBeFocused()
+})
+
+test("a requirement's page: a stored payload doesn't run, and its status changes", async ({
+  page,
+}, testInfo) => {
+  const { user, key } = runFor(testInfo)
+  await signIn(page, user)
+  const created = await createWithPayload(page, key, 'Payload on its page')
+  await page.goto(`/acme/projects/${key}/requirements`)
+  await page.getByRole('link', { name: `${key}-RQ-${created.number}` }).click()
+  const panel = page.getByRole('complementary', { name: `Requirement ${key}-RQ-${created.number}` })
+  // Shift+Tab from the focused title reaches Close, the icon buttons being above it (DL-469);
+  // Open full page goes to the requirement's page.
+  await expect(panel.getByRole('heading', { name: 'Payload on its page' })).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(panel.getByRole('button', { name: 'Close' })).toBeFocused()
   await panel.getByRole('link', { name: 'Open full page' }).click()
 
   await expect(page).toHaveURL(new RegExp(`/requirements/${created.number}$`))
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Stored payload')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Payload on its page')
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   const description = page.locator('.markdown')
   await expect(description).toContainText('Works')
@@ -728,10 +758,24 @@ test("a requirement's side panel and page: a stored payload doesn't run, and its
   await expectNoA11yViolations(page)
   await expectFocusNotObscured(page)
 
+  // Forced colors draw a transparent border, so a bar on every bottom tab would show: only the
+  // current one has it (UI-TOK-9, TD-112).
+  await page.emulateMedia({ forcedColors: 'active' })
+  const tabBars = await page
+    .getByRole('tablist', { name: 'About this requirement' })
+    .getByRole('tab')
+    .evaluateAll((tabs) =>
+      tabs.map((t) => [t.textContent?.trim(), getComputedStyle(t).borderBottomWidth]),
+    )
+  expect(tabBars).toEqual([
+    ['History', '3px'],
+    ['Revisions', '0px'],
+    ['Tasks', '0px'],
+  ])
+  await page.emulateMedia({ forcedColors: 'none' })
+
   // The status menu from the keyboard: focus goes into the menu, then back to its button.
-  const changeOnPage = page.getByRole('button', {
-    name: `Change status of ${key}-RQ-${created.number}`,
-  })
+  const changeOnPage = page.getByRole('button', { name: 'Actions', exact: true })
   await changeOnPage.focus()
   await page.keyboard.press('Enter')
   const menu = page.getByRole('menu')
@@ -746,7 +790,7 @@ test("a requirement's side panel and page: a stored payload doesn't run, and its
   // The page's History, newest first, in our colors (DL-268, DL-269).
   await expect(page.getByRole('tab', { name: 'History' })).toHaveAttribute('aria-selected', 'true')
   const history = page.getByRole('tabpanel', { name: 'History' }).getByRole('listitem')
-  await expect(history.first()).toContainText('changed the status from Deferred to In progress')
+  await expect(history.first()).toContainText('changed the status from Draft to In progress')
   await expect(history.last()).toContainText('created the requirement')
   await expectOnlyTokenColors(page, '[role=tablist]')
   await expectOnlyTokenColors(page, '[role=tabpanel]')
@@ -761,6 +805,8 @@ test("a fast drag of the panel's edge beside a link resizes it", async ({ page }
   await page.goto(`/acme/projects/${key}/requirements?open=RQ-${child.number}`)
   const panel = page.getByRole('complementary', { name: `Requirement ${key}-RQ-${child.number}` })
   await expect(panel.getByRole('heading', { name: 'Flick child' })).toBeFocused()
+  // The Parent fact is in More details (R16.2's pick (b), S4-C16a).
+  await panel.getByText('More details').click()
 
   // Pressed level with the Parent link just right of it, then moved in two quick steps: the press's
   // default (a text selection) made Chromium drag that link and cancel the pointer, the width

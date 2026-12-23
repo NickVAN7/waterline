@@ -5,13 +5,14 @@ import uuid
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 
-from fastapi import Cookie, Depends, Request, status
+from fastapi import Cookie, Depends, Header, Path, Request, status
 
 from app.authz.authorize import authorize, ensure, module_enabled
 from app.authz.context import AuthzContext
 from app.authz.target import Target, org_target, workspace_target
 from app.core.db import SessionDep
 from app.core.errors import ErrorBody, NotFoundError
+from app.core.security import bearer_token
 from app.core.settings import Settings
 from app.enums import ProjectModule
 from app.services.auth import AuthService, SignedInUser
@@ -64,25 +65,55 @@ AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 SessionTokenDep = Annotated[str | None, Cookie(alias=SESSION_COOKIE, include_in_schema=False)]
 
 
-async def get_signed_in_user(auth: AuthServiceDep, token: SessionTokenDep = None) -> SignedInUser:
-    """The user of the request's session; 401 `not_authenticated` without a live one, 403
-    `password_change_required` while they must change their password. Every endpoint that
-    needs a user takes this one."""
-    return await auth.authenticate(token)
+# The `Authorization` header, for an API token (DL-460). Not in the OpenAPI schema's parameters,
+# as the cookie isn't: the frontend never sends it.
+BearerDep = Annotated[str | None, Header(alias="Authorization", include_in_schema=False)]
+
+
+async def get_signed_in_user(
+    auth: AuthServiceDep, token: SessionTokenDep = None, authorization: BearerDep = None
+) -> SignedInUser:
+    """The user of the request's session or API token; 401 `not_authenticated` without a live
+    one (`ambiguous_credentials` with both), 403 `password_change_required` while they must
+    change their password. Every endpoint that needs a user takes this one, unless it needs a
+    session (`SessionUserDep`)."""
+    return await auth.authenticate(token, bearer=bearer_token(authorization))
 
 
 SignedInUserDep = Annotated[SignedInUser, Depends(get_signed_in_user)]
 
 
 async def get_user_pending_password_change(
-    auth: AuthServiceDep, token: SessionTokenDep = None
+    auth: AuthServiceDep, token: SessionTokenDep = None, authorization: BearerDep = None
 ) -> SignedInUser:
     """As `get_signed_in_user`, but lets through a user who must change their password: only
-    for `GET /api/auth/me` and change-password (design-doc §4, "Forced change")."""
-    return await auth.authenticate(token, allow_pending_password_change=True)
+    for `GET /api/auth/me` (design-doc §4, "Forced change")."""
+    return await auth.authenticate(
+        token, bearer=bearer_token(authorization), allow_pending_password_change=True
+    )
 
 
 UserPendingPasswordChangeDep = Annotated[SignedInUser, Depends(get_user_pending_password_change)]
+
+
+async def get_session_user(auth: AuthServiceDep, token: SessionTokenDep = None) -> SignedInUser:
+    """As `get_signed_in_user`, from the session cookie only: an API token can't act on the
+    sessions themselves (the session list, signing out the others; DL-460)."""
+    return await auth.authenticate(token)
+
+
+SessionUserDep = Annotated[SignedInUser, Depends(get_session_user)]
+
+
+async def get_session_user_pending_password_change(
+    auth: AuthServiceDep, token: SessionTokenDep = None
+) -> SignedInUser:
+    """As `get_session_user`, letting through a user who must change their password: only for
+    change-password, which an API token can't reach (DL-460)."""
+    return await auth.authenticate(token, allow_pending_password_change=True)
+
+
+SessionUserPendingDep = Annotated[SignedInUser, Depends(get_session_user_pending_password_change)]
 
 
 async def get_authz_context(user: SignedInUserDep, auth: AuthServiceDep) -> AuthzContext:
@@ -92,6 +123,10 @@ async def get_authz_context(user: SignedInUserDep, auth: AuthServiceDep) -> Auth
 
 
 AuthzContextDep = Annotated[AuthzContext, Depends(get_authz_context)]
+
+# An item's number in a URL: numbers start at 1 and the column is a 32-bit integer, so anything
+# outside that is a 422, not a 500 from the database (TD-153).
+ItemNumber = Annotated[int, Path(ge=1, le=2**31 - 1)]
 
 
 def authorized[E](
@@ -165,24 +200,26 @@ async def load_workstream(
     return await WorkstreamService(session).load(key, workstream_id)
 
 
-async def load_task(key: str, number: int, session: SessionDep) -> tuple[TaskEntity, Target] | None:
+async def load_task(
+    key: str, number: ItemNumber, session: SessionDep
+) -> tuple[TaskEntity, Target] | None:
     return await TaskService(session).load(key, number)
 
 
 async def load_deleted_task(
-    key: str, number: int, session: SessionDep
+    key: str, number: ItemNumber, session: SessionDep
 ) -> tuple[TaskEntity, Target] | None:
     return await TaskService(session).load_deleted(key, number)
 
 
 async def load_subtask(
-    key: str, number: int, n: int, session: SessionDep
+    key: str, number: ItemNumber, n: ItemNumber, session: SessionDep
 ) -> tuple[SubtaskEntity, Target] | None:
     return await SubtaskService(session).load(key, number, n)
 
 
 async def load_requirement(
-    key: str, number: int, session: SessionDep
+    key: str, number: ItemNumber, session: SessionDep
 ) -> tuple[RequirementEntity, Target] | None:
     return await RequirementService(session).load(key, number)
 
@@ -200,6 +237,6 @@ async def load_approval_request_to_decide(
 
 
 async def load_deleted_requirement(
-    key: str, number: int, session: SessionDep
+    key: str, number: ItemNumber, session: SessionDep
 ) -> tuple[RequirementEntity, Target] | None:
     return await RequirementService(session).load_deleted(key, number)

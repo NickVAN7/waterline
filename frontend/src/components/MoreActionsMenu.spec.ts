@@ -30,6 +30,18 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 describe('MoreActionsMenu', () => {
+  // TD-107. Bug: the name shown on hover only (`title`), so a sighted keyboard user sees a bare icon.
+  it('shows its name as a tooltip on keyboard focus too', async () => {
+    const wrapper = mountMenu([{ label: 'Change restriction…', run: vi.fn() }])
+    await flushPromises()
+
+    await wrapper.get('button').trigger('focus')
+    // It shows on the next tick (its `showDelay`, 0).
+    await new Promise((resolve) => setTimeout(resolve))
+
+    expect(document.querySelector('[role=tooltip]')?.textContent).toBe('More actions')
+  })
+
   it('is one icon button named with the item, its tooltip saying what it is (DL-325)', async () => {
     const wrapper = mountMenu([{ label: 'Change restriction…', run: vi.fn() }])
 
@@ -105,6 +117,18 @@ describe('MoreActionsMenu', () => {
     await flushPromises()
     expect(up).not.toHaveBeenCalled()
     await expectNoA11yViolations(document.body)
+  })
+
+  // In a right-aligned actions cell (Timeline, Workstreams) the items inherited `text-right`, and
+  // a longer blocked label started left of the others (R19.2; the browser check is the Timeline's e2e).
+  it("aligns its items' labels left whatever the cell around it does (R19.2)", async () => {
+    const wrapper = mountMenu([
+      { label: 'Move up', run: vi.fn() },
+      { label: 'Move down', run: vi.fn(), blockedReason: 'already last' },
+    ])
+    await open(wrapper)
+
+    expect(menu().closest('.fixed')!.className).toContain('text-left')
   })
 
   it('closes on Esc alone: the key is cancelled at its layer, so a panel around it stays', async () => {

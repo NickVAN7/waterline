@@ -19,6 +19,9 @@ declare module 'vue-router' {
     /** An admin page, or Documentation's: the sidebar shows this area's pages in place of the
      * project selector (UI-SHL-5, UI-SHL-10, DL-338). */
     adminArea?: 'workspace' | 'org' | 'docs'
+    /** The page fits the viewport under the header, so only its own list scrolls (the backlog,
+     * S4-C15): a list's sticky header in a scrolled page went under the app's. */
+    fitsViewport?: boolean
   }
 }
 

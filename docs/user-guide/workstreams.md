@@ -13,6 +13,16 @@ Open it from **Workstreams** in the sidebar, under the project. Anyone who can r
 requirements and tasks can see it; members and admins can change it, unless the project is
 archived.
 
+## Workstreams and phases
+
+A workstream is who owns the work; a phase is when it happens. Each workstream goes through
+every phase (design, build, test), so a phase's work is spread across workstreams.
+
+A workstream isn't the requirement tree either. The tree is the business process, what the
+business does; the workstream is the team that owns it. They usually line up, but don't have
+to: converting vendor records sits under Procure-to-Pay in the tree but belongs to Data
+Migration.
+
 ## Add a workstream
 
 Select **New workstream**. Give it a name; the lead and the description are optional. The lead is
@@ -28,13 +38,13 @@ deactivated is marked **Deactivated** and stays the lead until you choose anothe
 ## Reorder workstreams
 
 Select **⋯ More actions** on the workstream's row, then **Move to top**, **Move up**, **Move
-down**, or **Move to bottom**.
+down**, or **Move to bottom**, or drag the row by its handle.
 
 ## Archive a workstream
 
 Select **⋯ More actions** on the workstream's row, then **Archive**. An archived workstream is
 hidden from this list and can't be given to a task any more; tasks that already have it keep it.
-Archived by mistake? Select **Undo** beside the message that says it's archived, before you do
-anything else on the page. To see archived workstreams, select **Show archived**: they're listed
-with an **Archived** badge. To bring one back later, select **⋯ More actions** on its row, then
+If you archived one by mistake, select **Undo** beside the message that says it's archived,
+before you do anything else on the page. To see archived workstreams, select **Show archived**;
+they're listed with an **Archived** badge. To bring one back later, select **⋯ More actions** on its row, then
 **Unarchive**.

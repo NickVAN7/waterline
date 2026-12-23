@@ -2,7 +2,14 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { TASK_SORTS } from '@/app/labels'
 import { expectNoA11yViolations } from '@/test/a11y'
+import {
+  chooseListSetting,
+  listSetting,
+  listSettingsButton,
+  openListSettings,
+} from '@/test/listSettings'
 import { stubResizeObserver, stubWidth } from '@/test/overlay'
 import { choosePerson } from '@/test/picker'
 
@@ -201,7 +208,7 @@ describe('FilterBar', () => {
     expect(document.activeElement).toBe(button(wrapper, 'Add filter')!.element)
   })
 
-  it('puts the search, then Add filter, then the chips, then Clear and the toggle (UI-TBL-10)', () => {
+  it('puts the search, then Add filter, then the chips, then Clear and List settings (UI-TBL-10)', () => {
     const wrapper = mountBar({
       filters: [ROLE, { ...ROLE, name: 'team', label: 'Team' }],
       values: { role: ['admin'] },
@@ -210,9 +217,16 @@ describe('FilterBar', () => {
 
     expect(
       wrapper
-        .findAll('input[type=search], button, input[type=checkbox]')
+        .findAll('input[type=search], button')
         .map((el) => el.attributes('aria-label') ?? (el.text() || el.attributes('type'))),
-    ).toEqual(['search', 'Add filter', 'Role: Admin', 'Remove Role filter', 'Clear', 'checkbox'])
+    ).toEqual([
+      'search',
+      'Add filter',
+      'Role: Admin',
+      'Remove Role filter',
+      'Clear',
+      'List settings',
+    ])
   })
 
   it('leaves focus where the user clicked when the popover closes from outside', async () => {
@@ -266,21 +280,23 @@ describe('FilterBar', () => {
     expect(document.activeElement).toBe(wrapper.get('input[type=search]').element)
   })
 
-  it('shows the toggle last, for those given it, and sets its parameter', async () => {
+  it('shows the toggle in List settings, for those given it, and sets its parameter (S4-C15)', async () => {
     const without = mountBar()
     const wrapper = mountBar({ toggle: TOGGLE })
 
-    expect(without.find('input[name=include_deactivated]').exists()).toBe(false)
-    const box = wrapper.get<HTMLInputElement>('input[name=include_deactivated]')
-    expect(wrapper.get('label:has(input[name=include_deactivated])').text()).toBe(
-      'Show deactivated',
-    )
-    await box.setValue(true)
+    expect(listSettingsButton(without).exists()).toBe(false)
+    expect(listSettingsButton(wrapper).attributes('aria-haspopup')).toBe('menu')
+    expect(await listSetting(wrapper)).toEqual({ label: 'Show deactivated', checked: false })
+    await openListSettings(wrapper)
+    await expectNoA11yViolations(wrapper)
+    document.querySelector<HTMLElement>('[role=menuitemcheckbox] a')!.click()
+    await flushPromises()
+    expect(document.activeElement).toBe(listSettingsButton(wrapper).element)
     await wrapper.setProps({ toggle: { ...TOGGLE, checked: true } })
-    await box.setValue(false)
+    expect((await listSetting(wrapper)).checked).toBe(true)
+    await chooseListSetting(wrapper)
 
     expect(changes(wrapper)).toEqual([{ include_deactivated: 'true' }, { include_deactivated: '' }])
-    await expectNoA11yViolations(wrapper)
   })
 
   it('has only the search with no declared filters', () => {
@@ -691,6 +707,40 @@ describe('FilterBar', () => {
       await vi.waitFor(() => expect(said()).toBe('Enter a date as YYYY-MM-DD, or pick it.'))
     })
 
+    it('says a day refused as Esc closes the popover, before the field took it (TD-147)', async () => {
+      const wrapper = mountBar({ filters: [DATE] })
+      await addFilter(wrapper, 'Date')
+      const input = day('to')
+      input.value = '2026-13-45'
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+
+      input.focus()
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
+      )
+      await vi.waitFor(() => expect(popover()).toBeNull())
+      expect(changes(wrapper)).toEqual([])
+      const said = () => wrapper.get('p[aria-live=polite]').text()
+      await vi.waitFor(() =>
+        expect(said()).toBe('Date filter unchanged: enter a date as YYYY-MM-DD.'),
+      )
+    })
+
+    it('says nothing on Esc after a day the field took', async () => {
+      const wrapper = mountBar({ filters: [DATE] })
+      await addFilter(wrapper, 'Date')
+      await type('to', '2026-12-07')
+
+      day('to').focus()
+      day('to').dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
+      )
+      await vi.waitFor(() => expect(popover()).toBeNull())
+      await new Promise((resolve) => setTimeout(resolve, 300))
+
+      expect(wrapper.get('p[aria-live=polite]').text()).toBe('')
+    })
+
     it('says a range that ends before it starts at its field, and sends both ends once mended', async () => {
       const wrapper = mountBar({ filters: [DATE] })
       await addFilter(wrapper, 'Date')
@@ -733,5 +783,97 @@ describe('FilterBar', () => {
     await flushPromises()
 
     expect(inPopover('System').checked).toBe(true)
+  })
+})
+
+describe('FilterBar: the sort (S4-C15)', () => {
+  const SORT = { fields: TASK_SORTS.slice(0, 2), value: '' }
+
+  it('lists Sort by after the filters, choosing one in its first direction', async () => {
+    const wrapper = mountBar({ sort: SORT })
+    await flushPromises()
+    await button(wrapper, 'Add filter')!.trigger('click')
+    await flushPromises()
+
+    expect(document.querySelector('[data-pc-section=submenulabel]')!.textContent!.trim()).toBe(
+      'Sort by',
+    )
+    expect(menuItems().map((li) => li.textContent!.trim())).toEqual([
+      'Role',
+      'Priority',
+      'Due date',
+    ])
+    expect(menuItems().map((li) => li.getAttribute('aria-label'))).toEqual([
+      'Role',
+      'Sort by Priority',
+      'Sort by Due date',
+    ])
+    menuItems()[2]!.querySelector<HTMLElement>('[data-pc-section=itemcontent]')!.click()
+    await flushPromises()
+
+    expect(changes(wrapper)).toEqual([{ sort: 'due_date' }])
+    // A click closes the menu without putting focus back (a key does): Add filter has it.
+    expect(document.activeElement).toBe(button(wrapper, 'Add filter')!.element)
+  })
+
+  it('lists the sort in use as current, aria-disabled, doing nothing (DL-395)', async () => {
+    const wrapper = mountBar({ sort: { ...SORT, value: '-priority' } })
+    await flushPromises()
+    await button(wrapper, 'Add filter')!.trigger('click')
+    await flushPromises()
+
+    const current = menuItems()[1]!
+    expect(current.textContent!.trim()).toBe('Priority (current)')
+    expect(current.getAttribute('aria-label')).toBe('Sort by Priority (current)')
+    expect(current.getAttribute('aria-disabled')).toBe('true')
+    expect(menuItems()[2]!.getAttribute('aria-disabled')).toBeNull()
+    current.querySelector<HTMLElement>('[data-pc-section=itemcontent]')!.click()
+    await flushPromises()
+
+    expect(changes(wrapper)).toEqual([])
+    expect(document.activeElement).toBe(button(wrapper, 'Add filter')!.element)
+    await expectNoA11yViolations(wrapper)
+  })
+
+  it('shows the sort in use as a chip whose popover picks the field and the direction', async () => {
+    const wrapper = mountBar({ sort: { ...SORT, value: '-priority' } })
+    await flushPromises()
+
+    const chip = button(wrapper, 'Sort: Priority, lowest first')!
+    await chip.trigger('click')
+    await flushPromises()
+
+    expect(popover()!.getAttribute('aria-label')).toBe('Sort')
+    expect(document.activeElement).toBe(inPopover('Priority'))
+    expect(inPopover('Lowest first').checked).toBe(true)
+    inPopover('Highest first').click()
+    inPopover('Due date').click()
+    expect(changes(wrapper)).toEqual([{ sort: 'priority' }, { sort: 'due_date' }])
+    await expectNoA11yViolations(wrapper)
+  })
+
+  it('goes back to Manual from the chip, focus moving to Add filter', async () => {
+    const wrapper = mountBar({ sort: { ...SORT, value: 'priority' } })
+
+    await button(wrapper, 'Remove sort')!.trigger('click')
+
+    expect(changes(wrapper)).toEqual([{ sort: '' }])
+    expect(document.activeElement).toBe(button(wrapper, 'Add filter')!.element)
+  })
+
+  it('offers Clear for a sort alone, and Clear resets it (the owner, S4-C15)', async () => {
+    expect(button(mountBar({ sort: SORT }), 'Clear')).toBeUndefined()
+    const wrapper = mountBar({ sort: { ...SORT, value: 'priority' } })
+
+    await button(wrapper, 'Clear')!.trigger('click')
+
+    expect(changes(wrapper)).toEqual([{ q: '', sort: '', role: [] }])
+  })
+
+  it("has no chip for a value the list doesn't sort by", () => {
+    const wrapper = mountBar({ sort: { ...SORT, value: 'rank' } })
+
+    expect(wrapper.text()).not.toContain('Sort:')
+    expect(button(wrapper, 'Clear')).toBeUndefined()
   })
 })

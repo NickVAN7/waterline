@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { api, ApiError, createApiClient } from './client'
+import { api, ApiError, createApiClient, referenceFor } from './client'
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -118,5 +118,67 @@ describe('api()', () => {
     expect(error.code).toBe('network_error')
     expect(error.status).toBe(0)
     expect(error.message).toBe('Could not reach the server. Check your connection and try again.')
+  })
+})
+
+describe('request IDs (UI-FBK-17)', () => {
+  const body = { code: 'internal_error', message: 'Something went wrong.', details: {} }
+  const header = { 'X-Request-ID': 'from-header' }
+
+  it.each([
+    [
+      "the body's, over the header's",
+      new Response(JSON.stringify({ ...body, request_id: 'from-body' }), {
+        status: 500,
+        headers: { ...header, 'Content-Type': 'application/json' },
+      }),
+      'from-body',
+    ],
+    [
+      "the header's, for a body without one",
+      new Response(JSON.stringify(body), {
+        status: 500,
+        headers: { ...header, 'Content-Type': 'application/json' },
+      }),
+      'from-header',
+    ],
+    [
+      "the header's, for an HTML 502",
+      new Response('<h1>Bad Gateway</h1>', { status: 502, headers: header }),
+      'from-header',
+    ],
+    [
+      "the header's, for an HTML 500",
+      new Response('<h1>Error</h1>', { status: 500, headers: header }),
+      'from-header',
+    ],
+    ['none, when the response has neither', new Response(null, { status: 502 }), undefined],
+    ['none, when nothing answered', new TypeError('Failed to fetch'), undefined],
+  ])('gives %s', async (_case, response, expected) => {
+    const { client } = clientAnswering(response)
+
+    const error = await failure(api(client.GET('/api/health')))
+
+    expect(error.requestId).toBe(expected)
+  })
+})
+
+describe('referenceFor', () => {
+  const error = (status: number, code: string, request_id?: string) =>
+    new ApiError(status, { code, message: '', details: {}, request_id })
+
+  it.each([
+    ['a 500', error(500, 'internal_error', 'abc12345'), 'abc12345'],
+    [
+      'an unexpected response of any status',
+      error(418, 'unexpected_response', 'abc12345'),
+      'abc12345',
+    ],
+    ['a 499', error(499, 'x', 'abc12345'), undefined],
+    ['a 403, which says what to do', error(403, 'forbidden', 'abc12345'), undefined],
+    ['a 500 without an ID', error(500, 'internal_error'), undefined],
+    ["an error that is not the API's", new Error('a bug'), undefined],
+  ])('for %s', (_case, given, expected) => {
+    expect(referenceFor(given)).toBe(expected)
   })
 })

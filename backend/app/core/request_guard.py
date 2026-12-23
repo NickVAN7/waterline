@@ -10,11 +10,12 @@ from fastapi import status
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.core.errors import error_response
+from app.core.security import bearer_token
 
 MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 # Endpoints that authenticate their caller another way and carry no browser session. Adding
-# one needs the owner's approval, recorded in design-doc §4 (only the GitHub webhook, Slice 8).
+# one needs the owner's approval, recorded in design-doc §4 (only the GitHub webhook, Slice 9).
 ORIGIN_EXEMPT_PATHS: frozenset[str] = frozenset()
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
@@ -55,6 +56,14 @@ def origin_matches_host(origin: str | None, host: str | None) -> bool:
     ) == (default_port if host_port is None else host_port)
 
 
+def _is_bearer_only(scope: Scope) -> bool:
+    """One `Authorization: Bearer …` header and no `Cookie` header: an API token's request,
+    which a browser never sends by itself, so no cross-site page can forge one (DL-471)."""
+    authorization = _header(scope, b"authorization")
+    has_cookie = any(key == b"cookie" for key, _ in scope["headers"])
+    return bearer_token(authorization) is not None and not has_cookie
+
+
 def _has_body(scope: Scope) -> bool:
     length = _header(scope, b"content-length")
     chunked = any(key == b"transfer-encoding" for key, _ in scope["headers"])
@@ -71,7 +80,10 @@ def _is_json(content_type: str | None) -> bool:
 
 class RequestGuardMiddleware:
     """403 `origin_rejected` for a mutating request whose `Origin` doesn't match its `Host`
-    (unless its path is exempt); then 415 `unsupported_media_type` for a body that isn't JSON."""
+    (unless its path is exempt); then 415 `unsupported_media_type` for a body that isn't JSON.
+
+    Exempt from the `Origin` check (not the JSON check): a bearer request with no cookie
+    (DL-471); a stolen token is out of scope here (expiry and revocation cover it)."""
 
     def __init__(self, app: ASGIApp, exempt_paths: frozenset[str] = ORIGIN_EXEMPT_PATHS) -> None:
         self.app = app
@@ -84,6 +96,7 @@ class RequestGuardMiddleware:
         if (
             scope["method"] in MUTATING_METHODS
             and scope["path"] not in self.exempt_paths
+            and not _is_bearer_only(scope)
             and not origin_matches_host(_header(scope, b"origin"), _header(scope, b"host"))
         ):
             response = error_response(

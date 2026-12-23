@@ -40,13 +40,20 @@ function focusSection(): boolean {
   return true
 }
 
-/** The section being read: the last whose heading has scrolled into the top third. */
+/** The section being read: the last whose heading has scrolled into the top third. At the page's
+ * end, where the last headings never get there, the hash's section while it's on screen, else the
+ * last (S4-C21). */
 function track() {
   const line = window.innerHeight / 3
-  const passed = contents.filter(
-    (s) => (sectionHeading(s.id)?.getBoundingClientRect().top ?? 0) <= line,
-  )
-  current.value = (passed.at(-1) ?? contents[0])?.id
+  const top = (id: string) => sectionHeading(id)?.getBoundingClientRect().top ?? 0
+  const passed = contents.filter((s) => top(s.id) <= line)
+  const { scrollHeight } = document.documentElement
+  const atEnd =
+    scrollHeight > window.innerHeight && window.scrollY + window.innerHeight >= scrollHeight - 1
+  const chosen = contents.find((s) => `#${s.id}` === route.hash)
+  const onScreen = chosen && top(chosen.id) >= 0 && top(chosen.id) < window.innerHeight
+  if (atEnd) current.value = onScreen ? chosen.id : contents.at(-1)?.id
+  else current.value = (passed.at(-1) ?? contents[0])?.id
 }
 
 onMounted(async () => {
@@ -62,6 +69,8 @@ watch(
   () => route.hash,
   async () => {
     if (!focusSection()) await focusHeading()
+    // A section chosen at the page's end scrolls nothing, so no scroll event marks it.
+    track()
   },
 )
 
@@ -93,14 +102,16 @@ function reselect(id: string) {
           :to="{ name: 'docs-page', params: { slug: previous.slug } }"
           class="flex flex-col"
         >
-          <span class="text-sm text-text-muted">Previous</span>{{ previous.title }}
+          <span class="text-sm text-text-muted"><span aria-hidden="true">← </span>Previous</span
+          >{{ previous.title }}
         </RouterLink>
         <RouterLink
           v-if="next"
           :to="{ name: 'docs-page', params: { slug: next.slug } }"
           class="ms-auto flex flex-col text-end"
         >
-          <span class="text-sm text-text-muted">Next</span>{{ next.title }}
+          <span class="text-sm text-text-muted">Next<span aria-hidden="true"> →</span></span
+          >{{ next.title }}
         </RouterLink>
       </nav>
     </article>
@@ -137,7 +148,7 @@ function reselect(id: string) {
 @media (min-width: 64rem) and (min-height: 30rem) {
   .on-this-page {
     position: sticky;
-    top: var(--header-height);
+    top: var(--sticky-top);
   }
 }
 </style>

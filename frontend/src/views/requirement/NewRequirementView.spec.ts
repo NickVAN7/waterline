@@ -8,6 +8,7 @@ import { client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { installRouteFocus } from '@/app/routeFocus'
 import { useCurrentUserStore } from '@/stores/currentUser'
+import { choosePerson, openPicker } from '@/test/picker'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, ok } from '@/test/api'
 import { stubDialog, stubResizeObserver } from '@/test/overlay'
@@ -82,7 +83,7 @@ const description = () =>
   document.querySelector<HTMLTextAreaElement>('#create-requirement-description')!
 const checkedPriority = () =>
   document.querySelector<HTMLInputElement>('input[name=create-requirement-priority]:checked')!.value
-const parent = () => document.querySelector<HTMLSelectElement>('#create-requirement-parent')!
+const parent = () => document.querySelector<HTMLInputElement>('#create-requirement-parent')!
 const button = (name: string) =>
   [...document.querySelectorAll<HTMLButtonElement>('main button')].find(
     (b) => b.textContent!.trim() === name,
@@ -124,11 +125,28 @@ describe('NewRequirementView', () => {
       '## Business Process\n\n\n## Current State\n\n\n## Future State\n\n\n## Acceptance Criteria\n\n1. ',
     )
     expect(checkedPriority()).toBe('medium')
-    expect([...parent().options].map((o) => o.text)).toEqual([
-      'Top level (no parent)',
-      'ERP-RQ-1 Invoicing',
-    ])
+    expect(parent().value).toBe('Top level (no parent)')
     await expectNoA11yViolations(wrapper)
+  })
+
+  it('chooses a parent by typing part of its title (R14.11)', async () => {
+    const post = vi.spyOn(client, 'POST').mockResolvedValue(ok(requirementRead(7, 'Refunds')))
+    await mountAt([CREATOR])
+    title().value = 'Refunds'
+    title().dispatchEvent(new Event('input'))
+
+    await choosePerson('create-requirement-parent', 'voic')
+    await submit()
+
+    expect((post.mock.calls[0]![1] as { body: { parent_id: string } }).body.parent_id).toBe(
+      requirementId(1),
+    )
+  })
+
+  it('has no Parent hint (R12.2)', async () => {
+    const { wrapper } = await mountAt([CREATOR])
+
+    expect(wrapper.text()).not.toContain('Leave it at the top level')
   })
 
   it('keeps what the dialog held when it was expanded (UI-SHL-12, UI-FRM-13)', async () => {
@@ -144,7 +162,7 @@ describe('NewRequirementView', () => {
     expect(title().value).toBe('Refunds')
     expect(description().value).toBe('Typed')
     expect(checkedPriority()).toBe('low')
-    expect(parent().value).toBe(requirementId(1))
+    expect(parent().value).toBe('ERP-RQ-1 Invoicing')
   })
 
   it('creates it and is replaced by its page, so Back goes to where the user came from', async () => {
@@ -196,7 +214,7 @@ describe('NewRequirementView', () => {
   })
 
   it('shows an error with Try again when the tree fails to load, and loads it again', async () => {
-    const { wrapper } = await mountAt(
+    await mountAt(
       [CREATOR],
       [failed(503, { code: 'network_error', message: '', details: {} }), ok(TREE)],
     )
@@ -206,7 +224,10 @@ describe('NewRequirementView', () => {
     await flushPromises()
 
     expect(title()).not.toBeNull()
-    expect(wrapper.text()).toContain('ERP-RQ-1 Invoicing')
+    expect(await openPicker('create-requirement-parent')).toEqual([
+      'Top level (no parent)',
+      'ERP-RQ-1 Invoicing',
+    ])
   })
 
   const NOT_FOUND = () => failed(404, { code: 'not_found', message: '', details: {} })
@@ -233,8 +254,7 @@ describe('NewRequirementView', () => {
     )
     title().value = 'Refunds'
     title().dispatchEvent(new Event('input'))
-    parent().value = requirementId(1)
-    parent().dispatchEvent(new Event('change'))
+    await choosePerson('create-requirement-parent', 'invoicing')
 
     await submit()
 

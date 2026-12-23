@@ -6,13 +6,14 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { installRouteFocus } from '@/app/routeFocus'
+import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 import { useCurrentUserStore } from '@/stores/currentUser'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, ok } from '@/test/api'
 import { project } from '@/test/projects'
 import { requirementRead } from '@/test/requirements'
 import { withTrailRoutes } from '@/test/router'
-import { trail } from '@/test/trail'
+import { settingsTabs, trail } from '@/test/trail'
 
 import TrashView from './TrashView.vue'
 
@@ -57,6 +58,9 @@ async function mountAt(projects: Project[], trashes: unknown[], at = '/acme/proj
     routes: withTrailRoutes([
       { path: '/', name: 'my-work', component: Page },
       { path: '/status', name: 'status', component: Page },
+      { path: '/:orgSlug/projects/:key/settings', name: 'project-settings', component: Page },
+      { path: '/:orgSlug/projects/:key/members', name: 'project-members', component: Page },
+      { path: '/:orgSlug/projects/:key/activity', name: 'project-activity', component: Page },
       {
         path: '/:orgSlug/projects/:key/trash',
         name: 'project-trash',
@@ -99,12 +103,22 @@ const restoreButton = (id: string) =>
 
 beforeEach(() => setActivePinia(createPinia()))
 afterEach(() => {
+  vi.useRealTimers()
   document.body.innerHTML = ''
   vi.restoreAllMocks()
 })
 enableAutoUnmount(afterEach)
 
 describe('TrashView', () => {
+  it('shows the project settings tabs with Trash current', async () => {
+    await mountAt([READER], [page([])])
+
+    expect(settingsTabs()).toEqual([
+      ['Members', '/acme/projects/ERP/members', null],
+      ['Trash', '/acme/projects/ERP/trash', 'page'],
+    ])
+  })
+
   it('lists each deleted item, who deleted it, and when, newest first as the server sends it', async () => {
     const { wrapper, get } = await mountAt(
       [READER],
@@ -121,12 +135,12 @@ describe('TrashView', () => {
     )
 
     expect(wrapper.get('h1').text()).toBe('ERP rollout trash')
-    // Its trail (DL-327, UI-SHL-14), back to the list (DL-350).
+    // Its trail (DL-327, UI-SHL-14), back through Settings (DL-470).
     expect(trail()).toEqual({
       links: [
         ['Acme Manufacturing', '/acme/projects'],
         ['ERP rollout', '/acme/projects/ERP'],
-        ['Requirements', '/acme/projects/ERP/requirements'],
+        ['Settings', '/acme/projects/ERP/members'],
       ],
       current: 'Trash',
     })
@@ -330,10 +344,10 @@ describe('TrashView', () => {
       expect(link.getAttribute('href')).toBe('/acme/projects/ERP/tasks/4')
     })
 
-    it('leads back to Tasks when filtered to tasks (DL-350)', async () => {
+    it('leads back through Settings when filtered to tasks (DL-470)', async () => {
       await mountAt([READER], [page([])], '/acme/projects/ERP/trash?type=task')
 
-      expect(trail()!.links.at(-1)).toEqual(['Tasks', '/acme/projects/ERP/tasks/backlog'])
+      expect(trail()!.links.at(-1)).toEqual(['Settings', '/acme/projects/ERP/members'])
     })
 
     it('says both types come here when it is empty', async () => {
@@ -412,6 +426,27 @@ describe('TrashView', () => {
       expect(document.querySelector('[role=alert]')).toBeNull()
       expect(document.activeElement).toBe(restoreButton('ERP-RQ-2'))
       await vi.waitFor(() => expect(wrapper.text()).toContain('Alert dismissed'))
+    })
+
+    // Bug: a success still waiting to be said appears beside the next action's failure.
+    it('a failed restore right after another drops what the first was about to say', async () => {
+      vi.spyOn(client, 'POST')
+        .mockResolvedValueOnce(ok(requirementRead(3, 'Refunds')))
+        .mockResolvedValueOnce(failed(500, { code: 'internal_error', message: '', details: {} }))
+      const { wrapper } = await mountAt(
+        [READER],
+        [page([row(3, 'Refunds'), row(2, 'Payments')]), page([row(2, 'Payments')])],
+      )
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      restoreButton('ERP-RQ-3')!.click()
+      await flushPromises()
+
+      restoreButton('ERP-RQ-2')!.click()
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(ANNOUNCE_DELAY_MS)
+
+      expect(wrapper.text()).toContain("Couldn't restore ERP-RQ-2.")
+      expect(wrapper.text()).not.toContain('Restored ERP-RQ-3.')
     })
 
     it('focuses the h1 when no row is left in its place', async () => {

@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent } from 'vue'
+import { defineComponent, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { client } from '@/api/client'
@@ -99,6 +99,54 @@ describe('useProjectPage', () => {
       expect(document.activeElement).toBe(wrapper.get('h1').element)
       expect(document.title).toBe('ERP rollout · Waterline')
     })
+  })
+
+  it("doesn't select a project that loads after its page was left", async () => {
+    let answer!: (r: ReturnType<typeof ok>) => void
+    vi.spyOn(client, 'GET').mockReturnValue(
+      new Promise((resolve) => (answer = resolve)) as ReturnType<typeof client.GET>,
+    )
+    useCurrentUserStore().me = me()
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:orgSlug/projects/:key', name: 'project-home', component: Host }],
+    })
+    await router.push('/acme/projects/ERP')
+    const show = ref(true)
+    mount(
+      {
+        setup: () => ({ show }),
+        template: '<main><Host v-if="show" /></main>',
+        components: { Host },
+      },
+      { global: { plugins: [router] }, attachTo: document.body },
+    )
+    await flushPromises()
+    show.value = false
+    await flushPromises()
+
+    answer(ok(project()))
+    await flushPromises()
+
+    expect(useCurrentOrgStore().project).toBeNull()
+  })
+
+  it("doesn't select a project read again after its page was left", async () => {
+    let answer!: (r: ReturnType<typeof ok>) => void
+    vi.spyOn(client, 'GET')
+      .mockResolvedValueOnce(ok(project()))
+      .mockReturnValueOnce(
+        new Promise((resolve) => (answer = resolve)) as ReturnType<typeof client.GET>,
+      )
+    const wrapper = await mountHost()
+    const reloading = page.reload()
+    wrapper.unmount()
+    useCurrentOrgStore().clearProject()
+
+    answer(ok(project()))
+    await reloading
+
+    expect(useCurrentOrgStore().project).toBeNull()
   })
 
   describe('whoToAsk', () => {

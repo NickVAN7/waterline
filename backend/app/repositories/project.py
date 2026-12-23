@@ -134,35 +134,30 @@ class ProjectRepository:
     async def ranked_by_org(
         self, scope: Scope, first: int
     ) -> Sequence[Row[uuid.UUID, bool, int, int]]:
-        """For My work's organization sections (DL-359): the first `first` projects in `scope` of
-        each org's open ones (Active, Planning, On hold, each by name) and of its hidden ones
-        (Completed, Cancelled, each by name, then the archived by name; `MY_WORK_ORDER`), as
-        `(id, hidden)`, with each group's count (`group_total`) and the org's projects that aren't
-        archived (`listed_total`). One query, however many orgs."""
-        archived = _ARCHIVED
-        hidden = or_(archived, Project.status.not_in(OPEN_STATUSES)).label("hidden")
-        group = (Project.organization_id, hidden)
+        """For My work's organization sections (DL-359): the first `first` open projects in
+        `scope` of each org (Active, Planning, On hold, each by name), as `(id, open)`, with the
+        org's open count (`open_total`) and its projects that aren't archived (`listed_total`). An
+        org with none open gives one row, `open` false, so it keeps its section. One query,
+        however many orgs."""
+        live = Project.archived_at.is_(None)
+        is_open = and_(live, Project.status.in_(OPEN_STATUSES))
+        org = Project.organization_id
         ranked = (
             select(
                 Project.id,
-                hidden,
+                is_open.label("open"),
                 func.row_number()
-                .over(
-                    partition_by=group,
-                    order_by=MY_WORK_ORDER,
-                )
+                .over(partition_by=org, order_by=(is_open.desc(), *MY_WORK_ORDER))
                 .label("rank"),
-                func.count().over(partition_by=group).label("group_total"),
-                func.count(case((~archived, 1)))
-                .over(partition_by=Project.organization_id)
-                .label("listed_total"),
+                func.count(case((is_open, 1))).over(partition_by=org).label("open_total"),
+                func.count(case((live, 1))).over(partition_by=org).label("listed_total"),
             )
             .where(in_scope(scope))
             .subquery()
         )
         rows = await self.session.execute(
-            select(ranked.c.id, ranked.c.hidden, ranked.c.group_total, ranked.c.listed_total).where(
-                ranked.c.rank <= first
+            select(ranked.c.id, ranked.c.open, ranked.c.open_total, ranked.c.listed_total).where(
+                ranked.c.rank <= first, or_(ranked.c.open, ranked.c.rank == 1)
             )
         )
         return rows.all()
@@ -450,18 +445,17 @@ def _in(organization_id: uuid.UUID | None, workspace_id: uuid.UUID | None) -> Co
     return Project.workspace_id == workspace_id
 
 
-# My work's open projects, in their order there, then the hidden statuses (DL-330).
+# My work's open projects, in their order there (DL-330).
 OPEN_STATUSES = (ProjectStatus.ACTIVE, ProjectStatus.PLANNING, ProjectStatus.ON_HOLD)
-_STATUS_ORDER = case(
+# The open statuses, then Completed, then Cancelled (also the org list's `status` sort).
+STATUS_ORDER = case(
     {status: index for index, status in enumerate((*OPEN_STATUSES, ProjectStatus.COMPLETED))},
     value=Project.status,
     else_=len(OPEN_STATUSES) + 1,
 )
-_ARCHIVED = Project.archived_at.is_not(None)
-# My work's order within an org's open or hidden projects (DL-330, DL-359): by status, then name;
-# the archived last, by name alone. One definition, for the ranking that picks the first ones and
+# My work's order within an org: one definition, for the ranking that picks the first projects and
 # the query that shows them.
-MY_WORK_ORDER = (_ARCHIVED, case((_ARCHIVED, 0), else_=_STATUS_ORDER), Project.name, Project.id)
+MY_WORK_ORDER = (STATUS_ORDER, Project.name, Project.id)
 
 
 def in_scope(scope: Scope) -> ColumnElement[bool]:

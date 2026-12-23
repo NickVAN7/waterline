@@ -14,7 +14,7 @@ import { stubResizeObserver } from '@/test/overlay'
 import { project } from '@/test/projects'
 import { savedFiltersAsked, savedFiltersQuery } from '@/test/savedFilters'
 import { withTrailRoutes } from '@/test/router'
-import { trail } from '@/test/trail'
+import { settingsTabs, trail } from '@/test/trail'
 import { cleanUpAfterEach } from '@/test/workspace'
 
 import ActivityView from './ActivityView.vue'
@@ -106,6 +106,9 @@ async function mountAt(projects: Project[], feeds: unknown[], query = '') {
     routes: withTrailRoutes([
       { path: '/', name: 'my-work', component: Page },
       { path: '/status', name: 'status', component: Page },
+      { path: '/:orgSlug/projects/:key/settings', name: 'project-settings', component: Page },
+      { path: '/:orgSlug/projects/:key/members', name: 'project-members', component: Page },
+      { path: '/:orgSlug/projects/:key/trash', name: 'project-trash', component: Page },
       {
         path: '/:orgSlug/projects/:key/requirements/:number',
         name: 'project-requirement',
@@ -156,6 +159,15 @@ afterEach(() => vi.restoreAllMocks())
 cleanUpAfterEach()
 
 describe('ActivityView', () => {
+  it('shows the project settings tabs with Activity current', async () => {
+    await mountAt([READER], [feed([])])
+
+    expect(settingsTabs()).toEqual([
+      ['Members', '/acme/projects/ERP/members', null],
+      ['Activity', '/acme/projects/ERP/activity', 'page'],
+    ])
+  })
+
   it('lists the changes newest first, each led by its item, in plain language', async () => {
     const { wrapper, get } = await mountAt(
       [READER],
@@ -168,6 +180,7 @@ describe('ActivityView', () => {
       links: [
         ['Acme Manufacturing', '/acme/projects'],
         ['ERP rollout', '/acme/projects/ERP'],
+        ['Settings', '/acme/projects/ERP/members'],
       ],
       current: 'Activity',
     })
@@ -183,7 +196,7 @@ describe('ActivityView', () => {
     await expectNoA11yViolations(wrapper)
   })
 
-  it("ends the filter bar with its Saved filters menu, for this project's activity list (DL-450)", async () => {
+  it("ends Add filter with its Saved filters group, for this project's activity list (DL-450, S4-C15)", async () => {
     await mountAt([READER], [feed([])])
 
     await savedFiltersAsked()

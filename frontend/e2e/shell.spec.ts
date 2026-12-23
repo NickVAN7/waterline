@@ -31,11 +31,9 @@ test('My work lists the projects the user can open, in the shell', async ({ page
   await expectFocusNotObscured(page)
 })
 
-// S3-C0f: My work's sections in order, an archived project behind its org's toggle (DL-330,
-// DL-349, DL-359). ben is in one org, so its section is just Projects.
-test('My work keeps an archived project behind the toggle, starless, marked Archived', async ({
-  page,
-}) => {
+// S3-C0f: My work's sections in order; an archived project is left out, its org's list one link
+// away (DL-330, DL-349, DL-359, Q24). ben is in one org, so its section is just Projects.
+test("My work leaves an archived project out, its org's list one link away", async ({ page }) => {
   await signIn(page, 'ben')
 
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
@@ -47,24 +45,11 @@ test('My work keeps an archived project behind the toggle, starless, marked Arch
     'Waiting for your review',
   ])
   const projects = page.getByRole('region', { name: 'Projects' })
-  await expect(projects.getByRole('link', { name: 'Legacy Cleanup' })).toBeHidden()
-  // Its name changes with its state, so it's found by what stays.
-  const toggle = projects.getByRole('button', { name: /1 hidden project$/ })
-  await expect(toggle).toHaveText('Show 1 hidden project')
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-  await toggle.focus()
-  await page.keyboard.press('Enter')
-
-  await expect(toggle).toHaveText('Hide 1 hidden project')
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-  await expect(toggle).toBeFocused()
-  const legacy = projects.getByRole('listitem').filter({ hasText: 'Legacy Cleanup' })
-  await expect(legacy).toContainText('Archived')
-  await expect(legacy.getByRole('button', { name: /^Favorite/ })).toHaveCount(0)
-  await expect(projects.getByRole('link', { name: /^All \d+ projects?$/ })).toHaveAttribute(
-    'href',
-    '/acme/projects',
-  )
+  const all = projects.getByRole('link', { name: /^All \d+ projects?$/ })
+  await expect(all).toBeVisible()
+  await expect(all).toHaveAttribute('href', '/acme/projects')
+  await expect(projects.getByRole('link', { name: 'Legacy Cleanup' })).toHaveCount(0)
+  await expect(projects.getByRole('button', { name: /hidden/ })).toHaveCount(0)
   await expectNoA11yViolations(page)
   await expectFocusNotObscured(page)
 })
@@ -106,6 +91,12 @@ test('the org menu opens an org, and the project selector one of its projects', 
   await expect(page.getByRole('button', { name: /Project:/ })).toHaveText(/Inventory System/)
   await expectNoA11yViolations(page)
   await expectFocusNotObscured(page)
+
+  // My work belongs to no project: its pages leave the sidebar, the org stays (R13.1).
+  await page.getByRole('link', { name: 'My work' }).click()
+  await expect(page.getByRole('button', { name: /Project:/ })).toHaveText(/Choose a project/)
+  await expect(projectNav).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Organization:/ })).toHaveText(/Globex Retail/)
 })
 
 test('the org menu and project selector work from the keyboard', async ({ page }) => {
@@ -132,22 +123,24 @@ test('the org menu and project selector work from the keyboard', async ({ page }
 
 // TD-137: past eight projects the selector's Filter searches on the server ("Showing 50 of 312"),
 // from the keyboard, in a real browser. The demo has no org that big, so its answer is grown from
-// one real project: 312 of them, `q` matching their names.
+// one real project: 312 of them, `q` matching their names, Project 7 the one starred (R13.2).
 test('the project selector past eight projects: Filter searches the server, by keyboard', async ({
   page,
 }) => {
   await page.route('**/api/orgs/*/projects?*', async (route) => {
     const url = new URL(route.request().url())
     const q = (url.searchParams.get('q') ?? '').toLowerCase()
-    // The real answer without `q`, for a project to copy (a search by these names finds none).
+    const favorite = url.searchParams.get('favorite') === 'true'
+    // The real answer without `q` or `favorite`, for a project to copy (neither would find one).
     url.searchParams.delete('q')
+    url.searchParams.delete('favorite')
     const answer = await (await route.fetch({ url: url.toString() })).json()
     const all = Array.from({ length: 312 }, (_, i) => ({
       ...answer.items[0],
       id: `0190f0a0-0000-7000-8000-${String(i).padStart(12, '0')}`,
       key: `P${i}`,
       name: `Project ${i}`,
-    })).filter((p) => p.name.toLowerCase().includes(q))
+    })).filter((p) => p.name.toLowerCase().includes(q) && (!favorite || p.key === 'P7'))
     await route.fulfill({ json: { ...answer, items: all.slice(0, 50), total: all.length } })
   })
   await signIn(page, 'casey')
@@ -156,8 +149,14 @@ test('the project selector past eight projects: Filter searches the server, by k
   await selector.focus()
   await page.keyboard.press('Enter')
   const projects = page.getByRole('dialog', { name: 'Projects' })
-  await expect(projects.getByRole('link', { name: /^Project 0\b/ })).toBeFocused()
+  // The favorite leads, under its heading, and isn't repeated among the rest.
+  const favorites = projects.getByRole('group', { name: 'Favorites' })
+  await expect(favorites.getByRole('link')).toHaveText([/^Project 7\b/])
+  await expect(favorites.getByRole('link')).toBeFocused()
+  const rest = projects.getByRole('group', { name: 'All projects in Acme Manufacturing' })
+  await expect(rest.getByRole('link')).toHaveCount(49)
   await expect(projects).toContainText('Showing 50 of 312. Filter to find the rest.')
+  await expectNoA11yViolations(page)
 
   await projects.getByRole('button', { name: 'Filter projects' }).focus()
   await page.keyboard.press('Enter')
@@ -166,6 +165,7 @@ test('the project selector past eight projects: Filter searches the server, by k
   await page.keyboard.type('Project 31')
   // 31, and 310 and 311: all of them, so no "Showing" line.
   await expect(projects.getByRole('link', { name: /^Project 31/ })).toHaveCount(3)
+  await expect(projects.getByRole('group')).toHaveCount(0)
   await expect(projects).not.toContainText('Showing')
   await expect(filter).toBeFocused()
   await expectNoA11yViolations(page)
@@ -177,6 +177,45 @@ test('the project selector past eight projects: Filter searches the server, by k
   await page.keyboard.press('Enter')
   await expect(projects).toContainText('Showing 50 of 312.')
   await expect(projects.getByRole('searchbox', { name: 'Filter projects' })).toHaveCount(0)
+})
+
+// TD-114: past eight orgs the org menu's Filter finds one, by keyboard. No demo user is in that
+// many, so the user's answer gets seven made-up orgs beside the real ones: nine.
+test('the org menu past eight organizations: Filter finds one, by keyboard', async ({ page }) => {
+  await page.route('**/api/auth/me', async (route) => {
+    const response = await route.fetch()
+    if (!response.ok()) return route.fulfill({ response }) // signed out: the real 401
+    const me = await response.json()
+    const extra = Array.from({ length: 7 }, (_, i) => ({
+      ...me.orgs[0],
+      id: `0190f0a0-0000-7000-8000-${String(i).padStart(12, '0')}`,
+      name: `Extra org ${i + 1}`,
+      slug: `extra-${i + 1}`,
+    }))
+    await route.fulfill({ response, json: { ...me, orgs: [...me.orgs, ...extra] } })
+  })
+  await signIn(page, 'casey')
+  // Signing in answers with the user itself; a reload asks `GET /api/auth/me`, answered above.
+  await page.reload()
+
+  const switcher = page.getByRole('button', { name: /Organization:/ })
+  await switcher.focus()
+  await page.keyboard.press('Enter')
+  const orgs = page.getByRole('dialog', { name: 'Organizations' })
+  await expect(orgs.getByRole('link')).toHaveCount(9)
+  await orgs.getByRole('button', { name: 'Filter organizations' }).focus()
+  await page.keyboard.press('Enter')
+  const filter = orgs.getByRole('searchbox', { name: 'Filter organizations' })
+  await expect(filter).toBeFocused()
+  await page.keyboard.type('org 7')
+  await expect(orgs.getByRole('link')).toHaveText(['Extra org 7'])
+  await expectNoA11yViolations(page)
+  await page.keyboard.press('Tab')
+  await expect(orgs.getByRole('link', { name: 'Extra org 7' })).toBeFocused()
+  await page.keyboard.press('Enter')
+
+  await expect(page).toHaveURL('/extra-7/projects')
+  await expect(page.getByRole('button', { name: /Organization:/ })).toHaveText(/Extra org 7/)
 })
 
 test('the user menu works from the keyboard, with a visible focus ring', async ({ page }) => {
@@ -220,6 +259,11 @@ test('the user menu opens Documentation, whose pages and sections open from the 
   )
   await expectNoA11yViolations(page)
 
+  // On the landing every group is closed (S4-C20): open one by its name, by keyboard.
+  await expect(sidebar.getByRole('link', { name: 'Requirements' })).toBeHidden()
+  const group = sidebar.locator('summary', { hasText: 'Using Waterline' })
+  await group.focus()
+  await page.keyboard.press('Enter')
   await sidebar.getByRole('link', { name: 'Requirements' }).click()
   await expect(page).toHaveURL('/docs/requirements')
   await expect(page.getByRole('heading', { level: 1, name: 'Requirements' })).toBeFocused()
@@ -314,6 +358,30 @@ test('the theme chosen in account settings applies and stays after a reload (DL-
   await expect(page.getByRole('menuitemradio')).toHaveCount(0)
 })
 
+// The divider comes from the classes alone (UI-SHL-15), so it's checked as drawn.
+test("a settings page's sections are divided, the first one not", async ({ page }) => {
+  await signIn(page, 'olivia')
+  const dividers = (headings: (string | RegExp)[]) =>
+    Promise.all(
+      headings.map((name) =>
+        page.getByRole('region', { name, exact: typeof name === 'string' }).evaluate((section) => {
+          const { borderTopWidth, paddingTop } = getComputedStyle(section)
+          return `${borderTopWidth} ${paddingTop}`
+        }),
+      ),
+    )
+
+  await page.goto('/account')
+  await expect(page.getByRole('heading', { name: 'Saved filters', level: 2 })).toBeVisible()
+  expect(
+    await dividers(['Profile', 'Appearance', 'Password', 'Saved filters', /^Sessions \(\d+\)$/]),
+  ).toEqual(['0px 0px', '1px 24px', '1px 24px', '1px 24px', '1px 24px'])
+
+  await page.goto('/acme/projects/ERP/settings')
+  await expect(page.getByRole('heading', { name: 'Restriction', level: 2 })).toBeVisible()
+  expect(await dividers(['Details', 'Restriction'])).toEqual(['0px 0px', '1px 24px'])
+})
+
 test('account settings save the profile, and change password is its own page', async ({ page }) => {
   await signIn(page, 'casey')
   await page.getByRole('button', { name: /Account menu/ }).click()
@@ -322,8 +390,14 @@ test('account settings save the profile, and change password is its own page', a
   await expect(page.getByRole('menu')).toHaveCount(0)
   await expect(page).toHaveURL('/account')
   await expect(page.getByRole('heading', { level: 1, name: 'Account settings' })).toBeFocused()
-  // Saved unchanged, so the shared demo account stays as other tests expect it.
-  await page.getByRole('button', { name: 'Save profile' }).click()
+  const save = page.getByRole('button', { name: 'Save profile' })
+  await expect(save).toHaveAttribute('aria-disabled', 'true')
+  await expect(page.getByText('No changes to save')).toBeVisible()
+  // A space at the end of the name, which the server trims, so the shared demo account stays as
+  // other tests expect it.
+  const name = page.getByRole('textbox', { name: 'Name', exact: true })
+  await name.fill((await name.inputValue()) + ' ')
+  await save.click()
   await expect(page.getByText('Profile saved.')).toBeVisible()
   await expectNoA11yViolations(page)
 
@@ -370,6 +444,53 @@ test('the shell reflows to 320 CSS px with no horizontal scroll', async ({ page 
   await page.goto('/account')
   await expect(page.getByRole('heading', { level: 1, name: 'Account settings' })).toBeVisible()
   expect(await overflow()).toBe(0)
+
+  // A guide table's cells keep their words whole ("members", not "memb / ers"), and still fit.
+  await page.goto('/docs/tasks')
+  await expect(page.getByRole('table')).toBeVisible()
+  const brokenWords = await page.evaluate(() => {
+    const cells = document.querySelector('.markdown')!
+    const walker = document.createTreeWalker(cells, NodeFilter.SHOW_TEXT)
+    const broken: string[] = []
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.parentElement!.closest('th, td')) continue
+      for (const word of node.textContent!.matchAll(/[\w']+/g)) {
+        const range = document.createRange()
+        range.setStart(node, word.index)
+        range.setEnd(node, word.index + word[0].length)
+        if (range.getClientRects().length > 1) broken.push(word[0])
+      }
+    }
+    return broken
+  })
+  expect(brokenWords).toEqual([])
+  expect(await overflow()).toBe(0)
+
+  // But a URL or code in a cell is one long word: it breaks, so the table still fits.
+  await page.locator('.markdown').evaluate((markdown) => {
+    const url = 'https://example.com/a/very/long/path/that/never/stops/for/a/space/anywhere'
+    markdown.insertAdjacentHTML(
+      'beforeend',
+      `<table><tr><td><a href="${url}">${url}</a></td><td><code>${url}</code></td></tr></table>`,
+    )
+  })
+  expect(await overflow()).toBe(0)
+})
+
+// R13.4: an admin's four tabs, the most there are, with WCAG 1.4.12's letter and word spacing.
+test("Project settings' tabs stay inside the page at 320 CSS px, text spaced out", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await signIn(page, 'olivia')
+  await page.goto('/acme/projects/PORTAL/settings')
+  const tabs = page.getByRole('navigation', { name: 'Project settings' })
+  await expect(tabs.getByRole('link')).toHaveText(['General', 'Members', 'Activity', 'Trash'])
+  await page.addStyleTag({ content: '* { letter-spacing: 0.12em; word-spacing: 0.16em }' })
+  const size = await tabs.evaluate((nav) => [nav.scrollWidth, nav.clientWidth])
+  expect(size[0]).toBeLessThanOrEqual(size[1]!)
+  await tabs.getByRole('link', { name: 'Trash' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Customer Portal trash' })).toBeFocused()
 })
 
 test('focus is never under the sticky header on a page that scrolls', async ({ page }) => {

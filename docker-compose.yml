@@ -4,9 +4,17 @@
 # worker starts only with the `jobs` profile (`COMPOSE_PROFILES=jobs uv run wl up`).
 name: waterline
 
+# Container logs are rotated, or they grow until the disk is full.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 # api, worker, and migrate run the backend image with the source mounted, against the postgres
 # service (inside Compose it listens on 5432, whatever POSTGRES_PORT publishes on the host).
 x-backend: &backend
+  logging: *logging
   build:
     context: ./backend
     # The host's user and group IDs, for the image's non-root user (TD-11); `wl` sets them.
@@ -27,19 +35,22 @@ x-backend: &backend
     DEMO_SEED_ENABLED: ${DEMO_SEED_ENABLED:-false}
     SESSION_IDLE_TIMEOUT: ${SESSION_IDLE_TIMEOUT:-P7D}
     SESSION_LIFETIME: ${SESSION_LIFETIME:-P30D}
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    LOG_FORMAT: ${LOG_FORMAT:-text}
   volumes:
     - ./backend:/app
 
 services:
   postgres:
     image: postgres:18
+    logging: *logging
     # Room for reviewers' test runs at once, each with its own databases (DL-392): one full run
     # takes up to 8 workers' connections and the concurrency tests' pools; the default is 100.
     command: ["postgres", "-c", "max_connections=300"]
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env (copy .env.example)}
-      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env (copy .env.example)}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (copy .env.example)}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env (the first uv run wl up makes it)}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env (the first uv run wl up makes it)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (the first uv run wl up makes it)}
     ports:
       # Loopback only: the dev password is public, and the proxy is the one origin to use.
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
@@ -67,8 +78,9 @@ services:
 
   api:
     <<: *backend
+    # No uvicorn access log: it holds raw paths, and the app logs its own `http.request` line.
     command:
-      ["uvicorn", "--factory", "app.main:create_app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+      ["uvicorn", "--factory", "app.main:create_app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--reload"]
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     depends_on:
@@ -85,7 +97,7 @@ services:
       timeout: 5s
       retries: 20
 
-  # Off by default until the job queue has its first real job (Slice 7): it has only `ping`, and
+  # Off by default until the job queue has its first real job (Slice 8): it has only `ping`, and
   # the job tests run their worker in-process, not here (the outside review's Package 4 item 6).
   worker:
     <<: *backend
@@ -96,6 +108,7 @@ services:
         condition: service_completed_successfully
 
   web:
+    logging: *logging
     build:
       context: ./frontend
       args: *host-user

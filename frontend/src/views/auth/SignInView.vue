@@ -69,7 +69,12 @@ function dismissAlert() {
 </script>
 
 <template>
-  <h1 class="m-0 text-xl leading-tight font-semibold">Sign in</h1>
+  <div class="flex flex-col gap-1">
+    <h1 class="m-0 text-xl leading-tight font-semibold">Sign in</h1>
+    <p class="m-0 text-sm text-text-muted">
+      <span aria-hidden="true" class="font-bold text-danger">*</span> Required field
+    </p>
+  </div>
   <Alert v-if="sessionEnded" tone="info">Your session ended. Sign in again.</Alert>
   <form novalidate class="flex flex-col gap-4" @submit.prevent="submit">
     <FormAlert
@@ -80,9 +85,6 @@ function dismissAlert() {
       @dismiss="dismissAlert"
       @retry="retry"
     />
-    <p class="m-0 text-sm text-text-muted">
-      <span aria-hidden="true" class="font-bold text-danger">*</span> Required field
-    </p>
     <TextField
       id="email"
       ref="emailField"

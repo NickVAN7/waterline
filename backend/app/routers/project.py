@@ -20,9 +20,9 @@ from app.schemas.project import (
     MemberCandidate,
     MemberProject,
     ModuleGuidance,
+    MyProjectItem,
     ProjectAccessReview,
     ProjectCreate,
-    ProjectItem,
     ProjectMemberAdd,
     ProjectMemberCreate,
     ProjectMemberRead,
@@ -33,7 +33,12 @@ from app.schemas.project import (
 )
 from app.schemas.workspace import SlugAvailability
 from app.services.org import OrgEntity
-from app.services.project import ORG_PROJECTS, ProjectEntity, ProjectService, module_guidance
+from app.services.project import (
+    OrgProjectQuery,
+    ProjectEntity,
+    ProjectService,
+    module_guidance,
+)
 from app.services.project_members import (
     APPROVER_CANDIDATES,
     MEMBER_CANDIDATES,
@@ -61,7 +66,7 @@ AccessViewed = Annotated[
     ProjectEntity,
     Depends(authorized(load_project, Action.PROJECT_VIEW_ACCESS, hide_denial=True)),
 ]
-ProjectQuery = Annotated[ORG_PROJECTS.query_model, Query()]  # pyright: ignore[reportInvalidTypeForm]
+ProjectQuery = Annotated[OrgProjectQuery, Query()]
 MemberQuery = Annotated[PROJECT_MEMBERS.query_model, Query()]  # pyright: ignore[reportInvalidTypeForm]
 TasksUpdated = Annotated[ProjectEntity, Depends(authorized(load_project, Action.TASK_UPDATE))]
 RequirementsUpdated = Annotated[
@@ -98,9 +103,10 @@ async def list_projects(
     query: ProjectQuery,
     ctx: AuthzContextDep,
     session: SessionDep,
-) -> Page[ProjectItem]:
+) -> Page[MyProjectItem]:
     """The org's projects the caller can open; archived ones with `include_archived`, or alone
-    with `archived_only`."""
+    with `archived_only`; only those you starred with `favorite`. Each with `is_favorite` and
+    `allowed_actions`."""
     return await ProjectService(session).list_in_org(ctx, org, query)
 
 

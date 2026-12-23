@@ -1,13 +1,14 @@
-"""Every error response has the standard `{code, message, details}` body (build-plan, "API
-foundations"): app errors, request validation, Starlette's own errors, and stale rows (409 for
+"""Every error response has the standard `{code, message, details, request_id}` body (build-plan,
+"API foundations"): app errors, request validation, Starlette's own errors, and stale rows (409 for
 a version conflict, 404 for a non-versioned row that's gone)."""
 
 import logging
 import uuid
 from collections.abc import AsyncIterator
+from typing import Annotated
 
 import pytest
-from fastapi import FastAPI
+from fastapi import Body, FastAPI
 from fastapi.responses import StreamingResponse
 from httpx import AsyncClient
 from sqlalchemy import select, text
@@ -19,7 +20,7 @@ from app.core.db import SessionDep, SessionMaker
 from app.core.errors import ForbiddenError, NotFoundError, register_error_handlers
 from app.models.requirement import Requirement
 from tests.factories.requirement import RequirementFactory
-from tests.support.api import api_client
+from tests.support.api import api_client, body_without_request_id
 from tests.support.models import Document, Widget
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("support_tables")]
@@ -29,6 +30,7 @@ STALE: dict[str, object] = {
     "message": "This item was changed by someone else after you loaded it. "
     "Reload it and try again.",
     "details": {},
+    "request_id": "-",
 }
 
 
@@ -93,9 +95,9 @@ def build_app(sessionmaker: SessionMaker) -> FastAPI:
 
         return StreamingResponse(chunks())
 
-    @app.post("/widgets/then-deadlock")
-    async def create_then_deadlock(session: SessionDep) -> None:
-        session.add(Widget(name="kept?"))
+    @app.post("/widgets/{name}/then-deadlock")
+    async def create_then_deadlock(name: str, session: SessionDep) -> None:
+        session.add(Widget(name=name))
         await session.flush()
         # A real Postgres error with the deadlock's SQLSTATE, through the driver.
         await session.execute(text("DO $$ BEGIN RAISE EXCEPTION USING ERRCODE = '40P01'; END $$"))
@@ -103,6 +105,14 @@ def build_app(sessionmaker: SessionMaker) -> FastAPI:
     @app.get("/lock-timeout")
     async def lock_timeout(session: SessionDep) -> None:
         await session.execute(text("DO $$ BEGIN RAISE EXCEPTION USING ERRCODE = '55P03'; END $$"))
+
+    @app.get("/out-of-range")
+    async def out_of_range(session: SessionDep) -> None:
+        await session.execute(text("SELECT 99999999999::integer"))
+
+    @app.post("/widgets/named")
+    async def create_named(name: Annotated[str, Body(embed=True)], session: SessionDep) -> None:
+        session.add(Widget(name=name))
 
     @app.post("/widgets")
     async def create_widget(name: str, quantity: int) -> dict[str, str]:
@@ -169,7 +179,12 @@ async def test_not_found_error_is_404_in_the_standard_format(client: AsyncClient
     response = await client.get("/missing")
 
     assert response.status_code == 404
-    assert response.json() == {"code": "not_found", "message": "Not found.", "details": {}}
+    assert response.json() == {
+        "code": "not_found",
+        "message": "Not found.",
+        "details": {},
+        "request_id": "-",
+    }
 
 
 async def test_forbidden_error_keeps_its_specific_code_message_and_details(
@@ -182,6 +197,7 @@ async def test_forbidden_error_keeps_its_specific_code_message_and_details(
         "code": "password_change_required",
         "message": "Change your password first.",
         "details": {"next": "change-password"},
+        "request_id": "-",
     }
 
 
@@ -205,7 +221,12 @@ async def test_unknown_route_is_404_in_the_standard_format(client: AsyncClient) 
     response = await client.get("/no-such-route")
 
     assert response.status_code == 404
-    assert response.json() == {"code": "not_found", "message": "Not found.", "details": {}}
+    assert response.json() == {
+        "code": "not_found",
+        "message": "Not found.",
+        "details": {},
+        "request_id": "-",
+    }
 
 
 async def test_wrong_method_is_405_and_keeps_the_allow_header(client: AsyncClient) -> None:
@@ -216,6 +237,7 @@ async def test_wrong_method_is_405_and_keeps_the_allow_header(client: AsyncClien
         "code": "method_not_allowed",
         "message": "Method not allowed.",
         "details": {},
+        "request_id": "-",
     }
     assert response.headers["allow"] == "GET"
 
@@ -235,7 +257,12 @@ async def test_update_of_a_non_versioned_row_deleted_meanwhile_is_404_not_409(
     response = await client.put(f"/widgets/{widget_id}/racing-delete")
 
     assert response.status_code == 404
-    assert response.json() == {"code": "not_found", "message": "Not found.", "details": {}}
+    assert response.json() == {
+        "code": "not_found",
+        "message": "Not found.",
+        "details": {},
+        "request_id": "-",
+    }
     async with sessionmaker() as session:
         # The request rolled back as a whole: the rename was never applied.
         assert await session.scalar(select(Widget.name)) == "original"
@@ -247,7 +274,12 @@ async def test_other_http_errors_keep_their_status_and_detail(client: AsyncClien
     response = await client.get("/teapot")
 
     assert response.status_code == 418
-    assert response.json() == {"code": "http_error", "message": "I'm a teapot.", "details": {}}
+    assert response.json() == {
+        "code": "http_error",
+        "message": "I'm a teapot.",
+        "details": {},
+        "request_id": "-",
+    }
 
 
 @pytest.mark.security
@@ -261,17 +293,18 @@ async def test_unhandled_exception_is_500_in_the_standard_format_without_its_det
         "code": "internal_error",
         "message": "Something went wrong.",
         "details": {},
+        "request_id": "-",
     }
     assert "hunter2" not in response.text
 
 
 async def test_a_deadlock_is_a_503_to_retry_and_keeps_nothing(
-    client: AsyncClient, sessionmaker: SessionMaker
+    client: AsyncClient, sessionmaker: SessionMaker, caplog: pytest.LogCaptureFixture
 ) -> None:
     """The handoff's Package 4 item 4 (interim for TD-83): Postgres broke a deadlock, so the
     request's transaction was rolled back and a retry is safe. Bug: a 500, no `Retry-After`, or
-    the request's write kept."""
-    response = await client.post("/widgets/then-deadlock")
+    the request's write kept, or the raw path logged."""
+    response = await client.post("/widgets/SECRET/then-deadlock")
 
     assert response.status_code == 503
     assert response.headers["retry-after"] == "1"
@@ -279,9 +312,16 @@ async def test_a_deadlock_is_a_503_to_retry_and_keeps_nothing(
         "code": "service_unavailable",
         "message": "The service is temporarily unavailable.",
         "details": {},
+        "request_id": "-",
     }
     async with sessionmaker() as session:
         assert await session.scalar(select(Widget.name)) is None
+    [record] = [r for r in caplog.records if r.name == "app.core.errors"]
+    assert record.getMessage() == "db.deadlock"
+    assert (vars(record)["method"], vars(record)["route"]) == (
+        "POST",
+        "/widgets/{name}/then-deadlock",
+    )
 
 
 async def test_another_database_error_is_still_a_500(client: AsyncClient) -> None:
@@ -293,6 +333,44 @@ async def test_another_database_error_is_still_a_500(client: AsyncClient) -> Non
     assert "retry-after" not in response.headers
 
 
+@pytest.mark.parametrize("escaped", [r"\u0000", r"\ud800"])
+async def test_text_the_database_cant_store_is_a_422(
+    client: AsyncClient, sessionmaker: SessionMaker, escaped: str
+) -> None:
+    """A NUL, or half a surrogate pair: valid in JSON (S4-C10's fuzzing). Bug: a 500."""
+    response = await client.post(
+        "/widgets/named",
+        content=f'{{"name": "Widget {escaped}"}}',
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 422
+    assert body_without_request_id(response) == {
+        "code": "validation_error",
+        "message": "The request is invalid.",
+        "details": {
+            "fields": [
+                {
+                    "loc": [],
+                    "message": "The text has a character that can't be saved. "
+                    "Remove it and try again.",
+                    "type": "unsupported_character",
+                }
+            ]
+        },
+    }
+    async with sessionmaker() as session:
+        assert await session.scalar(select(Widget.name)) is None
+
+
+async def test_another_data_error_is_still_a_500(client: AsyncClient) -> None:
+    """Bug: every data error blamed on the caller's text, hiding a missing check."""
+    response = await client.get("/out-of-range")
+
+    assert response.status_code == 500
+    assert response.json()["code"] == "internal_error"
+
+
 async def test_unhandled_exception_is_logged_with_its_traceback(
     client: AsyncClient, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -300,7 +378,8 @@ async def test_unhandled_exception_is_logged_with_its_traceback(
         await client.get("/boom")
 
     [record] = caplog.records
-    assert record.getMessage() == "Unhandled error on GET /boom"
+    assert record.getMessage() == "error.unhandled"
+    assert (vars(record)["method"], vars(record)["route"]) == ("GET", "/boom")
     assert record.exc_info is not None
     assert str(record.exc_info[1]) == "database password is hunter2"
 

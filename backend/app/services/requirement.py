@@ -100,7 +100,7 @@ type ApprovalRequestEntity = ApprovalRequest
 TREE_CAP = 2_000
 
 # The project's trash (design-doc §9): requirements and tasks, newest first; test cases join in
-# Slice 5.
+# Slice 6.
 TRASH = ListSpec(
     name="TrashItem",
     id_column=TRASH_ID,

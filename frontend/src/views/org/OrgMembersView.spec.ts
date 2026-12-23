@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { client } from '@/api/client'
 import type { components } from '@/api/schema'
+import { listSetting } from '@/test/listSettings'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { choosePerson } from '@/test/picker'
 import { ACME, failed, me, noContent, ok, PASSWORD_POLICY, validationFailed } from '@/test/api'
@@ -130,9 +131,7 @@ describe('OrgMembersView', () => {
 
     const { wrapper } = await mountOrgView(OrgMembersView, '/acme/members', [...ADMIN])
 
-    expect(wrapper.get('label:has(input[name=include_deactivated])').text()).toBe(
-      'Show deactivated',
-    )
+    expect(await listSetting(wrapper)).toEqual({ label: 'Show deactivated', checked: false })
   })
 
   it('offers each row only the roster actions its allowed_actions carry', async () => {
@@ -156,7 +155,7 @@ describe('OrgMembersView', () => {
 
     await wrapper
       .findAll('button')
-      .find((b) => b.text() === 'Add person')!
+      .find((b) => b.text() === 'Add member')!
       .trigger('click')
     await flushPromises()
     await wrapper.get('#add-email').setValue('ben@acme.example')
@@ -164,7 +163,7 @@ describe('OrgMembersView', () => {
     await flushPromises()
     await wrapper
       .findAll('button')
-      .find((b) => b.text() === 'Add person' && b.element.closest('dialog'))!
+      .find((b) => b.text() === 'Add member' && b.element.closest('dialog'))!
       .trigger('click')
     await flushPromises()
 
@@ -184,7 +183,7 @@ describe('OrgMembersView', () => {
     const { wrapper } = await mountOrgView(OrgMembersView, '/acme/members', [...ADMIN])
     await wrapper
       .findAll('button')
-      .find((b) => b.text() === 'Add person')!
+      .find((b) => b.text() === 'Add member')!
       .trigger('click')
     await flushPromises()
     await wrapper.get('#add-email').setValue('ben@acme.example')
@@ -201,7 +200,7 @@ describe('OrgMembersView', () => {
     await box("Secure's export-controlled").setValue(true)
     await wrapper
       .findAll('button')
-      .find((b) => b.text() === 'Add person' && b.element.closest('dialog'))!
+      .find((b) => b.text() === 'Add member' && b.element.closest('dialog'))!
       .trigger('click')
     await flushPromises()
 
@@ -228,7 +227,7 @@ describe('OrgMembersView', () => {
     const { wrapper } = await mountOrgView(OrgMembersView, '/acme/members', [...ADMIN])
     await wrapper
       .findAll('button')
-      .find((b) => b.text() === 'Add person')!
+      .find((b) => b.text() === 'Add member')!
       .trigger('click')
     await flushPromises()
 
@@ -324,13 +323,13 @@ describe('OrgMembersView', () => {
     })
   })
 
-  it('offers Add person only once the workspace for its user check has loaded', async () => {
+  it('offers Add member only once the workspace for its user check has loaded', async () => {
     vi.spyOn(client, 'GET').mockReturnValue(new Promise(() => {}) as never)
 
     const { wrapper } = await mountOrgView(OrgMembersView, '/acme/members', [...ADMIN])
 
     expect(wrapper.get('h1').text()).toBe('Acme Manufacturing members')
-    expect(wrapper.findAll('button').some((b) => b.text() === 'Add person')).toBe(false)
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Add member')).toBe(false)
   })
 
   it("removes a member from the org, and from the org's projects unless unchecked (D2)", async () => {
@@ -392,7 +391,7 @@ describe('OrgMembersView', () => {
 
     expect(wrapper.get('h1').text()).toBe("You can't open this page")
     expect(wrapper.text()).toContain("Organization administration is for the organization's")
-    expect(wrapper.findAll('button').some((b) => b.text() === 'Add person')).toBe(false)
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Add member')).toBe(false)
     expect(get).not.toHaveBeenCalled()
     await expectNoA11yViolations(wrapper)
   })

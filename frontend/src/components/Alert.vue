@@ -1,18 +1,23 @@
 <script setup lang="ts">
 // A message with a tone, an icon, and text (UI-FBK-13). `live` makes it `role="alert"`, only for
 // one caused by what the user just did (UI-FBK-2); `dismissible` adds the dismiss button, for an
-// alert that reports an event. The parent moves focus to it with `focus()`.
+// alert that reports an event; `reference` is a server error's request ID (UI-FBK-17). The parent
+// moves focus to it with `focus()`.
 import { ref } from 'vue'
 
 import Icon, { type IconName } from './Icon.vue'
 
 type Tone = 'danger' | 'warning' | 'info' | 'success'
 
-withDefaults(defineProps<{ tone?: Tone; live?: boolean; dismissible?: boolean }>(), {
-  tone: 'danger',
-  live: false,
-  dismissible: false,
-})
+withDefaults(
+  defineProps<{ tone?: Tone; live?: boolean; dismissible?: boolean; reference?: string }>(),
+  {
+    tone: 'danger',
+    live: false,
+    dismissible: false,
+    reference: undefined,
+  },
+)
 
 defineEmits<{ dismiss: [] }>()
 
@@ -41,8 +46,11 @@ defineExpose({ focus: () => root.value?.focus() })
     :class="['flex items-start gap-3 rounded-lg border p-3', TONES[tone]]"
   >
     <Icon :name="ICONS[tone]" class="mt-0.5" />
-    <div class="flex flex-1 flex-col gap-2">
+    <div class="flex min-w-0 flex-1 flex-col gap-2">
       <p class="m-0"><slot /></p>
+      <p v-if="reference" class="m-0 text-sm text-text-muted">
+        Reference: <span class="font-mono break-words select-all">{{ reference }}</span>
+      </p>
       <div v-if="$slots.actions" class="flex gap-2"><slot name="actions" /></div>
     </div>
     <button

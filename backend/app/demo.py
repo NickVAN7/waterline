@@ -6,10 +6,11 @@ refuse fails here too: the system admin adds the workspace admin and creates the
 owner adds its members, creates its projects naming their leads, and archives `LEGACY`, and each
 lead adds the project's members.
 
-`wl seed --manual-pass` (S3-C0c, DL-320) builds the same data plus every state the owner's
-manual pass needs, the same way: more projects in `acme`, an export-controlled one, `PORTAL`'s
-requirements (nested, revised, in approval, and in the Trash), a deactivated member, and a second
-session for `admin`. `--demo` stays as it was: the end-to-end tests count what it builds.
+`seed --manual-pass` (S3-C0c, DL-320; run by `wl manual-pass` and `wl docs-screenshots`) builds
+the same data plus every state the owner's manual pass needs, the same way: more projects in
+`acme`, an export-controlled one, `PORTAL`'s requirements (nested, revised, in approval, and in
+the Trash), a deactivated member, and a second session for `admin`. `--demo` stays as it was: the
+end-to-end tests count what it builds.
 """
 
 from collections.abc import Awaitable, Callable

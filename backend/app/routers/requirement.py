@@ -13,6 +13,7 @@ from app.enums import DeletedChildren, LinkedTasks
 from app.routers.deps import (
     ERRORS,
     AuthzContextDep,
+    ItemNumber,
     authorized,
     load_approval_request,
     load_approval_request_to_decide,
@@ -220,7 +221,7 @@ async def requirement_revisions(
 
 @router.get("/projects/{key}/requirements/{number}/revisions/{revision_number}", responses=ERRORS)
 async def get_requirement_revision(
-    requirement: Viewed, revision_number: int, session: SessionDep
+    requirement: Viewed, revision_number: ItemNumber, session: SessionDep
 ) -> RevisionRead:
     """One revision's title, description, change note, and author; 404 for a number the
     requirement doesn't have."""

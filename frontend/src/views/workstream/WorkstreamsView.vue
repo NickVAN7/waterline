@@ -6,13 +6,17 @@
 // (`workstream.view`); anyone else who sees the project gets the 403 page. Those who may manage
 // them (`workstream.manage`, from the project's `allowed_actions`; none in an archived project)
 // get **New workstream** and each row's ⋯ More actions menu (DL-445): Edit, the moves (UI-SVR-6:
-// Move to top, up, down, to bottom among the rows shown; one the row's place rules out listed with
-// its reason, UI-TOK-10), and Archive or Unarchive, which take effect at once (Archive's success
-// message offers **Undo** until the next action or reload, DL-448, DL-451). Every move goes to the server first; the list reloads after each action, and focus
-// stays on the row's actions, or goes to the row now in its place when the row has left the
+// Move to top, up, down, to bottom among the rows shown, the single-pointer way beside a drag by
+// the row's handle, S4-C19; one the row's place rules out listed with its reason, UI-TOK-10), and
+// Archive or Unarchive, which take effect at once (Archive's success message offers **Undo** until
+// the next action or reload, DL-448, DL-451). Under the heading, a sentence says what a
+// workstream is (S4-C19). Every move goes to the server first; the list reloads after each
+// action, and focus stays on the row's actions, or goes to the row now in its place when the row has left the
 // list (UI-FRM-14). A refusal reloads what the user may do (UI-FRM-7). Loading, the not-found
 // page, and the redirect are `useProjectPage`'s.
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import Column from 'primevue/column'
+import DataTable from 'primevue/datatable'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { api, ApiError, client } from '@/api/client'
@@ -23,6 +27,7 @@ import Alert from '@/components/Alert.vue'
 import Badge from '@/components/Badge.vue'
 import Button from '@/components/Button.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import Icon from '@/components/Icon.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import { listMoves } from '@/components/listMoves'
 import MoreActionsMenu, { type MoreAction } from '@/components/MoreActionsMenu.vue'
@@ -30,8 +35,9 @@ import Skeleton from '@/components/Skeleton.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import { allows } from '@/composables/allowedActions'
 import { messageFor, useActionFailure } from '@/composables/useActionFailure'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 import { useLoad } from '@/composables/useLoad'
+import { useRowActions } from '@/composables/useRowActions'
 import ForbiddenView from '@/views/errors/ForbiddenView.vue'
 import NotFoundView from '@/views/errors/NotFoundView.vue'
 import ProjectHeader from '@/views/project/ProjectHeader.vue'
@@ -80,17 +86,14 @@ function toggleArchived(event: Event) {
 
 const dialog = ref<InstanceType<typeof WorkstreamDialog>>()
 const newButton = ref<InstanceType<typeof Button>>()
-const table = ref<HTMLElement>()
+const { table, focusRow, onReorder } = useRowActions<Workstream>({
+  manages,
+  newButton,
+  move: (workstream, body, words) => void move(workstream, body, words, false),
+})
 
-const done = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
-onUnmounted(() => clearTimeout(announcing))
 // A success is shown, and said again when it repeats (UI-FBK-2).
-function say(text: string) {
-  clearTimeout(announcing)
-  done.value = ''
-  announcing = setTimeout(() => (done.value = text), ANNOUNCE_DELAY_MS)
-}
+const { said: done, announce: say, quiet: clearSaid } = useAnnouncer()
 
 const {
   message: failure,
@@ -100,26 +103,13 @@ const {
   show,
   dismiss: dismissAlert,
   quiet,
+  reference: failureReference,
 } = useActionFailure()
 const busy = ref<string | null>(null)
 // The row whose action failed, for the alert's dismiss (UI-FBK-13).
 const failedRow = ref<string | null>(null)
 
 const dismiss = () => dismissAlert(() => focusRow(failedRow.value))
-
-/** Focus on the actions menu of the row with `id`, or of the row at `index` (the last row if
- * past it), or New workstream, or the `h1`, in that order. */
-async function focusRow(id: string | null, index = -1) {
-  await nextTick()
-  const all = [...(table.value?.querySelectorAll<HTMLElement>('tbody tr') ?? [])]
-  const row =
-    (id && all.find((tr) => tr.dataset.row === id)) ||
-    (index >= 0 ? all[Math.min(index, all.length - 1)] : undefined)
-  const target = row?.querySelector<HTMLElement>('button')
-  if (target) target.focus()
-  else if (manages.value && newButton.value) newButton.value.focus()
-  else await focusHeading()
-}
 
 /** After a 403: the project's actions read again (the 403 page may replace this one), then the
  * list. False when the page has been replaced. */
@@ -135,7 +125,7 @@ async function refused(): Promise<boolean> {
 // the next action.
 const undoable = ref<Workstream | null>(null)
 function clearDone() {
-  done.value = ''
+  clearSaid()
   undoable.value = null
 }
 
@@ -174,6 +164,7 @@ async function act(
             ? `Couldn't ${verb} ${workstream.name}: the workstreams changed. Try again.`
             : `Couldn't ${verb} ${workstream.name}. Try again in a moment.`,
       }),
+      error,
     )
     return false
   } finally {
@@ -185,7 +176,7 @@ const path = (workstream: Workstream) => ({
   params: { path: { key: loaded.value!.key, workstream_id: workstream.id } },
 })
 
-async function move(workstream: Workstream, body: Move, words: string) {
+async function move(workstream: Workstream, body: Move, words: string, refocus = true) {
   const ok = await act(
     workstream,
     'move',
@@ -198,8 +189,9 @@ async function move(workstream: Workstream, body: Move, words: string) {
       ),
     `${workstream.name} moved ${words}.`,
   )
-  // The row's node moved in the table, which drops its focus.
-  if (ok) await focusRow(workstream.id)
+  // The row's node moved in the table, which drops its focus. A drop leaves focus where it was:
+  // the pointer never touched the row's ⋯ button, whose tooltip would show (the owner, S4-C19).
+  if (ok && refocus) await focusRow(workstream.id)
 }
 
 async function setArchived(
@@ -252,8 +244,22 @@ async function gone() {
   clearDone()
   failedRow.value = null
   await workstreams.run()
-  await show("That workstream isn't one of the project's any more.")
+  await show("That workstream isn't one of the project's any more.", undefined)
 }
+
+// The table keeps its name, and each row its id for `focusRow` (DataTable draws them).
+const pt = {
+  table: { 'aria-labelledby': 'workstreams-heading' },
+  bodyRow: ({ context }: { context: { index: number } }) => ({
+    'data-row': rows.value[context.index]?.id,
+  }),
+}
+const headerPt = { headerCell: { scope: 'col' } }
+const descriptionPt = {
+  ...headerPt,
+  bodyCell: { class: 'max-w-(--content-narrow) break-words whitespace-pre-line' },
+}
+const actionsPt = { ...headerPt, bodyCell: { class: 'text-right' } }
 
 const announcement = computed(() => {
   if (workstreams.loading.value) return 'Loading the workstreams…'
@@ -278,6 +284,10 @@ const announcement = computed(() => {
       <ProjectHeader :project="loaded" page="workstreams" :trail="[{ label: 'Workstreams' }]">
         <Button v-if="manages" ref="newButton" @click="dialog?.open()">New workstream</Button>
       </ProjectHeader>
+      <p class="m-0 max-w-(--content-prose) text-text-muted">
+        A workstream is a functional area with its own lead, such as Finance or Data Migration. It
+        cuts across phases: each workstream goes through design, build, and test.
+      </p>
       <SuccessStatus :message="done">
         <!-- Named for what it undoes, its visible word first (WCAG 2.5.3); while pending, by its
              visible "Undoing…" alone, so the name never offers what it's already doing. -->
@@ -296,6 +306,7 @@ const announcement = computed(() => {
         v-if="failure"
         ref="failureAlert"
         :key="failures"
+        :reference="failureReference"
         live
         dismissible
         @dismiss="dismiss"
@@ -322,13 +333,12 @@ const announcement = computed(() => {
           :key="workstreams.failures.value"
           :live="workstreams.failures.value > 1"
           thing="the workstreams"
+          :error="workstreams.error.value"
           :pending="workstreams.loading.value"
           @retry="workstreams.retry"
         />
         <Skeleton v-else-if="!workstreams.data.value" />
         <EmptyState v-else-if="!rows.length" heading="No workstreams yet" :level="3">
-          Workstreams split the project's work by area, such as Finance, Supply chain, or Data
-          migration, each with its lead.
           {{
             manages
               ? 'Add one with New workstream, above.'
@@ -353,65 +363,71 @@ const announcement = computed(() => {
             tabindex="0"
             class="relative overflow-x-auto"
           >
-            <table aria-labelledby="workstreams-heading" class="w-full border-collapse text-sm">
-              <thead>
-                <tr class="border-b border-border text-left">
-                  <th scope="col" class="p-2">Name</th>
-                  <th scope="col" class="p-2">Lead</th>
-                  <th scope="col" class="p-2">Description</th>
-                  <th v-if="manages" scope="col" class="p-2">
-                    <span class="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="(workstream, index) in rows"
-                  :key="workstream.id"
-                  :data-row="workstream.id"
-                  class="border-b border-border-subtle"
-                >
-                  <td class="p-2">
-                    <span class="flex flex-wrap items-center gap-2">
-                      <span class="font-medium">{{ workstream.name }}</span>
-                      <Badge
-                        v-if="workstream.archived"
-                        :tone="WORKSTREAM_ARCHIVED.tone"
-                        :icon="WORKSTREAM_ARCHIVED.icon"
-                        >{{ WORKSTREAM_ARCHIVED.label }}</Badge
-                      >
-                    </span>
-                  </td>
-                  <td class="p-2">
-                    <span v-if="workstream.lead_name" class="flex flex-wrap items-center gap-2">
-                      {{ workstream.lead_name }}
-                      <Badge
-                        v-if="workstream.lead_is_active === false"
-                        :tone="DEACTIVATED.tone"
-                        :icon="DEACTIVATED.icon"
-                        >{{ DEACTIVATED.label }}</Badge
-                      >
-                    </span>
-                    <template v-else
-                      ><span aria-hidden="true">–</span><span class="sr-only">None</span></template
+            <DataTable
+              :value="rows"
+              data-key="id"
+              :pt="pt"
+              class="text-sm"
+              @row-reorder="onReorder"
+            >
+              <Column v-if="manages" row-reorder :pt="headerPt">
+                <template #header><span class="sr-only">Reorder</span></template>
+                <!-- PrimeVue starts a row drag only on its data-pc-section, which a slot doesn't get. -->
+                <template #rowreordericon
+                  ><span
+                    data-pc-section="reorderablerowhandle"
+                    class="inline-flex size-(--control-height-sm) cursor-grab items-center justify-center text-text"
+                    ><Icon name="grip-vertical" class="pointer-events-none size-5" /></span
+                ></template>
+              </Column>
+              <Column header="Name" :pt="headerPt">
+                <template #body="{ data: workstream }">
+                  <span class="flex flex-wrap items-center gap-2">
+                    <span class="font-medium">{{ workstream.name }}</span>
+                    <Badge
+                      v-if="workstream.archived"
+                      :tone="WORKSTREAM_ARCHIVED.tone"
+                      :icon="WORKSTREAM_ARCHIVED.icon"
+                      >{{ WORKSTREAM_ARCHIVED.label }}</Badge
                     >
-                  </td>
-                  <!-- Readers have no Edit: the whole description shows, wrapped. -->
-                  <td class="max-w-(--content-narrow) p-2 break-words whitespace-pre-line">
-                    <template v-if="workstream.description">{{ workstream.description }}</template>
-                    <template v-else
-                      ><span aria-hidden="true">–</span><span class="sr-only">None</span></template
+                  </span>
+                </template>
+              </Column>
+              <Column header="Lead" :pt="headerPt">
+                <template #body="{ data: workstream }">
+                  <span v-if="workstream.lead_name" class="flex flex-wrap items-center gap-2">
+                    {{ workstream.lead_name }}
+                    <Badge
+                      v-if="workstream.lead_is_active === false"
+                      :tone="DEACTIVATED.tone"
+                      :icon="DEACTIVATED.icon"
+                      >{{ DEACTIVATED.label }}</Badge
                     >
-                  </td>
-                  <td v-if="manages" class="p-2 text-right">
-                    <MoreActionsMenu
-                      :name="workstream.name"
-                      :actions="actionsFor(workstream, index)"
-                    />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                  </span>
+                  <template v-else
+                    ><span aria-hidden="true">–</span><span class="sr-only">None</span></template
+                  >
+                </template>
+              </Column>
+              <!-- Readers have no Edit: the whole description shows, wrapped. -->
+              <Column header="Description" :pt="descriptionPt">
+                <template #body="{ data: workstream }">
+                  <template v-if="workstream.description">{{ workstream.description }}</template>
+                  <template v-else
+                    ><span aria-hidden="true">–</span><span class="sr-only">None</span></template
+                  >
+                </template>
+              </Column>
+              <Column v-if="manages" :pt="actionsPt">
+                <template #header><span class="sr-only">Actions</span></template>
+                <template #body="{ data: workstream, index }">
+                  <MoreActionsMenu
+                    :name="workstream.name"
+                    :actions="actionsFor(workstream, index)"
+                  />
+                </template>
+              </Column>
+            </DataTable>
           </div>
         </template>
       </section>

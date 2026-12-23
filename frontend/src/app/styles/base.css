@@ -15,10 +15,15 @@
   }
 
   html {
-    /* Keeps keyboard focus clear of the sticky header, a sticky selection toolbar (when one is
-       showing), and any visible toasts */
-    scroll-padding-top: calc(var(--header-height) + var(--toolbar-clearance, 0px) + 1rem);
+    /* Keeps keyboard focus clear of the sticky header, an app-level alert and a sticky
+       selection toolbar (when one is showing), and any visible toasts */
+    scroll-padding-top: calc(var(--sticky-top) + var(--toolbar-clearance, 0px) + 1rem);
     scroll-padding-bottom: var(--toast-clearance, 0px);
+  }
+
+  /* The app-level alert sits at an open dialog's bottom (UI-FBK-18) */
+  dialog {
+    scroll-padding-bottom: var(--alert-clearance, 0px);
   }
 
   body {
@@ -95,5 +100,14 @@ td[data-p-today='true'] > .p-datepicker-day {
   .p-datepicker-day-selected:not(:focus-visible) {
     outline: var(--focus-ring-width) solid Highlight;
     outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+
+  /* A row drag's drop point is Aura's inset box-shadow, which forced colors drops (TD-157): a
+     border instead, as thick as the focus ring. */
+  .p-datatable-tbody > tr.p-datatable-dragpoint-top > td {
+    border-top: var(--focus-ring-width) solid CanvasText;
+  }
+  .p-datatable-tbody > tr.p-datatable-dragpoint-bottom > td {
+    border-bottom: var(--focus-ring-width) solid CanvasText;
   }
 }

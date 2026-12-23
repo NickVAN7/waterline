@@ -62,9 +62,22 @@ test('Workstreams: create one with a lead, move it, archive it, show and unarchi
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(page.getByText(`${made} moved up.`)).toBeVisible()
-  const names = page.locator('tbody tr td:first-child .font-medium')
+  const names = page.locator('tbody tr td:nth-child(2) .font-medium')
   await expect(names).toContainText([made, first])
   await expect(more).toBeFocused()
+
+  // Drag it back below the other, by its grip with the mouse (R19.1): pressed on the grip (the
+  // cell's centre may miss it, the column being wider), dropped on the other row's lower half.
+  // Only these two rows are this run's: others may sit above them, so nothing says "top".
+  const other = page.getByRole('row', { name: new RegExp(first) })
+  const box = (await other.boundingBox())!
+  await row
+    .locator('[data-pc-section=reorderablerowhandle]')
+    .dragTo(other, { targetPosition: { x: 40, y: box.height - 2 } })
+  await expect(page.getByText(`${made} moved after ${first}.`)).toBeVisible()
+  // A drop leaves focus where it was, not on a row's ⋯ button and its tooltip (the owner, S4-C19).
+  await expect(page.locator('tbody button:focus')).toHaveCount(0)
+  await expect(names).toContainText([first, made])
 
   // Archive it: it leaves the list, focus on the row now in its place.
   await more.click()

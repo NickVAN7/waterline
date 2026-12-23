@@ -49,6 +49,36 @@ describe('WorkspaceSettingsView', () => {
     await expectNoA11yViolations(wrapper)
   })
 
+  it('blocks Save until a field changes', async () => {
+    answers()
+    vi.spyOn(client, 'PATCH').mockResolvedValue(ok({ ...workspace(), name: 'Harbor Co' }))
+    const { wrapper } = await mountWorkspaceView(
+      WorkspaceSettingsView,
+      '/workspace/settings',
+      UPDATE,
+    )
+    const save = () => wrapper.findAll('button').find((b) => b.text() === 'Save settings')!
+    const blocked = () => save().attributes('aria-disabled') === 'true'
+
+    expect(blocked()).toBe(true)
+    expect(wrapper.get('#name-slug-unchanged').text()).toBe('No changes to save')
+    expect(save().attributes('aria-describedby')).toBe('name-slug-unchanged')
+
+    await wrapper.get('#workspace-name').setValue('Harbor Co')
+    expect(blocked()).toBe(false)
+    expect(wrapper.find('#name-slug-unchanged').exists()).toBe(false)
+    expect(save().attributes('aria-describedby')).toBeUndefined()
+
+    await wrapper.get('#workspace-name').setValue('Harbor Consulting')
+    expect(blocked()).toBe(true)
+
+    await wrapper.get('#workspace-name').setValue('Harbor Co')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Settings saved.')
+    expect(blocked()).toBe(true)
+  })
+
   it('saves the change and says so', async () => {
     answers()
     const patch = vi

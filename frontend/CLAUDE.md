@@ -7,14 +7,15 @@ what it holds (DL-317).
 ## Rules
 
 - **All API calls go through the generated client:** `await api(client.GET('/api/...'))`, which
-  returns the data or throws an `ApiError` (`status`, `code`, `message`, `details`). Never
-  hand-write API types (ESLint stops `fetch` and `openapi-fetch` outside `src/api/`).
+  returns the data or throws an `ApiError` (`status`, `code`, `message`, `details`,
+  `requestId`). Never hand-write API types (ESLint stops `fetch` and `openapi-fetch` outside
+  `src/api/`).
 - **The server is authoritative.** The UI may hide actions a user can't take, but never enforces
   permissions or duplicates business rules (send neighbor IDs, not rank values). Two exceptions:
   `PasswordRequirements` (DL-91) and the add-person flow's email-shape check (UI-FRM-4, UI-FRM-13).
-- **Errors** (`{code, message, details}`): 409 → prompt to reload; 404 → `NotFoundView` in
+- **Errors** (`{code, message, details, request_id}`): 409 → prompt to reload; 404 → `NotFoundView` in
   place; 422 → field errors from `details.fields`; forms use `useFormErrors`, a row or menu
-  action's failure `useActionFailure`. A 401 and a 403
+  action's failure `useActionFailure`; each gets the error, for its reference (UI-FBK-17). A 401 and a 403
   `password_change_required` are the session hook's (`src/app/session.ts`), never a view's.
 - **Rendered markdown** only through `MarkdownView` (markdown-it, raw HTML off, then DOMPurify);
   never `v-html` on anything else; edited only in `MarkdownEditor` (design-doc §3, DL-140,
@@ -81,7 +82,8 @@ test by test, are in `.claude/skills/vue-screen/traps.md`: read the ones that to
 - Component and composable tests with Vitest, in a `*.spec.ts` next to the code; mock only the
   API client (`vi.spyOn(client, 'GET')`), with results typed from the generated schema. Assert
   what the user sees, not component internals.
-- Coverage: 80% overall; 90% for composables, stores, and route guards.
+- Coverage: the floor in `vitest.config.ts` (testing strategy, "Coverage gates"); 90% for
+  composables, stores, and route guards.
 - Playwright covers each slice's critical flows against the full stack (`wl e2e`), in the
   `light` and `dark` projects. Find fields with `getByRole('textbox', { name, exact: true })`,
   not `getByLabel`: the label's text includes the required asterisk, the accessible name

@@ -175,7 +175,7 @@
           "auth"
         ],
         "summary": "Get Me",
-        "description": "The signed-in user. 401 `not_authenticated` without a live session.",
+        "description": "The signed-in user, by session or API token. 401 `not_authenticated` without a live\none.",
         "operationId": "get_me_api_auth_me_get",
         "responses": {
           "200": {
@@ -3110,7 +3110,7 @@
           "project"
         ],
         "summary": "List Projects",
-        "description": "The org's projects the caller can open; archived ones with `include_archived`, or alone\nwith `archived_only`.",
+        "description": "The org's projects the caller can open; archived ones with `include_archived`, or alone\nwith `archived_only`; only those you starred with `favorite`. Each with `is_favorite` and\n`allowed_actions`.",
         "operationId": "list_projects_api_orgs__org_id__projects_get",
         "parameters": [
           {
@@ -3160,10 +3160,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Comma-separated, `-` for descending: key, name. Default: name",
+              "description": "Comma-separated, `-` for descending: key, name, status. Default: status,name",
               "title": "Sort"
             },
-            "description": "Comma-separated, `-` for descending: key, name. Default: name"
+            "description": "Comma-separated, `-` for descending: key, name, status. Default: status,name"
           },
           {
             "name": "q",
@@ -3314,6 +3314,18 @@
               ],
               "title": "Type  Is Null"
             }
+          },
+          {
+            "name": "favorite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only the projects you starred",
+              "default": false,
+              "title": "Favorite"
+            },
+            "description": "Only the projects you starred"
           }
         ],
         "responses": {
@@ -3322,7 +3334,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_ProjectItem_"
+                  "$ref": "#/components/schemas/Page_MyProjectItem_"
                 }
               }
             }
@@ -5857,6 +5869,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           },
@@ -5970,6 +5984,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           },
@@ -7226,6 +7242,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           }
@@ -7306,6 +7324,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           }
@@ -7396,6 +7416,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           },
@@ -7489,6 +7511,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           }
@@ -7581,6 +7605,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           }
@@ -7673,6 +7699,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           }
@@ -7926,6 +7954,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           },
@@ -8030,6 +8060,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Revision Number"
             }
           },
@@ -8048,6 +8080,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           }
@@ -8130,6 +8164,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           }
@@ -8220,6 +8256,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           },
@@ -8576,6 +8614,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           }
@@ -9848,10 +9888,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Comma-separated, `-` for descending: due_date, number, priority, rank, updated_at. Default: rank",
+              "description": "Comma-separated, `-` for descending: assignee, due_date, number, priority, rank, status, title, updated_at. Default: rank",
               "title": "Sort"
             },
-            "description": "Comma-separated, `-` for descending: due_date, number, priority, rank, updated_at. Default: rank"
+            "description": "Comma-separated, `-` for descending: assignee, due_date, number, priority, rank, status, title, updated_at. Default: rank"
           },
           {
             "name": "q",
@@ -10447,10 +10487,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Comma-separated, `-` for descending: due_date, number, priority, rank, updated_at. Default: rank",
+              "description": "Comma-separated, `-` for descending: assignee, due_date, number, priority, rank, status, title, updated_at. Default: rank",
               "title": "Sort"
             },
-            "description": "Comma-separated, `-` for descending: due_date, number, priority, rank, updated_at. Default: rank"
+            "description": "Comma-separated, `-` for descending: assignee, due_date, number, priority, rank, status, title, updated_at. Default: rank"
           },
           {
             "name": "q",
@@ -11055,6 +11095,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           }
@@ -11137,6 +11179,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           }
@@ -11217,6 +11261,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           }
@@ -11307,6 +11353,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           }
@@ -11382,6 +11430,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           }
@@ -11474,6 +11524,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           }
@@ -11566,6 +11618,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           }
@@ -11648,6 +11702,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           }
@@ -11728,6 +11784,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           }
@@ -11820,6 +11878,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           },
@@ -11829,6 +11889,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "N"
             }
           }
@@ -11919,6 +11981,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           },
@@ -11928,6 +11992,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "N"
             }
           }
@@ -12003,6 +12069,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Number"
             }
           },
@@ -12012,6 +12080,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "N"
             }
           }
@@ -13416,16 +13486,21 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Details"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
           }
         },
         "type": "object",
         "required": [
           "code",
           "message",
-          "details"
+          "details",
+          "request_id"
         ],
         "title": "ErrorBody",
-        "description": "The body of every error response. `details` depends on `code` (e.g. `fields` for\n`validation_error`)."
+        "description": "The body of every error response. `details` depends on `code` (e.g. `fields` for\n`validation_error`). `request_id` is the response's `X-Request-ID`."
       },
       "Feed_ActivityEntry_": {
         "properties": {
@@ -13517,7 +13592,7 @@
           "has_task"
         ],
         "title": "GetStarted",
-        "description": "The home's Get started checklist (design-doc §11, DL-201, DL-354), each step ticked from\nthe project's data; loose: a step started counts. Start your project's parts are its\nrequirement and its task (a test case joins in Slice 5)."
+        "description": "The home's Get started checklist (design-doc §11, DL-201, DL-354), each step ticked from\nthe project's data; loose: a step started counts. Start your project's parts are its\nrequirement and its task (a test case joins in Slice 6)."
       },
       "HTTPValidationError": {
         "properties": {
@@ -13570,7 +13645,7 @@
           "pending_approvals"
         ],
         "title": "HomeNumbers",
-        "description": "The home's headline numbers (design-doc §11, Q11); untested requirements join in\nSlice 5."
+        "description": "The home's headline numbers (design-doc §11, Q11); untested requirements join in\nSlice 6."
       },
       "ItemMove": {
         "properties": {
@@ -14108,6 +14183,10 @@
             ],
             "title": "My Access"
           },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
           "is_favorite": {
             "type": "boolean",
             "title": "Is Favorite"
@@ -14118,10 +14197,6 @@
             },
             "type": "array",
             "title": "Allowed Actions"
-          },
-          "archived": {
-            "type": "boolean",
-            "title": "Archived"
           }
         },
         "type": "object",
@@ -14137,12 +14212,12 @@
           "organization_slug",
           "organization_name",
           "my_access",
+          "archived",
           "is_favorite",
-          "allowed_actions",
-          "archived"
+          "allowed_actions"
         ],
         "title": "MyProjectItem",
-        "description": "A project on My work (DL-302, DL-306): whether the user starred it, and what they may do\non it, so the star shows only where `project.favorite` is allowed."
+        "description": "A project on My work (DL-302, DL-306) or the org's project list (S4-C15): whether the user\nstarred it, and what they may do on it, so the star shows only where `project.favorite` is\nallowed."
       },
       "MyWork": {
         "properties": {
@@ -14430,17 +14505,6 @@
             "type": "integer",
             "title": "Total"
           },
-          "hidden": {
-            "items": {
-              "$ref": "#/components/schemas/MyProjectItem"
-            },
-            "type": "array",
-            "title": "Hidden"
-          },
-          "hidden_total": {
-            "type": "integer",
-            "title": "Hidden Total"
-          },
           "listed_total": {
             "type": "integer",
             "title": "Listed Total"
@@ -14453,12 +14517,10 @@
           "name",
           "projects",
           "total",
-          "hidden",
-          "hidden_total",
           "listed_total"
         ],
         "title": "OrgWork",
-        "description": "One organization's section on My work (DL-329, DL-330, DL-349, DL-359): its first open\nprojects (Active, Planning, On hold, each by name) and how many there are, its first hidden\nones (Completed, Cancelled, then archived, each by name) and how many, and how many its org\nlist shows (all but the archived)."
+        "description": "One organization's section on My work (DL-329, DL-330, DL-349, DL-359): its first open\nprojects (Active, Planning, On hold, each by name), how many there are, and how many its org\nlist shows (all but the archived)."
       },
       "OwnProfileUpdate": {
         "properties": {
@@ -14645,6 +14707,37 @@
         ],
         "title": "Page[MemberRead]"
       },
+      "Page_MyProjectItem_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MyProjectItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[MyProjectItem]"
+      },
       "Page_OrgListItem_": {
         "properties": {
           "items": {
@@ -14675,37 +14768,6 @@
           "offset"
         ],
         "title": "Page[OrgListItem]"
-      },
-      "Page_ProjectItem_": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ProjectItem"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "limit": {
-            "type": "integer",
-            "title": "Limit"
-          },
-          "offset": {
-            "type": "integer",
-            "title": "Offset"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "total",
-          "limit",
-          "offset"
-        ],
-        "title": "Page[ProjectItem]"
       },
       "Page_ProjectMemberRead_": {
         "properties": {
@@ -15586,93 +15648,6 @@
         ],
         "title": "ProjectCreate",
         "description": "A new project in an org (DL-76). Without `enabled_modules`, it's seeded from the type."
-      },
-      "ProjectItem": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "key": {
-            "type": "string",
-            "title": "Key"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "type": {
-            "$ref": "#/components/schemas/ProjectType"
-          },
-          "status": {
-            "$ref": "#/components/schemas/ProjectStatus"
-          },
-          "lead_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lead Id"
-          },
-          "lead_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lead Name"
-          },
-          "organization_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Organization Id"
-          },
-          "organization_slug": {
-            "type": "string",
-            "title": "Organization Slug"
-          },
-          "organization_name": {
-            "type": "string",
-            "title": "Organization Name"
-          },
-          "my_access": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ProjectRole"
-              },
-              {
-                "type": "string",
-                "const": "inherited_admin"
-              }
-            ],
-            "title": "My Access"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "key",
-          "name",
-          "type",
-          "status",
-          "lead_id",
-          "lead_name",
-          "organization_id",
-          "organization_slug",
-          "organization_name",
-          "my_access"
-        ],
-        "title": "ProjectItem",
-        "description": "A project in a list: the org's projects, and My work's projects section."
       },
       "ProjectMemberAdd": {
         "properties": {
@@ -17073,7 +17048,6 @@
           "requirements",
           "tasks",
           "activity",
-          "trash",
           "project_members"
         ],
         "title": "SavedFilterList",
@@ -17867,11 +17841,21 @@
                 "type": "null"
               }
             ]
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "title": "TaskMove",
-        "description": "`POST …/tasks/{number}/move`: the place in the project's one order (DL-345), and for a\ncross-column drop on the board the new `status`, both in one request: the transition is\nchecked first, and nothing is saved if it's denied (design-doc §6, \"Manual ordering\")."
+        "description": "`POST …/tasks/{number}/move`: the place in the project's one order (DL-345), and for a\ncross-column drop on the board the new `status`, both in one request: the transition is\nchecked first, and nothing is saved if it's denied (design-doc §6, \"Manual ordering\").\n`seen`: where the client's list showed it; when that's no longer true, a 409 (DL-456)."
       },
       "TaskRead": {
         "properties": {
@@ -18280,6 +18264,45 @@
         "title": "TaskRestrictionUpdate",
         "description": "`PUT …/tasks/{number}/restriction` (DL-162): `level` (null: inherit the project's) and\n`categories` replace the current ones. No `version` (DL-168)."
       },
+      "TaskSeen": {
+        "properties": {
+          "after_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Id"
+          },
+          "before_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "after_id",
+          "before_id",
+          "status"
+        ],
+        "title": "TaskSeen",
+        "description": "Where the client's list showed a task: the tasks just before (`after_id`) and just after\n(`before_id`) it there (null at an end), and the column (`status`) it was in. A list is a\nfiltered view of the project's one order (DL-345), so these are the neighbors it could see."
+      },
       "TaskStatus": {
         "type": "string",
         "enum": [
@@ -18687,7 +18710,7 @@
           "task"
         ],
         "title": "TrashItemType",
-        "description": "What the trash lists (design-doc §9; test cases join in Slice 5)."
+        "description": "What the trash lists (design-doc §9; test cases join in Slice 6)."
       },
       "TypeRecommendation": {
         "properties": {

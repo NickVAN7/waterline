@@ -42,7 +42,7 @@ test('My work: a tile leads to Assigned to you, where an overdue task opens', as
     'Waiting for your review',
   ])
   const summary = page.getByRole('region', { name: 'Summary' })
-  const due = summary.getByRole('link', { name: /overdue or due this week/ })
+  const due = summary.getByRole('link', { name: /Overdue or due this week/ })
   await expect(due).toContainText(/\d+ overdue$/)
   await expectNoA11yViolations(page)
 

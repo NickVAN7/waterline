@@ -36,7 +36,11 @@ function projectList(archived: boolean) {
       client.GET('/api/orgs/{org_id}/projects', {
         params: {
           path: { org_id: org.value!.id },
-          query: { ...list.params.value, ...(archived ? { archived_only: true } : {}) },
+          query: {
+            ...list.params.value,
+            sort: 'name',
+            ...(archived ? { archived_only: true } : {}),
+          },
         },
       }),
     ),
@@ -97,14 +101,14 @@ const announcement = computed(() => {
   <!-- For whoever may manage the org: the user sees the org, so may know it's here. -->
   <ForbiddenView v-else-if="!allowed || status === 403" :who-to-ask="WHO_TO_ASK" />
   <div v-else class="flex flex-col gap-6">
-    <div class="flex flex-col gap-1">
-      <PageHeader
-        :title="`${org.name} overview`"
-        :crumbs="[orgCrumb(org), { label: 'Overview' }]"
-      />
-      <!-- The slug under the title, as a project's key is (owner, S3-C0k); the name is the title. -->
-      <p class="m-0 font-mono text-text-muted"><span class="sr-only">Slug: </span>{{ org.slug }}</p>
-    </div>
+    <PageHeader :title="`${org.name} overview`" :crumbs="[orgCrumb(org), { label: 'Overview' }]">
+      <!-- The slug beside the title, outside it: the name is the title (R13.3). -->
+      <template #after-title>
+        <span class="font-mono text-base font-normal text-text-muted"
+          ><span class="sr-only">Slug: </span>({{ org.slug }})</span
+        >
+      </template>
+    </PageHeader>
     <section
       v-for="section in SECTIONS"
       :key="section.id"
@@ -118,6 +122,7 @@ const announcement = computed(() => {
         :key="section.page.failures.value"
         :live="section.page.failures.value > 1"
         :thing="section.thing"
+        :error="section.page.error.value"
         :pending="section.page.loading.value"
         @retry="section.page.retry"
       />

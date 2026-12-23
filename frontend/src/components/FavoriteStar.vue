@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A project's star on My work (DL-305): a toggle button, pressed when the project is a favorite,
+// A project's star, on My work and the org's project list (DL-305, S4-C15): a toggle button, pressed when the project is a favorite,
 // shown only where `allowed_actions` has `project.favorite` (DL-306). The page sends the change.
 import Icon from '@/components/Icon.vue'
 

@@ -2,8 +2,9 @@
 
 Companion to `design-doc.md`, `schema-doc.md`, and `testing-strategy.md` (section references
 like §3 point to the design doc). This document covers **Slice 0 (skeleton)**, **Slice 1 (auth,
-tenancy, projects)**, **Slice 2 (requirements and approvals)**, and **Slice 3 (tasks)**, plus
-placements for later slices. Later slices get the same treatment when they're next up.
+tenancy, projects)**, **Slice 2 (requirements and approvals)**, **Slice 3 (tasks)**, and **Slice 4
+(workflow and readiness)**, plus placements for later slices. Later slices get the same treatment
+when they're next up.
 
 ## How slices work
 
@@ -118,15 +119,17 @@ named checkpoint when its trigger arrives.
 Each slice is planned in its own first checkpoint, `S<n>-C0`, on the slice's branch (DL-139,
 DL-457): its commit holds only docs, every docs change the plan needs (the plan record, the
 slice's section and rows here, the decision-log entries, and the other docs they change), so no
-code shares it (DL-8). The owner's answers given after it stops go in `S<n>-C0a`'s commit
-(DL-362). It is closed with the `checkpoint` skill and
+code shares it (DL-8). The owner's answers given after it stops go in the slice's next
+checkpoint's commit (DL-362, DL-458). It is closed with the `checkpoint` skill and
 stops for the owner's approval like any checkpoint.
 - **The plan record:** `docs/reviews/s<n>/S<n>-plan.md`, in `S1-plan.md`'s format (fixes,
   decisions, conventions), plus a short threat-model pass (each threat, its control, and the row
-  that builds it) and the open questions the owner answers before `S<n>-C0a` starts (DL-457).
+  that builds it) and the open questions the owner answers before the slice's next checkpoint starts (DL-457,
+  DL-458).
 - **C0 rows first:** the previous slice boundary's accepted `repo-auditor` and
   `simplicity-auditor` findings, the retro's code changes, and any owner feedback, ahead of the
-  features, as rows `S<n>-C0a`, `S<n>-C0b`, … after the planning row 0 (DL-156, DL-457).
+  features, as rows `S<n>-C0a`, `S<n>-C0b`, … after the planning row 0 (DL-156, DL-457). A
+  slice with no feature rows (Slice 4) numbers its rows from `S<n>-C1` (DL-458).
 - **Sizing** (Slice 1's four splits were all web rows written before their screens were
   specified; its backend rows held):
   1. **One unit per checkpoint:** in the backend, one aggregate's endpoints or one cross-cutting
@@ -148,6 +151,11 @@ Code is written and run on the owner's workstation(s) in the `waterline` reposit
 name is decided, design-doc §1), which is pushed to GitHub. Workstations need Git, Docker, uv 0.12
 or later, and Node 22 (verified by `wl doctor`), and the GitHub CLI (`gh`, signed in) for the
 pull-request workflow (not checked by `wl doctor`).
+
+Each row's requirements and tasks are written in its file, `docs/reviews/s<n>/rows/<row>.md`,
+their only copy (a builder row's task as its eight-point block); the own instance's `WTL` project
+holds each one's key and status, a done row's tasks as Done (DL-478). A builder's questions and
+their answers go in the row's review record, not a separate log (DL-478).
 
 ---
 
@@ -259,7 +267,9 @@ The sections below describe the content; the table above is the order of work.
 │   ├── agents/                         checkpoint-reviewer.md, security-reviewer.md,
 │   │                                   fresh-clone-verifier.md, docs-consistency.md,
 │   │                                   spec-test-writer.md, repo-auditor.md, ui-reviewer.md,
-│   │                                   simplicity-auditor.md, user-guide-verifier.md
+│   │                                   simplicity-auditor.md, user-guide-verifier.md, builder.md,
+│   │                                   row-test-writer.md
+│   ├── spec-freeze.txt                 the spec tests the file tools may not edit (DL-459)
 │   └── skills/                         checkpoint/, slice-end/, test-writer/, migration/,
 │                                       new-area/, design-change/, vue-screen/ (with traps.md)
 ├── docs/                         design-doc.md, schema-doc.md, build-plan.md,
@@ -273,6 +283,8 @@ The sections below describe the content; the table above is the order of work.
 │                                 the source of truth (DL-14)
 ├── .github/workflows/            CI: lint, type check, tests, migration check, client freshness
 ├── docker-compose.yml            postgres, migrate, api, worker, web
+├── docker-compose.e2e.yml        the `wl e2e` stack's overrides
+├── docker-compose.own.yml        the own instance's overrides (DL-454)
 ├── docker/postgres/initdb/       first-start scripts for postgres (creates the test database)
 ├── tools/cli/                    developer CLI (`waterline`, alias `wl`); own pyproject, Typer
 ├── pyproject.toml                root uv workspace; makes `wl` runnable from the repo root
@@ -309,8 +321,8 @@ halves of the repo. It replaces a `justfile`/Makefile and needs nothing beyond u
   |---|---|---|
   | Whole repo | `wl check`, `wl test`, `wl lint`, `wl fmt` | both halves in sequence; stops at the first failure |
   | Scoped | `wl backend <cmd>`, `wl frontend <cmd>`, `wl cli check` (DL-392) (e.g. `wl backend test -k approval`, `wl backend migration "add phase"`, `wl backend mutate`) | one half; extra arguments pass straight through |
-  | Stack | `wl up`, `wl down`, `wl logs [service]`, `wl migrate`, `wl seed`, `wl seed --demo` (from S1-C13a, DL-83), `wl admin <command>` (from Slice 1; e.g. `wl admin grant-system-admin <email>`) | `docker compose`, including commands in the backend image's containers (`wl migrate` runs the migrate service) |
-  | Cross-cutting | `wl gen-client`, `wl doctor`, `wl audit`, `wl review-copy <dir>`, `wl discard-copy <dir>` (DL-392), `wl e2e` (from S1-C14, DL-65), `wl docs-screenshots` (from S3-C0h, DL-343) | OpenAPI export → frontend types; toolchain check (Git, Docker, uv, Node 22, Python version); supply-chain gates (`uv audit` on both lockfiles, `npm audit`, gitleaks over the git history); the reviewers' throwaway copy of the repository as about to be committed (DL-29), and its test databases dropped with it; Playwright against an isolated, seeded stack it starts and always tears down; the guide's screenshots, on that stack |
+  | Stack | `wl up`, `wl down`, `wl logs [service]`, `wl migrate`, `wl seed`, `wl seed --demo` (from S1-C13a, DL-83), `wl admin <command>` (from Slice 1; e.g. `wl admin grant-system-admin <email>`), `wl own up\|down\|backup\|restore\|admin\|seed` and `wl manual-pass [--down]` (from S4-C3, DL-454) | `docker compose`, including commands in the backend image's containers (`wl migrate` runs the migrate service) |
+  | Cross-cutting | `wl gen-client`, `wl doctor`, `wl audit`, `wl review-copy <dir>`, `wl discard-copy <dir>` (DL-392), `wl e2e` (from S1-C14, DL-65), `wl docs-screenshots` (from S3-C0h, DL-343), `wl spec-freeze` (from S4-C1, DL-459), `wl fast` (from S4-C2), `wl tokens <since>` (from S4-C5) | OpenAPI export → frontend types; toolchain check (Git, Docker, uv, Node 22, Python version); supply-chain gates (`uv audit` on both lockfiles, `npm audit`, gitleaks over the git history); the reviewers' throwaway copy of the repository as about to be committed (DL-29), and its test databases dropped with it; Playwright against an isolated, seeded stack it starts and always tears down; the guide's screenshots, on that stack; the list of spec tests the file tools may not edit during their checkpoint; the inner loop (not a gate); the tokens Claude Code's sessions used, per agent |
 
   `wl backend mutate` (added in Slice 1) runs mutmut over `app/rules/` and `app/authz/` and fails
   on any surviving mutant; `wl check --full` always includes it, and `wl check` when anything it
@@ -322,7 +334,7 @@ halves of the repo. It replaces a `justfile`/Makefile and needs nothing beyond u
   volume and ports, never the dev stack) reached at `localhost`, waits for it to be healthy, seeds
   it with `wl seed --demo` (DL-83; with `demo_seed_enabled` on, DL-90) as CI does, runs Playwright, and tears the stack and its
   volume down, pass or fail. `wl check --full` runs it last, after the other gates. `wl check`,
-  the gate before every commit, leaves out the audit and the end-to-end tests; `wl check --full`
+  the gate before every commit, leaves out the fuzz tests (S4-C10), the audit and the end-to-end tests; `wl check --full`
   is what CI runs (DL-99).
 
 - **Rules:**
@@ -396,7 +408,7 @@ when the owning service calls it (DL-70).
 | File name | Owns (tables) | Slice | Calls into (services) |
 |---|---|---|---|
 | `user` | user | 1 | auth (only through its registered `on_email_changed` handler) |
-| `auth` | session; user_identity (added in Slice 9) | 1 | user (registers `on_email_changed` with it); approval (approver replacement, from Slice 2) |
+| `auth` | session; api_token (added in Slice 4, DL-460); user_identity (added in Slice 9) | 1 | user (registers `on_email_changed` with it); approval (approver replacement, from Slice 2) |
 | `workspace` | workspace, workspace_membership | 1 | user; roster (its staff rules); project (only through its registered `on_member_removed` handler); approval (approver replacement, from Slice 2) |
 | `org` | organization, membership | 1 | user; roster (its member rules); tag (copies the default tags into a new org, from Slice 7); project (only through its registered `on_member_removed` handler); approval (approver replacement, from Slice 2) |
 | `project` | project (incl. modules and module guidance), project_membership, project_favorite (from S2-C21c, DL-307) | 1 | org, workspace; roster (its member rules: the email-first add and create, the lock order, and registering `on_member_removed`, DL-71); user (creating a user for the project goes through the org service); approval (approver replacement, from Slice 2); requirement (only through its registered `on_restriction_changed` handler, from S2-C6, DL-208) |
@@ -560,11 +572,11 @@ ERP modules (Slices 10+) get their own entries when they're designed.
   success, rolls back on any exception.
 
 ### API foundations
-- Consistent error body (`{code, message, details}`) and handlers for 404 / 403 / 409 / 422, and
-  a 503 with `Retry-After: 1` for a deadlock Postgres broke (S3-C0s; interim for TD-83).
+- Consistent error body (`{code, message, details, request_id}`; `request_id` from S4-C6) and handlers for 404 / 403 / 409 / 422, and
+  a 503 with `Retry-After: 1` for a deadlock Postgres broke (S3-C0s; interim for TD-83), and a 422
+  for text the database can't store (S4-C10).
 - `GET /api/health` (checks database connectivity): 200 with `{status, database}` when healthy;
-  when the database is unavailable, 503 with the standard `{code, message, details}` error body
-  (`service_unavailable`).
+  when the database is unavailable, 503 with the standard error body (`service_unavailable`).
 - OpenAPI schema exported to a file; the web client is generated from it.
 - `/api/docs` and `/api/openapi.json` are behind a setting (on in dev and test, off in
   production), added with settings in Checkpoint 2. `wl gen-client` exports the schema from
@@ -701,8 +713,8 @@ Every endpoint follows these; the `new-area` skill carries them into later slice
   no drift.
 - GitHub Actions: lint, type check, API tests, web tests, migration checks, generated-client
   freshness, and the supply-chain audit (`wl audit`: dependency advisories and secrets), as
-  parallel jobs (DL-392): `wl backend check` (mutation testing whatever changed), `wl frontend
-  check`, `wl cli check`, `wl audit`, and `wl e2e`, with a last job named `wl check` that passes
+  parallel jobs (DL-392): `wl backend check` (mutation testing whatever changed) with `wl
+  backend fuzz` (S4-C10), `wl frontend check`, `wl cli check`, `wl audit`, and `wl e2e`, with a last job named `wl check` that passes
   only when they all did (the ruleset's required check, DL-27). Together they are `wl check
   --full`, which a CLI test keeps true (DL-99).
 - **Supply-chain policy** (DL-13): any known vulnerability fails. An advisory is ignored only
@@ -1195,7 +1207,7 @@ Tables: `user`, `session`, `workspace`, `workspace_membership`, `organization`, 
   | Endpoint | Does | Action |
   |---|---|---|
   | `POST /api/orgs/{org_id}/projects` | create: `name`, `key` (uppercased as typed), `type`, optional `description`, optional `enabled_modules` (else seeded from the type: its v1 modules, so a software project gets `sprints` and `github`, design-doc §1.1), optional `first_admin_id`; `status` `planning`; the first admin (the creator, or `first_admin_id`) gets an explicit admin `project_membership` and becomes the lead (`project_created`, `project_member_added`); 201 with the project | `project.create`; `first_admin_id` also `project.assign_first_admin` |
-  | `GET /api/orgs/{org_id}/projects` | the org's projects the caller can open (offset paging, `ListSpec`: sort by name or key, filter by `status` and `type`, `q` over name and key from S3-C13; archived hidden unless `include_archived=true`, and only archived with `archived_only=true`, from S2-C0g, DL-181; both at once a 422, DL-182) | `org.view` |
+  | `GET /api/orgs/{org_id}/projects` | the org's projects the caller can open (offset paging, `ListSpec`: sort by name, key, or status, by default status then name (from S4-C14, DL-475); filter by `status` and `type`, `q` over name and key from S3-C13; archived hidden unless `include_archived=true`, and only archived with `archived_only=true`, from S2-C0g, DL-181; both at once a 422, DL-182; only the caller's favorites with `favorite=true`, from S4-C13; each with `archived`, from S4-C14, and `is_favorite` and `allowed_actions`, from S4-C15, TD-154) | `org.view` |
   | `GET /api/orgs/{org_id}/first-admin-candidates?q=` | the create dialog's picker: the org's active members and the workspace's active staff (offset paging, sort by name, `q` over name, email, and username; DL-152) | `project.assign_first_admin` |
   | `GET /api/orgs/{org_id}/project-key-availability?key=` | `{available, problem}`: the key, uppercased as create does, with the key rule's problem or `taken` (anywhere in the workspace) | `project.create` |
   | `GET /api/projects/{key}` | the project (`id`, `key`, `name`, `description`, `type`, `status`, `lead_id`, `lead_name` (the lead's name, or null with no lead; from S1-C16, DL-111), `lead_is_active` (whether the lead's account is active, or null with no lead; from S1-C16a, DL-113), `enabled_modules`, `archived`, `organization_id`) with its `allowed_actions` and `modules_holding_data` (each module's has-data hook; empty until a module's slice implements it) | `project.view` |
@@ -1204,7 +1216,7 @@ Tables: `user`, `session`, `workspace`, `workspace_membership`, `organization`, 
   | `POST /api/projects/{key}/unarchive` | clear it (`project_unarchived`); already unarchived changes and records nothing; 204 | `project.unarchive` |
   | `PUT /api/projects/{key}/favorite`, `DELETE /api/projects/{key}/favorite` | from S2-C21c: star or unstar the project for the caller (`project_favorite`); 204, idempotent; no audit event or activity entry (DL-304) | `project.favorite` |
   | `GET /api/module-guidance` | for each type, the recommended modules; for each module in design-doc §1.1's table, v2 included (`available` false, so its names aren't typed by `ProjectModule`), a best-practice note and `available` (static, for the create dialog before a project exists) | signed in |
-  | `GET /api/me/work`, `GET /api/me/work/approvals`, `GET /api/me/work/tasks`, `GET /api/me/work/reviews` | My work (design-doc §11): `{sections: {favorites: {available, items, total}, organizations: {…}, approvals: {…}}}` (a section whose query failed is `{available: false}`); `favorites` holds every favorite (DL-369; its endpoint, `GET /api/me/work/favorites`, went in S3-C0j, DL-371); `approvals` holds its first 10 items, and its own endpoint pages them (offset-paged). A project item: `id`, `key`, `name`, `type`, `status`, `lead_id`, `lead_name` (from S2-C0f, DL-153), `organization_id`, `organization_slug`, and, from S2-C0g, `organization_name` and `my_access` (the user's explicit project role, or `inherited_admin`; DL-153); from S2-C21c `is_favorite` and its `allowed_actions` (DL-306); from S3-C0f `archived`. `favorites` (S2-C21c): the caller's favorite projects they can open, archived left out, by name (DL-302, DL-332). From S3-C0f, `organizations` (DL-329, DL-330, DL-349, DL-359) replaces `projects` (and `GET /api/me/work/projects` goes): one item per org the caller can open a project in, by org name, each `id`, `slug`, `name`, `projects` (the first 5 open projects, DL-368: Active, Planning, On hold, each by name) with `total` (all its open ones), `hidden` (the first 5 of the rest: Completed, Cancelled, each by name, then the archived by name alone) with `hidden_total`, and `listed_total` (the projects its org list shows: every one but the archived; the page shows no "All" link at 0); the projects are those the caller can open (`project_scope`), archived included. From S2-C14, `approvals`: the caller's pending `approval` rows, each `request_id`, `requested_at`, `requested_by_id`, `requested_by_name`, `note`, `entity_type`, `entity_number`, `title` (the revision's under approval), `revision_number`, `project_key`, `project_name`, `organization_slug`, oldest request first; requests not pending, deleted requirements, archived projects, and every project whose content the caller can't see (§5, §3.1) left out (DL-236). From S3-C0f, the past decisions (`decisions`, `GET /api/me/work/decisions`) are gone (DL-333). From S3-C11, `tasks` (the caller's assigned tasks in any status but `done` or `cancelled`) and `reviews` (`in_review`, the caller the reviewer), each its first 10 items and `total`, and each its own endpoint (offset-paged; `sort` of `priority`, `due_date`, `updated_at`, by default priority then due date, undated last, DL-415); a task item: `id`, `number`, `title`, `type`, `status`, `priority`, `due_date`, `project_key`, `project_name`, `organization_slug`; scoped as `approvals` (archived projects and content the caller can't see left out); and `summary`: `{available, due_soon, overdue}`, the caller's open assigned tasks due before `?today=` (the browser's date, the server's UTC date without one, DL-415) plus 7 days, overdue included, and those due before it | signed in |
+  | `GET /api/me/work`, `GET /api/me/work/approvals`, `GET /api/me/work/tasks`, `GET /api/me/work/reviews` | My work (design-doc §11): `{sections: {favorites: {available, items, total}, organizations: {…}, approvals: {…}}}` (a section whose query failed is `{available: false}`); `favorites` holds every favorite (DL-369; its endpoint, `GET /api/me/work/favorites`, went in S3-C0j, DL-371); `approvals` holds its first 10 items, and its own endpoint pages them (offset-paged). A project item: `id`, `key`, `name`, `type`, `status`, `lead_id`, `lead_name` (from S2-C0f, DL-153), `organization_id`, `organization_slug`, and, from S2-C0g, `organization_name` and `my_access` (the user's explicit project role, or `inherited_admin`; DL-153); from S2-C21c `is_favorite` and its `allowed_actions` (DL-306); from S3-C0f `archived`. `favorites` (S2-C21c): the caller's favorite projects they can open, archived left out, by name (DL-302, DL-332). From S3-C0f, `organizations` (DL-329, DL-330, DL-349, DL-359) replaces `projects` (and `GET /api/me/work/projects` goes): one item per org the caller can open a project in, by org name, each `id`, `slug`, `name`, `projects` (the first 5 open projects, DL-368: Active, Planning, On hold, each by name) with `total` (all its open ones) and `listed_total` (the projects its org list shows: every one but the archived; the page shows no "All" link at 0); the projects are those the caller can open (`project_scope`), and an org with none open has no `projects`; from S3-C0f to S4-C14 it also sent the rest, as `hidden` and `hidden_total` (DL-475). From S2-C14, `approvals`: the caller's pending `approval` rows, each `request_id`, `requested_at`, `requested_by_id`, `requested_by_name`, `note`, `entity_type`, `entity_number`, `title` (the revision's under approval), `revision_number`, `project_key`, `project_name`, `organization_slug`, oldest request first; requests not pending, deleted requirements, archived projects, and every project whose content the caller can't see (§5, §3.1) left out (DL-236). From S3-C0f, the past decisions (`decisions`, `GET /api/me/work/decisions`) are gone (DL-333). From S3-C11, `tasks` (the caller's assigned tasks in any status but `done` or `cancelled`) and `reviews` (`in_review`, the caller the reviewer), each its first 10 items and `total`, and each its own endpoint (offset-paged; `sort` of `priority`, `due_date`, `updated_at`, by default priority then due date, undated last, DL-415); a task item: `id`, `number`, `title`, `type`, `status`, `priority`, `due_date`, `project_key`, `project_name`, `organization_slug`; scoped as `approvals` (archived projects and content the caller can't see left out); and `summary`: `{available, due_soon, overdue}`, the caller's open assigned tasks due before `?today=` (the browser's date, the server's UTC date without one, DL-415) plus 7 days, overdue included, and those due before it | signed in |
 
   `/me`'s org entries carry their org-level `allowed_actions` (`project.create`,
   `project.assign_first_admin`, …). **Errors:** 422 on `key` (the key rule's problems, `taken`);
@@ -1730,7 +1742,7 @@ screen inventory, user guide) when it's built.
 | 2 | Task rules & actions | `rules/task_transitions.py` (design-doc §5's table: who may make each transition, `allowed_transitions` computed from it), `rules/branch_name.py` (the lowercase ID plus a title slug, design-doc §6; non-ASCII and length handled), the task types allowed per project type (DL-352), all test-first by `spec-test-writer` and mutation-tested; the `task.*`, `subtask.*`, `phase.*`, `workstream.*` actions in the registry, each marked content or management; their matrix rows (export control included) |
 | 3 | Phases | `GET/POST /api/projects/{key}/phases`, `GET/PATCH/DELETE …/phases/{id}`, `POST …/phases/{id}/move` (rank among the project's phases); hard delete only while no task references it (422 `in_use`); `status`, dates, and baselines logged (`entity_type = phase`); members and up |
 | 4 | Workstreams | `GET/POST /api/projects/{key}/workstreams` (`include_archived`), `GET/PATCH …/workstreams/{id}`, `POST …/move`, `…/archive`, `…/unarchive`; the lead a project member (the project lead's rule); archived hidden from pickers, still shown on items; `workstream_id` on a requirement's `PATCH`, logged, same project |
-| 5 | Tasks: create, read, list | `POST /api/projects/{key}/tasks` (the `TA` number, `todo`, reporter = creator, priority `medium`, rank at the bottom, restriction at creation, requirement/phase/workstream in the same project and visible, title and description limits, DL-143); `GET …/tasks` per Q2 (the ranked view, the 2,000 cap with `truncated`; declared filters `status`, `type`, `priority`, `assignee` (with `me` and `__is_null`), `reviewer` (with `me`), `workstream`, `phase`, `requirement`; display sorts `rank` (the default), `number`, `priority`, `due_date`, `updated_at`; owner, Nov 24, 2026, R2); `GET …/tasks/{number}` with `allowed_actions` and `allowed_transitions`; the project's allowed task types on the project read (DL-352, `wl gen-client`) |
+| 5 | Tasks: create, read, list | `POST /api/projects/{key}/tasks` (the `TA` number, `todo`, reporter = creator, priority `medium`, rank at the bottom, restriction at creation, requirement/phase/workstream in the same project and visible, title and description limits, DL-143); `GET …/tasks` per Q2 (the ranked view, the 2,000 cap with `truncated`; declared filters `status`, `type`, `priority`, `assignee` (with `me` and `__is_null`), `reviewer` (with `me`), `workstream`, `phase`, `requirement`; display sorts `rank` (the default), `number`, `priority`, `due_date`, `updated_at`, and from S4-C15 `status` (the workflow order), `title`, `assignee` (the name); owner, Nov 24, 2026, R2); `GET …/tasks/{number}` with `allowed_actions` and `allowed_transitions`; the project's allowed task types on the project read (DL-352, `wl gen-client`) |
 | 6 | Tasks: update | `PATCH …/tasks/{number}` (`version`, 409 when stale; every field in design-doc §6; status through `rules/task_transitions.py`, a denied transition 403, its `is_project_admin` as `authorize()` grants `task.reassign_reporter` (the same in S3-C7; owner, Nov 24, 2026); assignee and reviewer per DL-347, through the shared person check S3-C0v builds (DL-406); reporter reassignment admins only, as requirements, DL-211; every logged field through `log_change()`, §10); `PUT …/tasks/{number}/restriction` (no `version`, as requirements, DL-162) |
 | 7 | Task order | `POST …/tasks/{number}/move` (`after_id` or `before_id`, optional `status` for a cross-column drop: status and rank in one request, the transition checked first, nothing saved if denied); rank from `rules/rank.py`; the whole project's task order rewritten in one statement on a tie or past the cap, moves one at a time under the tree's project-row lock (DL-345, closing DL-216), with race tests; TD-73 (the tree's rewrite becomes the same one statement) |
 | 8 | Subtasks | `GET/POST …/tasks/{number}/subtasks`, `PATCH/DELETE …/subtasks/{n}`, `POST …/subtasks/{n}/move`; numbers from `task.next_subtask_number` (`allocate_subtask_number`, a direct `UPDATE … RETURNING`, concurrency-tested like `project_counter`); hard delete; members and up; the task read's `subtasks_done` / `subtasks_total` |
@@ -1842,24 +1854,120 @@ actions, threat-model pass, and the owner's answers are in `docs/reviews/s3/S3-p
 
 ## Slice 4 — Workflow and readiness
 
-**Goal:** the Slice 3 retro's actions, the orchestrator-and-subagent workflow and its trial,
-what Waterline needs to track its own build, the owner's Slice 3 UI feedback, the outside chat
-handoff, and Slice 3's carried-over findings (DL-455). S4-C0 plans the rest from
-`docs/reviews/s4/S4-plan-draft.md` (DL-457).
+**Goal:** the Slice 3 retro's actions are checks, not prose; agents work under tighter
+guardrails and a fast inner loop; Waterline runs a database of its own that survives, and agents
+read and update its tasks with an API token; a Sonnet `builder` agent builds rows from tasks an
+Opus orchestrator writes, tried on the UI group; the backend logs with request IDs; the test
+suite's API layer is reviewed and its gaps filled; the owner's Slice 3 UI feedback is in; and
+Slice 3's carried-over findings are closed (DL-455, DL-458). After this slice the tool tracks its
+own build.
 
-**Before starting:** Slice 3 merged; `uv run wl audit` green.
+**Before starting:** the plan record's open questions (`docs/reviews/s4/S4-plan.md`, Q1 to Q27;
+a `Qn` below is one of them) answered by the owner (done, Dec 12, 2026), and the row files'
+own questions (`Q-C<n>-<m>`, done Dec 13); `uv run wl audit`
+green. Every row is written in full in the plan record's Part 2 (work, requirements, tasks,
+tests, consumers, docs, what it leaves out, done when), its full text in its own file,
+`docs/reviews/s4/rows/S4-C<n>.md`, which wins over Part 2's summary; the build plan holds the one-line
+Includes, and the plan record and Waterline's own instance both hold the rows until the app is
+more mature, the repo winning where they differ (DL-462).
+
+**Carry-in tech debt** (Fix by: Slice 4 or an S4 row):
+
+| TD | Row |
+|---|---|
+| TD-125 | S4-C2 |
+| TD-114 | S4-C13 |
+| TD-143 | S4-C14a |
+| TD-117, TD-147, TD-149 | S4-C15 (TD-149: the value dropped, Q17) |
+| TD-107, TD-118, TD-119, TD-144 | S4-C16a |
+| TD-145 | S4-C17 |
+| TD-109, TD-110, TD-139 | S4-C21 (re-verified by hand, then fixed, kept, or closed by the owner, Q15) |
+| TD-19, TD-64, TD-86, TD-116 | S4-C21 (the tech-debt review) |
+
+**Groups** (the owner looks at each group's screens at its review point, A6):
+
+| Group | Rows | Review point |
+|---|---|---|
+| G1 Guardrails and loop | S4-C1, S4-C2 | after S4-C2 |
+| G2 Waterline for Waterline | S4-C3 to S4-C5 | after S4-C5: the owner sees a task created and updated by an agent |
+| G3 Hardening | S4-C6 to S4-C11 | after S4-C11 (S4-C8 also stops for the owner's approval of its proposal) |
+| G4 UI feedback, the workflow trial (A7) | S4-C12 to S4-C20 (with S4-C14a, S4-C16a) | after S4-C14a, S4-C17, S4-C20 |
+
+**The workflow trial (DL-464):** G4's screen tasks are built by the `builder` agent (Sonnet)
+from tasks the orchestrator writes in Waterline's own instance; backend and shared-code tasks are
+the orchestrator's, first. A builder row starts after a readiness run returns no questions; a
+builder doesn't guess but asks, and during the trial the owner confirms each of the
+orchestrator's recommended answers; each row's work log (`docs/reviews/s4/work-logs/`) is
+checked by `checkpoint-reviewer` against the diff. A row marked *(auto-continue)* goes on to the
+next after its report when every gate is green, every finding is fixed, and nothing is open for
+the owner, which a builder's question or a try-out (Q11, Q12) is (DL-393, DL-454 (4)). The trial
+stops, and the rest of G4 is built as in Slice 3, if two G4 rows running need a `fix(...)` commit
+or an owner's look finds more than five items. The trial ended at S4-C21's retro: DL-477 to
+DL-479 replaced these rules for every slice.
 
 ### Checkpoints
 
 | # | Checkpoint | Includes |
 |---|---|---|
-| 0 | Planning | The plan record `docs/reviews/s4/S4-plan.md` from the draft (every section discussed with the owner; each `S3-ui-feedback.md` item mapped to a row or a logged decision; each Slice 4 tech-debt entry placed; the chat handoff applied); the rows from 0a in this table, each in the retro's row template (A1); the plan for testing the new workflow (A7); the readiness review and `docs-consistency`; docs only (DL-457) |
+| 0 | Planning | The plan record `docs/reviews/s4/S4-plan.md` from the draft (every section discussed with the owner; each `S3-ui-feedback.md` item mapped to a row or a logged decision; each Slice 4 tech-debt entry placed; the chat handoff applied, its gap report copied to `docs/audit/`); the rows below, each in the retro's row template (A1) with its own file under `docs/reviews/s4/rows/`, the builder's rows to the builder-ready bar; the plan for testing the new workflow (A7); DL-458 to DL-471; the readiness review and `docs-consistency`; docs only (DL-457) |
+| 1 | Agent guardrails (H1) | `permissions` in `.claude/settings.json`; `protect_files.py` covers the lockfiles, `.env*`, `.claude/settings.json`, `.claude/hooks/**`; the spec-test freeze; the untrusted-content and two-failed-attempts rules; the PR template; A2's consumer list and A3's fail-first proof in the `checkpoint` skill; `chore:` |
+| 2 | Inner loop and gates (H2) | `wl fast`; the xdist test out of the unit tier; the frontend coverage floor raised; the format hook reports lint errors, never blocking (Q6); `wl check` fails on overdue tech debt (A4, O9); TD-125's slow tests; `chore:` |
+| 3 | Waterline's own instance | A second Compose project (`waterline-own`) with its own volume, never seeded or wiped; `wl own up/down/backup/restore/admin/seed` (`own up` migrates); `wl manual-pass`, the manual pass on its own stack (DL-454 (5)) |
+| 4 | API tokens | `api_token` table, hashed and prefixed, expiring, revocable, resolving to a user; bearer auth beside the session; `wl admin token create/list/revoke`; audit events; `security-reviewer` |
+| 5 | The builder agent and the plan's import | `.claude/agents/builder.md` (`model: sonnet`): don't guess, ask through the orchestrator (the owner confirms each answer in the trial), a work log per row checked by `checkpoint-reviewer`, the readiness run; `model:` set on the agents Q3 picks; the task template; the `checkpoint` skill's orchestrator steps; token usage per checkpoint recorded; the orchestrator imports every row into the own instance (those done as done) |
+| 6 | Observability: backend (H3) | Request-ID middleware, `configure_logging`, redaction, access log, event names, `request_id` in the error body (`wl gen-client`), job correlation, Compose log rotation; `security-reviewer` |
+| 7 | Observability: frontend (H4) | `app.config.errorHandler` and `unhandledrejection`; "Reference: …" in error UI; no client error endpoint (Q9: Slice 8 decides); `ui-reviewer` |
+| 8 | Test-suite value review (H5) | Measure `tests/api` (durations, per-test coverage); propose how to cut its time; **stops for the owner's approval**; docs only (`docs:`) |
+| 9 | One app for the API tests (H5) | The owner's answer to C8: the API tests' `client` fixture shares one app per test process; no test removed |
+| 10 | Testing-plan gaps (H6) | Hypothesis fuzzing over request schemas (no 500s), in `wl check --full` and CI only (Q10); query-count assertions on list endpoints |
+| 11 | Shared-code cleanup | `useAnnouncer`; one URL-filter picking helper (the two `chosen` copies); slice-number comments re-numbered (DL-455) |
+| 12 | Layout and text *(auto-continue)* | Section spacing and dividers (a guide rule); hint and instruction text removed; A5's `ui-reviewer` checks |
+| 13 | Shell and navigation *(auto-continue)* | My work de-selects the project; Favorites in the project selector (`favorite=true` on the org's project list); the org overview reachable from the org name; Members, Activity, Trash as tabs under Project settings (Q23); Access review in ⋯; TD-114 |
+| 14 | My work and the org's project list *(auto-continue)* | My work's tiles and counts; projects by status (Q26); "Show archived" on the org's project list (Q24) |
+| 14a | Forms and admin lists | Save disabled until changed (four forms); Sessions collapsed; one add-member form (org and project); Owners column; deactivated users' rows; TD-143 |
+| 15 | Lists and filters *(auto-continue)* | Saved filters inside Add filter; Expand and Move on the filter line; a list settings menu (Show done and cancelled); the sort, tried live (Q11) and picked by the owner (Dec 18): a Sort by group in Add filter shown as a chip, and sortable column headers in both directions (the task list's sorts gain `status`, `title`, `assignee`); the match count (O7); TD-117, TD-147, TD-149 (dropped); TD-154 (a star on the org's project list, the owner, Dec 18) |
+| 16 | Item panel layout *(auto-continue)* | Buttons at the top; tabs set apart; History and Revisions one line each; Compare behind a button; Approve by hand outlined; Approval by status; one actions menu (DL-469) |
+| 16a | Item panel: Info and its tech debt *(auto-continue)* | Info condensed, tried live (Q12, O8); `useItemDetail` (simplicity 2); TD-107, 118, 119, 144 |
+| 17 | Subtasks and deleting a task | Subtasks as a checklist (Q13 (a)), with a subtask's description (TD-145); a screen deletes a task (DL-454 (2)) |
+| 18 | Backlog and board *(auto-continue)* | Bigger Backlog/Board tabs; drag handles; Title then Assignee; one priority display; board tiles; Move and Change status off the board; a task move on an out-of-date view is a 409 (O1) |
+| 19 | Timeline and Workstreams *(auto-continue)* | Drag to reorder and `useRowActions` (O2); the "Move to bottom" indent; Start/End vs Baseline (Q14); what a workstream is, on screen and in the guide |
+| 20 | Documentation | The humanizer pass over `docs/user-guide/`; collapsible sidebar sections; Previous and Next alike, with arrows (the owner, at review: not a button) |
+| 21 | Slice verification | `slice-end`: reviewers (`docs-consistency` and `user-guide-verifier` on Opus, Q3), an Impeccable critique of the changed screens (Q21), TD-109, TD-110 and TD-139 re-verified (Q15), the tech-debt review (TD-19, 64, 86, 116), screenshots, the trial's numbers against Slice 3, the retro, the merge |
+
+### Done when
+
+Written at S4-C21 from what the slice delivered (the owner, Dec 21, 2026); the rows' own Done-whens
+are in `docs/reviews/s4/rows/`.
+
+- [ ] Waterline's own instance (`wl own up`) keeps its data across `wl own down` and `up`; no
+      other `wl` command seeds or wipes it.
+- [ ] A token from `wl admin token create` reads and updates a task with `Authorization: Bearer`;
+      a revoked token is a 401, and a bearer request that also sends a cookie is a 401.
+- [ ] Every error body carries `request_id`, and an error a screen shows gives it as its reference.
+- [ ] My work shows its tiles and counts for open projects only; the org's project list orders
+      projects by status, with Show archived and a star on each row.
+- [ ] Project settings holds Members, Activity and Trash as tabs; a settings form's Save waits for
+      a change.
+- [ ] The requirements and task lists keep saved filters inside Add filter and show the match
+      count; the task list also shows a sort as a chip with sortable column headers, and keeps Show
+      done and cancelled in a list settings menu.
+- [ ] The item panel has its buttons on top and one actions menu; a task's subtasks are a
+      checklist, and a task can be deleted from its screen.
+- [ ] The backlog moves tasks by a drag handle and by Move, and the board by drag; a move made on
+      an out-of-date view is refused and the list reloads.
+- [ ] Timeline and Workstreams reorder by drag and from the row's menu; a phase past its baseline
+      end shows how many days late it is.
+- [ ] Documentation's sidebar groups collapse, and Previous and Next look alike.
 
 ## Later slices — placements decided so far
 
 Journey decisions (Oct 6–7, 2026) placed in the slice that builds their feature. These are
 notes for each slice's planning, not plans.
 
+- **Slice 5** (DL-481, the Slice 4 retro): S5-C0 places, as `S5-C0a` rows onward, the accepted
+  `simplicity-auditor` findings from S4-C21 (1 to 7, 12 and 13, and the six smaller items, to
+  revisit; `docs/reviews/s4/S4-C21.md`), the CSV exports' restriction marking (design-doc §3.1),
+  and every item of the owner's `docs/reviews/s4/S4-ui-feedback.md`.
 - **Slice 5** (DL-346): the backlog narrows to tasks without a sprint, beside its sprint
   sections (design-doc §6, "Manual ordering").
 - **Slice 5** (DL-199): the Sprints page and a completed sprint's summary (from `activity_log`);
@@ -1892,12 +2000,21 @@ notes for each slice's planning, not plans.
 - **Slice 7** (DL-197): comment edit and delete by their authors, with the "edited" marker
   (`comment.edited_at`), and project admins deleting any; the header search bar and its results
   page; the approver's review panel gains the item's comments (DL-196).
+- **Slice 8** (DL-471): its planning reviews the bearer-request exemption from the `Origin`
+  check: kept, narrowed to the versioned API (DL-460's `/api/v1`) if tokens move there, or
+  removed if tokens go.
 - **Slice 8** (DL-239; pre-deployment hardening, DL-393): the workspace audit log page (`/workspace/audit`; an actorless event's
   actor shown as "System", DL-275), before the first
   non-local deployment.
+- **Slice 8** (DL-460, DL-461): the API's version prefix (`/api/v1`), an additive-only rule with
+  a deprecation window, an `openapi.json` diff test failing on a removed or renamed field, and
+  the planned rate limiting keyed on the caller (a user, a token); browser error reports to the
+  backend decided with log shipping (S4 plan Q9).
 - **Slice 9** (DL-393): the system-admin operations screen: a failure indicator and a read-only list of
   failed jobs and webhook deliveries, failed jobs read through a wrapped helper in
   `app/jobs/`, and a `wl admin` command to retry a failed job (design-doc §13, "Operations
   screen").
+- **Slice 9** (DL-460): API keys and the public API for outside callers, tied to a named first
+  consumer (DL-393); without one by Slice 9's planning, they wait.
 - **Not yet placed** (DL-448): a Tasks count per workstream on the Workstreams page (a field on
   the workstream read), placed at a later slice's planning.

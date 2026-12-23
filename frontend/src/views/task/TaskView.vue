@@ -4,7 +4,7 @@
 // task missing or hidden from the user is the same not-found page (UI-FBK-14); one whose project's
 // content is closed to them is the 403 page.
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { focusHeading } from '@/app/routeFocus'
 import { allows } from '@/composables/allowedActions'
@@ -21,11 +21,20 @@ const { key, project, notFound, retry, reload, whoToAsk } = useProjectPage('proj
 const loaded = computed(() => project.data.value)
 const allowed = computed(() => allows(loaded.value, 'task.view'))
 const route = useRoute()
+const router = useRouter()
 const number = computed(() => Number(route.params.number))
 
 // A refused change reloads what the user may do; false: the task has gone with the permission,
 // and the page with it.
 const reloadProject = () => reload(() => allowed.value)
+
+function deleted(id: string) {
+  void router.replace({
+    name: 'project-backlog',
+    params: { key: loaded.value!.key },
+    state: { deleted: id },
+  })
+}
 </script>
 
 <template>
@@ -37,6 +46,7 @@ const reloadProject = () => reload(() => allowed.value)
     :number="number"
     :reload-project="reloadProject"
     :focus-heading="focusHeading"
+    @deleted="deleted"
   />
   <div v-else class="flex flex-col gap-6">
     <ProjectPageLoading

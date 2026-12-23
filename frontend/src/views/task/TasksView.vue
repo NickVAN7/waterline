@@ -4,10 +4,11 @@
 // project gets the 403 page. The route says which tab:
 // - **Backlog** (`…/tasks/backlog`): the ranked list on `TaskBacklog`, every task not Done or
 //   Cancelled unless **Show done and cancelled** is on; an explicit Status filter decides the
-//   statuses by itself. **Order** is Manual (the rank) or a display sort; drag and the move menu
-//   only in Manual (design-doc §6). A task's ID opens it.
+//   statuses by itself. The order is Manual (the rank) or a display sort, chosen from Add filter's
+//   Sort by group (a chip) or a column header (S4-C15); drag and the move menu only in Manual
+//   (design-doc §6). A task's ID opens it.
 // - **Board** (`…/tasks/board`): `TaskBoard`'s columns, every task but Cancelled (DL-346), in the
-//   project's order; no Status filter (the columns are the statuses), no Order, no toggle. A card,
+//   project's order; no Status filter (the columns are the statuses), no sort, no toggle. A card,
 //   selected, opens with **Open** (DL-431).
 // Both: complete up to 2,000 tasks with a note above them (DL-159); the filter bar searches the
 // title and filters type and priority (DL-419), assignee and reviewer (the project members, and
@@ -16,7 +17,7 @@
 // members list (`user_id`); the references from their project lists, loaded with the page. Moves
 // are for those who may update tasks (`task.update`). The open task is read-only in the side panel
 // (`?open=TA-7`, UI-SHL-11, DL-425), as the requirement tree's. Export CSV downloads what the view
-// shows (S3-C14); Trash opens Trash filtered to tasks (DL-350). A refused move tells the page
+// shows (S3-C14). A refused move tells the page
 // (TD-85): a stale view is reloaded, and after a 403 so is what the user may do. Loading, the
 // not-found page, and the redirect are `useProjectPage`'s.
 import { computed, nextTick, ref, watch } from 'vue'
@@ -30,7 +31,7 @@ import {
 
 import { api, client } from '@/api/client'
 import type { components } from '@/api/schema'
-import { PRIORITY, TASK_STATUS, taskTypeLabel } from '@/app/labels'
+import { PRIORITY, TASK_SORTS, TASK_STATUS, taskTypeLabel } from '@/app/labels'
 import { exportLink } from '@/app/exportLink'
 import { focusHeading } from '@/app/routeFocus'
 import Alert from '@/components/Alert.vue'
@@ -40,12 +41,14 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import FilterBar, { type EnumFilter, type FilterChanges } from '@/components/FilterBar.vue'
+import { pickFilters } from '@/components/filters'
 import ItemPanel from '@/components/ItemPanel.vue'
-import SelectField from '@/components/SelectField.vue'
 import Skeleton from '@/components/Skeleton.vue'
+import SuccessStatus from '@/components/SuccessStatus.vue'
 import TaskBacklog from '@/components/TaskBacklog.vue'
 import TaskBoard from '@/components/TaskBoard.vue'
 import { type Action, allows } from '@/composables/allowedActions'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 import { useListQuery } from '@/composables/useListQuery'
 import { useMemberNames, UUID } from '@/composables/useMemberNames'
 import { useLoad } from '@/composables/useLoad'
@@ -103,19 +106,18 @@ const list = useListQuery({
 const bar = ref<InstanceType<typeof FilterBar>>()
 const onFilter = (changes: FilterChanges) => void router.replace(list.filtered(changes))
 
-// Order: Manual is the rank, the default; the others are display sorts (design-doc §6).
-const ORDERS = [
-  { value: '', label: 'Manual' },
-  { value: 'priority', label: 'Priority' },
-  { value: 'due_date', label: 'Due date' },
-  { value: 'number', label: 'ID' },
-  { value: '-updated_at', label: 'Last updated' },
-]
-// An old link's unknown order is Manual, not sent (it would be the list's 422); the board has none.
+// The order: Manual is the rank, the default; the others are display sorts (design-doc §6, S4-C15).
+const SORT_VALUES = TASK_SORTS.flatMap((field) => field.directions.map((d) => d.value))
+// An old link's unknown sort is Manual, not sent (it would be the list's 422); the board has none.
 const order = computed(() =>
-  !onBoard && ORDERS.some((o) => o.value === list.filter.value.sort) ? list.filter.value.sort : '',
+  !onBoard && SORT_VALUES.includes(list.filter.value.sort ?? '') ? list.filter.value.sort! : '',
 )
-const orderLabel = computed(() => ORDERS.find((o) => o.value === order.value)!.label)
+const orderLabel = computed(() => {
+  const field = TASK_SORTS.find((f) => f.directions.some((d) => d.value === order.value))
+  return field
+    ? `${field.label}, ${field.directions.find((d) => d.value === order.value)!.label}`
+    : ''
+})
 const setOrder = (value: string) => void router.replace(list.filtered({ sort: value }))
 
 const showClosed = computed(() => !onBoard && list.filter.value[SHOW_CLOSED] === 'true')
@@ -203,6 +205,7 @@ const options = useLoad(async () => {
       label: w.archived ? `${w.name} (archived)` : w.name,
     })),
     phase: phases?.items.map((p) => ({ value: p.id, label: p.name })),
+    phaseNames: Object.fromEntries(phases?.items.map((p) => [p.id, p.name]) ?? []),
     requirement: requirements?.items.map((r) => ({
       value: r.id,
       label: `${loaded.value!.key}-RQ-${r.number} ${r.title}`,
@@ -248,21 +251,9 @@ const chosen = computed(() => {
       ]),
     ),
   }
-  const picked: { status?: TaskStatus[]; type?: TaskType[]; priority?: Priority[] } & Record<
-    string,
-    string[]
-  > = {}
-  for (const [name, values] of Object.entries<string[]>(list.values.value)) {
-    const check = allowed[name.replace(/__is_null$/, '')]
-    if (!check) continue
-    // None is `['true']`; anything else there is dropped.
-    const kept = values.filter(name.endsWith('__is_null') ? (v) => v === 'true' : check)
-    if (kept.length) picked[name] = kept
-  }
-  // None and values never go together (DL-442): a link that has both is None, as its chip says,
-  // not the API's nothing.
-  for (const name of PICKED) if (picked[`${name}__is_null`]) delete picked[name]
-  return picked
+  return pickFilters<
+    { status?: TaskStatus[]; type?: TaskType[]; priority?: Priority[] } & Record<string, string[]>
+  >(list.values.value, allowed)
 })
 // A search or a filter, for the empty state: the order and the toggle aren't filters.
 const filtering = computed(() => !!list.filter.value.q || Object.keys(chosen.value).length > 0)
@@ -444,6 +435,37 @@ function closePanel() {
   else void router.replace(to)
 }
 
+// Beside the filters; the old number stays through a reload, not through a first load or an error.
+const countText = computed(() => {
+  const data = tasks.data.value
+  if (!data || tasks.error.value) return ''
+  const n = data.items.length
+  return `${n.toLocaleString()}${data.truncated ? '+' : ''} ${n === 1 && !data.truncated ? 'task' : 'tasks'}`
+})
+
+// Where a deleted task went: from the task's page (`history.state.deleted`, said once, not again
+// on a reload of this entry) or from the panel; its region is its own, apart from the count's.
+const { said: done, announce } = useAnnouncer()
+const sayDeleted = (id: string) => announce(`${id} moved to Trash.`)
+const arrived = router.options.history.state.deleted as string | undefined
+if (window.history.state?.deleted)
+  window.history.replaceState({ ...window.history.state, deleted: undefined }, '')
+watch(
+  () => !!loaded.value && allowed.value,
+  (shownNow) => {
+    if (shownNow && arrived && !done.value) sayDeleted(arrived)
+  },
+  { immediate: true },
+)
+// Deleted in the panel: it closes onto the list, focus on the h1 rather than the row's link, which
+// is gone.
+async function panelDeleted(id: string) {
+  panel.value?.close({ returnFocus: false })
+  sayDeleted(id)
+  await tasks.run()
+  await focusHeading()
+}
+
 const announcement = computed(() => {
   if (project.loading.value && !loaded.value) return 'Loading the project…'
   // On every load, a filter change's too: the count it then says may not have changed (UI-TBL-3).
@@ -457,7 +479,9 @@ const announcement = computed(() => {
 <template>
   <NotFoundView v-if="notFound || (tasks.error.value?.status === 404 && allowed)" />
   <ForbiddenView v-else-if="loaded && !allowed" :who-to-ask="whoToAsk(WHO_TO_ASK)" />
-  <div v-else class="flex flex-col gap-6">
+  <!-- The backlog fits the viewport under the header (its route's `fitsViewport`): the list fills
+       what the header, tabs and filters leave, so the page doesn't scroll, only the list (S4-C15). -->
+  <div v-else :class="['flex flex-col gap-6', onBoard ? '' : 'min-h-0 flex-1']">
     <ProjectPageLoading
       v-if="!loaded"
       :project="project"
@@ -478,70 +502,72 @@ const announcement = computed(() => {
           class="flex min-h-(--control-height) items-center px-2 font-medium"
           >Export CSV</a
         >
-        <RouterLink
-          :to="{ name: 'project-trash', params: { key: loaded.key }, query: { type: 'task' } }"
-          class="flex min-h-(--control-height) items-center px-2 font-medium"
-          >Trash</RouterLink
-        >
         <Button v-if="allows(loaded, 'task.create')" @click="creating?.open()">New task</Button>
       </ProjectHeader>
-      <!-- Tasks' views: the current one marked by more than color (UI-TOK-9). -->
-      <nav aria-label="Task views" class="-mt-3 flex gap-4 border-b border-border-subtle">
+      <!-- Empty, it cancels its own gap: an empty live region takes no space (UI-SHL-11). -->
+      <SuccessStatus :message="done" class="not-empty:-mb-3 empty:-mb-6">
         <RouterLink
-          v-for="tab in TABS"
-          :key="tab.name"
-          :to="{ name: tab.name, params: { key: loaded.key }, query: shared }"
-          :aria-current="tab.name === route.name ? 'page' : undefined"
-          :class="[
-            '-mb-px px-1 pb-2 font-medium',
-            // The bar only on the current tab: forced colors draw a transparent border too (TD-112).
-            tab.name === route.name
-              ? 'border-b-3 border-accent text-text'
-              : 'text-text-muted hover:text-text',
-          ]"
-          >{{ tab.label }}</RouterLink
+          :to="{ name: 'project-trash', params: { key: loaded.key }, query: { type: 'task' } }"
+          class="ml-1 underline"
+          >Open Trash</RouterLink
         >
-      </nav>
-      <div class="flex flex-wrap items-end gap-4">
-        <FilterBar
-          ref="bar"
-          class="min-w-0 flex-1"
-          search-label="Search tasks"
-          :search="list.filter.value.q"
-          :filters="filters"
-          :values="chosen"
-          :toggle="
-            onBoard
-              ? undefined
-              : { name: SHOW_CLOSED, label: 'Show done and cancelled', checked: showClosed }
-          "
-          :saved="loaded ? { projectId: loaded.id, list: 'tasks' } : undefined"
-          @change="onFilter"
-        />
-        <!-- The board's Change status, Move, and Open, on the filters' line (DL-433). -->
-        <div id="task-actions" class="ml-auto" />
-        <SelectField
-          v-if="!onBoard"
-          id="backlog-order"
-          label="Order"
-          :model-value="order"
-          :options="ORDERS"
-          @update:model-value="setOrder"
-        />
+      </SuccessStatus>
+      <!-- Tasks' views: the current one marked by more than color (UI-TOK-9). -->
+      <div class="flex flex-col gap-3">
+        <nav aria-label="Task views" class="-mt-3 flex gap-4 border-b border-border-subtle">
+          <RouterLink
+            v-for="tab in TABS"
+            :key="tab.name"
+            :to="{ name: tab.name, params: { key: loaded.key }, query: shared }"
+            :aria-current="tab.name === route.name ? 'page' : undefined"
+            :class="[
+              '-mb-px px-3 pb-3 text-lg font-medium',
+              // The bar only on the current tab: forced colors draw a transparent border too (TD-112).
+              tab.name === route.name
+                ? 'border-b-3 border-accent text-text'
+                : 'text-text-muted hover:text-text',
+            ]"
+            >{{ tab.label }}</RouterLink
+          >
+        </nav>
+        <div class="flex flex-wrap items-end gap-4">
+          <FilterBar
+            ref="bar"
+            class="min-w-0 grow"
+            search-label="Search tasks"
+            :search="list.filter.value.q"
+            :filters="filters"
+            :values="chosen"
+            :toggle="
+              onBoard
+                ? undefined
+                : { name: SHOW_CLOSED, label: 'Show done and cancelled', checked: showClosed }
+            "
+            :saved="loaded ? { projectId: loaded.id, list: 'tasks' } : undefined"
+            :sort="onBoard ? undefined : { fields: TASK_SORTS, value: order }"
+            @change="onFilter"
+          />
+          <span v-if="countText" class="pb-2 text-sm whitespace-nowrap text-text-muted">{{
+            countText
+          }}</span>
+          <!-- The board's Open, on the filters' line (DL-433). -->
+          <div id="task-actions" class="ml-auto" />
+        </div>
       </div>
       <ErrorState
         v-if="options.error.value"
         :key="options.failures.value"
         :live="options.failures.value > 1"
         thing="the workstreams, phases, and requirements to filter by"
+        :error="options.error.value"
         :pending="options.loading.value"
         @retry="options.retry"
       />
-      <div class="flex items-start">
+      <div :class="['flex items-start', onBoard ? '' : 'min-h-0 flex-1']">
         <section
           aria-labelledby="tasks-heading"
           :aria-busy="tasks.loading.value && !tasks.data.value ? 'true' : 'false'"
-          class="flex min-w-0 flex-1 flex-col gap-3"
+          :class="['flex min-w-0 flex-1 flex-col gap-3', onBoard ? '' : 'min-h-0 self-stretch']"
         >
           <!-- Not "Backlog": the list's own scroll region inside it is named that (UI-TBL-1). -->
           <h2 id="tasks-heading" class="sr-only">Tasks</h2>
@@ -550,6 +576,7 @@ const announcement = computed(() => {
             :key="tasks.failures.value"
             :live="tasks.failures.value > 1 || !!tasks.data.value"
             thing="the tasks"
+            :error="tasks.error.value"
             :pending="tasks.loading.value"
             @retry="tasks.retry"
           />
@@ -580,7 +607,7 @@ const announcement = computed(() => {
                 ? 'Tasks added to this project show here, in a column for each status; cancelled ones are left off.'
                 : showClosed
                   ? "Tasks added to this project show here, in the project's order."
-                  : 'Done and cancelled tasks are hidden: turn on Show done and cancelled to see them.'
+                  : 'Done and cancelled tasks are hidden: turn on Show done and cancelled in List settings to see them.'
             }}
           </EmptyState>
           <template v-else>
@@ -589,7 +616,7 @@ const announcement = computed(() => {
               a search or a filter.
             </Alert>
             <p v-if="movable && order" class="m-0 text-sm text-text-muted">
-              Sorted by {{ orderLabel }}: choose Manual order to move tasks.
+              Sorted by {{ orderLabel }}: remove the sort to move tasks.
             </p>
             <TaskBoard
               v-if="onBoard"
@@ -597,6 +624,7 @@ const announcement = computed(() => {
               :project-key="loaded.key"
               :tasks="tasks.data.value.items"
               :movable="movable"
+              :phase-names="options.data.value?.phaseNames"
               :open-number="panelNumber"
               :opens-on-select="wide"
               actions-to="#task-actions"
@@ -604,16 +632,19 @@ const announcement = computed(() => {
               @refused="reloadProject"
               @open="onBoardOpen"
             />
-            <!-- The height the backlog's scroller fills (`scroll-height="flex"`). -->
-            <div v-else class="flex h-(--split-pane-height) min-h-80 flex-col">
+            <!-- The height the backlog's scroller fills (`scroll-height="flex"`): the rest of the
+                 viewport; at least `min-h-80`, so a short window scrolls the page instead. -->
+            <div v-else class="flex min-h-80 flex-1 flex-col">
               <TaskBacklog
                 ref="backlogRef"
                 :project-key="loaded.key"
                 :tasks="tasks.data.value.items"
                 :movable="movable && !order"
+                :sort="order"
                 :open-number="panelNumber"
                 :opens-on-select="wide"
                 actions-to="#task-actions"
+                @sort="setOrder"
                 @stale="tasks.run"
                 @refused="reloadProject"
                 @select="onSelect"
@@ -654,6 +685,7 @@ const announcement = computed(() => {
             :focus-heading="() => panel?.focusTitle()"
             @changed="detailChanged"
             @gone="tasks.run"
+            @deleted="panelDeleted"
           />
         </ItemPanel>
       </div>

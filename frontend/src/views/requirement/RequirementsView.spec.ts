@@ -9,6 +9,7 @@ import type { components } from '@/api/schema'
 import { installRouteFocus } from '@/app/routeFocus'
 import { useCurrentOrgStore } from '@/stores/currentOrg'
 import { useCurrentUserStore } from '@/stores/currentUser'
+import { openPicker } from '@/test/picker'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, ok } from '@/test/api'
 import { stubDialog, stubResizeObserver, stubWidth } from '@/test/overlay'
@@ -60,9 +61,10 @@ const MOVER = project({
 
 /** Mounts the page at `at`; `trees`, `projects`, and `requirements` (one's read) answer the GETs
  * in turn, the last one repeating. */
-// The panel's title: just before its icon buttons, on their row (DL-387).
+// The panel's title: after its icon buttons' row and the meta line (DL-469).
 const panelTitle = () =>
-  document.querySelector('button[aria-label="Close"]')!.parentElement!.previousElementSibling!
+  document.querySelector('button[aria-label="Close"]')!.parentElement!.nextElementSibling!
+    .nextElementSibling!
 
 async function mountAt(
   projects: Project[],
@@ -162,6 +164,17 @@ async function moveUp(title: string) {
   await flushPromises()
 }
 
+// The open requirement's Actions menu (R16.8): open it, choose an item.
+async function panelAction(label: string) {
+  document.querySelector<HTMLButtonElement>('button[aria-label="Actions"]')!.click()
+  await flushPromises()
+  ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
+    .find((li) => li.textContent!.trim() === label)!
+    .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
+    .click()
+  await flushPromises()
+}
+
 beforeEach(() => {
   setActivePinia(createPinia())
   stubResizeObserver()
@@ -202,6 +215,18 @@ describe('RequirementsView', () => {
     },
   )
 
+  it('puts Expand requirement and Move on the filter line (R15.2)', async () => {
+    const { wrapper } = await mountAt([MOVER])
+
+    const target = wrapper.get('#requirement-actions')
+    expect(target.findAll('button').map((b) => b.text())).toEqual(
+      expect.arrayContaining(['Expand requirement', 'Move']),
+    )
+    expect(
+      target.element.previousElementSibling!.previousElementSibling!.getAttribute('aria-label'),
+    ).toBe('Filters')
+  })
+
   it('has no move menu for someone who may only read, but still Expand requirement', async () => {
     const { wrapper } = await mountAt([READER])
 
@@ -210,7 +235,7 @@ describe('RequirementsView', () => {
     expect(wrapper.findAll('button').map((b) => b.text())).toContain('Expand requirement')
   })
 
-  it("ends the filter bar with its Saved filters menu, for this project's requirements list (DL-450)", async () => {
+  it("ends Add filter with its Saved filters group, for this project's requirements list (DL-450, S4-C15)", async () => {
     await mountAt([READER])
 
     await savedFiltersAsked()
@@ -255,6 +280,48 @@ describe('RequirementsView', () => {
     expect(wrapper.get('h3').text()).toBe('No requirements yet')
     expect(wrapper.find('table').exists()).toBe(false)
     await expectNoA11yViolations(wrapper)
+  })
+
+  describe('the match count (R15.5)', () => {
+    const count = () =>
+      document.querySelector('span.whitespace-nowrap.text-text-muted')?.textContent?.trim()
+
+    it("shows '2 requirements' beside the bar once loaded, a context row not counted", async () => {
+      await mountAt(
+        [READER],
+        [ok({ items: [...TREE.items, { ...item(3, 'Tax'), context: true }], truncated: false })],
+      )
+
+      expect(count()).toBe('2 requirements')
+    })
+
+    it("shows '1 requirement' for one", async () => {
+      await mountAt([READER], [ok({ items: [item(1, 'Invoicing')], truncated: false })])
+
+      expect(count()).toBe('1 requirement')
+    })
+
+    it("shows '0 requirements' for an empty list", async () => {
+      await mountAt([READER], [ok({ items: [], truncated: false })])
+
+      expect(count()).toBe('0 requirements')
+    })
+
+    it('shows no count while loading or on error', async () => {
+      await mountAt([READER], [new Promise(() => {})])
+      expect(count()).toBeUndefined()
+      document.body.innerHTML = ''
+
+      await mountAt([READER], [failed(500, { code: 'x', message: '', details: {} })])
+      expect(count()).toBeUndefined()
+    })
+
+    it("shows '3+ requirements' when truncated", async () => {
+      const items = [1, 2, 3].map((n) => item(n, `Req ${n}`))
+      await mountAt([READER], [ok({ items, truncated: true })])
+
+      expect(count()).toBe('3+ requirements')
+    })
   })
 
   it('notes above the tree that it shows only the first 2,000 (DL-159)', async () => {
@@ -661,15 +728,7 @@ describe('RequirementsView', () => {
       await mountAt([MOVER], [ok(TREE)], { requirements: [ok(UPDATABLE)] })
       await openFromTree(2)
 
-      panel()!
-        .querySelector<HTMLButtonElement>('button[aria-label="Change status of ERP-RQ-2"]')!
-        .click()
-      await flushPromises()
-      ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
-        .find((li) => li.textContent!.trim() === 'In progress')!
-        .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
-        .click()
-      await flushPromises()
+      await panelAction('In progress')
 
       const row = idLink(2).closest('tr')!
       expect(row.textContent).toContain('Card payments')
@@ -720,7 +779,7 @@ describe('RequirementsView', () => {
       expect(idLink(2).closest('tr')!.textContent).toContain('Awaiting approval')
       expect(idLink(1).closest('tr')!.textContent).not.toContain('Awaiting approval')
       // And in the panel's header, beside its status (DL-386, F13).
-      const panelTop = panelTitle().parentElement!.previousElementSibling!
+      const panelTop = panelTitle().previousElementSibling!
       expect(panelTop.textContent).toContain('Awaiting approval')
     })
 
@@ -747,8 +806,7 @@ describe('RequirementsView', () => {
     it("Esc in its edit form is the form's, so the panel keeps what was typed", async () => {
       await mountAt([MOVER], [ok(TREE)], { requirements: [ok(UPDATABLE)] })
       await openFromTree(2)
-      inPanel('Edit')!.click()
-      await flushPromises()
+      await panelAction('Edit')
       const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
 
       document.querySelector('#edit-requirement-title')!.dispatchEvent(esc)
@@ -784,15 +842,7 @@ describe('RequirementsView', () => {
       })
       await openFromTree(2)
 
-      panel()!
-        .querySelector<HTMLButtonElement>('button[aria-label="Change status of ERP-RQ-2"]')!
-        .click()
-      await flushPromises()
-      ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
-        .find((li) => li.textContent!.trim() === 'In progress')!
-        .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
-        .click()
-      await flushPromises()
+      await panelAction('In progress')
 
       expect(panel()).toBeNull()
       expect(wrapper.get('h1').text()).toBe("You can't open this page")
@@ -808,13 +858,7 @@ describe('RequirementsView', () => {
       )
       await openFromTree(2)
 
-      inPanel('More actions for ERP-RQ-2')!.click()
-      await flushPromises()
-      ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
-        .find((li) => li.textContent!.trim() === 'Delete…')!
-        .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
-        .click()
-      await flushPromises()
+      await panelAction('Delete…')
       // The delete dialog, over the panel.
       const confirm = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1)!
       // The panel's opener doesn't take focus on the way, to be read out and then removed.
@@ -872,8 +916,7 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
     await flushPromises()
   }
   async function editTitle(text: string) {
-    named('Edit').click()
-    await flushPromises()
+    await panelAction('Edit')
     const field = document.querySelector<HTMLInputElement>('#edit-requirement-title')!
     field.value = text
     field.dispatchEvent(new Event('input'))
@@ -956,8 +999,7 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
   it('an edit with nothing changed closes without asking', async () => {
     await mountAt([MOVER], [ok(TREE)], { requirements: [ok(PAYMENTS)] })
     await openFromTree(2)
-    named('Edit').click()
-    await flushPromises()
+    await panelAction('Edit')
 
     named('Close').click()
     await flushPromises()
@@ -993,8 +1035,7 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
   ])('a change to %s alone asks before Close', async (_, change) => {
     await mountAt([MOVER], [ok(TREE)], { requirements: [ok(PAYMENTS)] })
     await openFromTree(2)
-    named('Edit').click()
-    await flushPromises()
+    await panelAction('Edit')
     await change()
 
     named('Close').click()
@@ -1010,8 +1051,7 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
     const heading = () => panelTitle().textContent!.trim()
     const title = heading()
 
-    named('Edit').click()
-    await flushPromises()
+    await panelAction('Edit')
     expect(heading()).toBe('Editing ERP-RQ-2')
     ;[
       ...document.querySelectorAll<HTMLButtonElement>(
@@ -1228,10 +1268,7 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
       await flushPromises()
 
       expect(query(get)).toBeUndefined()
-      const options = [...document.querySelectorAll('dialog[open] select option')].map(
-        (o) => o.textContent,
-      )
-      expect(options).toContain('ERP-RQ-3 Reporting')
+      expect(await openPicker('create-requirement-parent')).toContain('ERP-RQ-3 Reporting')
     })
 
     it("says so when a filtered tree's parents can't load, and opens no dialog", async () => {
@@ -1304,15 +1341,14 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
     it('offers Tasks, not Has tasks, in Add filter (DL-442, DL-443)', async () => {
       await mountAt([READER], [ok(MATCHES)])
 
-      ;[...document.querySelectorAll<HTMLButtonElement>('main button')]
-        .find((b) => b.textContent!.trim() === 'Add filter')!
-        .click()
-      await flushPromises()
+      await savedFiltersAsked()
 
+      // The filters, before the separator and the Saved filters group (S4-C15).
+      const filters = document.querySelector('[role=separator]')!
       expect(
-        [...document.querySelectorAll<HTMLElement>('[role=menuitem]')].map((li) =>
-          li.textContent!.trim(),
-        ),
+        [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
+          .filter((li) => li.compareDocumentPosition(filters) & Node.DOCUMENT_POSITION_FOLLOWING)
+          .map((li) => li.textContent!.trim()),
       ).toEqual(['Status', 'Priority', 'Reporter', 'Approval', 'Tasks'])
     })
 

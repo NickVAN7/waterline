@@ -54,7 +54,7 @@ class ApprovalRepository:
     ) -> dict[uuid.UUID, uuid.UUID]:
         """The requirement each of the project's requirement requests with these IDs is for, by
         request ID (the activity feed names a request's entry by its requirement; a milestone's
-        or test run's request, from Slice 4, isn't named yet)."""
+        or test run's request, from Slice 5, isn't named yet)."""
         if not request_ids:
             return {}
         rows = await self.session.execute(

@@ -1,23 +1,29 @@
 <script setup lang="ts">
 // An org's projects (`/{org_slug}/projects`; DL-97): a list over `useListQuery`, so its page and
-// its fixed filters (status, type) are in the URL. New project is in the project selector
-// (UI-SHL-6). A filter change keeps focus on its control and announces the count (UI-TBL-3). An
-// org slug the user doesn't see is the not-found page.
+// its fixed filters (status, type) and Show archived are in the URL. New project is in the project
+// selector (UI-SHL-6). Show archived widens the list, so it isn't a filter: Clear filters leaves
+// it on (DL-420). A filter change keeps focus on its control and announces the count (UI-TBL-3).
+// An org slug the user doesn't see is the not-found page.
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
-import { api, client } from '@/api/client'
+import { api, client, referenceFor } from '@/api/client'
 import type { components } from '@/api/schema'
 import { PROJECT_STATUS, PROJECT_TYPE } from '@/app/labels'
-import { settlePage } from '@/app/routeFocus'
-import Button from '@/components/Button.vue'
+import { focusHeading, settlePage } from '@/app/routeFocus'
+import { sendStar } from '@/app/star'
+import Alert from '@/components/Alert.vue'
+import Button, { BUTTON_BASE, VARIANTS } from '@/components/Button.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
+import ListSettingsMenu from '@/components/ListSettingsMenu.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import Pagination from '@/components/Pagination.vue'
 import SelectField from '@/components/SelectField.vue'
 import Skeleton from '@/components/Skeleton.vue'
+import SuccessStatus from '@/components/SuccessStatus.vue'
 import { allows } from '@/composables/allowedActions'
+import { useActionFailure } from '@/composables/useActionFailure'
 import { useListQuery } from '@/composables/useListQuery'
 import { useLoad } from '@/composables/useLoad'
 import { useRouteOrg } from '@/composables/useRouteOrg'
@@ -29,7 +35,7 @@ type Status = components['schemas']['ProjectStatus']
 type Type = components['schemas']['ProjectType']
 
 const router = useRouter()
-const list = useListQuery({ limit: 25, filters: ['status', 'type'] as const })
+const list = useListQuery({ limit: 25, filters: ['status', 'type', 'include_archived'] as const })
 const org = useRouteOrg()
 
 // A filter value the API doesn't know (an old or mistyped link, or an inherited name such as
@@ -42,6 +48,7 @@ const type = computed(() => {
   const value = list.filter.value.type
   return Object.prototype.hasOwnProperty.call(PROJECT_TYPE, value) ? (value as Type) : ''
 })
+const archived = computed(() => list.filter.value.include_archived === 'true')
 const filtering = computed(() => Boolean(status.value || type.value))
 
 const page = useLoad(() =>
@@ -55,6 +62,7 @@ const page = useLoad(() =>
           offset: list.offset.value,
           ...(status.value ? { status: [status.value] } : {}),
           ...(type.value ? { type: [type.value] } : {}),
+          ...(archived.value ? { include_archived: true } : {}),
         },
       },
     }),
@@ -71,6 +79,51 @@ watch(
 list.returnWhenEmpty(page.data)
 
 const projects = computed(() => page.data.value)
+
+// A project's star (S4-C15, TD-154): the list reloads after it, pending on the star meanwhile, and
+// focus goes back to it, or to the alert, shown after the reload: the project may have gone (DL-303).
+type Project = components['schemas']['MyProjectItem']
+const starring = ref('')
+const starred = ref('')
+const {
+  message: starFailure,
+  count: starFailures,
+  alert: starAlert,
+  said,
+  dismiss,
+  reference: starReference,
+} = useActionFailure()
+let lastStar = ''
+
+async function toggleStar(project: Project) {
+  // One star change at a time, through its reload: a second press would send stale state.
+  if (starring.value) return
+  lastStar = project.id
+  starring.value = project.id
+  starFailure.value = ''
+  starred.value = ''
+  const sent = await sendStar(project)
+  if ('done' in sent) starred.value = sent.done
+  else {
+    starFailure.value = sent.failed
+    starFailures.value += 1
+    starReference.value = referenceFor(sent.error)
+  }
+  await page.run()
+  starring.value = ''
+  await nextTick()
+  if (page.error.value) return
+  if (starFailure.value) starAlert.value?.focus()
+  else await refocusStar()
+}
+
+// The star pressed if it's still listed; otherwise the `h1`.
+async function refocusStar() {
+  const star = document.querySelector<HTMLElement>(`[data-star="${lastStar}"]`)
+  if (star) star.focus()
+  else await focusHeading()
+}
+const dismissStarFailure = () => dismiss(refocusStar)
 
 // The no-match heading names the filters (UI-FBK-8): "No projects match Status: On hold".
 const noMatch = computed(() => {
@@ -93,7 +146,7 @@ const TYPE_OPTIONS = [
   ...(Object.keys(PROJECT_TYPE) as Type[]).map((value) => ({ value, label: PROJECT_TYPE[value] })),
 ]
 
-function filterBy(name: 'status' | 'type', value: string) {
+function filterBy(name: 'status' | 'type' | 'include_archived', value: string) {
   void router.replace(list.filtered({ [name]: value }))
 }
 
@@ -126,7 +179,14 @@ const announcement = computed(() => {
   <!-- An org the user doesn't see, or one they've lost since `/me` loaded (UI-FBK-14). -->
   <NotFoundView v-if="!org || page.error.value?.status === 404" />
   <div v-else class="flex flex-col gap-6">
-    <PageHeader :title="`${org.name} projects`" />
+    <PageHeader :title="`${org.name} projects`">
+      <RouterLink
+        v-if="allows(org, 'org_member.manage')"
+        :to="{ name: 'org-overview', params: { orgSlug: org.slug } }"
+        :class="[BUTTON_BASE, VARIANTS.secondary]"
+        >Organization overview</RouterLink
+      >
+    </PageHeader>
     <div role="group" aria-label="Filters" class="flex flex-wrap gap-4">
       <SelectField
         id="projects-status"
@@ -143,7 +203,25 @@ const announcement = computed(() => {
         :options="TYPE_OPTIONS"
         @update:model-value="filterBy('type', $event)"
       />
+      <div class="ml-auto flex self-end">
+        <ListSettingsMenu
+          label="Show archived"
+          :checked="archived"
+          @change="filterBy('include_archived', $event ? 'true' : '')"
+        />
+      </div>
     </div>
+    <SuccessStatus :message="starred" />
+    <Alert
+      v-if="starFailure"
+      ref="starAlert"
+      :key="starFailures"
+      :reference="starReference"
+      live
+      dismissible
+      @dismiss="dismissStarFailure"
+      >{{ starFailure }}</Alert
+    >
     <section
       aria-label="Projects"
       :aria-busy="page.loading.value ? 'true' : 'false'"
@@ -154,6 +232,7 @@ const announcement = computed(() => {
         :key="page.failures.value"
         :live="page.failures.value > 1"
         thing="the projects"
+        :error="page.error.value"
         :pending="page.loading.value"
         @retry="page.retry"
       />
@@ -164,7 +243,11 @@ const announcement = computed(() => {
           <Button variant="secondary" @click="clearFilters">Clear filters</Button>
         </template>
       </EmptyState>
-      <EmptyState v-else-if="!projects.total" heading="No projects yet">
+      <!-- With Show archived off there may be archived ones, so it doesn't say there are none. -->
+      <EmptyState
+        v-else-if="!projects.total"
+        :heading="archived ? 'No projects yet' : 'No active projects'"
+      >
         {{
           allows(org, 'project.create')
             ? 'Projects created in this organization will appear here. Create one with New project, in the project selector.'
@@ -172,7 +255,12 @@ const announcement = computed(() => {
         }}
       </EmptyState>
       <template v-else>
-        <ProjectList :projects="projects.items" with-type />
+        <ProjectList
+          :projects="projects.items"
+          with-type
+          :starring="starring"
+          @toggle="toggleStar"
+        />
         <Pagination
           v-if="projects.total > list.limit"
           :offset="list.offset.value"
@@ -185,5 +273,6 @@ const announcement = computed(() => {
     </section>
     <!-- Outside the busy region, where a screen reader holds changes back until it's done. -->
     <p class="sr-only" aria-live="polite">{{ announcement }}</p>
+    <p class="sr-only" aria-live="polite">{{ said }}</p>
   </div>
 </template>

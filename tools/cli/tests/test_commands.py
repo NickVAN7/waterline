@@ -1,3 +1,4 @@
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -7,7 +8,7 @@ import typer
 from typer.core import TyperGroup
 from typer.testing import CliRunner
 
-from waterline_cli import mutation
+from waterline_cli import main, mutation, steps
 from waterline_cli.main import app
 
 runner = CliRunner()
@@ -46,6 +47,7 @@ BACKEND_CHECK = [
     *BACKEND_TEST,
     *BACKEND_MUTATE,
 ]
+BACKEND_FUZZ = ["(cd backend && uv run pytest -m fuzz -n auto --no-cov)"]
 FRONTEND_LINT = ["(cd frontend && npm run lint)", "(cd frontend && npm run typecheck)"]
 FRONTEND_FMT = ["(cd frontend && npm run format)", "(cd frontend && npm run lint:fix)"]
 FRONTEND_TEST = ["(cd frontend && npm run test)"]
@@ -249,6 +251,7 @@ def test_check_full_runs_everything_ci_runs(monkeypatch: pytest.MonkeyPatch) -> 
     assert result.exit_code == 0, result.output
     assert result.stdout.splitlines() == [
         *BACKEND_CHECK,
+        *BACKEND_FUZZ,
         *FRONTEND_CHECK,
         *CLI_CHECK,
         *AUDIT,
@@ -264,7 +267,14 @@ def test_ci_jobs_run_exactly_what_check_full_runs(monkeypatch: pytest.MonkeyPatc
     a green `wl check --full` locally still means a green CI (DL-99)."""
     monkeypatch.setattr(mutation, "is_current", _current)
     *commands, timing = re.findall(r"^\s+run: uv run wl (.+)$", CI.read_text(), re.M)
-    assert commands == ["backend check", "frontend check", "cli check", "audit", "e2e"]
+    assert commands == [
+        "backend check",
+        "backend fuzz",
+        "frontend check",
+        "cli check",
+        "audit",
+        "e2e",
+    ]
     assert timing == "e2e --grep @timing"  # outside the gate (DL-403)
 
     results = [runner.invoke(app, [*command.split(), "--dry-run"]) for command in commands]
@@ -416,3 +426,500 @@ def test_e2e_tears_the_stack_down_when_a_step_fails(monkeypatch: pytest.MonkeyPa
         "npx playwright test",
         *E2E_DOWN,
     ]
+
+
+FREEZE_HEADER = "# Spec tests frozen for this checkpoint (DL-459 / S4-C1); emptied by its commit."
+
+
+def spec_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A repository with two spec tests and an app file, the current directory at its root."""
+    (tmp_path / "tools" / "cli").mkdir(parents=True)
+    (tmp_path / "tools" / "cli" / "pyproject.toml").write_text("")
+    (tmp_path / ".claude").mkdir()
+    rules = tmp_path / "backend" / "tests" / "unit" / "rules"
+    rules.mkdir(parents=True)
+    for name in ("test_b.py", "test_a.py"):
+        (rules / name).write_text("")
+    (tmp_path / "backend" / "app").mkdir()
+    (tmp_path / "backend" / "app" / "rule.py").write_text("")
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+def freeze_file(root: Path) -> list[str]:
+    return (root / ".claude" / "spec-freeze.txt").read_text().splitlines()
+
+
+def test_spec_freeze_lists_the_paths_sorted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = spec_repo(tmp_path, monkeypatch)
+    rules = "backend/tests/unit/rules"
+
+    result = runner.invoke(app, ["spec-freeze", f"{rules}/test_b.py", f"{rules}/test_a.py"])
+
+    assert result.exit_code == 0, result.output
+    assert freeze_file(root) == [FREEZE_HEADER, f"{rules}/test_a.py", f"{rules}/test_b.py"]
+
+
+def test_spec_freeze_adds_to_the_list(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = spec_repo(tmp_path, monkeypatch)
+    rules = "backend/tests/unit/rules"
+    runner.invoke(app, ["spec-freeze", f"{rules}/test_b.py"])
+
+    result = runner.invoke(app, ["spec-freeze", f"{rules}/test_a.py"])
+
+    assert result.exit_code == 0, result.output
+    assert freeze_file(root) == [FREEZE_HEADER, f"{rules}/test_a.py", f"{rules}/test_b.py"]
+
+
+def test_spec_freeze_takes_paths_from_the_current_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = spec_repo(tmp_path, monkeypatch)
+    monkeypatch.chdir(root / "backend")
+
+    result = runner.invoke(app, ["spec-freeze", "tests/unit/rules"])
+
+    assert result.exit_code == 0, result.output
+    assert freeze_file(root) == [FREEZE_HEADER, "backend/tests/unit/rules"]
+
+
+def test_spec_freeze_clear_leaves_the_header(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = spec_repo(tmp_path, monkeypatch)
+    runner.invoke(app, ["spec-freeze", "backend/tests/unit/rules/test_a.py"])
+
+    result = runner.invoke(app, ["spec-freeze", "--clear"])
+
+    assert result.exit_code == 0, result.output
+    assert freeze_file(root) == [FREEZE_HEADER]
+
+
+def test_spec_freeze_dry_run_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = spec_repo(tmp_path, monkeypatch)
+
+    result = runner.invoke(app, ["spec-freeze", "backend/tests/unit/rules/test_a.py", "--dry-run"])
+
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines() == [FREEZE_HEADER, "backend/tests/unit/rules/test_a.py"]
+    assert not (root / ".claude" / "spec-freeze.txt").exists()
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        pytest.param(["backend/tests/unit/rules/test_c.py"], "Not a spec test path", id="missing"),
+        pytest.param(["backend/app/rule.py"], "Not a spec test path", id="outside-tests"),
+        pytest.param(["backend/tests"], "Not a spec test path", id="the-tests-folder"),
+        pytest.param(["../outside.py"], "Not a spec test path", id="outside-the-repo"),
+        pytest.param([], "Give paths or --clear.", id="neither"),
+        pytest.param(
+            ["--clear", "backend/tests/unit/rules/test_a.py"], "Give paths or --clear.", id="both"
+        ),
+    ],
+)
+def test_spec_freeze_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, args: list[str], message: str
+) -> None:
+    root = spec_repo(tmp_path, monkeypatch)
+
+    result = runner.invoke(app, ["spec-freeze", *args])
+
+    assert result.exit_code == 1
+    assert message in result.stderr
+    assert not (root / ".claude" / "spec-freeze.txt").exists()
+
+
+def closing_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fix_by: str | None) -> None:
+    """A repository whose tech-debt log has one open entry due at `fix_by` (none: no log)."""
+    fake_repo(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(mutation, "is_current", _current)
+    if fix_by is not None:
+        (tmp_path / "docs").mkdir()
+        (tmp_path / "docs/tech-debt.md").write_text(
+            f"# Tech debt\n\n### TD-9: X\n- **Fix by:** {fix_by}\n- **Status:** open\n"
+        )
+
+
+def test_check_closing_fails_first_on_tech_debt_due_at_the_checkpoint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    closing_repo(tmp_path, monkeypatch, "S4-C2; was Slice 4")
+
+    result = runner.invoke(app, ["check", "--closing", "S4-C2", "--dry-run"])
+
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    assert "Overdue tech debt for S4-C2: TD-9 — resolve each or re-target it" in result.stderr
+
+
+def test_check_closing_runs_the_gate_when_nothing_is_due(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    closing_repo(tmp_path, monkeypatch, "S4-C13")
+
+    result = runner.invoke(app, ["check", "--closing", "S4-C1", "--dry-run"])
+
+    assert result.exit_code == 0, result.output
+    without_mutation = [s for s in BACKEND_CHECK if s not in BACKEND_MUTATE]
+    assert result.stdout.splitlines() == [*without_mutation, *FRONTEND_CHECK, *CLI_CHECK]
+
+
+def test_check_closing_needs_the_tech_debt_log(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    closing_repo(tmp_path, monkeypatch, None)
+
+    result = runner.invoke(app, ["check", "--closing", "S4-C2", "--dry-run"])
+
+    assert result.exit_code == 1
+    assert "docs/tech-debt.md not found" in result.stderr
+
+
+UNIT_TIER = "(cd backend && uv run pytest tests/unit -n 0 --no-cov -q)"
+
+
+@pytest.mark.parametrize(
+    ("changed", "expected"),
+    [
+        ([], [UNIT_TIER]),
+        (
+            ["backend/app/x.py", "frontend/src/A.vue", "docs/x.md", "backend/pyproject.toml"],
+            [
+                "(cd backend && uv run ruff check app/x.py)",
+                UNIT_TIER,
+                "(cd frontend && npx vitest related --run src/A.vue)",
+            ],
+        ),
+        (["tools/cli/x.py", "frontend/e2e/a.spec.ts", "frontend/package.json"], [UNIT_TIER]),
+    ],
+)
+def test_fast_lints_and_tests_what_changed(
+    monkeypatch: pytest.MonkeyPatch, changed: list[str], expected: list[str]
+) -> None:
+    monkeypatch.setattr(main, "changed_files", lambda: changed)
+
+    result = runner.invoke(app, ["fast", "--dry-run"])
+
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines() == expected
+
+
+def git(root: Path, *args: str) -> None:
+    # A fixed git command in a temporary repository, never a shell.
+    subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True)  # noqa: S603, S607
+
+
+def test_the_changed_files_are_the_edited_and_new_ones_not_the_deleted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    (tmp_path / "tools/cli").mkdir(parents=True)
+    (tmp_path / "tools/cli/pyproject.toml").write_text("")
+    for name in ("edited.py", "deleted.py", "same.py"):
+        (tmp_path / name).write_text("x = 1\n")
+    (tmp_path / ".gitignore").write_text("ignored.py\n")
+    git(tmp_path, "init", "--quiet")
+    git(tmp_path, "add", ".")
+    git(tmp_path, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "x")
+    (tmp_path / "edited.py").write_text("x = 2\n")
+    (tmp_path / "deleted.py").unlink()
+    (tmp_path / "new.py").write_text("x = 1\n")
+    (tmp_path / "ignored.py").write_text("x = 1\n")
+    monkeypatch.chdir(tmp_path)
+
+    assert main.changed_files() == ["edited.py", "new.py"]
+
+
+OWN_COMPOSE = (
+    "docker compose --project-name waterline-own --file docker-compose.yml"
+    " --file docker-compose.own.yml"
+)
+OWN_UP = f"{OWN_COMPOSE} up --detach --wait --build --renew-anon-volumes"
+HOST_USER = f"{os.getuid()}:{os.getgid()}"
+BACKUP = re.compile(
+    rf"{re.escape(OWN_COMPOSE)} exec -T --user {HOST_USER} postgres sh -c "
+    r"""'pg_dump -U "\$POSTGRES_USER" -d "\$POSTGRES_DB" -Fc -f """
+    r"/backups/own-\d{8}-\d{6}\.dump'"
+)
+SEED_FLAGS = (
+    "-e SEED_WORKSPACE_NAME -e SEED_WORKSPACE_SLUG -e SEED_EMAIL -e SEED_USERNAME -e SEED_NAME"
+    " -e SEED_PASSWORD"
+)
+
+
+def dry_run(*args: str) -> list[str]:
+    result = runner.invoke(app, [*args, "--dry-run"])
+    assert result.exit_code == 0, result.output
+    return result.output.splitlines()
+
+
+OWN_MKDIRS = [f"mkdir -p {Path.home() / '.waterline/backups'}", "mkdir -p frontend/node_modules"]
+OWN_FILE = Path(__file__).parents[3] / "docker-compose.own.yml"
+
+
+def test_own_up_uses_its_own_project_on_first_start(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(steps, "own_volume_exists", lambda: False)
+
+    assert dry_run("own", "up") == [*OWN_MKDIRS, OWN_UP]
+
+
+def test_own_up_backs_the_database_up_first_when_it_exists(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(steps, "own_volume_exists", lambda: True)
+
+    mkdir_backups, mkdir_modules, postgres, backup, full = dry_run("own", "up")
+
+    assert [mkdir_backups, mkdir_modules] == OWN_MKDIRS
+    assert postgres == f"{OWN_COMPOSE} up --detach --wait postgres"
+    assert BACKUP.fullmatch(backup)
+    assert full == OWN_UP
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [
+        '- "127.0.0.1:8100:8000"',
+        '- "127.0.0.1:5273:5173"',
+        '- "127.0.0.1:5532:5432"',
+        'DEMO_SEED_ENABLED: "false"',
+        'API_DOCS_ENABLED: "false"',
+        "- ${HOME}/.waterline/backups:/backups",
+    ],
+)
+def test_the_own_compose_file_sets(setting: str) -> None:
+    assert setting in OWN_FILE.read_text()
+
+
+def test_the_own_api_migrate_and_worker_run_the_image_s_code_without_reload() -> None:
+    lines = OWN_FILE.read_text().splitlines()
+    text = "\n".join(line for line in lines if not line.lstrip().startswith("#"))
+
+    assert "--reload" not in text
+    assert text.count("volumes: !reset []") == 3  # api, migrate, worker
+
+
+@pytest.mark.parametrize(("code", "exists"), [(0, True), (1, False), (None, False)])
+def test_the_own_volume_is_found_by_docker(
+    monkeypatch: pytest.MonkeyPatch, code: int | None, exists: bool
+) -> None:
+    asked: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **_kw: object) -> subprocess.CompletedProcess[bytes]:
+        asked.append(cmd)
+        if code is None:
+            raise FileNotFoundError("docker")  # no docker installed
+        return subprocess.CompletedProcess(cmd, code)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    assert steps.own_volume_exists() is exists
+    assert asked == [["docker", "volume", "inspect", "waterline-own_postgres-data"]]
+
+
+def test_own_down_stops_it_with_every_profile() -> None:
+    assert dry_run("own", "down") == [f"{OWN_COMPOSE} --profile '*' down"]
+
+
+@pytest.mark.parametrize("extra", ["-v", "--volumes", "postgres"])
+def test_own_down_never_removes_volumes(extra: str) -> None:
+    assert runner.invoke(app, ["own", "down", extra, "--dry-run"]).exit_code == 2
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["up"],
+        ["down", "-v"],
+        ["seed"],
+        ["admin", "token", "list"],
+        ["migrate"],
+        ["test"],
+        ["e2e"],
+        ["docs-screenshots"],
+        ["manual-pass"],
+    ],
+    ids=" ".join,
+)
+def test_no_other_command_names_the_own_project(args: list[str]) -> None:
+    assert "waterline-own" not in "\n".join(dry_run(*args))
+
+
+def test_own_backup_writes_under_the_home_backups_dir() -> None:
+    (line,) = dry_run("own", "backup")
+
+    assert BACKUP.fullmatch(line)
+
+
+def ran_steps(monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    ran: list[object] = []
+
+    def record(steps_run: object, **_kw: object) -> None:
+        ran.append(steps_run)
+
+    monkeypatch.setattr(main, "run_steps", record)
+    return ran
+
+
+def test_up_makes_env_from_the_example_on_a_fresh_clone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / ".env.example").write_text("POSTGRES_DB=waterline\n")
+    monkeypatch.setattr(main, "find_repo_root", lambda: tmp_path)
+    ran = ran_steps(monkeypatch)
+
+    result = runner.invoke(app, ["up"])
+
+    assert result.exit_code == 0, result.output
+    assert (tmp_path / ".env").read_text() == "POSTGRES_DB=waterline\n"
+    assert ran == [steps.up([])]
+
+
+def test_up_leaves_an_existing_env_alone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / ".env.example").write_text("POSTGRES_DB=waterline\n")
+    (tmp_path / ".env").write_text("POSTGRES_DB=mine\n")
+    monkeypatch.setattr(main, "find_repo_root", lambda: tmp_path)
+    ran_steps(monkeypatch)
+
+    result = runner.invoke(app, ["up"])
+
+    assert result.exit_code == 0, result.output
+    assert (tmp_path / ".env").read_text() == "POSTGRES_DB=mine\n"
+
+
+def test_up_dry_run_makes_no_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / ".env.example").write_text("POSTGRES_DB=waterline\n")
+    monkeypatch.setattr(main, "find_repo_root", lambda: tmp_path)
+
+    dry_run("up")
+
+    assert not (tmp_path / ".env").exists()
+
+
+def test_own_restore_asks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(steps, "OWN_BACKUPS", tmp_path)
+    (tmp_path / "own-20261214-120000.dump").write_bytes(b"")
+    monkeypatch.setattr(main, "_backup_name", lambda: "own-now.dump")
+    ran = ran_steps(monkeypatch)
+
+    result = runner.invoke(app, ["own", "restore", "own-20261214-120000.dump"], input="n\n")
+
+    assert (
+        "Restore own-20261214-120000.dump into the own instance? Its current data is replaced."
+        in result.output
+    )
+    assert result.exit_code == 1
+    assert ran == []
+
+    result = runner.invoke(app, ["own", "restore", "own-20261214-120000.dump"], input="y\n")
+
+    assert result.exit_code == 0, result.output
+    assert ran == [steps.own_restore("own-20261214-120000.dump", "own-now.dump")]
+
+
+def test_own_restore_stops_the_app_and_backs_up_before_it_restores(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(steps, "OWN_BACKUPS", tmp_path)
+    (tmp_path / "own-1.dump").write_bytes(b"")
+
+    stop, backup, *rest = dry_run("own", "restore", "own-1.dump")
+
+    assert stop == f"{OWN_COMPOSE} stop api web"
+    assert BACKUP.fullmatch(backup)
+    assert rest == [
+        f"{OWN_COMPOSE} exec -T --user {HOST_USER} postgres sh -c 'pg_restore --clean"
+        """ --if-exists --create --exit-on-error --no-owner -U "$POSTGRES_USER" -d postgres"""
+        " /backups/own-1.dump'",
+        f"{OWN_COMPOSE} start api web",
+    ]
+
+
+def test_own_restore_quotes_the_file_name_for_the_container_shell() -> None:
+    (_stop, _backup, restore, _start) = steps.own_restore("own copy;1.dump", "own-1.dump")
+    (backup,) = steps.own_backup("own copy;1.dump")
+
+    assert restore.cmd[-1].endswith(" /backups/'own copy;1.dump'")
+    assert backup.cmd[-1].endswith(" -f /backups/'own copy;1.dump'")
+
+
+@pytest.mark.parametrize("name", ["missing.dump", "../own-1.dump", "sub/own-1.dump"])
+def test_own_restore_takes_only_a_backup_file_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    monkeypatch.setattr(steps, "OWN_BACKUPS", tmp_path / "backups")
+    (tmp_path / "backups/sub").mkdir(parents=True)
+    (tmp_path / "own-1.dump").write_bytes(b"")
+    (tmp_path / "backups/sub/own-1.dump").write_bytes(b"")
+    ran = ran_steps(monkeypatch)
+
+    result = runner.invoke(app, ["own", "restore", name, "--yes"])
+
+    assert result.exit_code == 1
+    assert f"No backup {name} in ~/.waterline/backups." in result.output
+    assert ran == []
+
+
+def test_seed_refuses_the_manual_pass(monkeypatch: pytest.MonkeyPatch) -> None:
+    ran = ran_steps(monkeypatch)
+
+    result = runner.invoke(app, ["seed", "--manual-pass"])
+
+    assert result.exit_code == 1
+    assert "The manual pass's data goes on its own stack: `uv run wl manual-pass`." in result.output
+    assert ran == []
+
+
+@pytest.mark.parametrize("flag", ["--demo", "--manual-pass"])
+def test_own_seed_refuses_demo_and_manual_pass(monkeypatch: pytest.MonkeyPatch, flag: str) -> None:
+    ran = ran_steps(monkeypatch)
+
+    result = runner.invoke(app, ["own", "seed", flag])
+
+    assert result.exit_code == 1
+    assert "The own instance is never seeded with demo or manual-pass data." in result.output
+    assert ran == []
+
+
+def test_own_seed_creates_the_first_workspace_on_the_own_project() -> None:
+    assert dry_run("own", "seed") == [
+        f"{OWN_COMPOSE} run --rm {SEED_FLAGS} api python -m app.cli seed"
+    ]
+
+
+def test_own_admin_runs_the_cli_on_the_own_project() -> None:
+    assert dry_run("own", "admin", "token", "list") == [
+        f"{OWN_COMPOSE} run --rm api python -m app.cli token list"
+    ]
+
+
+def test_manual_pass_starts_and_seeds_the_e2e_stack(monkeypatch: pytest.MonkeyPatch) -> None:
+    expected = [
+        *E2E_DOWN,
+        f"{E2E_COMPOSE} up --detach --wait --build",
+        f"{E2E_COMPOSE} run --rm api python -m app.cli seed --manual-pass",
+    ]
+    assert dry_run("manual-pass") == expected
+
+    def succeed(cmd: tuple[str, ...], **_kw: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(subprocess, "run", succeed)
+    result = runner.invoke(app, ["manual-pass"])
+
+    assert result.exit_code == 0, result.output
+    assert result.stdout.splitlines() == [
+        "The manual pass's stack is at http://manual-pass.localhost:5174. "
+        "Remove it with `uv run wl manual-pass --down`."
+    ]
+
+
+def test_manual_pass_down_removes_the_e2e_stack() -> None:
+    assert dry_run("manual-pass", "--down") == E2E_DOWN

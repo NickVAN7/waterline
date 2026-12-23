@@ -139,7 +139,7 @@ One factory per model, creating valid required parents (project, org) unless giv
 
 ## 9. Tests
 
-Follow the `test-writer` skill. The minimum for a new area:
+Written by `row-test-writer` before the code (DL-479); this list is what its tests cover, and the implementer adds a test only when a gate needs one. Follow the `test-writer` skill. The minimum for a new area:
 - authorization matrix (unit) plus wiring tests (API) for each action;
 - service rules, including same-project checks and cycle checks;
 - `log_change()` entries for each logged field;

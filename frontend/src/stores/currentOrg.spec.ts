@@ -82,4 +82,14 @@ describe('the selected project', () => {
     expect(nav.project).toBeNull()
     expect(nav.org?.slug).toBe('acme')
   })
+
+  it('clearProject leaves the org and clears the project', () => {
+    const nav = useCurrentOrgStore()
+    nav.select(project({ organization_id: GLOBEX.id }))
+
+    nav.clearProject()
+
+    expect(nav.project).toBeNull()
+    expect(nav.org?.slug).toBe('globex')
+  })
 })

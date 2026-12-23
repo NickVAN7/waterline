@@ -13,8 +13,7 @@ Needs Git, Docker, uv, and Node 22, plus the GitHub CLI (`gh`, signed in) for pu
 uv sync --all-packages
 uv run wl doctor            # check your toolchain
 npm ci --prefix frontend    # frontend tools
-cp .env.example .env
-uv run wl up                # the stack: http://localhost:5173
+uv run wl up                # the stack: http://localhost:5173 (makes .env first)
 uv run wl check             # the pre-commit gate; CI runs wl check --full
 ```
 

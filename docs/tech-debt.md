@@ -83,7 +83,7 @@ Entry format:
   latest. npm's only "fix" downgrades `@vue/eslint-config-typescript` from 14.9.0 to 14.0.1.
   The vulnerable code only expands glob patterns from the repository's own ESLint
   configuration, never untrusted input, and never ships in the app.
-- **Fix by:** Slice 4 (its tech-debt review): still no fixed `braces` at S3-C33 (3.0.3 is the latest) (owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** Slice 5 (its tech-debt review); was S4-C21: still no fixed `braces` (3.0.3 is the latest) (owner, S4-C21 tech-debt review, Dec 21, 2026)
 - **Status:** open
 
 ### TD-28: A user's name is one field, so username suggestions guess first and last names
@@ -142,7 +142,7 @@ Entry format:
   Slice 1's actions), rather than per-area policy files; it grows with every area.
 - **Why:** the owner kept the one registry Slice 1 built (DL-151), and expects it will likely
   need splitting as the app grows.
-- **Fix by:** Slice 4 (its slice-end tech-debt review, and each one after: split it into per-area files once it passes about 600 lines, 387 at S2-C22, 471 at S3-C33, or a slice-end audit recommends it) (owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** Slice 5 (its slice-end tech-debt review, and each one after: split it into per-area files once it passes about 600 lines, 471 at S3-C33 and S4-C21, or a slice-end audit recommends it) (owner, S4-C21 tech-debt review, Dec 21, 2026)
 - **Status:** open
 
 ### TD-70: The requirement tree stops at 2,000 rows
@@ -214,7 +214,7 @@ Entry format:
   GHSA-3g3m-2fjr-6pw4).
 - **Why:** the parents hadn't released versions that pull the fixed ones; an override silently
   outlives its need, so it's logged here.
-- **Fix by:** Slice 4 (its tech-debt review), and at any dependency bump before it: remove the `overrides`, reinstall, and rerun `uv run wl audit`; still needed at S2-C22, on Dec 1 and Dec 5, 2026, and at S3-C33 (removing them brings back the `minimatch` and `glob` advisories) (owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** Slice 5 (its tech-debt review), and at any dependency bump before it: remove the `overrides`, reinstall, and rerun `uv run wl audit`; was S4-C21: still needed (removing them brings back the `minimatch` and `glob` advisories) (owner, S4-C21 tech-debt review, Dec 21, 2026)
 - **Status:** open
 
 ### TD-87: The CSP allows inline styles
@@ -263,55 +263,9 @@ Entry format:
 - **Fix by:** Slice 7 (the site-wide search): revisit a docs-only search as the docs grow
 - **Status:** open
 
-### TD-107: An icon button's tooltip is its `title`, which keyboard focus never shows
-- **Added:** S3-C0d
-- **What:** the side panel's Open full page, Copy link, and Close, ⋯ More actions, and
-  `RowActions` before them, show their name on hover through the native `title` only: it doesn't
-  appear on keyboard focus and can't be dismissed with Esc (WCAG 1.4.13), so a sighted keyboard
-  user sees bare icons. Their accessible names are right.
-- **Why:** the repo's one pattern for a tooltip; a focus-showing hint (the guide's `FieldHint`)
-  isn't built yet, and building one is its own component (ui-reviewer, S3-C0d, finding 5).
-- **Fix by:** Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
-### TD-109: A dialog opened from the panel may stop being modal when the window crosses 80rem
-- **Added:** S3-C0d
-- **What:** Change restriction…, Delete…, and Request approval are `<dialog>`s inside the side
-  panel's teleported content. If one is open when the window crosses 80rem (64rem until
-  S3-C0o, DL-383), the move takes it
-  out of the top layer: by the HTML spec it stays open but isn't modal any more, so the page
-  behind isn't inert and its Esc may reach the panel instead (ui-reviewer, S3-C0d pass 2).
-- **Why:** unconfirmed: it needs a real browser to see what happens, and crossing the width with
-  a dialog open (a tablet turned, a zoom) is rare; the fix, if needed, is to close or reopen the
-  nested dialog on the breakpoint change.
-- **Fix by:** Slice 4 (its first polish row if the manual pass shows it at 1280px) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
-### TD-110: Focus on the trail's "…" or a middle crumb drops when the window crosses 40rem
-- **Added:** S3-C0e
-- **What:** the fold and the middle crumbs switch with CSS at 40rem (UI-SHL-14), so a resize or
-  zoom across it while one of them has focus hides that control and focus falls to `<body>`.
-- **Why:** it needs a resize while focus is on that one control; a fix (focus the nearest shown
-  crumb when the media query flips) adds a listener to every page for a rare case (ui-reviewer,
-  S3-C0e, note).
-- **Fix by:** Slice 4 (its first polish row if the manual pass, zooming across 40rem with focus
-  on the trail, shows it) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
-### TD-114: No e2e opens a popover past eight links from the keyboard
-- **Added:** S3-C0j
-- **What:** the project selector and org menu show a **Filter** button past eight links
-  (UI-SHL-6). Since S3-C33 an e2e opens the selector's from the keyboard (its projects answered
-  by a route); no e2e opens the org menu's, as the overlay trap
-  (`.claude/skills/vue-screen/traps.md`) asks.
-- **Why:** the e2e stack's demo data has no one in more than eight organizations, and the e2e
-  stack counts what `--demo` builds (ui-reviewer, S3-C0j, a coverage gap).
-- **Fix by:** Slice 4 (its first polish row, or the first e2e that needs more organizations) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
 ### TD-115: The org add's projects step shows only the first 200 projects
 - **Added:** S3-C0m
-- **What:** the add-person dialog's **Also add to projects** loads one page of
+- **What:** the add-person dialog's **Add to projects** loads one page of
   `GET …/member-projects` at the list cap (200, `MAX_LIMIT`), by name; an org with more live
   projects can't pick the rest there, and nothing says so. They can still be added from each
   project's Members.
@@ -330,67 +284,16 @@ Entry format:
   latest. npm's only "fix" is a major `vitest` downgrade. The vulnerable code only matches glob
   patterns from the repository's own build, test and lint configuration, never untrusted input,
   and never ships in the app.
-- **Fix by:** Slice 4 (its tech-debt review), or sooner when `wl audit` shows a fixed release: still none at S3-C33 (4.0.7 is the latest) (owner, S3-C33 tech-debt review, Dec 9, 2026)
+- **Fix by:** Slice 5 (its tech-debt review), or sooner when `wl audit` shows a fixed release; was S4-C21: still none (4.0.7 is the latest) (owner, S4-C21 tech-debt review, Dec 21, 2026)
 - **Status:** open
 
-### TD-117: A shared `?open=` link leaves the open item's row hidden in a collapsed tree
-- **Added:** S3-C0o (Impeccable's critique, P2)
-- **What:** the tree loads with only the top level open, so a requirement under collapsed parents,
-  opened by its `?open=RQ-<n>` link, has no visible row: none of its marks (Open, bold, the bar)
-  show, and nothing places it in the tree.
-- **Why:** expanding the item's ancestors on load (the read's `ancestors` has them) is new tree
-  behavior, outside S3-C0o's scope (owner, Nov 18).
-- **Fix by:** Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
-### TD-118: The requirement's full page has no line-length cap at wide widths
-- **Added:** S3-C0o (Impeccable's critique, P2)
-- **What:** `main` has no width cap (DL-360), so at 1920px the details list's two columns sit
-  about 830px apart and the description runs about 1630px wide.
-- **Why:** a cap (`--content-prose`, now only for guide articles, DL-373) on a content page is a
-  design change (owner, Nov 18).
-- **Fix by:** Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
-### TD-119: The side panel's focused title shows a focus ring like a text field's
-- **Added:** S3-C0o (Impeccable's critique, P3)
-- **What:** opening the panel focuses its title (DL-324), and the base `:focus-visible` ring
-  (ui-design-guide 3.3) draws round the `h2`, so beside Edit it reads as an editable field.
-- **Why:** changing the ring on programmatically focused headings changes the guide's base rule and
-  UI-TOK-5's reach, a design change (owner, Nov 18).
-- **Fix by:** Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
-### TD-125: Tests that time out on the owner's machine, not on CI
-- **Added:** S3-C0q
-- **What:** on the owner's WSL machine (4 cores, 5.7 GiB):
-  - `RequirementsTree.spec.ts`'s "opens the first level even when it is over 500 rows" takes
-    14.7 s on CI's runner but 36.6 s alone and about 65 s in the full suite, past its 60 s
-    limit, so the local frontend gate is red on it every full run.
-  - The e2e "a requirement's side panel and page" (`e2e/requirements.spec.ts`) takes about 33 s
-    alone, past Playwright's 30 s default, with or without S3-C0q's added status-menu checks.
-  - In the full suite only (they pass alone, the two files' 76 tests in about 30 s), past
-    Vitest's 5 s default: `RequirementsView.spec.ts`'s "shows the project's requirement tree,
-    with the move menu for those who may move" (5.7 s) and `ProjectMembersView.spec.ts`'s "lists
-    the members with their roles, a deactivated one marked, under the project header" (5.2 s).
-
-  S3-C0q's frontend and e2e were verified by CI's `wl check --full`, not locally. On an
-  8-core, 15 GiB machine all four pass well within their limits, so the cause is the machine
-  (DL-398).
-- **Why:** the tests and their limits are outside S3-C0q's scope; the owner chose to log them
-  (the two 5 s ones added on Nov 22, after the gate's run at close).
-- **Fix by:** Slice 4 (its tech-debt review: the owner picks when) (owner, S3-C33 tech-debt review, Dec 9, 2026): make them cheaper on that machine (fewer rows drawn in jsdom; the e2e split in two). S3-C0r gave the four explicit, longer limits, each with its reason (DL-398): 120 s for the tree's, 15 s for the two 5 s ones, 60 s for the e2e
-- **Status:** open
-
-### TD-139: The backlog's Home and End stop at the drawn rows; its drop line is a shadow
+### TD-139: The backlog's Home and End stop at the drawn rows
 - **Added:** S3-C19 (ui-reviewer notes)
 - **What:** PrimeVue DataTable's Home and End move focus to the first and last **drawn** row, so
-  in a long virtual backlog End stops at the drawn window's edge, not the last task; and Aura's
-  drop indicator during a drag is an inset `box-shadow`, which forced colors removes
-- **Why:** neither is a guide rule: Home and End aren't required of a table (the Move menu is
-  the way to move), and the drag is a pointer convenience with the menu beside it (UI-SVR-6);
-  both need a real browser to judge
-- **Fix by:** Slice 4 (its first polish row if the manual keyboard pass asks for a fix) (S3-C33's manual pass, still the owner's, decides fix or accept; owner, S3-C33 tech-debt review, Dec 9, 2026)
+  in a long virtual backlog End stops at the drawn window's edge, not the last task
+- **Why:** not a guide rule: Home and End aren't required of a table (the Move menu is the way
+  to move), and it needs a real browser with a long backlog to judge
+- **Fix by:** Slice 5's manual pass, on a backlog longer than the drawn window (the dev data's 7 tasks are all drawn, so End reached the last one); was S4-C21. Its drop line, the other half, was fixed with TD-157 in S4-C21 (owner, S4-C21 tech-debt review, Dec 21, 2026)
 - **Status:** open
 
 ### TD-140: The backlog's Requirement filter offers only the requirements list's first 2,000
@@ -412,43 +315,6 @@ Entry format:
 - **Fix by:** Slice 5 (sprints give the board its cut-off)
 - **Status:** open
 
-### TD-143: A requirement is chosen from a native select of up to 2,000
-- **Added:** S3-C22 (Impeccable critique)
-- **What:** the create-task form's Requirement and the create-requirement form's Parent are native
-  selects over the whole requirements list, each label "KEY-RQ-n Title", so the browser's
-  type-ahead finds a requirement only by its key and number, not its title
-- **Why:** the requirement forms' pattern, kept for both; a searchable picker is a new control for
-  these fields (PersonPicker's pattern, DL-422), so the owner's
-- **Fix by:** Slice 4 (its first polish row, owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
-### TD-144: No screen reassigns a requirement's or a task's reporter
-- **Added:** DL-438 (S3-C23a's re-cut)
-- **What:** the API lets a project admin reassign the reporter (`requirement.reassign_reporter`,
-  `task.reassign_reporter`, DL-211), but both details show the reporter as a read-only fact
-- **Why:** the owner kept it out of S3-C23a so the two items get it together
-- **Fix by:** Slice 4 (its tech-debt review: the owner picks the row) (owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
-### TD-145: No screen shows or edits a subtask's description
-- **Added:** DL-439 (S3-C24's re-cut)
-- **What:** a subtask has a plain-text description (design-doc §6, "Subtask"), which the API
-  reads and writes, but the task's checklist shows and edits titles only
-- **Why:** nothing in the app or the seed writes one yet; the owner kept the checklist to titles
-- **Fix by:** Slice 4 (its tech-debt review: the owner picks the row) (owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
-### TD-147: A refused day typed just before Esc may go unsaid
-- **Added:** S3-C28
-- **What:** the filter bar says a refused day (not a day, or To before From) in its polite
-  region; typed and then closed with Esc, without Tab, the popover's close may cancel that
-  announcement (`onHide` clears a pending `say`), or it may be said after the fields have gone.
-  The chip keeps the range in use either way; which happens is unverified
-- **Why:** ui-reviewer's second-pass note on S3-C28; low impact, and settling it needs an e2e and
-  a choice of wording ("Date unchanged.")
-- **Fix by:** Slice 4 (its tech-debt review) (owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
 ### TD-148: Saved filters show the first 200 only
 - **Added:** S3-C32
 - **What:** Account settings' Saved filters asks for one page of 200, the API's page limit, and
@@ -460,15 +326,6 @@ Entry format:
   the Account table (`Pagination`, `useListQuery`) and give the menu a search
 - **Status:** open
 
-### TD-149: The `trash` saved-filter list has no screen
-- **Added:** S3-C32
-- **What:** `saved_filter.list` takes `trash` (schema doc, enum, label), but Trash has no filter
-  bar, so no screen saves or applies a Trash filter; the API accepts one
-- **Why:** kept for when Trash gets the filter bar, so that needs no migration (owner, S3-C32
-  review, DL-450)
-- **Fix by:** Slice 4 (its tech-debt review: re-targeted to the checkpoint that gives Trash the filter bar, or the value dropped) (owner, S3-C33 tech-debt review, Dec 9, 2026)
-- **Status:** open
-
 ### TD-150: Raising a project's restriction updates its items one row at a time
 - **Added:** S3-C33
 - **What:** `lift_items` (`app/services/project.py`) sends one `UPDATE` per item stored below
@@ -476,6 +333,102 @@ Entry format:
 - **Why:** correct and locked; slow only on a project with thousands of items below the new
   level, which no project has yet (repo-auditor, S3-C33, minor)
 - **Fix by:** Slice 8 (one set-based `UPDATE` per model, with one log entry per item kept)
+- **Status:** open
+
+### TD-156: An icon button's focus tooltip is hidden in the narrow panel, and its Esc closes the panel
+- **Added:** S4-C16a
+- **What:** the focus tooltips that resolved TD-107 (PrimeVue's `v-tooltip.focus`) are appended
+  to `document.body`: in the side panel below 80rem, a modal `<dialog>` in the top layer, they
+  sit behind it, so the panel's Open full page, Copy link, Close and Actions show no name on
+  focus there. Esc hides the tooltip but isn't stopped, so the same Esc closes the panel
+  (WCAG 1.4.13 asks that it dismiss the tooltip alone)
+- **Why:** the installed PrimeVue tooltip has no `appendTo` or Esc option; the owner picked it
+  over a tooltip of our own (S4-C16a, Dec 19, 2026)
+- **Fix by:** Slice 5 (a row of its own: a small tooltip of our own, placed at Slice 5's planning); was S4-C21: an AA failure (WCAG 1.4.13), so not accepted, and a new component isn't the slice-end's (owner, S4-C21 tech-debt review, Dec 21, 2026)
+- **Status:** open
+
+### TD-158: The requirements toolbar stacks onto three lines in the split pane
+- **Added:** S4-C21
+- **What:** with a requirement open in the split pane, the filter bar, the match count, "Select a requirement to expand or move it.", Expand requirement and Move stack into three lines over the tree, about 140px of the 560px pane; the backlog shows its Move only once a row is selected (DL-433 placed these on the filters' line)
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-159: The split pane leaves the tree's Title column too narrow
+- **Added:** S4-C21
+- **What:** at 1440px with the panel open, the tree's titles wrap to two or three lines while Status and Tasks keep spare width (UI-SHL-11's pane sizing; a proposal, not a redesign)
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-160: A subtask row is noisy to scan
+- **Added:** S4-C21
+- **What:** each subtask row has an "Add description" button drawn as plain text and a ⋯ button; on the full page the title sits at the left and the ID about 600px away at the right
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-161: The tree's match count counts rows the collapsed tree doesn't show
+- **Added:** S4-C21
+- **What:** Requirements says "11 requirements" while the collapsed tree shows 6 top-level rows; it could say how many are shown
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-162: The board cuts off its last column at 1100px without a hint
+- **Added:** S4-C21
+- **What:** at 1100px the board's Done column is cut off at the right edge, with nothing saying the board scrolls sideways (SVAR's board, UI-SVR)
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-163: Activity has no day headings
+- **Added:** S4-C21
+- **What:** Project settings › Activity is a flat list: a lead asking what changed this week reads each row's time, and a burst of edits to one item takes a row each; day headings over the feed (and History's) would fix the first (UI-TBL-9)
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-164: Trash filters with a native select, not the filter bar
+- **Added:** S4-C21
+- **What:** Project settings › Trash's Type filter is a native select from S2-C21, while its sibling tabs (Members, Activity) use the filter bar (UI-TBL-10); it also shows above an empty trash
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-165: My work's tiles fill a phone's first screen
+- **Added:** S4-C21
+- **What:** at 390px My work's four summary tiles stack about 420px tall, zeros included, before any work shows; a 2×2 grid at small widths, or quieter zero tiles, would fix it
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-166: No keyboard shortcuts on the lists, and reordering takes three steps
+- **Added:** S4-C21
+- **What:** the backlog, the board and the tree have no shortcut to move between rows, focus search or open the selected row; reordering is select, Move, then a choice; no bulk status change or move
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-167: The Timeline doesn't mark overlapping phases
+- **Added:** S4-C21
+- **What:** the Timeline is a table: a phase starting before the one above ends ("Test – Pre-Architecture" from Dec 15 under "Planning" to Dec 31) shows nothing; the Gantt chart is v2 (DL-199), so this is a hint only, if wanted
+- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-168: A workspace admin's Add member offers Owner, then refuses it
+- **Added:** S4-C21
+- **What:** on the workspace's staff, a workspace admin's Add member dialog offers the Owner role and refuses it ("You don't have permission to do that.") only once the account details are filled in; the rank rule says each control offers only what you may do (design-doc §5)
+- **Why:** found by S4-C21's `user-guide-verifier` in Slice 1's dialog, outside this slice's rows; minor (the server refuses it, nothing is changed)
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Status:** open
+
+### TD-169: A suggested username may count as empty on a quick submit
+- **Added:** S4-C21
+- **What:** once, in the workspace's Add member "create account" step, selecting Create account about 0.3 s after typing the Name gave "Username: This is required." while the suggested username showed in the field; with a longer pause it worked. Not reproduced
+- **Why:** found by S4-C21's `user-guide-verifier` once, in Slice 1's dialog; minor and not reproduced, so its cause is unknown
+- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
 - **Status:** open
 
 ## Resolved
@@ -914,11 +867,23 @@ Entry format:
 - **Status:** resolved in S3-C0e: Parent (its ID linked, then its title; None at the top level),
   from the read's `ancestors` (DL-357)
 
+### TD-107: An icon button's tooltip is its `title`, which keyboard focus never shows
+- **Added:** S3-C0d
+- **Status:** resolved in S4-C16a (PrimeVue's `v-tooltip.focus` beside the `title`, the owner's pick; its limits in TD-156)
+
 ### TD-108: Just above 64rem, the split pane leaves the list little room
 - **Added:** S3-C0d
 - **Status:** resolved in S3-C0o: the pane starts at 80rem (DL-383), and with no stored width it
   opens narrower than 560px where the list would keep less than 30rem, never below 400px
   (DL-385). A stored 800px still leaves the list less, as the viewer chose.
+
+### TD-109: A dialog opened from the panel may stop being modal when the window crosses 80rem
+- **Added:** S3-C0d
+- **Status:** resolved in S4-C21 (re-verified in Chromium: the Delete dialog stayed open but not modal after 1400 → 1200px, and one Esc closed it and the panel; now `ItemPanel` closes a dialog opened from it when the window crosses 80rem, as Cancel would; `ItemPanel.spec.ts` › "closes the dialog when the window narrows / widens, and the panel stays open"; UI-SHL-11)
+
+### TD-110: Focus on the trail's "…" or a middle crumb drops when the window crosses 40rem
+- **Added:** S3-C0e
+- **Status:** resolved in S4-C21 (closed as accepted: re-verified in Chromium: focus on the "…" at 600 → 700px, and on a middle crumb at 700 → 600px, fell to the body; a fix adds a listener to every page for a rare case, and Tab goes on from the body) (owner, S4-C21 tech-debt review, Dec 21, 2026)
 
 ### TD-111: No test loads a bundled guide image under the CSP
 - **Added:** S3-C0g
@@ -934,6 +899,25 @@ Entry format:
 - **Added:** S3-C0i
 - **Status:** resolved in S3-C18 (UI-SVR-3 says both; the board's one Willow icon, the column
   toggle, hidden, and its card menu unused)
+
+### TD-114: No e2e opens a popover past eight links from the keyboard
+- **Added:** S3-C0j
+- **Status:** resolved in S4-C13 (`shell.spec.ts` opens the org menu from the keyboard with nine
+  organizations, the list answered by a route, filters it, and chooses one; S3-C33 covered the
+  project selector's)
+
+### TD-117: A shared `?open=` link leaves the open item's row hidden in a collapsed tree
+- **Added:** S3-C0o (Impeccable's critique, P2)
+- **Status:** resolved in S4-C15 (on the tree's first load, `RequirementsTree` opens the ancestors of
+  the `openNumber` node; a reload, Clear included, reveals nothing)
+
+### TD-118: The requirement's full page has no line-length cap at wide widths
+- **Added:** S3-C0o (Impeccable's critique, P2)
+- **Status:** resolved in S4-C16a (an item's full page caps its content at `max-w-(--content-prose)`)
+
+### TD-119: The side panel's focused title shows a focus ring like a text field's
+- **Added:** S3-C0o (Impeccable's critique, P3)
+- **Status:** resolved in S4-C16a (the focused title shows an underline in place of the ring)
 
 ### TD-120: Three code comments still put GitHub in Slice 7
 - **Added:** DC-2026-11-19 (DL-393 moved GitHub to Slice 8)
@@ -962,6 +946,16 @@ Entry format:
 - **Status:** resolved in S3-C0r: `ApprovalRead` carries `approver_email`, and the confirmation
   names each approver still to decide as "Name (email)", a deactivated one "Name (email,
   deactivated)"
+
+### TD-125: Tests that time out on the owner's machine, not on CI
+- **Added:** S3-C0q
+- **Status:** resolved in S4-C2: the e2e "a requirement's side panel and page" is split into "a
+  requirement's side panel" and "a requirement's page", each signing in once, its 60 s limit
+  dropped (6.4 s and 2.4 s on the owner's machine, against about 33 s before). Kept as accepted
+  costs, with their limits (DL-398): `RequirementsTree.spec.ts`'s 500-row test (14.7 s on CI,
+  120 s limit: jsdom drawing 502 rows, and no cheaper form proves the limit), and the two 15 s
+  Vitest limits (`RequirementsView.spec.ts`'s tree with the move menu, 5.7 s, and
+  `ProjectMembersView.spec.ts`'s member list, 5.2 s, in the full suite)
 
 ### TD-126: Request approval's note names left-out approvers without their email
 - **Added:** S3-C0r (ui-reviewer note 3)
@@ -1031,6 +1025,59 @@ Entry format:
 - **Status:** resolved in S3-C33 (a `chore:` commit): `wl review-copy --with-env` drops the
   source's `WATERLINE_TEST_DATABASE` line before naming the copy's own
 
+### TD-143: A requirement is chosen from a native select of up to 2,000
+- **Added:** S3-C22 (Impeccable critique)
+- **Status:** resolved in S4-C14a: the task forms' Requirement and the create-requirement form's
+  Parent are `RequirementPicker`, searched by key, number, or title
+
+### TD-144: No screen reassigns a requirement's or a task's reporter
+- **Added:** DL-438 (S3-C23a's re-cut)
+- **Status:** resolved in S4-C16a (a Reporter picker in Edit for `task.reassign_reporter` and `requirement.reassign_reporter`)
+
+### TD-145: No screen shows or edits a subtask's description
+- **Added:** DL-439 (S3-C24's re-cut)
+- **Status:** resolved in S4-C17 (WTL-106: each subtask row's Description button opens it, read or edited in place)
+
 ### TD-146: The tasks and requirements lists check a link's filter values with `in`
 - **Added:** S3-C28
 - **Status:** resolved in S3-C33: own-key checks (`Object.prototype.hasOwnProperty.call`), and an ESLint rule (`app/own-keys-of-label-maps`) refusing `in` on a CONSTANT_CASE map
+
+### TD-147: A refused day typed just before Esc may go unsaid
+- **Added:** S3-C28
+- **Status:** resolved in S4-C15: the e2e found it unsaid (Esc closes the popover before the field
+  takes the text, and the close cancelled a pending announcement); the bar now says "<Filter>
+  filter unchanged: enter a date as YYYY-MM-DD." when a refused day is in a field as it closes
+  (the owner's choice), in `activity.spec.ts` and `FilterBar.spec.ts`
+
+### TD-149: The `trash` saved-filter list has no screen
+- **Added:** S3-C32
+- **Status:** resolved in S4-C15 (the value dropped, S4 plan Q17: a migration deletes any saved
+  filter on it and removes it from `ck_saved_filter_list`; the enum, label and schema doc lose it)
+
+### TD-151: mutmut crashed once with a native stack dump
+- **Added:** S4-C2
+- **Status:** resolved in S4-C21 (closed as accepted: no crash since S4-C18's, which came before any mutant; a native crash on this workstation, as TD-152's; a new one gets a new entry with its mutant or file kept) (owner, S4-C21 tech-debt review, Dec 21, 2026)
+
+### TD-152: The xdist coverage gate's test failed once on a corrupted coverage file
+- **Added:** S4-C9
+- **Status:** resolved in S4-C21 (closed as accepted: not recurred since S4-C9; at a new failure, a new entry with the `.coverage` file copied out first) (owner, S4-C21 tech-debt review, Dec 21, 2026)
+
+### TD-153: An item number too large for its column is a 500
+- **Added:** S4-C10
+- **Status:** resolved in S4-C21 (`ItemNumber`, a path type bounded at 1 and 2³¹ − 1 in `routers/deps.py`, for a requirement's and task's `number`, a subtask's `n` and a revision's `revision_number`: outside it a 422; `tests/api/test_item_numbers.py`; `wl gen-client`)
+
+### TD-154: A completed or cancelled project can't be starred
+- **Added:** S4-C14
+- **Status:** resolved in S4-C15 (the owner's choice: a star on the org's project list rows, whose
+  `GET /api/orgs/{org_id}/projects` now carries `is_favorite` and `allowed_actions`)
+
+### TD-155: An error e2e finds the create-task dialog's focus covered, now and then
+- **Added:** S4-C15
+- **Status:** resolved in S4-C18 (S4-C18's full run logged the cause: the requirement list, opened
+  upward in the short window, still covered a Priority radio while it faded out as focus left;
+  the backlog's Move menu did the same to a header. `expectFocusNotObscured` now waits for running
+  transitions to end before it judges each focus)
+
+### TD-157: A row drag's drop line vanishes in forced-colors mode
+- **Added:** S4-C19
+- **Status:** resolved in S4-C21 (an unlayered `forced-colors` rule in `base.css` draws the drop point as a `CanvasText` border, as thick as the focus ring; `e2e/timeline.spec.ts` drags in forced colors and checks the border; it also resolves TD-139's drop line)

@@ -11,8 +11,9 @@ tested, what each kind of test is for, and the gates every change passes.
 - **Every checkpoint ships its tests.** No code lands without the tests that prove it; no step
   starts while anything is red.
 - **Every test must be able to fail.** A test exists to catch a specific bug. Test-first (for
-  `rules/` and `authz/`, by `spec-test-writer`) and the sabotage check (everywhere else) prove each
-  test can fail; mutation testing measures it. A test no plausible bug would break is fixed or
+  `rules/` and `authz/` by `spec-test-writer`; for every row's other tests by `row-test-writer`,
+  DL-479) and the sabotage check (review fixes, tooling) prove each test can fail; mutation
+  testing measures it. A test no plausible bug would break is fixed or
   removed.
 - **Deterministic.** Fake data uses a fixed seed; tests never depend on each other or on run
   order; a failure reproduces the same way every time.
@@ -23,7 +24,7 @@ tested, what each kind of test is for, and the gates every change passes.
 
 | Layer | What it tests | Database | Tools | Location |
 |---|---|---|---|---|
-| Unit | `rules/`, `authz/`, pure helpers (key validation, rank math, serialization) | No | pytest, Hypothesis | `backend/tests/unit/` |
+| Unit | `rules/`, `authz/`, pure helpers (key validation, rank math, serialization) | No: CI runs the tier first with no database reachable, so any use fails there (S4-C2) | pytest, Hypothesis | `backend/tests/unit/` |
 | Integration | Repositories and services: queries, access scoping, soft delete, locking, numbering, `log_change()`, cross-area calls | Real Postgres | pytest (anyio), polyfactory | `backend/tests/integration/` |
 | API | Endpoints over HTTP: status codes, request/response shapes, auth and cookies, error format, 404-not-403 | Real Postgres | httpx `AsyncClient` against the app, polyfactory | `backend/tests/api/` |
 | Frontend unit/component | Composables, stores, components, route guards | No (API mocked at the client boundary) | Vitest, Vue Test Utils | `frontend/src/**/*.spec.ts` |
@@ -59,6 +60,10 @@ tested, what each kind of test is for, and the gates every change passes.
   never see each other's data.
 - Each test database (one per worker, below) is migrated once per session with Alembic (not
   `create_all`), so tests run against the real migrated schema.
+- **The API tests share one app** per test process (S4-C9): FastAPI prepares every route at an app's
+  first request, which took most of each test's time. The `client` fixture gives it the test's own
+  sessions and takes them away after; between tests it has no database. A test that changes the app
+  itself (its routes, settings, or state) makes its own with `create_app`.
 - **In parallel** (DL-100): the backend suite runs under pytest-xdist (`-n auto`, at most 8
   workers), each worker on its own database, `waterline_test_gw<n>`, dropped, recreated, and
   migrated at its start. A run with `-n 0` (a filtered `wl backend test`, mutmut) uses
@@ -86,6 +91,14 @@ tested, what each kind of test is for, and the gates every change passes.
     validation.
   - Hypothesis uses a fixed database of examples in CI (`derandomize` in CI profile) so runs are
     reproducible.
+- **Fuzzing** (S4-C10; `backend/tests/api/fuzz/`, marked `fuzz`): for every route with a JSON body
+  in the API's schema (a new one is included by itself; `/api/auth/` is left out), 50 generated
+  bodies, some fitting the schema and some not, sent by someone allowed to call it. Any 5xx fails,
+  and so does a route that refuses a plain valid body (its success path would go untested).
+  `wl backend fuzz` runs it, in `wl check --full` and CI, not in `wl check`.
+- **Query counts** (S4-C10; `backend/tests/api/test_list_query_counts.py`): a list endpoint runs as
+  many queries for 20 rows as for 2. A new list endpoint adds its case there, or a test fails; each
+  row gets its own people, project and links, since rows sharing one hide a query per row.
 - **Concurrency:** truly parallel transactions for number allocation, optimistic locking
   (second save gets 409), the one-active-sprint rule, one pending approval request per
   requirement (the second create gets 422 `pending_exists`, DL-229), and approval completion.
@@ -232,7 +245,9 @@ tested, what each kind of test is for, and the gates every change passes.
     `file://x`), an unparseable `Origin`, and a missing `Host`, including for a request with
     no session or with `must_change_password` set (the check runs first). Each exempt
     endpoint (from Slice 9) is reachable without `Origin` and still rejects a request that
-    fails its own authentication.
+    fails its own authentication. A mutating request with exactly one `Authorization: Bearer` header and no
+    `Cookie` skips the check, on any route (DL-471); with a cookie too it isn't exempt, and
+    authentication refuses it (401 `ambiguous_credentials`).
   - Disabled-module endpoints return 404.
   - The API test client uses an `https://` base URL (a shared fixture): httpx won't send the
     `Secure` session cookie over `http://`, which would make a signed-in test silently
@@ -247,7 +262,7 @@ tested, what each kind of test is for, and the gates every change passes.
 |---|---|
 | Backend overall | 90% line + branch |
 | `backend/app/authz/`, `backend/app/rules/` | 100% line + branch, and no surviving mutants |
-| Frontend | 80% line (composables, stores, and guards held to 90%) |
+| Frontend | 95% statements, 92% branches, 93% functions, 97% lines: the totals measured at S4-C2 less 1, raised, never lowered, without the owner (composables, stores, and guards held to 90% line) |
 | Developer CLI (`tools/cli/`) | 100% line + branch |
 
 Coverage gates fail CI, and plain `pytest` (the backend's 100% gate is a hook in
@@ -272,6 +287,18 @@ saying why.
   ("Spec tests"); if the implementation can't pass one, the owner decides whether the doc or the
   test is wrong, and any change they approve is listed there. `checkpoint-reviewer` compares the
   committed files with the recorded hashes, and an unlisted change is a blocker.
+- **Test-first for every row, by the `row-test-writer` agent** (Opus, DL-479): before any of a
+  row's code, it writes the row's tests (backend, component and end-to-end) from the row's file
+  and the docs, reading the repository as it stands but none of the row's code, which doesn't
+  exist yet. It asks instead of guessing where the row leaves a value open (a label, a role, a
+  status code), most of all for an end-to-end test of a screen not yet built, and proves each test
+  fails before the row, on its assertion or the missing code. Its files and their `git
+  hash-object` go in the review record ("Row tests"); only it changes them afterwards (a change
+  and its new hash recorded there), and `checkpoint-reviewer` compares the committed files with the
+  hashes: an unlisted change is a blocker. The implementer adds a test only when a gate needs one
+  (coverage, a surviving mutant), listed in the record. Review fixes' tests stay with the session
+  that fixes, with their fail-first proof. Every row that changes code also runs `wl e2e` locally
+  before its commit (the `checkpoint` skill, step 2).
 - **Sabotage check** everywhere else, where a test might not catch its bug: make the smallest
   change that breaks the behavior (invert a condition, remove a `log_change()` call, drop an org
   filter), confirm a test fails, and restore the code. It isn't recorded: outside `rules/` and
@@ -281,10 +308,11 @@ saying why.
   temporary copy of the repository, and records which test caught it. None failing is a major
   finding (a blocker in `rules/` or `authz/`). The author's own checks are evidence, not
   verification: nothing counts as verified because the session that did the work says so.
-- Tests are written **alongside** the code: in the same checkpoint and commit.
+- A row's tests are written first, by `row-test-writer`, and land with the code in the same
+  checkpoint and commit (DL-479).
 - The `test-writer` skill (`.claude/skills/test-writer/`) is the working procedure: a behavior
   table with a source, layer, and the bug each test catches, plus the proof it fails for
-  `rules/` and `authz/` only (DL-393); rules for assertions; banned patterns.
+  `rules/` and `authz/` (DL-393) and for every `row-test-writer` test (DL-479); rules for assertions; banned patterns.
 
 ## Mutation testing
 
@@ -309,15 +337,17 @@ saying why.
 - **Pre-commit hooks** (local, fast): ruff format and lint, Prettier and ESLint, a check
   that no generated file is hand-edited, and gitleaks on the staged changes.
 - **`wl check`** (the developer CLI; `waterline check` in full) is the gate before every commit:
-  everything CI runs except the supply-chain audit and the end-to-end tests, and mutation testing
+  everything CI runs except the fuzz tests, the supply-chain audit and the end-to-end tests, and
+  mutation testing
   only when something it depends on changed (DL-99). **`wl check --full`** runs everything; CI
   runs its parts as parallel jobs through the CLI, which a CLI test keeps equal to it (DL-392), so
   local and CI can't diverge. A new gate joins `wl check` unless it needs the
-  network or a running stack, which put it in `--full` only (DL-101).
+  network or a running stack, which put it in `--full` only (DL-101); the fuzz tests are there too
+  (S4 plan Q10).
   A distributed backend run with Postgres out of reach stops at once with the test database's
   message, before xdist starts its workers (DL-107).
 - **CI (GitHub Actions)** is the full gate: lint, type checks (pyright, vue-tsc), all backend
-  tests with coverage, mutation testing on `rules/` and `authz/` (from Slice 1, S1-C3),
+  tests with coverage, the fuzz tests, mutation testing on `rules/` and `authz/` (from Slice 1, S1-C3),
   import-linter contracts, migration checks, frontend tests with coverage, generated-client
   freshness, end-to-end tests (from Slice 1), and the supply-chain audit (`wl audit`).
 - **Supply-chain audit** (`wl audit`, part of `wl check --full`; DL-13, DL-99): known

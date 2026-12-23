@@ -1,5 +1,5 @@
 /**
- * The app, with Pinia, the router, PrimeVue, and the session handling wired up. `main.ts` mounts
+ * The app, with Pinia, the router, PrimeVue, and the session and error handling wired up. `main.ts` mounts
  * it; tests build it the same way.
  */
 import { createPinia } from 'pinia'
@@ -13,9 +13,11 @@ import App from '@/App.vue'
 import { createAppRouter } from './router'
 import { sessionProblemHandler } from './session'
 import { theme } from './theme/preset'
+import { installErrorHandlers } from './unhandledErrors'
 
 export function createWaterlineApp(history?: RouterHistory) {
   const app = createApp(App)
+  installErrorHandlers(app)
   const pinia = createPinia()
   // Pinia first: the router's guard reads the current-user store on the first navigation.
   app.use(pinia)

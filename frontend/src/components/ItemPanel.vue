@@ -17,6 +17,7 @@
 // `fallbackFocus`. Esc that something inside has cancelled (an edit form, a menu) doesn't close
 // it. Shared by every item that opens this way (requirements; tasks in Slice 3).
 import { useSplitWidth } from '@/composables/useSplitWidth'
+import Tooltip from 'primevue/tooltip'
 import { inject, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { type RouteLocationRaw, useRouter } from 'vue-router'
 
@@ -195,9 +196,14 @@ function finish(): void {
 
 // Across the breakpoint while open: the overlay opens or closes around the same content. Moving
 // the content blurs what had focus, and the dialog's own focusing moves it again, so it's put
-// back where it was, or on the title.
+// back where it was, or on the title. A dialog opened from the panel (Delete…) closes, as Cancel
+// would: moved with the content it would stay open but not modal, and its Esc would close the panel
+// too (TD-109).
 watch(wide, async (isWide) => {
   if (!isOpen.value) return
+  content.value
+    ?.querySelectorAll<HTMLDialogElement>('dialog[open]')
+    .forEach((nested) => nested.close())
   // Opened as the overlay, it fits the room it has now (DL-385), unless the viewer chose a width.
   if (isWide && storedWidth() === null) width.value = fittingWidth()
   const active = document.activeElement
@@ -247,6 +253,8 @@ const iconButton =
   'inline-flex size-(--control-height-sm) items-center justify-center rounded-md text-text hover:bg-hover'
 
 defineExpose({ open, close, swapped, focusTitle: () => heading.value?.focus() })
+// Its name on keyboard focus too (TD-107, owner's pick at S4-C16a): `title` stays for hover.
+const vTooltip = Tooltip
 </script>
 
 <template>
@@ -255,7 +263,7 @@ defineExpose({ open, close, swapped, focusTitle: () => heading.value?.focus() })
     <aside
       v-show="isOpen && wide"
       :aria-label="label"
-      class="sticky top-(--header-height) flex h-(--split-pane-height) shrink-0 self-start"
+      class="sticky top-(--sticky-top) flex h-(--split-pane-height) shrink-0 self-start"
       :style="{ width: `${width / 16}rem` }"
       @keydown.esc="escape"
     >
@@ -297,49 +305,50 @@ defineExpose({ open, close, swapped, focusTitle: () => heading.value?.focus() })
   </dialog>
   <Teleport defer :to="`#${wide ? wideId : narrowId}`">
     <div v-if="isOpen" ref="content" class="flex flex-col gap-4 p-6">
+      <!-- The icon buttons first, then the meta line and the title, in reading and Tab order:
+           Shift+Tab from the focused title reaches Close (DL-469). -->
+      <div class="flex justify-end gap-1">
+        <RouterLink
+          v-if="fullPage"
+          v-tooltip.focus="'Open full page'"
+          :to="fullPage"
+          aria-label="Open full page"
+          title="Open full page"
+          :class="iconButton"
+          ><Icon name="external"
+        /></RouterLink>
+        <button
+          v-tooltip.focus="'Copy link'"
+          type="button"
+          aria-label="Copy link"
+          title="Copy link"
+          :class="iconButton"
+          @click="copy"
+        >
+          <Icon name="link" />
+        </button>
+        <button
+          v-tooltip.focus="'Close'"
+          type="button"
+          aria-label="Close"
+          title="Close"
+          :class="iconButton"
+          @click="emit('dismiss')"
+        >
+          <Icon name="x" />
+        </button>
+      </div>
       <!-- Read with the title as it takes focus (its description): it comes before it. -->
       <div :id="metaId" class="flex flex-wrap items-center gap-3"><slot name="meta" /></div>
-      <!-- The title, then its icon buttons, in reading and Tab order: Tab from the focused title
-           reaches them (DL-387). -->
-      <div class="flex items-start justify-between gap-3">
-        <h2
-          :id="titleId"
-          ref="heading"
-          tabindex="-1"
-          :aria-describedby="metaId"
-          class="m-0 min-w-0 text-xl leading-tight font-semibold break-words"
-        >
-          {{ title }}
-        </h2>
-        <div class="flex shrink-0 items-center gap-1">
-          <RouterLink
-            v-if="fullPage"
-            :to="fullPage"
-            aria-label="Open full page"
-            title="Open full page"
-            :class="iconButton"
-            ><Icon name="external"
-          /></RouterLink>
-          <button
-            type="button"
-            aria-label="Copy link"
-            title="Copy link"
-            :class="iconButton"
-            @click="copy"
-          >
-            <Icon name="link" />
-          </button>
-          <button
-            type="button"
-            aria-label="Close"
-            title="Close"
-            :class="iconButton"
-            @click="emit('dismiss')"
-          >
-            <Icon name="x" />
-          </button>
-        </div>
-      </div>
+      <h2
+        :id="titleId"
+        ref="heading"
+        tabindex="-1"
+        :aria-describedby="metaId"
+        class="m-0 min-w-0 text-xl leading-tight font-semibold break-words focus-visible:decoration-focus focus-visible:decoration-2 focus-visible:underline focus-visible:underline-offset-4 focus-visible:outline-none"
+      >
+        {{ title }}
+      </h2>
       <!-- Visually hidden while empty, so it takes no space (F18), but always there: a live region
            that appears with its words isn't read. -->
       <p class="m-0 text-sm" :class="{ 'sr-only': !said }" aria-live="polite">{{ said }}</p>

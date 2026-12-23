@@ -5,8 +5,10 @@ order: 2
 description: Run an organization's members, projects, and settings.
 ---
 
-Organization owners and admins find their organization's pages in the organization menu, its name
-in the header: **Overview**, **Members**, and **Settings**.
+Organization owners and admins open their organization's pages from the organization menu, which
+is the organization's name in the header: **Overview**, **Members**, and **Settings**. The organization's name on
+[My work](/docs/my-work), when you belong to more than one, opens its overview too, as does
+**Organization overview** on its project list.
 
 ![An organization's overview, listing its projects with their key, type, status, and lead, and its archived projects below.](images/org-overview.webp)
 
@@ -17,7 +19,7 @@ listed below. Open a project's settings from here to change it or unarchive it.
 
 ## Add and manage members
 
-**Members** works like the workspace's staff list: **Add person** adds someone by email, and each
+**Members** works like the workspace's staff list: **Add member** adds someone by email, and each
 row offers **Change role** and **Remove from organization**. Removing someone also removes them
 from the organization's projects, unless you choose otherwise.
 
@@ -28,7 +30,7 @@ if anything is refused.
 
 ## Rename the organization
 
-**Settings** changes the organization's name and its web address. Links to its projects keep
+**Settings** changes the organization's name and its **Slug**, its web address. Links to its projects keep
 working after the address changes.
 
 | Action | Who can do this |

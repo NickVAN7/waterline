@@ -1,12 +1,14 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
+import DataTable from 'primevue/datatable'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { installRouteFocus } from '@/app/routeFocus'
+import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 import { useCurrentUserStore } from '@/stores/currentUser'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, noContent, ok, validationFailed } from '@/test/api'
@@ -96,9 +98,10 @@ const cells = () =>
   [...document.querySelectorAll('tbody tr')].map((tr) =>
     [...tr.querySelectorAll('td')].map((td) => td.textContent!.trim()),
   )
+// The name is each row's first bold text (the handle's cell, first for a manager, has none).
 const names = () =>
-  [...document.querySelectorAll('tbody td:first-child .font-medium')].map((n) =>
-    n.textContent!.trim(),
+  [...document.querySelectorAll('tbody tr')].map((tr) =>
+    tr.querySelector('.font-medium')!.textContent!.trim(),
   )
 const actionsButton = (name: string) =>
   document.querySelector<HTMLButtonElement>(`button[aria-label="More actions for ${name}"]`)
@@ -146,11 +149,14 @@ beforeEach(() => {
   // PrimeVue's DatePicker asks `matchMedia` as it mounts; jsdom has none.
   stubWidth(false)
 })
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
 cleanUpAfterEach()
 
 describe('TimelineView', () => {
-  it("lists the phases in the server's order: status, dates, baselines, a missing date as None", async () => {
+  it("lists the phases in the server's order: status, dates, a missing date as None", async () => {
     const { wrapper, get } = await mountAt([READER], [list([DESIGN, BUILD])])
 
     expect(wrapper.get('h1').text()).toBe('ERP rollout timeline')
@@ -168,12 +174,10 @@ describe('TimelineView', () => {
       'Status',
       'Start',
       'End',
-      'Baseline start',
-      'Baseline end',
     ])
     expect(cells()).toEqual([
-      ['Design', 'Completed', 'Jan 5, 2026', 'Feb 27, 2026', 'Jan 5, 2026', 'Feb 20, 2026'],
-      ['BuildConfigure and unit test.', 'Active', 'Mar 2, 2026', '–None', '–None', '–None'],
+      ['Design', 'Completed', 'Jan 5, 2026', 'Feb 27, 2026 7 days late'],
+      ['BuildConfigure and unit test.', 'Active', 'Mar 2, 2026', '–None'],
     ])
     // The description, for readers too, under the name.
     expect([...document.querySelectorAll('tbody td .text-xs')].map((d) => d.textContent)).toEqual([
@@ -183,12 +187,46 @@ describe('TimelineView', () => {
     await expectNoA11yViolations(wrapper)
   })
 
+  it("shows '3 days late' when the end is after the baseline end", async () => {
+    await mountAt(
+      [READER],
+      [list([phase('p-9', 'Late', { end_date: '2026-03-03', baseline_end: '2026-02-28' })])],
+    )
+
+    expect(cells()[0]![3]).toBe('Mar 3, 2026 3 days late')
+  })
+
+  it('shows nothing when on time, early or without a date', async () => {
+    await mountAt(
+      [READER],
+      [
+        list([
+          phase('p-1', 'Equal', { end_date: '2026-03-03', baseline_end: '2026-03-03' }),
+          phase('p-2', 'Early', { end_date: '2026-03-01', baseline_end: '2026-03-03' }),
+          phase('p-3', 'No baseline', { end_date: '2026-03-03' }),
+          phase('p-4', 'No end', { baseline_end: '2026-03-03' }),
+        ]),
+      ],
+    )
+
+    expect(document.body.textContent).not.toContain('late')
+  })
+
+  it("says '1 day late'", async () => {
+    await mountAt(
+      [READER],
+      [list([phase('p-9', 'Late', { end_date: '2026-03-01', baseline_end: '2026-02-28' })])],
+    )
+
+    expect(cells()[0]![3]).toBe('Mar 1, 2026 1 day late')
+  })
+
   it('gives a reader no New phase and no actions', async () => {
     await mountAt([READER], [list([DESIGN])])
 
     expect(button('New phase')).toBeUndefined()
     expect(actionsButton('Design')).toBeNull()
-    expect(document.querySelectorAll('thead th')).toHaveLength(6)
+    expect(document.querySelectorAll('thead th')).toHaveLength(4)
   })
 
   it('is the 403 page for someone who sees the project but not its plan', async () => {
@@ -450,6 +488,22 @@ describe('TimelineView', () => {
       })
     })
 
+    // Bug: a success still waiting to be said appears beside the next action's failure.
+    it('a failed move right after another drops what the first was about to say', async () => {
+      vi.spyOn(client, 'POST')
+        .mockResolvedValueOnce(read(TEST))
+        .mockResolvedValueOnce(failed(500, { code: 'internal_error', message: '', details: {} }))
+      await mountAt([MANAGER], [list([DESIGN, TEST]), list([TEST, DESIGN])])
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      await choose('Test', 'Move up')
+
+      await choose('Design', 'Move up')
+      await vi.advanceTimersByTimeAsync(ANNOUNCE_DELAY_MS)
+
+      expect(document.querySelector('[role=alert]')).not.toBeNull()
+      expect(document.body.textContent).not.toContain('Test moved up.')
+    })
+
     it('says a phase deleted meanwhile is gone, and lists what is left', async () => {
       vi.spyOn(client, 'POST').mockResolvedValue(
         failed(404, { code: 'not_found', message: '', details: {} }),
@@ -492,6 +546,89 @@ describe('TimelineView', () => {
       const alert = document.querySelector<HTMLElement>('[role=alert]')!
       expect(alert.textContent).toContain("You don't have permission to move Test.")
       expect(document.activeElement).toBe(alert)
+    })
+  })
+
+  describe('dragging a phase (R19.1)', () => {
+    // What a drag ends in: PrimeVue's `row-reorder`, `value` the list reordered (as the backlog's).
+    async function drop(wrapper: VueWrapper, shown: Phase[], from: number, to: number) {
+      const value = [...shown]
+      value.splice(to, 0, ...value.splice(from, 1))
+      wrapper
+        .findComponent(DataTable)
+        .vm.$emit('row-reorder', { dragIndex: from, dropIndex: to, value })
+      await flushPromises()
+    }
+
+    it('gives a manager a handle on every row', async () => {
+      await mountAt([MANAGER], [list([DESIGN, BUILD])])
+
+      expect(document.querySelector('thead th')!.textContent!.trim()).toBe('Reorder')
+      // Ours, not PrimeVue's default (which has the same attribute): the grip in its square.
+      const handles = [...document.querySelectorAll('tbody [data-pc-section=reorderablerowhandle]')]
+      expect(handles.map((h) => h.className.includes('size-(--control-height-sm)'))).toEqual([
+        true,
+        true,
+      ])
+      expect(handles.every((h) => h.querySelector('svg'))).toBe(true)
+    })
+
+    it('a drop moves the phase after its new neighbor, says so, and leaves focus where it was', async () => {
+      const post = vi.spyOn(client, 'POST').mockResolvedValue(read(DESIGN))
+      const { wrapper } = await mountAt(
+        [MANAGER],
+        [list([DESIGN, BUILD, TEST]), list([BUILD, DESIGN, TEST])],
+      )
+
+      const before = document.activeElement
+      await drop(wrapper, [DESIGN, BUILD, TEST], 0, 1)
+
+      expect(post).toHaveBeenCalledWith('/api/projects/{key}/phases/{phase_id}/move', {
+        params: { path: { key: 'ERP', phase_id: 'p-1' } },
+        body: { after_id: 'p-2' },
+      })
+      expect(names()).toEqual(['Build', 'Design', 'Test'])
+      // Not on the row's ⋯ button, whose tooltip would show after a drag (the owner, S4-C19).
+      expect(document.activeElement).toBe(before)
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain('Design moved after Build.'),
+      )
+    })
+
+    it('a drop at the top sends the phase now below it', async () => {
+      const post = vi.spyOn(client, 'POST').mockResolvedValue(read(TEST))
+      const { wrapper } = await mountAt([MANAGER], [list([DESIGN, TEST]), list([TEST, DESIGN])])
+
+      await drop(wrapper, [DESIGN, TEST], 1, 0)
+
+      expect(post.mock.calls[0]![1]).toMatchObject({ body: { before_id: 'p-1' } })
+      await vi.waitFor(() => expect(document.body.textContent).toContain('Test moved to the top.'))
+    })
+
+    it('a drop onto its own place sends nothing', async () => {
+      const post = vi.spyOn(client, 'POST')
+      const { wrapper } = await mountAt([MANAGER], [list([DESIGN, TEST])])
+
+      await drop(wrapper, [DESIGN, TEST], 1, 1)
+
+      expect(post).not.toHaveBeenCalled()
+    })
+
+    it('a drop the list has changed under reloads it and says so, as the menu does', async () => {
+      vi.spyOn(client, 'POST').mockResolvedValue(
+        validationFailed([
+          { loc: ['body', 'after_id'], message: 'No such phase.', type: 'not_found' },
+        ]),
+      )
+      const { wrapper } = await mountAt([MANAGER], [list([DESIGN, TEST]), list([BUILD, TEST])])
+
+      await drop(wrapper, [DESIGN, TEST], 0, 1)
+
+      expect(names()).toEqual(['Build', 'Test'])
+      expect(document.querySelector('[role=alert]')!.textContent).toContain(
+        "Couldn't move Design: the Timeline changed. Try again.",
+      )
+      await expectNoA11yViolations(wrapper)
     })
   })
 

@@ -5,7 +5,7 @@ import { signIn } from './support/demo'
 import { expectOnlyTokenColors } from './support/theme'
 
 // The backlog (DL-346, DL-372, DL-425; TD-138): a list longer than its region, moved with the
-// menu outside it, a task opened in the side panel, and a display sort. Each theme run makes its
+// menu outside it, a task opened in the side panel, and a display sort (Sort by, a column header). Each theme run makes its
 // own tasks, named by the run, and searches for them, so the two never meet.
 const KEY = 'ERP'
 const COUNT = 40
@@ -37,8 +37,15 @@ test('the backlog: a long list moved by the menu, a task in the panel, in our co
     .getByRole('link', { name: 'Tasks' })
     .click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('ERP Rollout tasks')
+  // The empty deleted-task message takes no space (UI-SHL-11): the views' tabs sit as close under
+  // the header as with no message there at all (the stack's gap-6 less the tabs' -mt-3).
+  const header = await page.locator('main header').first().boundingBox()
+  const views = await page.getByRole('navigation', { name: 'Task views' }).boundingBox()
+  expect(Math.round(views!.y - (header!.y + header!.height))).toBe(12)
   await page.getByRole('searchbox', { name: 'Search tasks' }).fill(stamp)
-  await expect(page.getByText(`${COUNT} tasks`, { exact: true })).toBeAttached()
+  await expect(page.locator('p[aria-live="polite"]', { hasText: `${COUNT} tasks` })).toBeAttached()
+  // The match count, shown too (R15.5), not only said.
+  await expect(page.locator('span', { hasText: new RegExp(`^${COUNT} tasks$`) })).toBeVisible()
   await expect(rows(page).first()).toContainText(`Task 1 ${stamp}`)
   // The scroller draws only what's near the view: fewer rows than tasks.
   expect(await rows(page).count()).toBeLessThan(COUNT)
@@ -61,6 +68,8 @@ test('the backlog: a long list moved by the menu, a task in the panel, in our co
   await move.focus()
   await page.keyboard.press('Enter')
   await page.getByRole('menuitem', { name: 'Move to bottom' }).click()
+  // The menu gone before focus moves on: closing, it still covers the last column's header.
+  await expect(page.getByRole('menu')).toHaveCount(0)
   const moved = page.locator('tbody tr[data-task-row]', { hasText: `Task 1 ${stamp}` })
   await expect(moved).toBeFocused()
   await expect(moved).toHaveAttribute('aria-rowindex', String(COUNT + 1))
@@ -95,10 +104,28 @@ test('the backlog: a long list moved by the menu, a task in the panel, in our co
   await page.keyboard.press('Escape')
   await expect(link).toBeFocused()
 
-  // A display sort: no moving, and the note says how to move again.
-  await page.getByRole('combobox', { name: 'Order' }).selectOption({ label: 'ID' })
-  await expect(page.getByText('Sorted by ID: choose Manual order to move tasks.')).toBeVisible()
+  // A display sort, from Add filter's Sort by group (S4-C15): a chip, no moving, and the note says
+  // how to move again.
+  await page.getByRole('button', { name: 'Add filter' }).click()
+  await page
+    .getByRole('menu', { name: 'Add filter' })
+    .getByRole('menuitem', { name: 'Sort by ID' })
+    .click()
+  await expect(page.getByRole('button', { name: 'Sort: ID, lowest first' })).toBeVisible()
+  // A click closes the menu without putting focus back: the item does (UI-TBL-10).
+  await expect(page.getByRole('button', { name: 'Add filter' })).toBeFocused()
+  await expect(
+    page.getByText('Sorted by ID, lowest first: remove the sort to move tasks.'),
+  ).toBeVisible()
   await expect(page.getByRole('button', { name: /^Move/ })).toHaveCount(0)
+  // Its column header: sorted, and again the other way, focus staying on it.
+  const idColumn = page.getByRole('columnheader', { name: 'ID', exact: true })
+  await expect(idColumn).toHaveAttribute('aria-sort', 'ascending')
+  await idColumn.getByRole('button').click()
+  await expect(page.getByRole('button', { name: 'Sort: ID, highest first' })).toBeVisible()
+  await expect(idColumn).toHaveAttribute('aria-sort', 'descending')
+  await expect(idColumn.getByRole('button')).toBeFocused()
+  await expectNoA11yViolations(page)
 
   // Export CSV holds what the list shows.
   const href = await page.getByRole('link', { name: 'Export CSV' }).getAttribute('href')
@@ -132,11 +159,11 @@ test('the backlog filtered by a person picked in the filter, then by None (DL-42
   }
   await page.goto(`/acme/projects/${KEY}/tasks/backlog`)
   await page.getByRole('searchbox', { name: 'Search tasks' }).fill(stamp)
-  await expect(page.getByText('2 tasks', { exact: true })).toBeAttached()
+  await expect(page.locator('p[aria-live="polite"]', { hasText: /^2 tasks$/ })).toBeAttached()
 
   // Add filter → Assignee, by mouse (traps.md): its popover opens on its first value, None.
   await page.getByRole('button', { name: 'Add filter' }).click()
-  await page.getByRole('menuitem', { name: 'Assignee' }).click()
+  await page.getByRole('menuitem', { name: 'Assignee', exact: true }).click()
   const popover = page.getByRole('dialog', { name: 'Assignee filter' })
   await expect(popover.getByRole('checkbox', { name: 'None' })).toBeFocused()
   await expect(popover.getByRole('radio')).toHaveCount(0)
@@ -148,7 +175,7 @@ test('the backlog filtered by a person picked in the filter, then by None (DL-42
   await page.getByRole('option', { name: /^Liam Lewis/ }).click()
   await expect(page.getByRole('button', { name: 'Assignee: Liam Lewis' })).toBeVisible()
   await expect(popover.getByRole('checkbox', { name: 'Liam Lewis' })).toBeChecked()
-  await expect(page.getByText('1 task', { exact: true })).toBeAttached()
+  await expect(page.locator('p[aria-live="polite"]', { hasText: /^1 task$/ })).toBeAttached()
   await expect(rows(page)).toHaveText([new RegExp(`Mine ${stamp}`)])
   await expectNoA11yViolations(page)
 
@@ -171,11 +198,11 @@ test('the backlog filtered by a person picked in the filter, then by None (DL-42
   const box = popover.getByRole('checkbox', { name: 'Liam Lewis' })
   await box.focus()
   await page.keyboard.press('Space')
-  await expect(page.getByText('2 tasks', { exact: true })).toBeAttached()
+  await expect(page.locator('p[aria-live="polite"]', { hasText: /^2 tasks$/ })).toBeAttached()
   await expect(box).not.toBeChecked()
   await expect(box).toBeFocused()
   await page.keyboard.press('Space')
-  await expect(page.getByText('1 task', { exact: true })).toBeAttached()
+  await expect(page.locator('p[aria-live="polite"]', { hasText: /^1 task$/ })).toBeAttached()
 
   // None: it unticks the person, the unassigned task is the one left; the URL keeps it.
   const none = popover.getByRole('checkbox', { name: 'None' })
@@ -276,4 +303,31 @@ test.describe('below 80rem, where the panel covers the list', () => {
     ).toBeFocused()
     await expectNoA11yViolations(page)
   })
+})
+
+test('a row dragged by its handle with the mouse moves', async ({ page }, testInfo) => {
+  await signIn(page, 'liam')
+  const stamp = `drag-${testInfo.project.name}-${Date.now()}`
+  const headers = { Origin: new URL(page.url()).origin }
+  for (const n of [1, 2]) {
+    const response = await page.request.post(`/api/projects/${KEY}/tasks`, {
+      headers,
+      data: { title: `Task ${n} ${stamp}` },
+    })
+    expect(response.status()).toBe(201)
+  }
+  await page.goto(`/acme/projects/${KEY}/tasks/backlog`)
+  await page.getByRole('searchbox', { name: 'Search tasks' }).fill(stamp)
+  await expect(rows(page)).toHaveCount(2)
+  await expect(rows(page).first()).toContainText(`Task 1 ${stamp}`)
+
+  // Pressed on the grip, as a pointer user does (a press on its svg once started nothing; the
+  // cell's centre misses the grip in a column wider than it, S4-C19).
+  const handle = rows(page).nth(1).locator('[data-pc-section=reorderablerowhandle]')
+  await handle.dragTo(rows(page).first(), { targetPosition: { x: 40, y: 2 } })
+
+  await expect(rows(page).first()).toContainText(`Task 2 ${stamp}`)
+  await page.reload()
+  await page.getByRole('searchbox', { name: 'Search tasks' }).fill(stamp)
+  await expect(rows(page).first()).toContainText(`Task 2 ${stamp}`)
 })

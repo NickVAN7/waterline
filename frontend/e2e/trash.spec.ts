@@ -27,10 +27,10 @@ test('an admin deletes a requirement with its child, and restores both from Tras
   const child = await create(`Partial refunds ${stamp}`, parent.id)
   const parentId = `${KEY}-RQ-${parent.number}`
 
-  // Delete, from the keyboard through ⋯ More actions (DL-326): the dialog starts on Cancel, and
+  // Delete, from the keyboard through the Actions menu (DL-326): the dialog starts on Cancel, and
   // asks about the child.
   await page.goto(`/globex/projects/${KEY}/requirements/${parent.number}`)
-  await page.getByRole('button', { name: `More actions for ${parentId}` }).focus()
+  await page.getByRole('button', { name: 'Actions', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('menu')).toBeFocused()
   // Delete… is the menu's last item, after a separator.
@@ -115,7 +115,7 @@ test('an admin deletes a requirement with its tasks, and restores one task', asy
   await expectNoA11yViolations(page)
 
   // Delete…, its tasks deleted too.
-  await page.getByRole('button', { name: `More actions for ${requirementId}` }).click()
+  await page.getByRole('button', { name: 'Actions', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Delete…' }).click()
   const dialog = page.getByRole('dialog', { name: `Delete ${requirementId}?` })
   const tasks = dialog.getByRole('group', { name: 'Its tasks (2)' })
@@ -133,6 +133,40 @@ test('an admin deletes a requirement with its tasks, and restores one task', asy
   await page.getByRole('link', { name: `Open ${taskId}` }).click()
   await expect(page).toHaveURL(`/globex/projects/${KEY}/tasks/${first}`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Map vendor fields ${stamp}`)
-  // Still its requirement, in the trash (DL-413, DL-438).
+  // Still its requirement, in the trash (DL-413, DL-438), in More details (R16.2's pick (b)).
+  await page.getByRole('main').getByText('More details').click()
   await expect(page.getByRole('main').getByText('Deleted', { exact: true })).toBeVisible()
+})
+
+// Deleting a task from the backlog's side panel (R17.2, DL-287): Actions → Delete…, the list says
+// where it went with a link to Trash filtered to tasks, and Restore brings it back.
+test('an admin deletes a task, finds it in Trash, and restores it', async ({ page }, testInfo) => {
+  await signIn(page, 'ivan')
+  const origin = { Origin: new URL(page.url()).origin }
+  const title = `Reconcile vendors ${testInfo.project.name} ${Date.now()}`
+  const made = await page.request.post(`/api/projects/${KEY}/tasks`, {
+    headers: origin,
+    data: { title },
+  })
+  expect(made.status()).toBe(201)
+  const number = ((await made.json()) as { number: number }).number
+  const taskId = `${KEY}-TA-${number}`
+
+  await page.goto(`/globex/projects/${KEY}/tasks/backlog?open=TA-${number}`)
+  await page.getByRole('button', { name: 'Actions', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Delete…' }).click()
+  const dialog = page.getByRole('dialog', { name: `Delete ${taskId}?` })
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await expectNoA11yViolations(page)
+  await dialog.getByRole('button', { name: 'Delete task' }).click()
+
+  await expect(page.getByText(`${taskId} moved to Trash.`)).toBeVisible()
+  await expect(page.getByRole('dialog', { name: title })).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
+
+  await page.getByRole('main').getByRole('link', { name: 'Open Trash' }).click()
+  await expect(page).toHaveURL(`/globex/projects/${KEY}/trash?type=task`)
+  await page.getByRole('button', { name: `Restore ${taskId}` }).click()
+  await expect(page.getByText(`Restored ${taskId}.`)).toBeVisible()
+  await expectFocusNotObscured(page)
 })

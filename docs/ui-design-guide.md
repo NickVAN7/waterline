@@ -19,7 +19,7 @@ The guide is authoritative; if `frontend/CLAUDE.md` or the agent disagrees, fix 
 
 **Inputs this guide builds on (not reopened here):** WCAG 2.2 AA (design-doc §1); skeleton
 loaders for loading states (screen-inventory step 5); data restriction shown as text, never
-color alone (design-doc §3.1); the error body `{code, message, details}` and its handling
+color alone (design-doc §3.1); the error body `{code, message, details, request_id}` and its handling
 (`frontend/CLAUDE.md`); `allowed_actions` hiding (build plan, "API conventions"); the S1-C14
 list of screens (build plan).
 
@@ -100,7 +100,8 @@ items in §10. A **second spike** covered the SVAR widgets (§7.1).
   accessible name.
 - **UI-STY-5** Adding a UI dependency, or changing the major version of PrimeVue or Tailwind, is
   a design change, reviewed like other tooling.
-- **UI-STY-6** Every PrimeVue component in use has its colors mapped in the preset (§3.5) and
+- **UI-STY-6** Every PrimeVue component in use (a directive, such as Tooltip, too: its colors
+  and font size, S4-C16a) has its colors mapped in the preset (§3.5) and
   its states (default, hover, focus, selected, disabled, invalid) checked in both themes before
   it ships. A component whose default colors still show is a bug.
 - **UI-STY-7** SVAR Vue (`@svar-ui/*`, MIT) is the only widget library besides PrimeVue, and
@@ -118,6 +119,7 @@ screen-reader pass at slice verification, **R** the `ui-reviewer` agent.
 
 | WCAG | What it means in Waterline | Rules | Checked by |
 |---|---|---|---|
+| 1.3.1 Info and relationships | A settings page's sections each sit under an `h2`, divided the same way on every page | UI-SHL-15 | R |
 | 1.4.1 Use of color | Status, RAG, badges, restriction, selection, and form errors always carry text, an icon, or a shape too; a link in running text is underlined | UI-FBK-5, UI-FRM-5, UI-TOK-9, UI-TOK-13 | R, M |
 | 1.4.3 / 1.4.11 Contrast | Text 4.5:1; component boundaries, icons, and focus ring 3:1, in both themes | UI-TOK-3 | A (browser only), R |
 | 1.4.4 / 1.4.10 / 1.4.12 Resize, reflow, text spacing | rem font sizes; no horizontal page scroll down to 320 CSS px; no fixed heights on text | UI-TOK-4, UI-SHL-7 | M, R |
@@ -162,7 +164,7 @@ The logo's middle blue (`#197bb0`) is 4.8:1 on white and 3.8:1 on the dark page,
 for brand uses and is not an interface token. Error red stays red; the accent is never used for
 errors.
 
-Every foreground/background pair below was checked against its WCAG minimum in both themes (136
+Every foreground/background pair below was checked against its WCAG minimum in both themes (150
 checks, all passing): text, muted text, links, and placeholders on page, panel, and raised
 surfaces; button text on accent and danger; component borders, the focus ring, and the required
 asterisk (danger as text) on all three surfaces; the hover and selected surfaces against text,
@@ -254,8 +256,8 @@ These sit in the same `@theme static` block as §3.1.
   --text-xs: 0.875rem;    /* 14px: badges, table meta; the smallest size allowed */
   --text-sm: 0.9375rem;   /* 15px: tables, help text */
   --text-base: 1rem;      /* 16px: body, form fields; an h3 inside an item's section */
-  --text-lg: 1.25rem;     /* 20px: a section h2 in an item's detail (under the panel's xl title), on Account and My work; an h3; lead text */
-  --text-xl: 1.5rem;      /* 24px: a section h2 on settings, overview, access review, and Documentation pages; the side panel's title */
+  --text-lg: 1.25rem;     /* 20px: a section h2 in an item's detail (under the panel's xl title) and on My work; an h3; lead text */
+  --text-xl: 1.5rem;      /* 24px: a section h2 on settings, Account, overview, access review, and Documentation pages; the side panel's title */
   --text-2xl: 2rem;       /* 32px: h1 */
   /* Line height: body 1.5 (`leading-normal`), headings 1.25 (`leading-tight`).
      Weights: 400 body, 500 labels and table headers, 600 headings. */
@@ -274,9 +276,11 @@ These sit in the same `@theme static` block as §3.1.
   --control-height-sm: 2rem;     /* 32px: icon-only buttons, dense rows */
   --control-height: 2.25rem;     /* 36px: buttons and inputs */
   --header-height: 3.5rem;
-  --split-pane-height: calc(100dvh - var(--header-height)); /* the side panel beside a list */
+  /* under the sticky header, and the app-level alert above it while one shows (UI-FBK-18) */
+  --sticky-top: calc(var(--alert-clearance, 0px) + var(--header-height));
+  --split-pane-height: calc(100dvh - var(--sticky-top)); /* the side panel beside a list */
   --sidebar-width: 15rem;
-  --sidebar-height: calc(100dvh - var(--header-height)); /* it stays put as the page scrolls */
+  --sidebar-height: calc(100dvh - var(--sticky-top)); /* it stays put as the page scrolls */
   --content-narrow: 48rem;       /* forms, settings, dialogs (DL-373) */
   --content-prose: 100ch;        /* a guide article's text (DL-373) */
   --docs-card-min: 16.25rem;     /* a Documentation card's narrowest width (DL-339) */
@@ -311,10 +315,15 @@ smallest allowed text is 14 px, where Tailwind's `text-xs` is 12 px), so Tailwin
 }
 
 html {
-  /* Keeps keyboard focus clear of the sticky header, a sticky selection toolbar (when one is
-     showing), and any visible toasts */
-  scroll-padding-top: calc(var(--header-height) + var(--toolbar-clearance, 0px) + 1rem);
+  /* Keeps keyboard focus clear of the sticky header, an app-level alert and a sticky selection
+     toolbar (when one is showing), and any visible toasts */
+  scroll-padding-top: calc(var(--sticky-top) + var(--toolbar-clearance, 0px) + 1rem);
   scroll-padding-bottom: var(--toast-clearance, 0px);
+}
+
+/* The app-level alert sits at an open dialog's bottom (UI-FBK-18) */
+dialog {
+  scroll-padding-bottom: var(--alert-clearance, 0px);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -374,9 +383,11 @@ html {
 - **UI-TOK-10** **Disabled and pending.** *Hide* an action the user may never take (a permission
   denial, or a state that rules it out for good, such as a decided request's Cancel;
   `allowed_actions`, DL-232). *Disable with a visible reason* an action that is blocked by
-  state (archived project, last owner, no rows selected): `aria-disabled="true"` (the control
+  state (archived project, last owner, no rows selected, a settings form with no
+  changes to save: DL-476): `aria-disabled="true"` (the control
   stays focusable), `--color-disabled-bg`, `--color-disabled-text`, `--color-disabled-border`,
-  and the reason as text tied by `aria-describedby`. No `opacity` for disabled. A native
+  and the reason as text tied by `aria-describedby`. Exception: a selection toolbar's action may
+  stay hidden until something is selected (DL-466; not a table's bulk actions, UI-TBL-8). No `opacity` for disabled. A native
   `disabled` attribute is rare: only when a nearby control already explains why. **Pending is
   not a disabled look:** a pending button keeps its colors, shows a spinner and its pending
   label, has a fixed `min-width` at least as wide as its longest label ("Save changes" is
@@ -430,7 +441,6 @@ cover (found in the spike, to be completed per component as it is adopted, UI-ST
 │  Requirements│ content: the whole width beside the sidebar         │
 │  Tasks       │                                                     │
 │  Test cases  │                                                     │
-│  Members     │                                                     │
 │  Settings    │                                                     │
 └──────────────┴─────────────────────────────────────────────────────┘
 ```
@@ -439,7 +449,8 @@ Sign-in, forced password change, and the no-access page use a minimal `AuthLayou
 card, no sidebar or org menu, still a `main` landmark and a page title). 403 and 404 views
 render inside the full shell when signed in.
 
-- **UI-SHL-1** The skip link is the first focusable element and moves focus to `main`.
+- **UI-SHL-1** The skip link is the first focusable element (after UI-FBK-18's alert, while it shows)
+  and moves focus to `main`.
 - **UI-SHL-2** Landmarks: one `banner` (header), `nav aria-label="Main"` (My work and the
   project selector), `nav aria-label="Project"` (the selected project's pages), and one
   `main` (`tabindex="-1"` so the skip link can focus it). Nothing meaningful sits outside a
@@ -452,7 +463,8 @@ render inside the full shell when signed in.
   panel's split pane, under the header at `--header-height` (UI-SHL-11), and a guide page's On
   this page nav, under the header from 64 rem wide and 30 rem tall (DL-340), and from 48 rem the
   sidebar, under the header at `--sidebar-height`, scrolling within itself if it's taller (owner,
-  S2 feedback; S3-C0j). Any later sticky
+  S2 feedback; S3-C0j), and the app-level alert, above the header (UI-FBK-18): the layers under the
+  header sit at `--sticky-top`, which counts both. Any later sticky
   element needs the same `scroll-padding` treatment and an end-to-end focus check
   (UI-FBK-10). A table whose header is sticky inside its own scroll region fills it (never
   transparent) and pads the region's `scroll-padding-top` by its height (DL-427).
@@ -479,10 +491,14 @@ render inside the full shell when signed in.
   the sidebar becomes a "Menu" disclosure button in the header (`aria-expanded`,
   `aria-controls`); nothing depends on hover. On a docs route the sidebar shows My work, then
   Documentation (the landing page), then the guide's groups (a label naming each list) and pages,
-  the current one marked as an admin page's is (DL-338; from S3-C0g).
+  the current one marked as an admin page's is (DL-338; from S3-C0g). Each group collapses, a
+  `<details>` open when it holds the current page (reset on every page change, so a group the reader opened or closed keeps that only until then), its `<summary>` the group's name in
+  `text-text`, a rule above each group after the first, its pages indented (S4-C20).
 - **UI-SHL-6** **Project selector and project pages.** The selector is a menu button showing the
-  current project that opens a disclosure popover of **links** (not a Select or listbox),
-  headed by the current org's name (it lists that org's projects only, the first 50); past about
+  current project ("Choose a project" with none, as on My work, which clears it; S4-C13) that opens a disclosure popover of **links** (not a Select or listbox),
+  headed by the current org's name (it lists that org's projects only, the first 50): the user's favorites first in a
+  group headed "Favorites", then "All projects in <org>" with the rest, and one flat list with no
+  favorites or while a filter is typed (S4-C13); past about
   eight projects, a **Filter projects** button shows a filter field and moves focus to it (the org
   menu's the same, shared `LinkPopover`); the selector's filter searches the server, and says
   "Showing 50 of 312" when more match (DL-422), and announces each result in a polite live
@@ -490,19 +506,20 @@ render inside the full shell when signed in.
   underlined) and "New project" (only when allowed; not indented) (DL-137). In the sidebar the
   selector fills its width, its arrow at the end (owner, S2 feedback; S3-C0j). Below it, the selected project's pages
   are links, flat, in this order (DL-202): Home, Requirements, Tasks (Board and Backlog as tabs),
-  Sprints, Timeline, Workstreams (DL-348), Test cases, Test runs, Activity, Members, Settings;
-  Trash isn't listed: each list page whose items can be deleted links it from its header
-  (DL-350). Each
+  Sprints, Timeline, Workstreams (DL-348), Test cases, Test runs, Settings. Settings shows to every
+  member and holds General, Members, Activity and Trash as tabs, each with its own check (DL-470,
+  `ProjectSettingsTabs`); the Requirements page also links Trash from its header (DL-350), the
+  Tasks page's link having gone in S4-C18 (R18.7). Each
   appears once its feature is built, and a turned-off or unshipped module's page is left out. A module that isn't
   shipped can't be enabled (DL-136), so a module page appears only once its module has shipped
   and is enabled. **Only the page you are on has `aria-current="page"`**: "All projects" is
   not current while you are inside a project. The page itself still shows a project header
   (name, key in monospace, status badge, lead, or a "No lead" warning badge); there is no
   separate project sub-nav row. From S1-C16 the header shows the lead's name and the selector has "New project"
-  (DL-97); Settings joins the pages at S1-C16a and Members at S1-C16b, each with its page
-  (DL-109). The per-project access review is its own page, `/{org_slug}/projects/{key}/access`,
-  linked from the members page, not a pages item; the members page adds with Add member (the
-  picker, primary) and Add by email (secondary) (DL-119).
+  (DL-97). The per-project access review is its own page, `/{org_slug}/projects/{key}/access`,
+  opened from the ⋯ menu of the members page, not a pages item; the members page has one
+  Add member (by email first), whose dialog's **Add current <org slug> member** opens the picker
+  instead (DL-476).
 - **UI-SHL-7** **Content width:** `main` takes the whole width beside the sidebar (and beside
   the split pane when it's open, UI-SHL-11), with at least 4 (`p-4`) side padding: a page's
   header, lists, tables, and card grids span it (DL-360). A form or settings page keeps its form
@@ -511,7 +528,8 @@ render inside the full shell when signed in.
   and its On this page beside it, is centered in `main` (DL-367, DL-373). Pages reflow down to 320 CSS px with no horizontal page scroll. A wide table scrolls inside its own
   region (`role="region"`, an accessible name, `tabindex="0"`).
 - **UI-SHL-8** **Page structure:** exactly one `h1` per page, in a `PageHeader` that holds the
-  page's primary action(s) on the right (wrapping below at narrow widths); a project page's
+  page's primary action(s) on the right (wrapping below at narrow widths), and may hold a muted detail beside the `h1`,
+  outside it (`after-title`: the org overview's slug; S4-C13); a project page's
   `ProjectHeader` holds them the same way (from S2-C0g, TD-49). Two exceptions: the auth
   card's pages (sign-in, the forced password change): no actions, and a plain `h1` one
   size below the app's name, the card's largest text (`text-xl`; DL-176); and a
@@ -535,8 +553,9 @@ render inside the full shell when signed in.
   review).
 - **UI-SHL-10** **Admin pages.** Organization administration (overview, members, settings) and
   workspace administration (staff, orgs, users, settings) are separate pages. The entry points
-  (DL-137): the org menu in the header (UI-SHL-4) for the current org's pages, and the user
-  menu's "Administration" item for the workspace's, each shown only when `allowed_actions`
+  (DL-137): the org menu in the header (UI-SHL-4) for the current org's pages (and, to its
+  overview, the org's name on My work and **Organization overview** on its project list; S4-C13),
+  and the user menu's "Administration" item for the workspace's, each shown only when `allowed_actions`
   allows it. Each admin area's section nav is in the sidebar (UI-SHL-5; links, with
   `aria-current="page"` on the current one), not in the page, so every page is linkable and its
   list state is in the URL (DL-104): workspace administration at `/workspace/staff`,
@@ -545,7 +564,7 @@ render inside the full shell when signed in.
   `/{org_slug}/overview` (the landing page: the org's details and its projects, each with its
   name, key, type, status, and lead, linking to its settings, its archived projects in a section
   below headed "Archived projects", each marked Archived in place of its status (DL-180; from
-  S2-C0g; S3-C0k), the slug under the title; anyone who opens org admin pages holds inherited
+  S2-C0g; S3-C0k), the slug in parentheses beside the title; anyone who opens org admin pages holds inherited
   project admin, design-doc §5), `/{org_slug}/members`, and
   `/{org_slug}/settings`.
 - **UI-SHL-11** **Opening an item** (a requirement, task, test case, or test run) from a list or
@@ -553,7 +572,7 @@ render inside the full shell when signed in.
   - **Where:** at 80rem and wider (DL-383), a split pane right of the page, from under the app
     header to the window's foot, the page (its header too) narrowing beside it (DL-356); the list
     stays usable (scroll, select, expand, open another item); below 80rem, a modal overlay (the page inert, focus kept
-    in it, Esc closes). Crossing the width keeps what the panel holds, and the focus in it. On the
+    in it, Esc closes). Crossing the width keeps what the panel holds, and the focus in it; a dialog opened from the panel (Delete…) closes, as Cancel would (TD-109). On the
     backlog and the board, at split widths the selected task is the open one: selecting a row or a
     card opens it, another swaps in, and closing leaves it selected with focus on it; below 80rem
     selecting only selects (DL-432). A selection that opens it keeps focus on the row or card, so
@@ -576,28 +595,41 @@ render inside the full shell when signed in.
   - **Header:** the item's ID (mono) and status badge, with **Awaiting approval** beside it
     while a request is pending (DL-386); then the title, the panel's heading, a type size above
     its sections (`text-xl` in the panel, `text-2xl` on the page; F15, DL-396), described by the
-    ID and status so they're read as it takes focus, with **Open full page**, **Copy link**, and **Close** after it
-    on its row, in reading and Tab order (icon buttons, each with an accessible name and a
-    tooltip; DL-387); then **Edit**, **Change status**, and **⋯ More actions** (its danger items
-    after a separator, the menu hidden when empty), and the item's fields under labelled
-    headings (`DetailsGroup`, an `h3` each over a two-column definition list, under a hidden
-    "Details" `h2`, `ItemDetails`, beside Description's; DL-448, DL-451, DL-452):
-    **Overview** (a task's Type, Priority, a bug's Severity, Requirement, and Restriction;
-    a requirement's Priority, Parent, and Restriction), **People** (Assignee, Reviewer, and
-    Reporter; a requirement's Reporter), and **Planning** (a task's Phase, Workstream, Start and
-    Due dates, Estimate, and Time taken; a requirement has none). The item's full page has the
-    same actions beside its `h1`, the ID and status under it. An empty live region takes no space (F18).
+    ID and status so they're read as it takes focus. **Open full page**, **Copy link**, and
+    **Close** come first, one right-aligned row above the ID and the title, in reading and Tab
+    order, so Shift+Tab from the focused title reaches Close (icon buttons, each with an
+    accessible name, a `title` for hover and PrimeVue's `v-tooltip.focus` for keyboard focus,
+    its colors and size mapped in the preset, TD-107, TD-156; DL-469); then one **Actions** menu (icon `menu`): **Edit**, the
+    statuses as the status menu lists them, and the other actions, each group after a separator
+    (its danger items after another, the menu hidden when empty; `ItemActionsMenu`, R16.8), and
+    the item's fields (`ItemDetails`, under a hidden "Details" `h2`, beside Description's):
+    in view mode a **summary line** (a `dl` of one-line facts, `flex flex-wrap gap-x-4 gap-y-1`:
+    a task's Type, Priority, Assignee, and Phase; a requirement's Priority and Reporter; R16.2's
+    pick (b), S4-C16a; Type and Priority `whitespace-nowrap`, a name or phase `min-w-0
+    break-words`, on one line when it fits and broken when it can't, WCAG 1.4.10, owner at the
+    review), then a native `<details>`,
+    closed, its `<summary>` **More details** in `--color-link`, holding the labelled groups
+    (`DetailsGroup`, an `h3` each over a two-column definition list; DL-448, DL-451, DL-452):
+    **Overview** (a bug's Severity, a task's Requirement, and Restriction; a requirement's
+    Parent and Restriction), **People** (a task's Reviewer and Reporter), and **Planning** (a
+    task's Workstream, Start and Due dates, Estimate, and Time taken). The item's full page has
+    the same actions beside its `h1`, the ID and status under it, its content capped at
+    `--content-prose` (TD-118). The panel's focused title shows a 2 px `--color-focus` underline
+    in place of the ring (TD-119, UI-TOK-5's replacement). An empty live region takes no space (F18).
   - **Edit mode** (F17, DL-395): the actions go; the heading (the panel's title, the page's `h1`)
     reads **Editing <ID>**, the title being in its field; each field takes its value's place
     in the same group, the facts it doesn't change staying in theirs (Priority's field in its
-    cell; F17's one grid superseded by the groups, DL-448).
+    cell; F17's one grid superseded by the groups, DL-448); edit mode shows every group, with no
+    summary line. The Reporter is a picker for those with `task.reassign_reporter` /
+    `requirement.reassign_reporter` (TD-144).
   - **Focus and landmarks:** opening or swapping focuses the title; at wide widths focus isn't
     trapped and the panel is a complementary region named for the item ("Requirement
     PORTAL-RQ-3"); Esc closes it when focus is inside and nothing there used the key (an edit
     form, a menu, a dialog opened from the panel); closing returns focus to the ID that opened
     it, or the page's `h1`. The open item's row is marked by more than color: the selected
     background, a bold title, and an "Open" label with a panel icon; its ID link has
-    `aria-current="true"`.
+    `aria-current="true"`. The board's open card is the selected one, its fill and leading bar,
+    with `aria-current="true"` (S4-C18).
   - **Unsaved edits:** Close, Esc from outside the edit form (in it, Esc does nothing), Back,
     another item's ID, and Open full page first ask **Discard your changes?**, naming the item and
     what happens, with **Keep editing** (initial focus) and **Discard changes** (danger).
@@ -614,7 +646,8 @@ render inside the full shell when signed in.
   PrimeVue's `Breadcrumb`, flush with the `h1` it sits above) on every page but the top-level
   ones, in place of single back links.
   - **What it holds:** inside an org, Org › Project › Section › Item (the org's crumb, with a
-    building icon, opens its projects; a project page's trail comes from `projectCrumbs`); outside
+    building icon, opens its projects; a project page's trail comes from `projectCrumbs`; Project settings' tabs are
+    `Settings › <tab>`, and Access review `Settings › Members › Access review`, DL-470); outside
     one, its area (`Workspace › Users`, `Account settings › Change password`). An item is its ID,
     in mono, after its ancestors (the read's `ancestors`, root first). My work, Account settings,
     an org's projects, the Documentation landing page (an article under it, from S3-C0g, has
@@ -631,6 +664,15 @@ render inside the full shell when signed in.
     focus; the current crumb in `--color-text`.
   - **Narrow:** under 40rem the middle crumbs fold into a "…" menu button ("Show 2 more levels"),
     the first and last kept; its menu lists them as links and opens with focus in it.
+- **UI-SHL-15** **Page sections** (S4-C12, Q21): on a settings page, each section is a
+  `<section>` with an `h2` at `text-xl font-semibold`; sections are `gap-8` apart; each section
+  after the first rendered one has `border-t border-border-subtle pt-6` (written
+  `border-t border-border-subtle pt-6 first-of-type:border-t-0 first-of-type:pt-0` on every
+  section, so a section hidden by permission never leaves a divider on top); a hint under a
+  heading sits `gap-1` below it (the heading and hint wrapped in `flex flex-col gap-1`). A Danger
+  zone keeps its bordered box (UI-FRM-14) and no divider. A section closed by default (Account's
+  Sessions, DL-476) keeps its `<section>`, its `h2` inside the `<summary>` of a `<details>`, the
+  rest after it in `mt-4 flex flex-col gap-4`.
 
 ---
 
@@ -641,7 +683,8 @@ render inside the full shell when signed in.
 - **UI-FRM-2** **Required marking:** a required field's label ends with a **red, bold asterisk**
   in `--color-danger` (at least 6:1 on every surface), marked `aria-hidden="true"`, and the
   control has `aria-required="true"`. A form with any required field starts with the legend
-  "* Required field" (the asterisk drawn the same way). Optional fields are unmarked. Forms use
+  "* Required field" (the asterisk drawn the same way); on Sign in, whose form is the page's only
+  content, it sits `gap-1` under the `h1`, before the form (S4-C12). Optional fields are unmarked. Forms use
   `novalidate`, so our messages replace the browser's pop-ups. The asterisk is red on purpose:
   it is the one place the owner chose danger red for something that is not an error.
 - **UI-FRM-3** **Help text** for a hard rule (a format, a limit, what the field is for when the
@@ -672,7 +715,7 @@ render inside the full shell when signed in.
   region "N fields need attention: Name, Key" (or "1 field needs attention: Name"). An error whose
   `loc` matches no field, and every form-level failure, is a form alert (UI-FRM-7). A field's
   error clears when the user edits it. A repeat of the same announcement is cleared and set
-  again after a short delay in another task (`useFormErrors`' `ANNOUNCE_DELAY_MS`), never in the
+  again after a short delay in another task (`useAnnouncer`, or `useFormErrors` in a form), never in the
   same task, so the browser sees a change and reads it again (DL-93).
 - **UI-FRM-7** **Form-level failures** use the `Alert` component (§6.1, UI-FBK-13) at the top of
   the form, `role="alert"`, with focus moved to it and the user's typed values kept, and plain
@@ -733,7 +776,9 @@ render inside the full shell when signed in.
   `<fieldset>` with a `<legend>`; a single checkbox's label is to its right. Use radios for
   three or four choices on a page, and a Select for more fixed choices, or for fixed choices in a
   dialog's form (type, role, priority; DL-259). Use the combobox only
-  where the user must search people or orgs; a people picker is the shared `PersonPicker`, which
+  where the user must search people, orgs, or requirements (`RequirementPicker`, from S4-C14a: by
+  key, number, or title, "None" among its options; the value changes only when an option is
+  chosen); a people picker is the shared `PersonPicker`, which
   opens its list on focus and searches the server as the user types (DL-137, DL-422);
   past a full page, a muted last row says "<n> more matches, click to expand", and choosing it
   adds the next page, its first person the active option (DL-423). Choosing
@@ -756,7 +801,7 @@ render inside the full shell when signed in.
 - **UI-FRM-14** **Dialogs:** native `<dialog>` opened with `showModal()`, so Esc closes and the
   page behind is inert (focus stays in the dialog; the browser's Tab may cycle through its own
   UI, which is expected). Initial focus goes to the first field in a form dialog, or to its
-  title when that field opens a list on focus (Add a member's picker, DL-378; `ModalDialog`'s
+  title when that field opens a list on focus (a project's Add member picker, DL-378; `ModalDialog`'s
   `startOnTitle`); a confirmation
   dialog starts on its Cancel button, even when it holds a field such as a confirm checkbox
   (DL-115), and a confirmation step inside a dialog (an existing account, joining the
@@ -774,8 +819,8 @@ render inside the full shell when signed in.
   that each save on their own (project settings' **Save settings** and **Save restriction**)
   gives each form's submit the primary tone (DL-377). A section's actions follow the same rule:
   its next step is its one primary (the Approval section's Request approval, Re-request, or an
-  approver's Approve), an exceptional path is a quiet `ghost` button after a divider (Approve by
-  hand), and a blocked action comes after the ones that can be taken, its reason beside it (F14).
+  approver's Approve), an exceptional path is a `secondary` (outlined) button after a divider
+  (Approve by hand, DL-469), and a blocked action comes after the ones that can be taken, its reason beside it (F14).
   A submit button is
   `type="submit"` and Enter submits; every other button is `type="button"`. Navigation is a
   link, an action is a button. Don't disable a submit button because the form is invalid: users
@@ -812,6 +857,7 @@ render inside the full shell when signed in.
 | 404, whether the page does not exist or the user can't see it | `NotFoundView`, **identical for both** (UI-FBK-14); no redirect | Content area | Focus to the `h1` |
 | Signed in with no memberships left | `NoAccessView` (design-doc §4) | Full page | Focus to the `h1` |
 | A region or page fails to load | `ErrorState` with a Try again button; the rest of the page stays usable (UI-FBK-15) | Where the content would be | Focus unchanged; after a successful retry, to the `h1` |
+| An error no view handled | `Alert`, dismissible, with Reload (UI-FBK-18) | Top of the window, or in the open dialog | `role="alert"`; focus unchanged |
 | Loading | Skeleton (§6.3) | Where the content will be | `aria-busy="true"` |
 | Nothing to show | `EmptyState` (UI-FBK-8) | Where the content would be | None |
 
@@ -832,7 +878,8 @@ render inside the full shell when signed in.
   selected) is explained in text beside the disabled action (UI-TOK-10), from data the screen
   already has (build plan, "Web screens"). Actions the user may not take at all are hidden
   (`allowed_actions`).
-- **UI-FBK-5** **Status is never color alone.** A badge is an icon, text, and a tone. Stored
+- **UI-FBK-5** **Status is never color alone.** A badge is an icon, text, and a tone;
+  one with no meaning beyond its text, as a project's key on My work, is neutral with no icon. Stored
   values map to `{label, tone, icon}` in the single display-mapping module that
   `frontend/CLAUDE.md` already requires for labels. Every badge also has a 1 px border in its
   `-edge` color, which survives forced-colors mode. Mappings (later enums are mapped as each
@@ -846,9 +893,13 @@ render inside the full shell when signed in.
   | `completed` | info | Completed |
   | `cancelled` | neutral | Cancelled |
 
-  An archived project on My work's lists carries **Archived** (neutral, the pause icon) beside
-  its status (DL-330, S3-C0f). An archived workstream, listed with **Show archived** on the
+  An archived project on the org's project list, shown with **Show archived**, carries
+  **Archived** (neutral, the pause icon) beside its status (DL-475). An archived workstream, listed with **Show archived** on the
   Workstreams page, carries the same badge beside its name (DL-444, S3-C27a).
+
+  A phase whose end date is later than its baseline end carries **<n> days late** ("1 day late";
+  warning, the warning icon) after the date in its Timeline End cell, a space between them so they
+  read apart (S4-C19).
 
   The requirement status (DL-148), with "Approved · modified" for an approved requirement
   edited since (design-doc §6.1):
@@ -876,9 +927,8 @@ render inside the full shell when signed in.
   | decision `rejected` | danger | Rejected |
   | decision `replaced` | neutral, with a pause icon | Replaced |
 
-  The task status, and a task card's priority and severity (owner, S3-C18). Medium and Low
-  priority have no badge, so most cards stay quiet; a severity reads "Severity S1" (a visually
-  hidden "Severity ").
+  The task status, and a task's priority and severity (owner, S3-C18). Every priority has a badge
+  (S4-C18, R18.4); a severity reads "Severity S1" (a visually hidden "Severity ").
 
   | Value | Tone | Label |
   |---|---|---|
@@ -890,6 +940,8 @@ render inside the full shell when signed in.
   | `cancelled` | neutral, with an x icon | Cancelled |
   | priority `critical` | danger, with an alert icon | Critical |
   | priority `high` | warning | High |
+  | priority `medium` | neutral, with a minus icon | Medium |
+  | priority `low` | neutral, with an arrow-down icon | Low |
   | severity `s1` | danger, with an alert icon | S1 |
   | severity `s2` | warning | S2 |
   | severity `s3`, `s4` | neutral | S3, S4 |
@@ -915,13 +967,14 @@ render inside the full shell when signed in.
   project's (design-doc §3.1, DL-265). A "Deactivated" neutral badge follows a deactivated
   user's name everywhere it appears, except in a people list (a roster, an access review), where
   the row's text is muted and "· Deactivated" follows the name (`PersonName`; owner, S3-C0k), and
-  the workspace users list, where it is in the Status column (DL-137, from S2-C0g), and whose Role column shows the workspace role and system
+  the workspace users list, where the row's text is muted and the Status column reads "Deactivated"
+  as plain text, no badge (DL-137, from S2-C0g; DL-476, from S4-C14a), and whose Role column shows the workspace role and system
   admin as text ("Owner, System admin", "System admin", "Admin"), or "User" for neither, with
   system admins who have no workspace role listed last (DL-183, DL-188; from S2-C0j); the
   per-person access review shows system admin as text too (DL-189, from S2-C0j). **Deactivated
   users are left out** of every picker and of the member and user lists (org members, project
-  members, workspace staff and users); that scope's admins get a "Show deactivated" toggle, last in
-  those lists' filter bar (UI-TBL-10, DL-419), in the URL like any list filter (UI-TBL-2), which mixes deactivated people in
+  members, workspace staff and users); that scope's admins get a "Show deactivated" toggle, in
+  those lists' List settings menu (UI-TBL-10, DL-419, S4-C15), in the URL like any list filter (UI-TBL-2), which mixes deactivated people in
   (with only deactivated people, the "nothing yet" empty state, and for those admins one
   sentence pointing to the checkbox, DL-297), and the badge and Status column apply there (DL-200, DL-295, DL-297; the built Slice 1
   lists change in S2-C21a, DL-238). The lead picker keeps a current lead who has been
@@ -952,8 +1005,9 @@ render inside the full shell when signed in.
   says who to ask. A more custom ("fancier") error page is a planned content change; the
   structure here stays.
 - **UI-FBK-15** **A region that fails to load** shows `ErrorState` in place of the content: a
-  danger `Alert` with a "Couldn't load <thing>" title, one sentence ("Your <thing> is fine"
-  when true), and a **Try again** button; no dismiss button. Try again shows a pending state on the
+  danger `Alert` with a "Couldn't load <thing>" title, one sentence, and a **Try again** button; no
+  dismiss button. The sentence is "Something went wrong on the server. Try again in a moment." when
+  the error has a reference (UI-FBK-17), else "Check your connection, then try again.". Try again shows a pending state on the
   button; if it fails again focus stays on it; when it succeeds focus goes to the `h1` (the button
   that had focus is gone).
 - **UI-FBK-16** **Undo** (DL-448, DL-451; Workstreams' Archive only): the success message
@@ -963,6 +1017,26 @@ render inside the full shell when signed in.
   it goes at the next action or reload. Undo runs the opposite action, whose own message ("Finance
   unarchived.") replaces it without an Undo, and focus goes to the row's ⋯ More actions, or as
   after any action when the row isn't listed. A failed Undo is a row action's failure (UI-FBK-13).
+- **UI-FBK-17** **Error references.** A server error (a status of 500 or more, or an error response
+  the app can't read) shows "Reference: <id>", the request's ID, under the message, small and muted,
+  the ID in the mono font and selected whole by a click, so the owner can find the request in the
+  logs (`wl logs api | grep <id>`). A 4xx or a network failure shows none: its message already says
+  what to do; nor does a success whose body can't be read, whose ID the app doesn't have.
+  `referenceFor(error)` (`src/api/client.ts`) decides; `Alert`'s `reference` draws it. A region
+  passes its error to `ErrorState` (`:error`; `errorReferences.spec.ts` fails on one that doesn't), a
+  form has it from `useFormErrors`, and a row or menu action passes its error to
+  `useActionFailure`'s `show`, `undefined` when there's none. A failure said as text at a field or in
+  a menu, with no `Alert` (a person search, the project selector, the saved filters), shows none.
+- **UI-FBK-18** **An error no view handled** (a bug; `src/app/unhandledErrors.ts`) is one live,
+  dismissible alert on either layout: "Something went wrong. Reload the page if it keeps
+  happening.", with Reload and no reference. It's sticky at the top of the window, above the header,
+  its height added to the sticky layers under it (`--sticky-top`) and to the focus clearance; while a
+  modal dialog is open it's at the bottom of that dialog instead, the page behind being inert, and
+  moves out when the dialog closes (one opened over an alert already showing leaves it behind, until
+  it closes). Focus doesn't move to it, and what has focus scrolls clear of it; Dismiss returns focus where it was when
+  the error came, or to the `h1` (a dialog's title) when that has gone. Opening another page clears it (DL-474). It comes
+  before the skip link and outside the landmarks: the exception to UI-SHL-1 and UI-SHL-2, only while
+  it shows.
 
 ### 6.2 Toasts
 
@@ -1065,11 +1139,19 @@ Decided in screen-inventory step 5; restated so the reviewer has one list.
   not values: its popover holds **From** and **To** date fields, each optional and inclusive, and
   says the days are UTC, its chip naming the range ("Date: Dec 1 – Dec 7", "Date: from Dec 1";
   DL-446); and a 32×32 **Remove <filter> filter** button; **Clear**, only while a search or a filter is
-  set, which leaves the toggle alone (DL-420); and the list's widening toggle last ("Show
-  deactivated"), which is not a chip. On a project list, a **Saved filters** menu button ends the
-  line: the list's saved filters (choosing one replaces the bar's setup), **Save current
-  filters…** (a name dialog; disabled, with its reason, while nothing is set), and **Manage saved
-  filters**, a link to Account settings (DL-450). Everything is in the URL
+  set, which leaves the toggle alone (DL-420); and the list's widening toggle ("Show
+  deactivated") last, as a checkbox item (`menuitemcheckbox`) in a **List settings** menu (an icon
+  button, `more`), not a chip (S4-C15). On a project list, Add filter's menu ends with a **Saved
+  filters** group after a separator: the list's saved filters (choosing one replaces the bar's
+  setup), **Save current filters…** (a name dialog; disabled, with its reason, while nothing is
+  set), and **Manage saved filters**, a link to Account settings (DL-450, S4-C15). A list with
+  display sorts (the backlog) has a **Sort by** group before it, each item named "Sort by
+  <field>" apart from the filter of the same name; the sort in use is a chip ("Sort: Priority,
+  highest first") whose popover holds Sort by and Direction radios and whose remove button goes
+  back to the manual order; Clear resets it, and a saved filter keeps it (S4-C15). Each of the
+  backlog's column headers but the handle's is one sort button (UI-TBL-2): its name once and an
+  icon always shown (both arrows, muted, unsorted; one arrow sorted), sorting one way, then the
+  other, then back to the manual order, focus staying on it (S4-C15). Everything is in the URL
   (UI-TBL-2), and the count is announced (UI-TBL-3). Focus never drops when a control goes:
   Remove moves it to Add filter, Clear to the search field (Add filter without one), and closing a chip just added with
   no value to Add filter; a chip being edited stays until its popover closes. A list narrowed to
@@ -1127,7 +1209,13 @@ alternative.**
   backlog is PrimeVue DataTable with row reorder and its virtual scroller, through our own
   wrapper, which follows UI-SVR-5 (the server decides each move) and UI-SVR-6 (the move menu
   outside the table), names the virtual scroller as the scroll region (UI-TBL-1), and keeps one
-  tab stop in the rows (DL-372, after S3-C0i's spike). The choice for each Task and Requirements list is written in
+  tab stop in the rows (DL-372, after S3-C0i's spike). Its page fits the viewport under the
+  header (the route's `fitsViewport`): the list fills what the header, tabs and filters leave, at
+  least `min-h-80`, so only the list scrolls and its sticky header, whose column buttons take
+  focus, never sits under the app's (S4-C15, the owner). A short ordered list with no virtual
+  scroller (the Timeline's phases, the Workstreams page) is PrimeVue DataTable with `row-reorder`
+  in the view itself, with the backlog's handle column (managers only) and the row's ⋯ menu as its
+  single-pointer way; a drop sends the menu's request and leaves focus where it was (S4-C19). The choice for each Task and Requirements list is written in
   `screen-inventory.md` when that screen is specified, and **one list never ships with two
   implementations**. (The Oct 10 spike did not decide the per-list split; that is the owner's call
   per list.)
@@ -1175,12 +1263,12 @@ alternative.**
 - **UI-SVR-6** **The non-drag alternative is ours (UI-TBL-5, WCAG 2.5.7).** None of the three
   widgets has keyboard dragging, and Kanban's own card menu is unreachable by keyboard, so the
   alternative sits **outside** the widget and calls the store. Board: Enter or Space selects a
-  card (`select-card`); then the card's **status control** (design-doc §6: the alternative to a
-  cross-column drop) and our "Move to top / up / down / bottom / after…" menu (order inside a
-  column) call `api.exec('move-card', { id, column, before? })`. From 80rem selecting a card opens
-  it (DL-432); below, where the panel covers the board, **Open** beside them opens the selected
-  card (DL-431). They sit on the filter bar's line, at its end (DL-433), and the board's columns
-  share its width. SVAR's `readonly` also stops selecting, so the wrapper never sets it:
+  card (`select-card`); the open task's **Actions** menu changes its status (design-doc §6: the
+  alternative to a cross-column drop), and the backlog's Move menu sets its place, the board's
+  order within a column being the project's one order (DL-345; S4-C18, R18.6). From 80rem
+  selecting a card opens it (DL-432); below, where the panel covers the board, **Open**, shown
+  once a card is selected, opens it (DL-431). It sits on the filter bar's line, at its end
+  (DL-433), and the board's columns share its width. SVAR's `readonly` also stops selecting, so the wrapper never sets it:
   for those who may not move tasks it refuses every move itself and stops a drag's `pointerdown`
   before SVAR sees it, and readers select and open cards as anyone does. An ordered list (the tree,
   the backlog, both PrimeVue, DL-375): our row-actions menu (UI-TBL-4) moves a row up, down, to
@@ -1299,6 +1387,7 @@ Shared components live in `src/components/`; each has a spec that calls the axe 
 | `DateField`, `NumberField` | Built on `FormField` over PrimeVue's `DatePicker` and `InputNumber` (DL-438): a date passed as the API's `YYYY-MM-DD` string, never through `toISOString()` (as UI-SVR-8), from S3-C23a |
 | `PasswordRequirements` | The live requirements list under a new-password field (UI-FRM-10, DL-91), from S1-C14a |
 | `PersonPicker` | The searchable people combobox (UI-FRM-12, DL-422), on the caller's server search; a failed search says so at the field (UI-FRM-7), from S3-C17 |
+| `RequirementPicker` | `PersonPicker` over a form's own list of requirements, searched by key, number, or title (UI-FRM-12), from S4-C14a |
 | `Alert` | Tone, icon, text, optional actions, optional dismiss (UI-FBK-13); `role="alert"` only per UI-FBK-2 |
 | `Badge`, `Banner` | Driven by the mapping module (UI-FBK-5, UI-FBK-6); banners are not dismissible |
 | `ModalDialog`, `ConfirmDialog` | Native `<dialog>`; UI-FRM-14. A confirmation is a `ModalDialog` whose Cancel is marked `data-autofocus`; `ConfirmDialog` is a promise-based one (S1-C16a) |
@@ -1306,8 +1395,9 @@ Shared components live in `src/components/`; each has a spec that calls the axe 
 | `Skeleton` | §6.3 |
 | `EmptyState`, `ErrorState`, `ForbiddenView`, `NotFoundView`, `NoAccessView` | §6.1, UI-FBK-8, UI-FBK-14, UI-FBK-15 |
 | `DataTable`, `SelectionToolbar`, `Pagination` | §7 |
-| `TaskBoard`, `TaskCard`, `MoveToMenu` | The SVAR Kanban wrapper, its card's content, and the non-drag "Move to…" menu it shares with `RequirementsTree` and `TaskBacklog` (UI-SVR-4, UI-SVR-6); `TaskBoard` and any DataGrid wrapper are the only files that import `@svar-ui/*`, from S3-C18 |
-| `StatusMenu` | An item's "Change status" menu, the current status listed and marked (DL-395): the requirement's and the board's card's (shared from S3-C18) |
+| `TaskBoard`, `TaskCard`, `MoveToMenu` | The SVAR Kanban wrapper, its card's content, and the non-drag "Move to…" menu of `RequirementsTree` and `TaskBacklog` (UI-SVR-4, UI-SVR-6); `TaskBoard` and any DataGrid wrapper are the only files that import `@svar-ui/*`, from S3-C18 |
+| `StatusMenu` | A "Change status" menu, the current status listed and marked (DL-395): `ItemActionsMenu`'s statuses and `ProjectHomeView`'s |
+| `ItemActionsMenu` | An item's one **Actions** menu (icon `menu`): Edit, the statuses as `StatusMenu` lists them, and ⋯'s actions, each group after a separator; the task's and the requirement's, in the panel and on the page (S4-C16, R16.8) |
 | `RequirementsTree` | The PrimeVue TreeTable wrapper for the requirement tree, with `MoveToMenu` (DL-174; UI-SVR-5, UI-SVR-6); one Tab stop for the rows, and only the focused row's ID link after it (DL-266); filtered, a flat list whose rows carry their parent path under the title, set apart by a lead-in "Under" at `--text-xs`, muted, IDs in mono, under the row's title in medium weight (DL-442, DL-443) |
 | `TaskBacklog` | The PrimeVue DataTable wrapper for the backlog, with row reorder, its virtual scroller, and `MoveToMenu` (DL-372; UI-SVR-2, UI-SVR-5, UI-SVR-6): the scroller a named scroll region, one Tab stop for the rows (the first drawn row once the focused one scrolls away), each row's place in the whole list (`aria-rowcount`, `aria-rowindex`), and the selection announced (from S3-C19) |
 | `ScheduleChart`, `ScheduleTable` (V2) | SVAR Gantt wrapper and the table that always stands beside it (§7.2, UI-SVR-9) |
@@ -1318,7 +1408,7 @@ Shared components live in `src/components/`; each has a spec that calls the axe 
 
 | Check | When | How |
 |---|---|---|
-| Token contrast | In `wl check` (a docs consistency test, TD-61) | `check_contrast.py` reads every `light-dark()` pair and checks it against §3.1's minimums in both themes (140 checks today); a new token pair is added to its list in the same change (UI-TOK-3) |
+| Token contrast | In `wl check` (a docs consistency test, TD-61) | `check_contrast.py` reads every `light-dark()` pair and checks it against §3.1's minimums in both themes (150 checks today); a new token pair is added to its list in the same change (UI-TOK-3) |
 | axe in component tests | Every view and shared component spec | `vitest-axe` through one shared `expectNoA11yViolations()`. Use the tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`. axe-core's only WCAG 2.2 rule, `target-size` (tag `wcag22aa`), is **disabled by default** and must be opted into, so the shared setup proves it is running with a deliberately undersized-target fixture that must fail. axe does not automate Focus Not Obscured (2.4.11), which is why `expectFocusNotObscured()` below exists. jsdom has no layout, so contrast and target size are not really checked here: axe reports contrast as "incomplete" there, so treat `incomplete` as unchecked, not as a pass |
 | axe in end-to-end tests | Every screen each flow visits, **once in light and once in dark** (`colorScheme` emulation) | `@axe-core/playwright` with the same tags. This is where contrast and target size are actually checked |
 | Focus not obscured | A sticky-header fixture (S1-C14), then the shell pages (from S1-C14a), a page with a toast showing, and a table with rows selected | End-to-end helper `expectFocusNotObscured()`: press Tab through the page; after each press, `document.elementFromPoint` at the centre of the focused element's box must return that element or a descendant. With a sticky selection toolbar showing, scroll so a row sits at the top edge and Tab to it; it must not be under the toolbar. Proven able to fail on a test fixture with a sticky header (S1-C14, DL-89) |
@@ -1381,7 +1471,7 @@ Shared components live in `src/components/`; each has a spec that calls the axe 
 ## Appendix A — Manual keyboard and screen-reader pass
 
 **The owner's sheet** (from Slice 3, DL-320): one setup command creates every state the pass
-needs (`wl seed --manual-pass`, developer guide, "Demo data"); the checks below are stated once, for the whole pass; each
+needs (`wl manual-pass`, developer guide, "Demo data"); the checks below are stated once, for the whole pass; each
 screen's own checks are concrete actions with what should happen ("On My work, press Tab from
 the header: focus goes to the first project's star, then its name"); and it's in plain
 language, with no checkpoint IDs or rule numbers.

@@ -127,6 +127,8 @@ class AuditAction(StrEnum):
     PROJECT_MEMBER_ADDED = "project_member_added"
     PROJECT_MEMBER_ROLE_CHANGED = "project_member_role_changed"
     PROJECT_MEMBER_REMOVED = "project_member_removed"
+    API_TOKEN_CREATED = "api_token_created"  # noqa: S105 -- an event name, not a token
+    API_TOKEN_REVOKED = "api_token_revoked"  # noqa: S105 -- an event name, not a token
 
 
 class AuditEntityType(StrEnum):
@@ -266,7 +268,7 @@ class RequirementColumn(StrEnum):
 
 
 class TrashItemType(StrEnum):
-    """What the trash lists (design-doc §9; test cases join in Slice 5)."""
+    """What the trash lists (design-doc §9; test cases join in Slice 6)."""
 
     REQUIREMENT = "requirement"
     TASK = "task"
@@ -333,5 +335,4 @@ class SavedFilterList(StrEnum):
     REQUIREMENTS = "requirements"
     TASKS = "tasks"
     ACTIVITY = "activity"
-    TRASH = "trash"
     PROJECT_MEMBERS = "project_members"

@@ -6,10 +6,16 @@
  */
 import { nextTick, ref } from 'vue'
 
-import { ApiError, NETWORK_ERROR } from '@/api/client'
+import { ApiError, NETWORK_ERROR, referenceFor } from '@/api/client'
 import { focusHeading } from '@/app/routeFocus'
 
-export type FormAlert = { tone: 'danger' | 'warning'; message: string; action?: 'reload' | 'retry' }
+export type FormAlert = {
+  tone: 'danger' | 'warning'
+  message: string
+  action?: 'reload' | 'retry'
+  /** A server error's request ID (UI-FBK-17). */
+  reference?: string
+}
 
 type FieldError = { loc: (string | number)[]; message: string; type: string }
 
@@ -193,7 +199,7 @@ function formAlert(error: ApiError, serverMessageCodes: string[]): FormAlert {
   if (error.status === 403) return { tone: 'danger', message: FORM_MESSAGES.forbidden }
   if (error.status === 409)
     return { tone: 'warning', message: FORM_MESSAGES.conflict, action: 'reload' }
-  return { tone: 'danger', message: FORM_MESSAGES.generic }
+  return { tone: 'danger', message: FORM_MESSAGES.generic, reference: referenceFor(error) }
 }
 
 /**

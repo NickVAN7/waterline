@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // My work's summary tiles (DL-349, S3-C29): Approvals waiting, Assigned to you, Waiting for your
 // review, and Overdue or due this week (the overdue part said too), each a link to its section
-// with its full text ("2 approvals waiting"), a zero shown as such, never color alone; the overdue
-// part as the Overdue badge. A section's count the server couldn't read says so, its section
+// with its text, then its count ("Approvals waiting, 2"), a zero shown as such, never color alone;
+// the overdue part as the Overdue badge. A section's count the server couldn't read says so, its section
 // holding the Try again; the due counts, which have no section, have their own (`retry`). A
 // tile's link moves focus to its section's heading, which scrolls it into view: the router leaves
 // a hash alone. Before the counts arrive, a skeleton holds their place.
@@ -44,25 +44,25 @@ const tiles = computed<Tile[]>(() => {
     {
       section: 'approvals',
       count: approvals.available ? approvals.total : undefined,
-      text: approvals.total === 1 ? 'approval waiting' : 'approvals waiting',
+      text: approvals.total === 1 ? 'Approval waiting' : 'Approvals waiting',
       failed: "Couldn't load your approvals",
     },
     {
       section: 'tasks',
       count: tasks.available ? tasks.total : undefined,
-      text: tasks.total === 1 ? 'task assigned to you' : 'tasks assigned to you',
+      text: tasks.total === 1 ? 'Task assigned to you' : 'Tasks assigned to you',
       failed: "Couldn't load your tasks",
     },
     {
       section: 'reviews',
       count: reviews.available ? reviews.total : undefined,
-      text: reviews.total === 1 ? 'task waiting for your review' : 'tasks waiting for your review',
+      text: reviews.total === 1 ? 'Task waiting for your review' : 'Tasks waiting for your review',
       failed: "Couldn't load your reviews",
     },
     {
       section: 'tasks',
       count: summary.available ? summary.due_soon : undefined,
-      text: 'overdue or due this week',
+      text: 'Overdue or due this week',
       overdue: summary.available ? summary.overdue : undefined,
       failed: "Couldn't load your due dates",
       ownRetry: true,
@@ -101,14 +101,17 @@ function go(section: string) {
         >
           <span v-if="tile.count === undefined" class="text-text-muted">{{ tile.failed }}</span>
           <template v-else>
-            <span
-              ><span class="text-2xl font-semibold">{{ tile.count }}</span> {{ tile.text }}</span
-            >
-            <span v-if="tile.overdue"
-              ><Badge :tone="OVERDUE.tone" :icon="OVERDUE.icon"
-                >{{ tile.overdue }} {{ OVERDUE.label.toLowerCase() }}</Badge
-              ></span
-            >
+            <span class="text-sm font-medium">{{ tile.text }}</span>
+            <span class="sr-only">, </span>
+            <span class="text-center text-2xl font-semibold">{{ tile.count }}</span>
+            <template v-if="tile.overdue">
+              <span class="sr-only">, </span>
+              <span class="self-center"
+                ><Badge :tone="OVERDUE.tone" :icon="OVERDUE.icon"
+                  >{{ tile.overdue }} {{ OVERDUE.label.toLowerCase() }}</Badge
+                ></span
+              >
+            </template>
           </template>
         </a>
       </li>

@@ -37,6 +37,12 @@ export const PHASE_STATUS: Record<components['schemas']['PhaseStatus'], BadgeLab
 export const PROJECT_ARCHIVED: BadgeLabel = { label: 'Archived', tone: 'neutral', icon: 'pause' }
 /** An archived workstream's badge on the Workstreams page, as a project's (DL-444). */
 export const WORKSTREAM_ARCHIVED: BadgeLabel = PROJECT_ARCHIVED
+/** A phase whose end is later than its baseline end, in its End cell (S4-C19, R19.3). */
+export const phaseLate = (days: number): BadgeLabel => ({
+  label: days === 1 ? '1 day late' : `${days} days late`,
+  tone: 'warning',
+  icon: 'warning',
+})
 
 /** Project types (design-doc §1.1): the type seeds the modules and picks the labels. */
 export const PROJECT_TYPE: Record<ProjectType, string> = {
@@ -83,10 +89,12 @@ export const TASK_STATUS: Record<TaskStatus, BadgeLabel> = {
 /** The board's columns before sprints, in order: Cancelled left off (DL-346). */
 export const BOARD_STATUSES: TaskStatus[] = ['todo', 'in_progress', 'blocked', 'in_review', 'done']
 
-/** The priorities a task card marks with a badge; Medium and Low stay plain text (S3-C18). */
-export const PRIORITY_BADGE: Partial<Record<Priority, BadgeLabel>> = {
+/** Every priority has a badge (S4-C18). */
+export const PRIORITY_BADGE: Record<Priority, BadgeLabel> = {
   critical: { label: 'Critical', tone: 'danger', icon: 'alert' },
   high: { label: 'High', tone: 'warning', icon: 'warning' },
+  medium: { label: 'Medium', tone: 'neutral', icon: 'minus' },
+  low: { label: 'Low', tone: 'neutral', icon: 'arrow-down' },
 }
 
 /** A task due before today, on My work (S3-C29), never color alone (UI-FBK-5). */
@@ -229,7 +237,7 @@ export const PROJECT_ROLE: Record<ProjectRole, string> = {
 }
 
 /** The user's own access to a project in a list (DL-153): their role, or admin by inheritance. */
-export const MY_ACCESS: Record<components['schemas']['ProjectItem']['my_access'], string> = {
+export const MY_ACCESS: Record<components['schemas']['MyProjectItem']['my_access'], string> = {
   ...PROJECT_ROLE,
   inherited_admin: 'Admin (inherited)',
 }
@@ -318,7 +326,7 @@ export const APPROVAL_DECISION: Record<components['schemas']['ApprovalDecision']
   replaced: { label: 'Replaced', tone: 'neutral', icon: 'pause' },
 }
 
-/** A Trash row's type (design-doc §9; test cases join in Slice 5). */
+/** A Trash row's type (design-doc §9; test cases join in Slice 6). */
 export const TRASH_ITEM_TYPE: Record<components['schemas']['TrashItemType'], string> = {
   requirement: 'Requirement',
   task: 'Task',
@@ -459,6 +467,34 @@ export const SAVED_FILTER_LIST: Record<components['schemas']['SavedFilterList'],
   requirements: 'Requirements',
   tasks: 'Tasks',
   activity: 'Activity',
-  trash: 'Trash',
   project_members: 'Members',
 }
+
+/** A list's sort: a field and its two directions, each a `sort` value and how it reads (S4-C15). */
+export type SortField = {
+  label: string
+  directions: [{ value: string; label: string }, { value: string; label: string }]
+}
+const both = (key: string, label: string, first: string, second: string): SortField => ({
+  label,
+  directions: [
+    { value: key, label: first },
+    { value: `-${key}`, label: second },
+  ],
+})
+/** The backlog's sorts, as Add filter's Sort by group lists them (S4-C15); Manual is no sort. */
+export const TASK_SORTS: SortField[] = [
+  both('priority', 'Priority', 'highest first', 'lowest first'),
+  both('due_date', 'Due date', 'earliest first', 'latest first'),
+  both('number', 'ID', 'lowest first', 'highest first'),
+  {
+    label: 'Last updated',
+    directions: [
+      { value: '-updated_at', label: 'newest first' },
+      { value: 'updated_at', label: 'oldest first' },
+    ],
+  },
+  both('status', 'Status', 'workflow order', 'reverse'),
+  both('title', 'Title', 'A to Z', 'Z to A'),
+  both('assignee', 'Assignee', 'A to Z', 'Z to A'),
+]

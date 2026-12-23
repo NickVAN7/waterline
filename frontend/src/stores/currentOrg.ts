@@ -30,6 +30,10 @@ export const useCurrentOrgStore = defineStore('currentOrg', () => {
     slug.value = orgs.value.find((o) => o.id === selected.organization_id)?.slug ?? slug.value
   }
 
+  function clearProject(): void {
+    project.value = null
+  }
+
   // A different user (or nobody) starts with nothing selected.
   watch(
     () => user.me?.user.id,
@@ -39,5 +43,5 @@ export const useCurrentOrgStore = defineStore('currentOrg', () => {
     },
   )
 
-  return { org, orgs, project, enter, select }
+  return { org, orgs, project, enter, select, clearProject }
 })

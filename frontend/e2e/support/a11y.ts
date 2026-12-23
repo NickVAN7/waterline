@@ -3,7 +3,7 @@
  * layout, so contrast and target size are really checked.
  */
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 export const A11Y_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
@@ -40,6 +40,16 @@ export async function expectFocusNotObscured(page: Page, maxPresses = 100): Prom
   for (const key of ['Tab', 'Shift+Tab']) {
     for (let press = 0; press < maxPresses; press += 1) {
       await page.keyboard.press(key)
+      // A popup closing as focus leaves it still covers the next control until its transition
+      // ends (TD-155): judge what stays, not a frame of the fade. Endless shimmers are skipped.
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+            .map((animation) => animation.finished.catch(() => undefined)),
+        ),
+      )
       const focus = await page.evaluate(() => {
         const element = document.activeElement
         if (!element || element === document.body) return undefined
@@ -48,12 +58,26 @@ export async function expectFocusNotObscured(page: Page, maxPresses = 100): Prom
         const bottom = Math.min(box.bottom, window.innerHeight)
         const hit = document.elementFromPoint(box.left + box.width / 2, (top + bottom) / 2)
         const name = element.outerHTML.slice(0, 80)
-        return { name, clear: hit !== null && (hit === element || element.contains(hit)) }
+        const clear = hit !== null && (hit === element || element.contains(hit))
+        // What covers it, so an intermittent failure names its cause (TD-155).
+        return { name, clear, by: hit?.outerHTML.slice(0, 120) ?? 'nothing (off screen)' }
       })
       // Past the last element focus goes to the browser's UI (body here), which ends the pass.
       if (!focus) break
-      if (!focus.clear) covered.push(`${key}: ${focus.name}`)
+      if (!focus.clear) covered.push(`${key}: ${focus.name} under ${focus.by}`)
     }
   }
   expect(covered, 'focused elements drawn under something else').toEqual([])
+}
+
+/** The two elements are drawn without overlapping (WCAG 1.4.10: a squeezed toolbar wraps, never
+ * stacks one control over another). */
+export async function expectNotOverlapping(a: Locator, b: Locator): Promise<void> {
+  const [one, two] = [(await a.boundingBox())!, (await b.boundingBox())!]
+  const apart =
+    one.x + one.width <= two.x ||
+    two.x + two.width <= one.x ||
+    one.y + one.height <= two.y ||
+    two.y + two.height <= one.y
+  expect(apart, `${JSON.stringify(one)} overlaps ${JSON.stringify(two)}`).toBe(true)
 }

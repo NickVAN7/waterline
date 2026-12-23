@@ -2,6 +2,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 
+import { ApiError } from '@/api/client'
 import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
 import { expectNoA11yViolations } from '@/test/a11y'
 
@@ -58,6 +59,21 @@ describe('CursorFeed (UI-TBL-9)', () => {
     expect(loaded).toHaveBeenCalledWith(page)
     expect(wrapper.find('button').exists()).toBe(false)
     await expectNoA11yViolations(wrapper)
+  })
+
+  it("shows a server error's reference when Show more fails (UI-FBK-17)", async () => {
+    const error = { code: 'internal_error', message: '', details: {}, request_id: 'abc12345' }
+    const { wrapper, fetchPage } = mountFeed({
+      items: [{ id: 'a', name: 'Alpha' }],
+      next_cursor: 'a',
+    })
+    await flushPromises()
+    fetchPage.mockRejectedValueOnce(new ApiError(500, error))
+
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[role=alert]').text()).toContain('Reference: abc12345')
   })
 
   it("says one more in the singular, many in the plural, in the host's words", async () => {

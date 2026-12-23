@@ -8,6 +8,8 @@
   builds it with the manual pass's states too (DL-320).
 - `grant-system-admin <email>` / `revoke-system-admin <email>`: the system-admin flag, which
   nothing else can change (design-doc §4, "Users").
+- `token create|list|revoke`: API tokens for scripts and agents (DL-460), which nothing else
+  can make or revoke (no screen, DL-393).
 
 Each command is one transaction, committed here (as the request dependency does for the API).
 """
@@ -31,7 +33,7 @@ from app.demo import build_demo
 from app.services import (
     wiring,  # noqa: F401  # pyright: ignore[reportUnusedImport] -- registers every handler
 )
-from app.services.auth import AuthService
+from app.services.auth import ApiTokenEntity, AuthService
 from app.services.workspace import WorkspaceService
 
 
@@ -93,6 +95,16 @@ def parser() -> argparse.ArgumentParser:
     for command, verb in (("grant-system-admin", "Grant"), ("revoke-system-admin", "Revoke")):
         sub = commands.add_parser(command, help=f"{verb} the system-admin flag.")
         sub.add_argument("email")
+    token = commands.add_parser("token", help="API tokens for scripts and agents.")
+    token_commands = token.add_subparsers(dest="token_command", required=True)
+    create = token_commands.add_parser("create", help="Make a token; it's shown once.")
+    create.add_argument("--user", required=True, help="the account's email")
+    create.add_argument("--name", required=True, help="what the token is for")
+    create.add_argument("--days", required=True, type=int, help="1 to 90")
+    listing = token_commands.add_parser("list", help="Every token, without its secret.")
+    listing.add_argument("--user", help="only this account's (email)")
+    revoke = token_commands.add_parser("revoke", help="Revoke a token by its prefix.")
+    revoke.add_argument("prefix")
     return root
 
 
@@ -166,9 +178,37 @@ async def _command(
         case "grant-system-admin":
             granted = await auth.grant_system_admin(args.email)
             return f"{args.email} {'is now' if granted else 'was already'} a system admin."
-        case _:  # "revoke-system-admin" (argparse allows no other)
+        case "revoke-system-admin":
             revoked = await auth.revoke_system_admin(args.email)
             return f"{args.email} {'is no longer' if revoked else 'was not'} a system admin."
+        case _:  # "token" (argparse allows no other)
+            return await _token_command(auth, args)
+
+
+async def _token_command(auth: AuthService, args: argparse.Namespace) -> str:
+    match args.token_command:
+        case "create":
+            token, row = await auth.create_api_token(args.user, args.name, args.days)
+            return (
+                f"Token for {args.user} ({args.name}), expires {row.expires_at:%Y-%m-%d}:\n"
+                f"{token}\nShown once: store it now."
+            )
+        case "list":
+            rows = await auth.list_api_tokens(args.user)
+            return "\n".join(_token_line(row) for row in rows) or "No tokens."
+        case _:  # "revoke" (argparse allows no other)
+            revoked = await auth.revoke_api_token(args.prefix)
+            return f"{'Revoked' if revoked else 'Already revoked'} {args.prefix}."
+
+
+def _token_line(row: ApiTokenEntity) -> str:
+    """One token for `token list`: never its secret, which isn't stored."""
+    last_used = f"{row.last_used_at:%Y-%m-%d %H:%M}" if row.last_used_at else "never"
+    revoked = f"revoked {row.revoked_at:%Y-%m-%d}" if row.revoked_at else "not revoked"
+    return (
+        f"{row.prefix}  {row.user.email}  {row.name}  created {row.created_at:%Y-%m-%d}"
+        f"  expires {row.expires_at:%Y-%m-%d}  last used {last_used}  {revoked}"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -14,7 +14,7 @@ DL-77; design-doc §5, "Org roles", §4 "Visibility", §9 archiving, §11 "My wo
   mutation but unarchive (archiving it again included);
 - module guidance: any signed-in user;
 - My work's organizations section: each org the user can open a project in, with the projects
-  they can open there, archived ones hidden (DL-330, DL-359);
+  they can open there, only the open ones listed (DL-330, DL-359, S4-plan Q24);
 - starring and unstarring (`project.favorite`, DL-303, DL-304): whoever sees the project, 204
   and idempotent, only the caller's own row, no audit event or activity entry; 403 on an
   archived project, 404 to who doesn't see it.
@@ -669,11 +669,10 @@ async def test_any_signed_in_user_gets_the_module_guidance(client: AsyncClient) 
 
 
 # --- My work's organizations section (design-doc §11 from S3-C0f; DL-329, DL-330, DL-349, DL-359,
-# DL-368). One item per org the caller can open a project in, by org name: its first 5 open
-# projects (Active, Planning, On hold, each by name) with `total`, the first 5 hidden ones
-# (Completed, Cancelled, each by name, then the archived by name alone) with `hidden_total`, and
-# `listed_total` (all but the archived). The projects are those the caller can open (§5, §3.1),
-# archived included.
+# DL-368; S4-plan Q24). One item per org the caller can open a project in, by org name: its first 5
+# open projects (Active, Planning, On hold, each by name) with `total`, and `listed_total` (all but
+# the archived). Completed, cancelled and archived projects are never sent, but an org with only
+# those still has its item. The projects are those the caller can open (§5, §3.1).
 
 
 async def my_work_layout(session: AsyncSession, t: Tenancy) -> None:
@@ -701,14 +700,14 @@ async def my_work_layout(session: AsyncSession, t: Tenancy) -> None:
     await session.flush()
 
 
-# (slug, name, open keys, total, hidden keys, hidden_total, listed_total)
-OrgRow = tuple[str, str, list[str], int, list[str], int, int]
+# (slug, name, open keys, total, listed_total)
+OrgRow = tuple[str, str, list[str], int, int]
 
-BOLT_ALL: OrgRow = ("bolt-foods", "Bolt Foods", ["XCT", "OPS", "PMT"], 3, ["ARC"], 1, 3)
-BOLT_PMT: OrgRow = ("bolt-foods", "Bolt Foods", ["PMT"], 1, [], 0, 1)
-BOLT_LDG: OrgRow = ("bolt-foods", "Bolt Foods", ["LDG"], 1, [], 0, 1)
-DUNE: OrgRow = ("dune-labs", "Dune Labs", ["DUN"], 1, [], 0, 1)
-ECHO: OrgRow = ("echo-org", "Echo Org", ["ECH"], 1, [], 0, 1)
+BOLT_ALL: OrgRow = ("bolt-foods", "Bolt Foods", ["XCT", "OPS", "PMT"], 3, 3)
+BOLT_PMT: OrgRow = ("bolt-foods", "Bolt Foods", ["PMT"], 1, 1)
+BOLT_LDG: OrgRow = ("bolt-foods", "Bolt Foods", ["LDG"], 1, 1)
+DUNE: OrgRow = ("dune-labs", "Dune Labs", ["DUN"], 1, 1)
+ECHO: OrgRow = ("echo-org", "Echo Org", ["ECH"], 1, 1)
 
 # Inherited admins keep export-controlled projects in lists (management, §3.1); an org
 # membership alone opens none of the org's projects (§5, "Org roles").
@@ -737,8 +736,6 @@ def org_rows(section: dict[str, Any]) -> list[OrgRow]:
             org["name"],
             [p["key"] for p in org["projects"]],
             org["total"],
-            [p["key"] for p in org["hidden"]],
-            org["hidden_total"],
             org["listed_total"],
         )
         for org in section["items"]
@@ -763,11 +760,17 @@ async def test_my_work_lists_each_org_with_the_projects_the_user_can_open(
     )
 
 
-async def test_my_work_lists_an_archived_project_the_user_is_a_member_of_as_hidden(
+def assert_no_hidden_projects(section: dict[str, Any]) -> None:
+    """S4-plan Q24: the API no longer sends an org's hidden projects or their count."""
+    sent = {key for org in section["items"] for key in org}
+    assert sent & {"hidden", "hidden_total"} == set()
+
+
+async def test_my_work_keeps_the_org_of_an_archived_project_without_listing_it(
     client: AsyncClient, session: AsyncSession
 ) -> None:
-    """DL-330: archived projects come onto My work's org lists, behind the toggle, with no star
-    (starring is a mutation); the org's list doesn't show them, so `listed_total` leaves it out."""
+    """S4-plan Q24: the org keeps its item with no projects; its project list leaves archived ones
+    out by default, so `listed_total` does too."""
     t = await signed_in(client, "project_admin")
     await archive(session, t)
 
@@ -775,9 +778,26 @@ async def test_my_work_lists_an_archived_project_the_user_is_a_member_of_as_hidd
 
     assert response.status_code == 200
     section = response.json()["sections"]["organizations"]
-    assert org_rows(section) == [("bolt-foods", "Bolt Foods", [], 0, ["PMT"], 1, 0)]
-    row = section["items"][0]["hidden"][0]
-    assert (row["archived"], "project.favorite" in row["allowed_actions"]) == (True, False)
+    assert (section["total"], org_rows(section)) == (1, [("bolt-foods", "Bolt Foods", [], 0, 0)])
+    assert_no_hidden_projects(section)
+
+
+@pytest.mark.parametrize("status", [ProjectStatus.COMPLETED, ProjectStatus.CANCELLED])
+async def test_my_work_keeps_the_org_of_a_finished_project_without_listing_it(
+    client: AsyncClient, session: AsyncSession, status: ProjectStatus
+) -> None:
+    """S4-plan Q24: the org keeps its item with no projects; its project list shows completed and
+    cancelled ones, so `listed_total` counts them."""
+    t = await signed_in(client, "project_admin")
+    t.project.status = status
+    await session.flush()
+
+    response = await client.get("/api/me/work")
+
+    assert response.status_code == 200
+    section = response.json()["sections"]["organizations"]
+    assert (section["total"], org_rows(section)) == (1, [("bolt-foods", "Bolt Foods", [], 0, 1)])
+    assert_no_hidden_projects(section)
 
 
 async def test_my_work_shows_a_favorite_in_its_orgs_section_too(
@@ -803,9 +823,9 @@ async def test_my_work_shows_a_favorite_in_its_orgs_section_too(
 
 
 async def ordering_layout(t: Tenancy) -> None:
-    """Bolt Foods gets 5 more open projects (6 with PMT "Payments", Planning) and 6 hidden ones,
-    each list one past the 5 shown, the first 5 of each crossing every status; another org,
-    "Alpine Dairy", created after it but first by name, gets one."""
+    """Bolt Foods gets 5 more open projects (6 with PMT "Payments", Planning), one past the 5
+    shown, the first 5 crossing every open status, and 6 that are completed, cancelled or
+    archived; another org, "Alpine Dairy", created after it but first by name, gets one."""
     for status, projects in [
         ("active", [("WIL", "Willow"), ("ASP", "Aspen")]),
         ("planning", [("BIR", "Birch")]),
@@ -817,8 +837,7 @@ async def ordering_layout(t: Tenancy) -> None:
             await ProjectFactory.create_async(
                 organization=t.org, key=key, name=name, status=ProjectStatus(status)
             )
-    # Archived, whatever their status: by status, Teak would lead them and Ebony sit among the
-    # completed.
+    # Archived, whatever their status: by status alone, Teak and Acacia would be listed as open.
     for key, name, status in [
         ("TEA", "Teak", "active"),
         ("EBO", "Ebony", "completed"),
@@ -840,8 +859,8 @@ async def ordering_layout(t: Tenancy) -> None:
 async def test_my_work_orders_orgs_by_name_and_projects_by_status_then_name(
     client: AsyncClient, session: AsyncSession
 ) -> None:
-    """DL-330, DL-359, DL-368: each org's first 5 open and first 5 hidden projects, in order,
-    with their totals and the count its org list shows (all but the archived)."""
+    """DL-330, DL-359, DL-368: each org's first 5 open projects, in order, with their
+    total and the count its org list shows (all but the archived); no others (S4-plan Q24)."""
     t = await signed_in(client, "workspace_admin")
     await ordering_layout(t)
     await session.flush()
@@ -853,21 +872,18 @@ async def test_my_work_orders_orgs_by_name_and_projects_by_status_then_name(
     assert (section["total"], org_rows(section)) == (
         2,
         [
-            ("the-dairy", "Alpine Dairy", ["MLK"], 1, [], 0, 1),
+            ("the-dairy", "Alpine Dairy", ["MLK"], 1, 1),
             (
                 "bolt-foods",
                 "Bolt Foods",
                 ["ASP", "WIL", "BIR", "PMT", "ALD"],
                 6,
-                ["ASH", "ROW", "BEE", "ACA", "EBO"],
-                6,
                 9,
             ),
         ],
     )
-    bolt = section["items"][1]
-    assert bolt["id"] == str(t.org.id)
-    assert [p["archived"] for p in bolt["hidden"]] == [False] * 3 + [True] * 2
+    assert section["items"][1]["id"] == str(t.org.id)
+    assert_no_hidden_projects(section)
 
 
 # --- PUT / DELETE /api/projects/{key}/favorite (project.favorite; DL-303, DL-304) ---------------

@@ -6,14 +6,23 @@
 // description makes the next revision, with the note. Nothing changed, Save closes the form as
 // Cancel does. A 403 tells the page (`refused`), which reloads what the user may do; a 404 means
 // the requirement is gone (`gone`). The host's `details` (the values that stay as they are) go in
-// Overview beside the Priority field, and its other `groups` after it (F17, DL-451).
+// Overview beside the Priority field (F17, DL-451); People holds the Reporter, a picker for those
+// with `requirement.reassign_reporter` (TD-144), otherwise the host's `reporter` fact.
 import { computed, nextTick, ref } from 'vue'
 
 import { api, ApiError, client } from '@/api/client'
 import type { components } from '@/api/schema'
 import Button from '@/components/Button.vue'
+import DetailsGroup from '@/components/DetailsGroup.vue'
 import FormAlert from '@/components/FormAlert.vue'
+import PersonPicker, {
+  PERSON_PAGE,
+  type Person,
+  type PersonPage,
+  remaining,
+} from '@/components/PersonPicker.vue'
 import TextField from '@/components/TextField.vue'
+import { allows } from '@/composables/allowedActions'
 import { dismissToSubmit, retryFromSubmit, useFormErrors } from '@/composables/useFormErrors'
 
 import RequirementFields from './RequirementFields.vue'
@@ -36,8 +45,11 @@ const values = ref({
   title: base.title,
   description_md: base.description_md,
   priority: base.priority,
+  reporter: { user_id: base.reporter_id, name: base.reporter_name, email: '' } as Person | null,
   change_note: '',
 })
+const reassigns = allows(base, 'requirement.reassign_reporter')
+const reporterId = () => values.value.reporter?.user_id ?? null
 const pending = ref(false)
 const status = ref('')
 // In the order on screen: Priority comes after the title, in the details grid (F17), so a 422's
@@ -45,6 +57,7 @@ const status = ref('')
 const errors = useFormErrors({
   title: 'Title',
   priority: 'Priority',
+  reporter_id: 'Reporter',
   description_md: 'Description',
   change_note: 'Change note',
 })
@@ -59,7 +72,26 @@ async function focus(target: string) {
   if (target === 'alert') alertBox.value?.focus()
   else if (target === 'title' || target === 'description_md' || target === 'priority')
     await fields.value?.focus(target)
+  else if (target === 'reporter_id') document.getElementById(`${PREFIX}-reporter_id`)?.focus()
   else noteField.value?.focus()
+}
+
+// The people who may create requirements here: `requirement.create` has `task.update`'s role
+// rule, so the task pickers' candidates are exactly they (Q-C16-1); the save's own check refuses
+// anyone else with a field error.
+async function searchPeople(q: string, offset: number): Promise<PersonPage> {
+  const page = await api(
+    client.GET('/api/projects/{key}/task-person-candidates', {
+      params: {
+        path: { key: props.projectKey },
+        query: { limit: PERSON_PAGE, offset, ...(q ? { q } : {}) },
+      },
+    }),
+  )
+  return { items: page.items, more: remaining(page, offset) }
+}
+function searchFailed(error: ApiError) {
+  if (error.status === 403) emit('refused')
 }
 
 // Typed but not saved: the side panel asks before it drops them (DL-323).
@@ -68,16 +100,22 @@ const dirty = computed(
     values.value.title !== base.title ||
     values.value.description_md !== base.description_md ||
     values.value.priority !== base.priority ||
+    reporterId() !== base.reporter_id ||
     values.value.change_note !== '',
 )
 
 async function submit(): Promise<void> {
   if (pending.value) return
-  const empty = errors.requireFilled({ title: values.value.title.trim() })
+  const empty = errors.requireFilled({
+    title: values.value.title.trim(),
+    reporter_id: reporterId() ?? '',
+  })
   if (empty) return focus(empty)
   const { title, description_md, priority, change_note } = values.value
+  const reporter_id = reporterId()
   const revised = title !== base.title || description_md !== base.description_md
-  if (!revised && priority === base.priority) return emit('cancel')
+  if (!revised && priority === base.priority && reporter_id === base.reporter_id)
+    return emit('cancel')
   pending.value = true
   status.value = 'Saving the requirement…'
   try {
@@ -89,6 +127,7 @@ async function submit(): Promise<void> {
           ...(title !== base.title && { title }),
           ...(description_md !== base.description_md && { description_md }),
           ...(priority !== base.priority && { priority }),
+          ...(reporter_id !== base.reporter_id && { reporter_id }),
           // The note goes with a new revision only (design-doc §6.1).
           ...(revised && change_note.trim() && { change_note }),
         },
@@ -142,7 +181,22 @@ defineExpose({ focus: () => focus('title'), dirty })
     >
       <!-- The details' groups, kept in place in edit mode (F17, DL-451): the host's other values. -->
       <template #details><slot name="details" /></template>
-      <template #groups><slot name="groups" /></template>
+      <template #groups>
+        <DetailsGroup heading="People">
+          <PersonPicker
+            v-if="reassigns"
+            :id="`${PREFIX}-reporter_id`"
+            v-model="values.reporter"
+            label="Reporter"
+            required
+            :error="errors.fieldErrors.value.reporter_id"
+            :search="searchPeople"
+            @failed="searchFailed"
+            @update:model-value="errors.clearField('reporter_id')"
+          />
+          <slot v-else name="reporter" />
+        </DetailsGroup>
+      </template>
     </RequirementFields>
     <TextField
       :id="`${PREFIX}-change-note`"

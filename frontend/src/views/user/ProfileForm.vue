@@ -2,7 +2,7 @@
 // Your own name and username (`PATCH /api/me`; build plan, "The account API"). The email isn't
 // yours to change in v1 (design-doc §4), so it's shown, not edited. Only the fields changed are
 // sent, so an admin's edit to the other since the page loaded stands (TD-56).
-import { nextTick, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 
 import { api, client } from '@/api/client'
 import Button from '@/components/Button.vue'
@@ -17,7 +17,8 @@ const store = useCurrentUserStore()
 const values = ref({ name: store.me?.user.name ?? '', username: store.me?.user.username ?? '' })
 // What the form was filled from: a save sends what differs from it, not from a `/me` reloaded
 // since, whose newer values the form doesn't show (TD-56).
-let base = { ...values.value }
+const base = ref({ ...values.value })
+const unchanged = computed(() => JSON.stringify(values.value) === JSON.stringify(base.value))
 const pending = ref(false)
 const status = ref('')
 const done = ref('')
@@ -45,10 +46,11 @@ async function submit() {
   try {
     const body: { name?: string; username?: string } = {}
     for (const field of ['name', 'username'] as const) {
-      if (values.value[field] !== base[field]) body[field] = values.value[field]
+      if (values.value[field] !== base.value[field]) body[field] = values.value[field]
     }
     const user = await api(client.PATCH('/api/me', { body }))
-    base = { name: user.name, username: user.username }
+    base.value = { name: user.name, username: user.username }
+    values.value = { ...base.value }
     if (store.me) store.me = { ...store.me, user }
     status.value = ''
     done.value = 'Profile saved.'
@@ -119,8 +121,18 @@ function dismissAlert() {
       <dd class="m-0">{{ store.me?.user.email }}</dd>
       <dd class="m-0 text-sm text-text-muted">To change your email, ask an administrator.</dd>
     </dl>
-    <div>
-      <Button ref="submitButton" type="submit" :pending="pending">Save profile</Button>
+    <div class="flex flex-wrap items-center gap-3">
+      <Button
+        ref="submitButton"
+        type="submit"
+        :pending="pending"
+        :blocked="unchanged"
+        :aria-describedby="unchanged ? 'profile-unchanged' : undefined"
+        >Save profile</Button
+      >
+      <span v-if="unchanged" id="profile-unchanged" class="text-sm text-text-muted"
+        >No changes to save</span
+      >
     </div>
     <SuccessStatus :message="done" />
     <p class="sr-only" aria-live="polite">{{ errors.announcement.value || status }}</p>

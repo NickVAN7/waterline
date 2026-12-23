@@ -18,15 +18,18 @@ its section.
 
 ## Keep your favorite projects at hand
 
-Select the star on a project's row to add it to **Favorite projects**, at the top of the page.
-Select it again to take it off. Only you see your favorites.
+Select the star on a project's row to add it to **Favorite projects**, at the top of the page,
+and first in the project selector. Select it again to take it off. Only you see your favorites.
+The organization's full project list has the star too, on completed and cancelled projects as
+well.
 
 ## See your projects
 
 Each organization you belong to has its own section, listing the projects you can open there,
-with your role on each and its status. The projects in progress come first. Completed, cancelled,
-and archived projects are tucked away; **Show hidden projects** under the list shows them. To see every
-project in an organization, follow the link at the end of its section.
+with your role on each and its status. The projects in progress come first. To see every
+project in an organization, the completed and cancelled ones included, follow the link at the end
+of its section. Archived projects are there too: open **List settings** (**⋯**) and choose **Show
+archived**.
 
 ## Decide on approvals
 
@@ -36,10 +39,10 @@ to review it and give your decision; see [Approvals](/docs/approvals#approve-or-
 
 ## Work on your tasks
 
-**Assigned to you** lists your open tasks, and **Waiting for your review** the tasks in review
-that name you as reviewer, the most urgent first, then the soonest due; a task waiting for your
-review also says who it's assigned to. A task due before today is marked **Overdue**. Open one to
-work on it.
+**Assigned to you** lists your open tasks, and **Waiting for your review** lists the tasks in
+review that name you as reviewer. Both put the most urgent first, then the soonest due, and a task
+waiting for your review also says who it's assigned to. A task due before today is marked
+**Overdue**. Open one to work on it.
 
 Each of these sections, and the approvals, shows its first few items. When there are more,
 select **Show all** under it to see the rest right there.

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // A requirement's facts as term and value groups for a `dl` around them (DL-325), one `part` at a
 // time for the details' groups (DL-448, DL-451): `classification`, its Parent and Restriction
-// (beside the Priority field in edit mode, F17), or `people`, its Reporter. `ancestorLink` is where
-// the parent's ID goes.
+// (beside the Priority field in edit mode, F17), `people`, its Reporter (edit mode's), or `summary`,
+// the Reporter as a one-line fact for the summary line (R16.2's pick (b), S4-C16a). `ancestorLink`
+// is where the parent's ID goes.
 import { computed } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 
@@ -15,14 +16,27 @@ const props = defineProps<{
   projectKey: string
   requirement: components['schemas']['RequirementRead']
   ancestorLink: (number: number) => RouteLocationRaw
-  part: 'classification' | 'people'
+  part: 'classification' | 'people' | 'summary'
 }>()
 
 const parent = computed(() => props.requirement.ancestors.at(-1))
 </script>
 
 <template>
-  <div v-if="part === 'people'" class="flex flex-col gap-1">
+  <!-- The name stays on one line when it fits and breaks when it can't (WCAG 1.4.10). -->
+  <div v-if="part === 'summary'" class="flex min-w-0 items-baseline gap-1">
+    <dt class="text-sm font-medium text-text-muted">Reporter</dt>
+    <dd class="m-0 min-w-0 break-words">
+      {{ requirement.reporter_name }}
+      <Badge
+        v-if="!requirement.reporter_is_active"
+        :tone="DEACTIVATED.tone"
+        :icon="DEACTIVATED.icon"
+        >{{ DEACTIVATED.label }}</Badge
+      >
+    </dd>
+  </div>
+  <div v-else-if="part === 'people'" class="flex flex-col gap-1">
     <dt class="text-sm font-medium text-text-muted">Reporter</dt>
     <dd class="m-0 flex flex-wrap items-center gap-2">
       {{ requirement.reporter_name }}

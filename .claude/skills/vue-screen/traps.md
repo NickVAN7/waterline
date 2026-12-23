@@ -26,6 +26,9 @@ themselves are `docs/ui-design-guide.md`'s, by ID.
 - A style added to a shared component (`Badge`'s no-wrap) is checked against that component's
   longest real content at 320 px and at the split pane's narrowest (a restriction badge with
   every category), or goes only where it's needed (the tree's status cell; S3-C0n trial).
+- Text a user entered (a person's or a phase's name) is never `whitespace-nowrap` without a way
+  to break (`min-w-0 break-words`): a fact that can't shrink scrolls the 400 px pane and the
+  320 px overlay sideways (S4-C16a review).
 - A fix for a browser default action (a text selection, a native drag, the focus a press gives)
   is proven by an e2e that drives the real pointer (`page.mouse`, a few quick steps) where the
   default did harm, and asserts the outcome: a jsdom check of `defaultPrevented` passes whether or
@@ -33,7 +36,7 @@ themselves are `docs/ui-design-guide.md`'s, by ID.
 - A style that only a class turns on (a callout's tone) is checked in an e2e by its computed value
   against the token: a spec of the class passes with the style missing (owner, S3-C0j).
 - Announcements: an alert for a new event is a new element (key it on `useFormErrors`'
-  `alertKey`); a repeated live message is cleared and set again after `ANNOUNCE_DELAY_MS`; Retry
+  `alertKey`); a repeated live message is cleared and set again (`useAnnouncer`); Retry
   focuses the control whose action failed before repeating it; a landmark with nothing in it
   isn't rendered (UI-FBK-2, UI-FRM-6, UI-FRM-7, UI-SHL-2; DL-93).
 - An overlay opened by a click on another (a menu item that opens a popover) opens after a
@@ -233,6 +236,11 @@ base`: PrimeVue's layer comes later and wins over `base`, and `!important` isn't
 - A control repeated per row (a checkbox, a row's menu) is told apart by the row's identity: when
   its visible label can repeat (a subtask's title), the row's ID is tied to it by
   `aria-describedby` (S3-C24 review).
+- An in-place editor that can open on more than one row (a subtask's description) closes when
+  another opens or its disclosure collapses, asking first when it has typed text (as the panel's
+  Discard your changes?, DL-323), and refuses to switch while its save is in flight; its row leaving
+  the list closes it: its open state never outlives what's shown, or Esc, the dirty prompt and menu
+  items act on an editor the user can't see (S4-C17 review).
 - A PrimeVue control's built-in icon button (a date field's calendar button) is named for its
   field through `pt` (`Choose the due date`), never left on PrimeVue's locale default: two on one
   form never share a name (S3-C23a review).
@@ -245,6 +253,19 @@ base`: PrimeVue's layer comes later and wins over `base`, and `!important` isn't
   the form without a blur, since the widget writes the model back; its spec types it over a value
   already set, then sets the error, focuses it again, and checks the text is still there
   (S3-C23a review).
+
+- A PrimeVue slot that replaces a built-in control's element (`#rowreordericon`) renders as a
+  functional component and loses PrimeVue's `data-pc-*` attributes, which its own handlers look
+  for (a row drag starts only on `data-pc-section="reorderablerowhandle"`). Set the attribute on
+  the slot's root, `pointer-events-none` on what's inside, and prove the control with a real
+  pointer in an e2e (S4-C18 review). The e2e presses on that element itself, not its cell's centre: in a column
+  wider than the handle the centre misses it and no drag starts (S4-C19).
+- Text followed by a badge in the same container has a space between them: a flex `gap`
+  separates them on screen, not in the text a screen reader or an accessible name reads
+  ("Feb 27, 20267 days late"; S4-C19 review).
+- A child of a wrapping flex row that should grow takes `grow`, not `flex-1`: `flex-1`'s zero
+  basis lets it shrink under its own content (Add filter wrapped over the match count at 1100px)
+  instead of wrapping to the next line (`e2e/requirements.spec.ts`; S4-C21 critique).
 
 ## Specs and end-to-end tests
 

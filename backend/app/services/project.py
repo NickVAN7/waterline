@@ -7,7 +7,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any, cast
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.admin_event import JsonValue, apply_changes, change_details, log_admin_event
@@ -38,7 +38,7 @@ from app.models.project import Project, ProjectMembership
 from app.models.user import User
 from app.repositories.base import direct_update, lock_stored_at
 from app.repositories.phase import PhaseRepository
-from app.repositories.project import ProjectRepository
+from app.repositories.project import STATUS_ORDER, ProjectRepository
 from app.repositories.user import UserRepository
 from app.rules.identifiers import normalize_project_key, project_key_problem
 from app.rules.modules import ALL_MODULES, is_available, recommended_modules, seed_modules
@@ -50,11 +50,11 @@ from app.schemas.project import (
     HomeNumbers,
     ModuleGuidance,
     ModuleNote,
+    MyProjectItem,
     ProjectAccessEntry,
     ProjectAccessReview,
     ProjectAccessUser,
     ProjectCreate,
-    ProjectItem,
     ProjectRead,
     ProjectUpdate,
     RestrictionUpdate,
@@ -63,7 +63,7 @@ from app.schemas.project import (
 from app.schemas.user import AccessReason
 from app.schemas.workspace import SlugAvailability
 from app.services.approval import ApprovalService
-from app.services.my_work import PROJECTS, page_of
+from app.services.my_work import PROJECTS, starred_item
 from app.services.roster import check_lead
 from app.services.user import (
     ORG_REASONS,
@@ -79,14 +79,22 @@ from app.services.user import (
 type ProjectEntity = Project
 
 
-# My work's list, with archived projects on request (DL-181).
+# My work's list, by status then name (S4-C14), with archived projects on request (DL-181).
 ORG_PROJECTS = dataclasses.replace(
     PROJECTS,
     name="OrgProject",
+    sorts={**PROJECTS.sorts, "status": STATUS_ORDER},
+    default_sort=("status", "name"),
     archived_column=Project.archived_at,  # pyright: ignore[reportArgumentType]
     # The project selector's search (TD-38).
     search=(Project.name, Project.key),  # pyright: ignore[reportArgumentType]
 )
+
+
+class OrgProjectQuery(ORG_PROJECTS.query_model):  # pyright: ignore[reportUntypedBaseClass]
+    """The org list's query: `favorite` isn't a `ListSpec` filter, since it needs the caller."""
+
+    favorite: bool = Field(False, description="Only the projects you starred")
 
 
 # A best-practice note per module (design-doc §1.1, "UI guidance on module choice").
@@ -486,14 +494,19 @@ class ProjectService:
         return await self.read(ctx, project)
 
     async def list_in_org(
-        self, ctx: AuthzContext, org: Organization, query: object
-    ) -> Page[ProjectItem]:
+        self, ctx: AuthzContext, org: Organization, query: OrgProjectQuery
+    ) -> Page[MyProjectItem]:
         """The org's projects the caller can open; archived ones with `include_archived`, or
-        alone with `archived_only`."""
+        alone with `archived_only`; only the caller's favorites with `favorite`. Each with its
+        star and allowed actions, for the list's star (S4-C15, TD-154)."""
         statement = self.repository.visible(project_scope(ctx)).where(
             Project.organization_id == org.id
         )
-        return page_of(ctx, await fetch_page(self.session, statement, ORG_PROJECTS, query))  # pyright: ignore[reportArgumentType] -- the query model
+        if query.favorite:
+            statement = self.repository.favorites_only(statement, ctx.user_id)
+        page = await fetch_page(self.session, statement, ORG_PROJECTS, query)
+        starred = await self.repository.favorite_ids(ctx.user_id, [p.id for p in page.items])
+        return page.with_items([starred_item(ctx, p, p.id in starred) for p in page.items])
 
     async def key_availability(self, org: Organization, key: str) -> SlugAvailability:
         """Whether `key`, uppercased as create does, could be a new project's key."""

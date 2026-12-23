@@ -73,12 +73,24 @@ class TaskUpdate(BaseModel):
     workstream_id: uuid.UUID | None = None
 
 
+class TaskSeen(BaseModel):
+    """Where the client's list showed a task: the tasks just before (`after_id`) and just after
+    (`before_id`) it there (null at an end), and the column (`status`) it was in. A list is a
+    filtered view of the project's one order (DL-345), so these are the neighbors it could see."""
+
+    after_id: uuid.UUID | None
+    before_id: uuid.UUID | None
+    status: TaskStatus
+
+
 class TaskMove(ItemMove):
     """`POST …/tasks/{number}/move`: the place in the project's one order (DL-345), and for a
     cross-column drop on the board the new `status`, both in one request: the transition is
-    checked first, and nothing is saved if it's denied (design-doc §6, "Manual ordering")."""
+    checked first, and nothing is saved if it's denied (design-doc §6, "Manual ordering").
+    `seen`: where the client's list showed it; when that's no longer true, a 409 (DL-456)."""
 
     status: TaskStatus | None = None
+    seen: TaskSeen | None = None
 
 
 class TaskRestrictionUpdate(BaseModel):

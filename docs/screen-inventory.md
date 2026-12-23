@@ -480,7 +480,7 @@ journeys, the design doc's delete and restore rules (design-doc §9), and the sc
 | Sprint | ✓ Sprints page | ✓ summary | ✓ | ✓ goal, dates | ✓ planned only | — | start / complete ✓ |
 | Requirement | ✓ tree | ✓ | ✓ | ✓ new revision | ✓ delete dialog | ✓ Trash | tasks, test cases, approval ✓; CSV ✓ |
 | Requirement revision | ✓ Revisions tab | ✓ | automatic | — | — | — | compare any two ✓ |
-| Task | ✓ backlog, board | ✓ | ✓ | ✓ | API only; a screen in a later slice (DL-454) | ✓ Trash | requirement, dependency, PR, sprint ✓; CSV ✓ |
+| Task | ✓ backlog, board | ✓ | ✓ | ✓ | API only until S4-C17: "Delete…" in the task's Actions menu, with a confirm dialog (DL-454) | ✓ Trash | requirement, dependency, PR, sprint ✓; CSV ✓ |
 | Subtask | ✓ | inline | ✓ | ✓ check off, reorder | ✓ hard delete | — | |
 | Task dependency | ✓ blocked by | — | ✓ | — | ✓ | — | |
 
@@ -585,7 +585,7 @@ and fills the gaps.
   member pickers; a current lead who has been deactivated stays in the lead picker, marked,
   until replaced, DL-296) and **left out of the member and user lists** (org members,
   project members, workspace staff and users), which show active people only. **Admins of that
-  scope** get a **"Show deactivated"** toggle, last in those lists' filter bar (DL-295, DL-419), which is
+  scope** get a **"Show deactivated"** toggle, in those lists' List settings menu (DL-295, DL-419, S4-C15), which is
   how they find someone to reactivate;
   no one else sees deactivated people listed. Their existing work keeps their name with the
   "Deactivated" badge (an item they're assigned, comments, history), and items still assigned
@@ -624,10 +624,15 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
   fill in the rest.
 - **Project navigation** stays **flat** in v1, in this order (a turned-off or unshipped
   module's entry is left out): Home, Requirements, Tasks (Board and Backlog as tabs),
-  Sprints, Timeline, Workstreams (DL-348), Test cases, Test runs, Activity, Members, Settings.
-  **Trash isn't in the navigation:** each list page whose items can be deleted links to it from
+  Sprints, Timeline, Workstreams (DL-348), Test cases, Test runs, Settings.
+  **Trash isn't in the navigation:** it's a Settings tab, and each list page whose items can be deleted links to it from
   its header, filtered to that page's type (DL-350, built in S3-C0l; it was last in the list
   from DL-202). Grouping the navigation is a later change if it gets crowded.
+  **Settings' tabs (DL-470, S4-C13):** General, Members, Activity and Trash. Settings shows to every member who sees Members (`project.view`); its link goes
+  to General for those who may change the settings, else to Members; each tab shows only with
+  its own permission (General `hasSettings`, Activity `project.view_activity`, Trash
+  `requirement.view`). Access review is in the Members tab's ⋯ menu.
+  From S4-C18 the backlog's and board's headers no longer link to Trash.
 
 ### Shell, account, and errors
 
@@ -641,9 +646,9 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 | GitHub account link / unlink | section of Account settings | `/account` | 9 | — |
 | Saved filters (rename, delete) | section of Account settings, plus the filter bar's menu (apply, save, a link here; DL-450) | `/account` | 3 (S3-C32, DL-239) | Built |
 | No access | page | `/account/no-access` | 1 | Built |
-| My work | page | `/` | 1, sections in 2, 3, 6 | Projects and approvals built; grouped by organization (each org's first 5, DL-368, hidden ones behind a toggle), approvals below the projects, past decisions removed, in S3-C0f (DL-329 to DL-334, DL-349, DL-359); summary tiles and the task sections built in S3-C29 (DL-349), "Show all" in place (DL-447) |
+| My work | page | `/` | 1, sections in 2, 3, 6 | Projects and approvals built; grouped by organization (each org's first 5 open ones, DL-368; the rest on the org's project list, DL-475), approvals below the projects, past decisions removed, in S3-C0f (DL-329 to DL-334, DL-349, DL-359); summary tiles and the task sections built in S3-C29 (DL-349), "Show all" in place (DL-447) |
 | Favorite projects | section of My work, first; star on My work's project rows (DL-302, DL-305) | `/` | 2 (S2-C21c, DL-238) | Built |
-| Documentation | pages, from the user menu: a landing page (Start here, then each group's cards, DL-339) and an article per guide page (trail, group, title, lead, the page, Previous and Next, On this page, DL-340), the guide's pages in the sidebar (DL-338) | `/docs`, `/docs/<page>` | 2 (S2-C21d, DL-238); 3 (S3-C0g, DL-335 to DL-342) | Built |
+| Documentation | pages, from the user menu: a landing page (Start here, then each group's cards, DL-339) and an article per guide page (trail, group, title, lead, the page, Previous and Next, On this page, DL-340), the guide's pages in the sidebar (DL-338), each group collapsing, Previous and Next alike, each with an arrow (S4-C20, the owner) | `/docs`, `/docs/<page>` | 2 (S2-C21d, DL-238); 3 (S3-C0g, DL-335 to DL-342) | Built |
 | Search results | page, from the header search bar | `/search` | 7 | — |
 | System status | page, no sign-in | `/status` | 0 | Built |
 | Page not found (404) / Forbidden (403) | page in the shell | any | 1 | Built |
@@ -675,14 +680,14 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 | Screen | Type | Route | Slice | Status |
 |---|---|---|---|---|
 | Project home (current phase, headline numbers, Get started checklist, a status menu for its admins) | page | `…/:key` | 1; numbers with their slices; current phase, status menu, and checklist 3 (S3-C30, DL-239, DL-449) | Built |
-| Members (add, role, remove; "Show deactivated" for admins) | page + dialogs | `…/:key/members` | 1 | Built (deactivated filter in S2-C21a, DL-238, DL-293 to DL-295) |
-| Project access review | page | `…/:key/access` | 1 | Built |
-| Project settings (details, modules, restriction, archive) | page | `…/:key/settings` | 1 | Built |
-| Workstreams | page, after Timeline in the project nav (DL-348) | `…/:key/workstreams` | 3 | Built (S3-C27a) |
+| Members (add, role, remove; "Show deactivated" for admins) | page + dialogs; a Settings tab | `…/:key/members` | 1 | Built (deactivated filter in S2-C21a, DL-238, DL-293 to DL-295) |
+| Project access review | page (from the Members tab's ⋯ menu) | `…/:key/access` | 1 | Built |
+| Project settings (details, modules, restriction, archive) | page; its General tab | `…/:key/settings` | 1 | Built |
+| Workstreams | page, after Timeline in the project nav (DL-348) | `…/:key/workstreams` | 3 | Built (S3-C27a; S4-C19: drag to reorder, the sentence saying what a workstream is) |
 | Phases; milestones, gates, releases | section of Timeline | `…/:key/timeline` | 3 (phases), 5 | Built (phases S3-C27) |
 | Repositories (connect, webhook health, disconnect) | section of Settings | `…/:key/settings` | 9 | — |
-| Activity feed | page | `…/:key/activity` | 3 | Built (S3-C28) |
-| Trash | page (linked from each list page's header, filtered to its type, DL-350) | `…/:key/trash` | 2 (tasks 3) | Built (S2-C21; the header link S3-C0l) |
+| Activity feed | page; a Settings tab | `…/:key/activity` | 3 | Built (S3-C28) |
+| Trash | page (linked from each list page's header, filtered to its type, DL-350); a Settings tab, the Tasks page's header link gone from S4-C18 | `…/:key/trash` | 2 (tasks 3) | Built (S2-C21; the header link S3-C0l) |
 
 ### Requirements and approvals
 
@@ -703,12 +708,12 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 |---|---|---|---|---|
 | Board | page (tab of Tasks) | `…/:key/tasks/board` | 3 | Built (S3-C21) |
 | Backlog | page (tab of Tasks) | `…/:key/tasks/backlog` | 3 | Built (S3-C20, S3-C20a) |
-| Task detail (subtasks, dependencies, links, PRs, comments, history) | side panel / full page | `…/:key/tasks/:number` | 3 (comments 7, PRs 9) | Built (S3-C23: the panel and page, Edit, the status menu, Copy branch name; S3-C23a: the people and planning fields, the restriction; S3-C24: subtasks and History, DL-439) |
+| Task detail (subtasks, dependencies, links, PRs, comments, history) | side panel / full page | `…/:key/tasks/:number` | 3 (comments 7, PRs 9) | Built (S3-C23: the panel and page, Edit, the status menu, Copy branch name (removed in S4-C16, DL-469); S3-C23a: the people and planning fields, the restriction; S3-C24: subtasks and History, DL-439; S4-C16: one Actions menu, the panel's buttons on top) |
 | Create task | dialog, expandable to full page | `…/:key/tasks/new` | 3 | Built (S3-C22; from the Tasks header and a requirement's Add task, DL-434) |
 | Send back from review (optional comment) | dialog | — | 3 (prompt 7) | — |
 | Sprints page and sprint summary | page | `…/:key/sprints`, `…/:key/sprints/:id` | 5 | — |
 | Create / edit sprint; complete sprint (where unfinished tasks go) | dialogs | — | 5 | — |
-| Timeline (phases and milestones, baseline vs. current, slippage) | page | `…/:key/timeline` | 3 (basic, phases), 5 (milestones, slippage) | Built (S3-C27, phases) |
+| Timeline (phases and milestones, baseline vs. current, slippage) | page | `…/:key/timeline` | 3 (basic, phases), 5 (milestones, slippage) | Built (S3-C27, phases; S4-C19: drag to reorder, the baseline columns replaced by "<n> days late" on the End date) |
 
 ### Testing
 

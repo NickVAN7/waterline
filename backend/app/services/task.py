@@ -16,7 +16,7 @@ from app.authz.target import Target, project_target
 from app.core import labels
 from app.core.base_model import check_version
 from app.core.csv import CsvExport, export_query, selected
-from app.core.errors import ForbiddenError, NotFoundError, ValidationFailedError
+from app.core.errors import ForbiddenError, NotFoundError, StaleRowError, ValidationFailedError
 from app.core.lists import Filter, FilterType, ListSpec, fetch_ranked
 from app.enums import (
     ActivityAction,
@@ -38,7 +38,7 @@ from app.repositories.base import write_ranks
 from app.repositories.phase import PhaseRepository
 from app.repositories.project import ProjectRepository
 from app.repositories.requirement import RequirementRepository
-from app.repositories.task import PRIORITY_ORDER, TaskRepository
+from app.repositories.task import ASSIGNEE_NAME, PRIORITY_ORDER, STATUS_ORDER, TaskRepository
 from app.repositories.user import UserRepository
 from app.repositories.workstream import WorkstreamRepository
 from app.rules.branch_name import branch_name
@@ -85,6 +85,10 @@ TASKS = ListSpec(
         "priority": PRIORITY_ORDER,
         "due_date": Task.due_date,  # pyright: ignore[reportArgumentType]
         "updated_at": Task.updated_at,  # pyright: ignore[reportArgumentType]
+        # The backlog's sortable columns (S4-C15).
+        "status": STATUS_ORDER,
+        "title": Task.title,  # pyright: ignore[reportArgumentType]
+        "assignee": ASSIGNEE_NAME,
     },
     default_sort=("rank",),
     # The backlog's search (DL-425).
@@ -414,7 +418,8 @@ class TaskService:
         """Put the task just after `after_id` or just before `before_id` in the project's one
         order, or at the bottom, and with `status` move it to that column too (design-doc §6).
         The transition is checked first (403, nothing saved); 422 on `after_id` or `before_id`
-        (`not_found`) and on both (`conflict`). A drop with no rank between its neighbors (a
+        (`not_found`) and on both (`conflict`); 409 when `seen` isn't true now (DL-456). A drop
+        with no rank between its neighbors (a
         tie, or past 255 characters) rewrites the project's whole task order in one statement
         (DL-345). The rank write bumps no `version`; a status change is an edit (logged)."""
         project = await self._project(task)
@@ -425,6 +430,23 @@ class TaskService:
         # Checked again under the lock, which reads the project again (TD-80).
         ensure(ctx, Action.TASK_UPDATE, target)
         old_status = task.status
+        others = await self.repository.others(project.id, excluding=task.id)
+        if values.seen is not None:
+            # A move made on a list that's out of date would undo what changed since (DL-456):
+            # the column it showed, and the neighbors it showed still live and on the same side.
+            ranks = dict(others)
+            here = (task.rank, task.id)
+            if values.seen.status is not old_status:
+                raise StaleRowError
+            for neighbor, before_it in (
+                (values.seen.after_id, True),
+                (values.seen.before_id, False),
+            ):
+                if neighbor is None:
+                    continue
+                rank = ranks.get(neighbor)
+                if rank is None or ((rank, neighbor) < here) is not before_it:
+                    raise StaleRowError
         # Staying in the same column is no transition.
         new_status = values.status if values.status is not old_status else None
         if new_status is not None and not may_transition(
@@ -435,7 +457,6 @@ class TaskService:
             is_project_admin=authorize(ctx, Action.TASK_REASSIGN_REPORTER, target),
         ):
             raise ForbiddenError
-        others = await self.repository.others(project.id, excluding=task.id)
         position = anchor_position([id_ for id_, _ in others], values, noun="task")
         await write_ranks(self.session, Task, place(others, [task.id], position))
         if new_status is not None:

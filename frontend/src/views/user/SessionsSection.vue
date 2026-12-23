@@ -34,6 +34,7 @@ const {
   said,
   show,
   dismiss: dismissAlert,
+  reference: failureReference,
 } = useActionFailure()
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -53,6 +54,7 @@ async function signOutOthers() {
       `Couldn't sign out your other sessions. ${
         error.code === NETWORK_ERROR ? FORM_MESSAGES.network : FORM_MESSAGES.generic
       }`,
+      error,
     )
     // The button stays (blocked or not), so `show` leaves focus there: move it, as before.
     failureAlert.value?.focus()
@@ -65,60 +67,81 @@ const dismiss = () => dismissAlert(() => button.value?.focus())
 </script>
 
 <template>
-  <section aria-labelledby="sessions-heading" class="flex flex-col gap-4">
-    <h2 id="sessions-heading" class="m-0 text-lg font-semibold">Sessions</h2>
-    <Alert v-if="failure" ref="failureAlert" :key="failures" live dismissible @dismiss="dismiss">{{
-      failure
-    }}</Alert>
-    <div :aria-busy="page.loading.value ? 'true' : 'false'" class="flex flex-col gap-3">
-      <ErrorState
-        v-if="page.error.value"
-        :key="page.failures.value"
-        :live="page.failures.value > 1 || done !== ''"
-        thing="your sessions"
-        :pending="page.loading.value"
-        @retry="page.retry"
-      />
-      <Skeleton v-else-if="!page.data.value" />
-      <ul v-else class="m-0 flex list-none flex-col gap-3 p-0">
-        <li
-          v-for="item in page.data.value.items"
-          :key="item.id"
-          class="flex flex-col gap-1 border-b border-border-subtle pb-3"
+  <section
+    aria-labelledby="sessions-heading"
+    class="flex flex-col gap-4 border-t border-border-subtle pt-6 first-of-type:border-t-0 first-of-type:pt-0"
+  >
+    <details>
+      <summary class="cursor-pointer text-xl font-semibold">
+        <h2 id="sessions-heading" class="m-0 inline text-xl font-semibold">
+          Sessions<template v-if="page.data.value && !page.error.value">
+            ({{ page.data.value.items.length }})</template
+          >
+        </h2>
+      </summary>
+      <div class="mt-4 flex flex-col gap-4">
+        <Alert
+          v-if="failure"
+          ref="failureAlert"
+          :key="failures"
+          :reference="failureReference"
+          live
+          dismissible
+          @dismiss="dismiss"
+          >{{ failure }}</Alert
         >
-          <span class="flex flex-wrap items-center gap-2 font-medium">
-            {{ deviceLabel(item.user_agent) }}
-            <Badge v-if="item.is_current" :tone="THIS_SESSION.tone" :icon="THIS_SESSION.icon">{{
-              THIS_SESSION.label
-            }}</Badge>
-          </span>
-          <span class="text-sm text-text-muted">
-            Signed in {{ when(item.created_at) }} ·
-            {{ item.is_current ? 'Active now' : `Last active ${when(item.last_seen_at)}` }}
-          </span>
-        </li>
-      </ul>
-    </div>
-    <div v-if="page.data.value" class="flex flex-col gap-2">
-      <Button
-        ref="button"
-        variant="secondary"
-        class="self-start"
-        :pending="signingOut"
-        pending-label="Signing out…"
-        :blocked="!others"
-        :aria-describedby="others ? undefined : 'sessions-none'"
-        @click="signOutOthers"
-        >Sign out other sessions</Button
-      >
-      <p v-if="!others" id="sessions-none" class="m-0 text-sm text-text-muted">
-        You have no other sessions.
-      </p>
-      <SuccessStatus :message="done" />
-    </div>
-    <p class="sr-only" aria-live="polite">
-      {{ page.loading.value && !page.data.value ? 'Loading your sessions…' : '' }}
-    </p>
-    <p class="sr-only" aria-live="polite">{{ said }}</p>
+        <div :aria-busy="page.loading.value ? 'true' : 'false'" class="flex flex-col gap-3">
+          <ErrorState
+            v-if="page.error.value"
+            :key="page.failures.value"
+            :live="page.failures.value > 1 || done !== ''"
+            thing="your sessions"
+            :error="page.error.value"
+            :pending="page.loading.value"
+            @retry="page.retry"
+          />
+          <Skeleton v-else-if="!page.data.value" />
+          <ul v-else class="m-0 flex list-none flex-col gap-3 p-0">
+            <li
+              v-for="item in page.data.value.items"
+              :key="item.id"
+              class="flex flex-col gap-1 border-b border-border-subtle pb-3"
+            >
+              <span class="flex flex-wrap items-center gap-2 font-medium">
+                {{ deviceLabel(item.user_agent) }}
+                <Badge v-if="item.is_current" :tone="THIS_SESSION.tone" :icon="THIS_SESSION.icon">{{
+                  THIS_SESSION.label
+                }}</Badge>
+              </span>
+              <span class="text-sm text-text-muted">
+                Signed in {{ when(item.created_at) }} ·
+                {{ item.is_current ? 'Active now' : `Last active ${when(item.last_seen_at)}` }}
+              </span>
+            </li>
+          </ul>
+        </div>
+        <div v-if="page.data.value" class="flex flex-col gap-2">
+          <Button
+            ref="button"
+            variant="secondary"
+            class="self-start"
+            :pending="signingOut"
+            pending-label="Signing out…"
+            :blocked="!others"
+            :aria-describedby="others ? undefined : 'sessions-none'"
+            @click="signOutOthers"
+            >Sign out other sessions</Button
+          >
+          <p v-if="!others" id="sessions-none" class="m-0 text-sm text-text-muted">
+            You have no other sessions.
+          </p>
+          <SuccessStatus :message="done" />
+        </div>
+        <p class="sr-only" aria-live="polite">
+          {{ page.loading.value && !page.data.value ? 'Loading your sessions…' : '' }}
+        </p>
+        <p class="sr-only" aria-live="polite">{{ said }}</p>
+      </div>
+    </details>
   </section>
 </template>

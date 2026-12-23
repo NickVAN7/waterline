@@ -2,7 +2,9 @@
 S1-plan F6) and the system-admin flag (design-doc §4, "Users"), run in the test transaction."""
 
 import argparse
+import re
 from collections.abc import Callable
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import func, select
@@ -10,11 +12,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.cli import InputError, main, parser, run, seed_values
 from app.core.db import SessionMaker
-from app.core.security import verify_password
+from app.core.security import hash_token, verify_password
 from app.enums import AuditAction, AuditEntityType, WorkspaceRole
 from app.models.audit_event import AuditEvent
+from app.models.auth import ApiToken
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceMembership
+from tests.factories.auth import ApiTokenFactory
 from tests.factories.user import UserFactory
 from tests.factories.workspace import WorkspaceFactory
 
@@ -335,3 +339,116 @@ async def test_revoking_a_non_admin_changes_nothing(
     assert code == 0
     assert await events(session) == []
     assert "was not a system admin" in capsys.readouterr().out
+
+
+# --- token create / list / revoke (DL-460, S4-C4) ------------------------------------------------
+
+
+async def test_token_create_prints_the_token_once_and_list_never_does(
+    sessionmaker: SessionMaker, session: AsyncSession, capsys: pytest.CaptureFixture[str]
+) -> None:
+    await UserFactory.create_async(email="ann@acme.example")
+
+    created = await run(
+        args("token", "create", "--user", "ann@acme.example", "--name", "ci", "--days", "30"),
+        sessionmaker,
+    )
+    out = capsys.readouterr().out
+    listed = await run(args("token", "list"), sessionmaker)
+    listing = capsys.readouterr().out
+
+    row = (await session.execute(select(ApiToken))).scalar_one()
+    expires = f"{row.expires_at:%Y-%m-%d}"
+    header, token, note = out.splitlines()
+    assert (created, listed) == (0, 0)
+    assert header == f"Token for ann@acme.example (ci), expires {expires}:"
+    assert re.fullmatch(r"wlt_[0-9a-f]{6}_[A-Za-z0-9_-]{43}", token)
+    assert hash_token(token) == row.token_hash
+    assert note == "Shown once: store it now."
+    assert listing.splitlines() == [
+        f"{row.prefix}  ann@acme.example  ci  created {row.created_at:%Y-%m-%d}"
+        f"  expires {expires}  last used never  not revoked"
+    ]
+    assert token[10:] not in listing
+
+
+async def test_token_list_names_every_users_tokens_or_one_users(
+    sessionmaker: SessionMaker, session: AsyncSession, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ann = await UserFactory.create_async(email="ann@acme.example")
+    bob = await UserFactory.create_async(email="bob@acme.example")
+    revoked = datetime(2026, 12, 1, tzinfo=UTC)
+    await ApiTokenFactory.create_async(user=ann, prefix="wlt_aaaaaa", revoked_at=revoked)
+    await ApiTokenFactory.create_async(user=bob, prefix="wlt_bbbbbb")
+
+    await run(args("token", "list"), sessionmaker)
+    every = capsys.readouterr().out
+    await run(args("token", "list", "--user", "Bob@acme.example"), sessionmaker)
+    bobs = capsys.readouterr().out
+
+    assert [line.split("  ")[:2] for line in every.splitlines()] == [
+        ["wlt_aaaaaa", "ann@acme.example"],
+        ["wlt_bbbbbb", "bob@acme.example"],
+    ]
+    assert every.splitlines()[0].endswith("  revoked 2026-12-01")
+    assert [line.split("  ")[0] for line in bobs.splitlines()] == ["wlt_bbbbbb"]
+
+
+async def test_token_list_says_when_there_are_none(
+    sessionmaker: SessionMaker, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert await run(args("token", "list"), sessionmaker) == 0
+    assert capsys.readouterr().out == "No tokens.\n"
+
+
+@pytest.mark.parametrize("days", ["0", "91"])
+async def test_token_create_refuses_days_outside_one_to_ninety(
+    sessionmaker: SessionMaker, session: AsyncSession, capsys: pytest.CaptureFixture[str], days: str
+) -> None:
+    await UserFactory.create_async(email="ann@acme.example")
+
+    code = await run(
+        args("token", "create", "--user", "ann@acme.example", "--name", "ci", "--days", days),
+        sessionmaker,
+    )
+
+    assert code == 1
+    assert capsys.readouterr().err == "Error: --days must be 1 to 90.\n"
+    assert await count(session, ApiToken) == 0
+
+
+async def test_token_revoke_says_what_it_did(
+    sessionmaker: SessionMaker, session: AsyncSession, capsys: pytest.CaptureFixture[str]
+) -> None:
+    await ApiTokenFactory.create_async(prefix="wlt_aaaaaa")
+
+    first = await run(args("token", "revoke", "wlt_aaaaaa"), sessionmaker)
+    second = await run(args("token", "revoke", "wlt_aaaaaa"), sessionmaker)
+
+    assert (first, second) == (0, 0)
+    assert capsys.readouterr().out == "Revoked wlt_aaaaaa.\nAlready revoked wlt_aaaaaa.\n"
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (("token", "revoke", "wlt_000000"), "Error: No token wlt_000000.\n"),
+        (
+            ("token", "list", "--user", "nobody@acme.example"),
+            "Error: No user nobody@acme.example.\n",
+        ),
+        (
+            ("token", "create", "--user", "nobody@acme.example", "--name", "ci", "--days", "1"),
+            "Error: No user nobody@acme.example.\n",
+        ),
+    ],
+    ids=["revoke-unknown", "list-unknown-user", "create-unknown-user"],
+)
+async def test_an_unknown_token_or_user_is_an_error(
+    sessionmaker: SessionMaker,
+    capsys: pytest.CaptureFixture[str],
+    argv: tuple[str, ...],
+    message: str,
+) -> None:
+    assert await run(args(*argv), sessionmaker) == 1
+    assert capsys.readouterr().err == message

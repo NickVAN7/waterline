@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 
+import { ApiError } from '@/api/client'
 import type Alert from '@/components/Alert.vue'
 
 import { messageFor, useActionFailure } from './useActionFailure'
@@ -40,7 +41,7 @@ describe('useActionFailure', () => {
     const focus = vi.fn()
     failure.alert.value = { focus } as unknown as AlertRef
 
-    await failure.show('Gone.')
+    await failure.show('Gone.', undefined)
 
     expect([failure.message.value, failure.count.value]).toEqual(['Gone.', 1])
     expect(focus).toHaveBeenCalledOnce()
@@ -55,7 +56,7 @@ describe('useActionFailure', () => {
     document.body.append(button)
     button.focus()
 
-    await failure.show('Try again.')
+    await failure.show('Try again.', undefined)
 
     expect(focus).not.toHaveBeenCalled()
     expect(document.activeElement).toBe(button)
@@ -65,10 +66,53 @@ describe('useActionFailure', () => {
   it('counts each failure, the same words again included', async () => {
     const failure = useActionFailure()
 
-    await failure.show('Try again.')
-    await failure.show('Try again.')
+    await failure.show('Try again.', undefined)
+    await failure.show('Try again.', undefined)
 
     expect(failure.count.value).toBe(2)
+  })
+
+  describe('reference (UI-FBK-17)', () => {
+    const error = (status: number, code: string) =>
+      new ApiError(status, { code, message: '', details: {}, request_id: 'abc12345' })
+
+    it.each([
+      ["is a server error's", error(500, 'internal_error'), 'abc12345'],
+      ['is none for a 403', error(403, 'forbidden'), undefined],
+      ['is none for a network failure', error(0, 'network_error'), undefined],
+    ])('%s', async (_case, given, expected) => {
+      const failure = useActionFailure()
+
+      await failure.show('Try again.', given)
+
+      expect(failure.reference.value).toBe(expected)
+    })
+
+    // Bug: an earlier failure's ID shown with the next one, which the logs would contradict.
+    it.each([
+      [
+        'a failure with no error',
+        (f: ReturnType<typeof useActionFailure>) => f.show('Gone.', undefined),
+      ],
+      ['dismiss', (f: ReturnType<typeof useActionFailure>) => f.dismiss(() => {})],
+    ])('goes with %s', async (_case, next) => {
+      const failure = useActionFailure()
+      await failure.show('Try again.', error(500, 'internal_error'))
+
+      await next(failure)
+
+      expect(failure.reference.value).toBeUndefined()
+    })
+
+    // Bug: another action's success (`quiet`) took the ID off an alert still on screen.
+    it('stays through quiet, as the message does', async () => {
+      const failure = useActionFailure()
+      await failure.show('Try again.', error(500, 'internal_error'))
+
+      failure.quiet()
+
+      expect([failure.message.value, failure.reference.value]).toEqual(['Try again.', 'abc12345'])
+    })
   })
 
   describe('dismiss (UI-FBK-13, DL-448)', () => {
@@ -80,7 +124,7 @@ describe('useActionFailure', () => {
     it('clears the message, says "Alert dismissed" after a pause, and returns focus', async () => {
       vi.useFakeTimers()
       const failure = useActionFailure()
-      await failure.show('Try again.')
+      await failure.show('Try again.', undefined)
       const returnTo = vi.fn()
 
       await failure.dismiss(returnTo)
@@ -107,7 +151,10 @@ describe('useActionFailure', () => {
 
     // Bug: "Alert dismissed" said late, over the next failure, or again after a reload.
     it.each([
-      ['a new failure', (failure: ReturnType<typeof useActionFailure>) => failure.show('Gone.')],
+      [
+        'a new failure',
+        (failure: ReturnType<typeof useActionFailure>) => failure.show('Gone.', undefined),
+      ],
       ['quiet', (failure: ReturnType<typeof useActionFailure>) => failure.quiet()],
     ])('says nothing once %s follows', async (_case, next) => {
       vi.useFakeTimers()

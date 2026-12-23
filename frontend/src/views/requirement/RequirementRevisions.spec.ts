@@ -89,6 +89,12 @@ const live = (which: 'swap' | 'compare' | 'list') =>
   [...document.querySelectorAll('p[aria-live=polite]')]
     .at({ swap: 0, compare: 1, list: -1 }[which])!
     .textContent!.trim()
+// The compare box starts hidden: wait for the list, then open it from the tab's button.
+async function openCompare() {
+  await flushPromises()
+  button('Compare revisions')!.click()
+  await flushPromises()
+}
 const text = () => document.body.textContent!.replace(/\s+/g, ' ')
 
 afterEach(() => {
@@ -126,7 +132,7 @@ describe('RequirementRevisions', () => {
       2: ok(read(2)),
       3: ok(read(3)),
     })
-    await flushPromises()
+    await openCompare()
 
     expect(select('From').value).toBe('2')
     expect(select('To').value).toBe('3')
@@ -144,7 +150,7 @@ describe('RequirementRevisions', () => {
       {},
       { approvedRevisionNumber: 2 },
     )
-    await flushPromises()
+    await openCompare()
 
     expect(select('From').value).toBe('2')
     expect(select('To').value).toBe('4')
@@ -162,7 +168,7 @@ describe('RequirementRevisions', () => {
         approvedRevisionNumber: 3,
       },
     )
-    await flushPromises()
+    await openCompare()
 
     expect(select('From').value).toBe('3')
     expect(select('From').selectedOptions[0]!.text.trim()).toBe('Revision 3 (approved)')
@@ -171,7 +177,7 @@ describe('RequirementRevisions', () => {
 
   it('offers every revision up to the newest, loaded or not, and reads the one picked', async () => {
     const { get } = mountRevisions([feed([item(60), item(59)], 'cursor')], {})
-    await flushPromises()
+    await openCompare()
 
     expect(select('From').options).toHaveLength(60)
     select('From').value = '1'
@@ -183,7 +189,7 @@ describe('RequirementRevisions', () => {
 
   it('keeps the older revision as From: picking a newer From swaps them', async () => {
     mountRevisions([feed([item(3), item(2), item(1)])], {})
-    await flushPromises()
+    await openCompare()
     select('To').value = '1'
     select('To').dispatchEvent(new Event('change'))
     await flushPromises()
@@ -199,7 +205,7 @@ describe('RequirementRevisions', () => {
       2: ok(read(2)),
       3: ok(read(3)),
     })
-    await flushPromises()
+    await openCompare()
     select('To').value = '1'
     select('To').dispatchEvent(new Event('change'))
     await flushPromises()
@@ -217,7 +223,7 @@ describe('RequirementRevisions', () => {
 
   it('asks for two different revisions when both pickers name one', async () => {
     const { wrapper } = mountRevisions([feed([item(3), item(2), item(1)])], {})
-    await flushPromises()
+    await openCompare()
     select('From').value = '3'
     select('From').dispatchEvent(new Event('change'))
     await flushPromises()
@@ -233,24 +239,64 @@ describe('RequirementRevisions', () => {
 
     expect(text()).toContain("There's only one revision, so there's nothing to compare yet.")
     expect(document.querySelector('select')).toBeNull()
-    expect(button('Compare revision 1 with revision 0')).toBeUndefined()
     expect(reads(get)).toEqual([])
   })
 
-  it('compares a revision with the one before from its row, and focus goes to the compare', async () => {
+  it('opens the compare from Compare revisions, focus on its heading', async () => {
     const { get } = mountRevisions([feed([item(3), item(2), item(1)])], {
-      1: ok(read(1)),
       2: ok(read(2)),
       3: ok(read(3)),
     })
     await flushPromises()
-    button('Compare revision 2 with revision 1')!.click()
+    expect(document.querySelector('select')).toBeNull()
+    expect(button('Compare revisions')!.getAttribute('aria-expanded')).toBe('false')
+    expect(reads(get)).toEqual([])
+    button('Compare revisions')!.click()
     await flushPromises()
 
-    expect(select('From').value).toBe('1')
-    expect(select('To').value).toBe('2')
+    expect(button('Compare revisions')!.getAttribute('aria-expanded')).toBe('true')
+    expect(select('From').value).toBe('2')
     expect(document.activeElement!.textContent!.trim()).toBe('Compare revisions')
-    expect(reads(get)).toContain(1)
+    expect(document.activeElement!.tagName).toBe('H3')
+  })
+
+  it('closes it from the same button', async () => {
+    mountRevisions([feed([item(3), item(2), item(1)])], {})
+    await openCompare()
+    button('Compare revisions')!.click()
+    await flushPromises()
+
+    expect(document.querySelector('select')).toBeNull()
+    expect(button('Compare revisions')!.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  // Bug: the number, author and date on separate lines, or the date not at the end (R16.4).
+  it("shows each revision's number, author and date on one line, the date at the end", async () => {
+    mountRevisions([feed([item(2), item(1)])], {})
+    await flushPromises()
+
+    const line = document.querySelector('ol > li > div')!
+    expect(line.className).toBe('flex flex-wrap items-baseline gap-x-2')
+    expect([...line.children].map((c) => c.tagName)).toEqual(['P', 'TIME'])
+    expect(line.querySelector('time')!.className).toBe(
+      'ml-auto text-sm whitespace-nowrap text-text-muted',
+    )
+    expect(line.nextElementSibling!.textContent).toMatch(/change note/i)
+  })
+
+  it('has no per-entry compare', async () => {
+    mountRevisions([feed([item(3), item(2), item(1)])], {})
+    await openCompare()
+
+    expect(text()).not.toMatch(/Compare revision \d with/)
+    expect(document.querySelectorAll('ol button')).toHaveLength(0)
+  })
+
+  it('has no Compare revisions with one revision', async () => {
+    mountRevisions([feed([item(1)])])
+    await flushPromises()
+
+    expect(button('Compare revisions')).toBeUndefined()
   })
 
   it('shows the title as its own field, word by word, with what was added and removed said', async () => {
@@ -258,7 +304,7 @@ describe('RequirementRevisions', () => {
       1: ok(read(1, { title: 'Ship the report', change_note: 'First cut' })),
       2: ok(read(2, { title: 'Ship the final report', change_note: 'Named it' })),
     })
-    await flushPromises()
+    await openCompare()
 
     const title = [...document.querySelectorAll('h4')].find((h) => h.textContent === 'Title')!
     const field = title.nextElementSibling!
@@ -281,7 +327,7 @@ describe('RequirementRevisions', () => {
         read(2, { description_md: '## Terms\n<img src=x onerror=alert(1)>\nPay in 45 days\n' }),
       ),
     })
-    await flushPromises()
+    await openCompare()
 
     const description = [...document.querySelectorAll('h4')].find(
       (h) => h.textContent === 'Description',
@@ -302,7 +348,7 @@ describe('RequirementRevisions', () => {
       1: ok(read(1, { description_md: 'Intro\n\nPay in 30 days\n' })),
       2: ok(read(2, { description_md: 'Intro\nPay in 30 days\n' })),
     })
-    await flushPromises()
+    await openCompare()
 
     expect(document.querySelector('del')!.textContent).toBe('Removed: (blank line)')
   })
@@ -313,7 +359,7 @@ describe('RequirementRevisions', () => {
       1: ok(read(1, { description_md: `${four}old\na\nb\nc\n` })),
       2: ok(read(2, { description_md: `${four}new\na\nb\nc\n` })),
     })
-    await flushPromises()
+    await openCompare()
 
     // Four lines collapse; the three after the change, at the limit, stay shown.
     expect(text()).not.toContain('two')
@@ -333,7 +379,7 @@ describe('RequirementRevisions', () => {
       2: ok(read(2, { title: 'Old pair' })),
       3: ok(read(3, { title: 'Old pair, edited' })),
     })
-    await flushPromises()
+    await openCompare()
     expect(document.querySelector('ins')).not.toBeNull()
     const answered = get.getMockImplementation() as (...args: unknown[]) => unknown
     get.mockImplementation(((path: string, options: never) =>
@@ -341,7 +387,8 @@ describe('RequirementRevisions', () => {
         ? new Promise((resolve) => (answer = resolve))
         : answered(path, options)) as never)
 
-    button('Compare revision 2 with revision 1')!.click()
+    select('From').value = '1'
+    select('From').dispatchEvent(new Event('change'))
     await flushPromises()
 
     expect(document.querySelector('ins')).toBeNull()
@@ -356,10 +403,12 @@ describe('RequirementRevisions', () => {
       2: ok(read(2)),
       3: ok(read(3)),
     })
+    await openCompare()
+    select('From').value = '1'
+    select('From').dispatchEvent(new Event('change'))
     await flushPromises()
-    button('Compare revision 2 with revision 1')!.click()
-    await flushPromises()
-    button('Compare revision 3 with revision 2')!.click()
+    select('To').value = '2'
+    select('To').dispatchEvent(new Event('change'))
     await flushPromises()
 
     expect(reads(get).sort()).toEqual([1, 2, 3])
@@ -367,7 +416,7 @@ describe('RequirementRevisions', () => {
 
   it("shows the compare's error state, and Try again goes to the compare's heading (UI-FBK-15)", async () => {
     const { get } = mountRevisions([feed([item(2), item(1)])], { 2: ok(read(2)) })
-    await flushPromises()
+    await openCompare()
 
     expect(text()).toContain("Couldn't load these revisions")
     get.mockImplementation(((path: string) =>
@@ -381,9 +430,7 @@ describe('RequirementRevisions', () => {
 
   it("doesn't take focus to Try again when a newly picked pair fails too: that's no retry", async () => {
     mountRevisions([feed([item(3), item(2), item(1)])], {})
-    await flushPromises()
-    button('Compare revision 2 with revision 1')!.click()
-    await flushPromises()
+    await openCompare()
 
     expect(text()).toContain("Couldn't load these revisions")
     expect(document.activeElement!.textContent!.trim()).toBe('Compare revisions')
@@ -411,7 +458,7 @@ describe('RequirementRevisions', () => {
       [feed([item(2), item(1)]), feed([item(3), item(2), item(1)])],
       {},
     )
-    await flushPromises()
+    await openCompare()
     await wrapper.setProps({ stamp: 'b' })
     await flushPromises()
 

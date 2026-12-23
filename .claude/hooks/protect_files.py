@@ -1,11 +1,17 @@
 """PreToolUse hook: block Claude's file tools from editing generated files, committed migrations,
-the pre-commit configuration (DL-30), and git's own files (DL-31).
+the pre-commit configuration (DL-30), git's own files (DL-31), the lockfiles, env files, Claude's
+settings and hooks, the spec-test freeze list, and the spec tests it lists (DL-459, DL-465).
 
 Reads the hook input (JSON) on stdin. Exit code 2 blocks the tool call and shows stderr to Claude;
-exit code 0 lets the normal permission flow continue.
+exit code 0 lets the normal permission flow continue. With `WATERLINE_GUARDRAIL_EDIT=1` in the
+session's environment, which only the owner can set, the settings and hooks may be edited.
+
+Defends against an accidental edit by Claude's file tools; a `Bash` write is out of scope (the git
+guard's model, DL-391).
 """
 
 import json
+import os
 import sys
 from itertools import pairwise
 from pathlib import Path
@@ -26,6 +32,45 @@ OWNER_FILES = {
         "Propose the change to the owner."
     ),
 }
+_LOCKFILE = (
+    "Lockfiles change only through `uv lock`/`uv add` or `npm install`, which ask first (CODE-4)."
+)
+PROTECTED = {
+    "uv.lock": _LOCKFILE,
+    "backend/uv.lock": _LOCKFILE,
+    "tools/cli/uv.lock": _LOCKFILE,
+    "frontend/package-lock.json": _LOCKFILE,
+    ".claude/spec-freeze.txt": "The spec-test freeze changes only through `uv run wl spec-freeze`.",
+}
+# Claude's guardrails (AGT-3): open only under the owner's override (DL-465).
+GUARDRAILS = {
+    ".claude/settings.json": (
+        "Claude's permissions and hooks are the owner's (AGT-3). Propose the change to the owner."
+    ),
+}
+HOOKS_DIR = ".claude/hooks/"
+FREEZE_FILE = ".claude/spec-freeze.txt"
+OVERRIDE = "WATERLINE_GUARDRAIL_EDIT"
+
+
+def is_env_file(rel: str) -> bool:
+    """`.env`, or `.env.<anything>` but the committed `.env.example`, at any depth (SEC-2)."""
+    name = rel.rsplit("/", 1)[-1]
+    return name == ".env" or (name.startswith(".env.") and name != ".env.example")
+
+
+def frozen(root: Path) -> set[str]:
+    """The freeze list's entries: its non-blank, non-comment lines; none without the file."""
+    try:
+        lines = (root / FREEZE_FILE).read_text().splitlines()
+    except FileNotFoundError:
+        return set()
+    return {line.strip() for line in lines if line.strip() and not line.strip().startswith("#")}
+
+
+def is_frozen(rel: str, entries: set[str]) -> bool:
+    """`rel` is a listed file, or under a listed directory."""
+    return any(rel == entry or rel.startswith(entry.rstrip("/") + "/") for entry in entries)
 
 
 def is_git_internal(path: Path) -> bool:
@@ -70,6 +115,38 @@ def main() -> int:
 
     if rel in OWNER_FILES:
         print(f"Blocked: {rel} is the owner's to edit. {OWNER_FILES[rel]}", file=sys.stderr)
+        return 2
+
+    if rel in PROTECTED:
+        print(f"Blocked: {rel}. {PROTECTED[rel]}", file=sys.stderr)
+        return 2
+
+    if is_env_file(rel):
+        print(
+            f"Blocked: {rel}. Env files hold secrets; Claude never reads or edits them (SEC-2). "
+            "Edit `.env.example` instead.",
+            file=sys.stderr,
+        )
+        return 2
+
+    if os.environ.get(OVERRIDE) != "1":
+        if rel in GUARDRAILS:
+            print(f"Blocked: {rel}. {GUARDRAILS[rel]}", file=sys.stderr)
+            return 2
+        if rel.startswith(HOOKS_DIR):
+            print(
+                f"Blocked: {rel}. The hooks are Claude's guardrails (AGT-3). "
+                "Propose the change to the owner.",
+                file=sys.stderr,
+            )
+            return 2
+
+    if is_frozen(rel, frozen(root)):
+        print(
+            f"Blocked: {rel} is a frozen spec test for this checkpoint; changing it needs the "
+            "owner's approval (CLAUDE.md, Always).",
+            file=sys.stderr,
+        )
         return 2
 
     if rel in GENERATED_FILES:
