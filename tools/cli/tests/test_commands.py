@@ -768,6 +768,41 @@ def ran_steps(monkeypatch: pytest.MonkeyPatch) -> list[object]:
     return ran
 
 
+def test_up_makes_env_from_the_example_on_a_fresh_clone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / ".env.example").write_text("POSTGRES_DB=waterline\n")
+    monkeypatch.setattr(main, "find_repo_root", lambda: tmp_path)
+    ran = ran_steps(monkeypatch)
+
+    result = runner.invoke(app, ["up"])
+
+    assert result.exit_code == 0, result.output
+    assert (tmp_path / ".env").read_text() == "POSTGRES_DB=waterline\n"
+    assert ran == [steps.up([])]
+
+
+def test_up_leaves_an_existing_env_alone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / ".env.example").write_text("POSTGRES_DB=waterline\n")
+    (tmp_path / ".env").write_text("POSTGRES_DB=mine\n")
+    monkeypatch.setattr(main, "find_repo_root", lambda: tmp_path)
+    ran_steps(monkeypatch)
+
+    result = runner.invoke(app, ["up"])
+
+    assert result.exit_code == 0, result.output
+    assert (tmp_path / ".env").read_text() == "POSTGRES_DB=mine\n"
+
+
+def test_up_dry_run_makes_no_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / ".env.example").write_text("POSTGRES_DB=waterline\n")
+    monkeypatch.setattr(main, "find_repo_root", lambda: tmp_path)
+
+    dry_run("up")
+
+    assert not (tmp_path / ".env").exists()
+
+
 def test_own_restore_asks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(steps, "OWN_BACKUPS", tmp_path)
     (tmp_path / "own-20261214-120000.dump").write_bytes(b"")

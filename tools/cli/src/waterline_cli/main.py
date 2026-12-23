@@ -324,8 +324,23 @@ def fmt(dry_run: DryRun = False) -> None:
 
 @app.command(context_settings=PASS_THROUGH)
 def up(ctx: typer.Context, dry_run: DryRun = False) -> None:
-    """Start the Docker Compose stack and wait until it's healthy. Extra args go to compose."""
+    """Start the Docker Compose stack and wait until it's healthy. Extra args go to compose. With
+    no `.env` yet, first makes one from `.env.example` (DL-480)."""
+    if not dry_run:
+        _env_from_example(find_repo_root())
     run_steps(steps.up(ctx.args), dry_run=dry_run)
+
+
+def _env_from_example(root: Path) -> None:
+    """A fresh clone's `.env`, a copy of the committed template; an existing one is never
+    touched, so the owner's values stay as they are."""
+    template = (root / ".env.example").read_text()
+    try:
+        with (root / ".env").open("x") as env:
+            env.write(template)
+    except FileExistsError:
+        return
+    typer.echo("Made .env from .env.example (developer guide, section 2).", err=True)
 
 
 @app.command(context_settings=PASS_THROUGH)
