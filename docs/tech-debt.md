@@ -293,7 +293,7 @@ Entry format:
   in a long virtual backlog End stops at the drawn window's edge, not the last task
 - **Why:** not a guide rule: Home and End aren't required of a table (the Move menu is the way
   to move), and it needs a real browser with a long backlog to judge
-- **Fix by:** Slice 5's manual pass, on a backlog longer than the drawn window (the dev data's 7 tasks are all drawn, so End reached the last one); was S4-C21. Its drop line, the other half, was fixed with TD-157 in S4-C21 (owner, S4-C21 tech-debt review, Dec 21, 2026)
+- **Fix by:** S5-C16 (placed in S5-C0); was Slice 5's manual pass, on a backlog longer than the drawn window (the dev data's 7 tasks are all drawn, so End reached the last one); was S4-C21. Its drop line, the other half, was fixed with TD-157 in S4-C21 (owner, S4-C21 tech-debt review, Dec 21, 2026)
 - **Status:** open
 
 ### TD-140: The backlog's Requirement filter offers only the requirements list's first 2,000
@@ -312,7 +312,7 @@ Entry format:
   count toward the list's 2,000 (DL-159); past it the board shows the first 2,000 in rank order,
   which can leave open tasks off it (the note above it says to narrow it)
 - **Why:** no v1 project is near 2,000 tasks; the owner kept every Done task until sprints (DL-430)
-- **Fix by:** Slice 5 (sprints give the board its cut-off)
+- **Fix by:** Slice 6 (its planning places the board opening on the active sprint, DL-487); was Slice 5 (owner, S5-C0, Dec 24, 2026)
 - **Status:** open
 
 ### TD-148: Saved filters show the first 200 only
@@ -344,91 +344,84 @@ Entry format:
   (WCAG 1.4.13 asks that it dismiss the tooltip alone)
 - **Why:** the installed PrimeVue tooltip has no `appendTo` or Esc option; the owner picked it
   over a tooltip of our own (S4-C16a, Dec 19, 2026)
-- **Fix by:** Slice 5 (a row of its own: a small tooltip of our own, placed at Slice 5's planning); was S4-C21: an AA failure (WCAG 1.4.13), so not accepted, and a new component isn't the slice-end's (owner, S4-C21 tech-debt review, Dec 21, 2026)
+- **Fix by:** S5-C0e (placed in S5-C0); was Slice 5 (a row of its own: a small tooltip of our own, placed at Slice 5's planning); was S4-C21: an AA failure (WCAG 1.4.13), so not accepted, and a new component isn't the slice-end's (owner, S4-C21 tech-debt review, Dec 21, 2026)
 - **Status:** open
 
 ### TD-158: The requirements toolbar stacks onto three lines in the split pane
 - **Added:** S4-C21
 - **What:** with a requirement open in the split pane, the filter bar, the match count, "Select a requirement to expand or move it.", Expand requirement and Move stack into three lines over the tree, about 140px of the 560px pane; the backlog shows its Move only once a row is selected (DL-433 placed these on the filters' line)
 - **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
-- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Fix by:** S5-C0i (placed in S5-C0)
 - **Status:** open
 
 ### TD-159: The split pane leaves the tree's Title column too narrow
 - **Added:** S4-C21
 - **What:** at 1440px with the panel open, the tree's titles wrap to two or three lines while Status and Tasks keep spare width (UI-SHL-11's pane sizing; a proposal, not a redesign)
 - **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
-- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Fix by:** S5-C0i (placed in S5-C0)
 - **Status:** open
 
 ### TD-160: A subtask row is noisy to scan
 - **Added:** S4-C21
 - **What:** each subtask row has an "Add description" button drawn as plain text and a ⋯ button; on the full page the title sits at the left and the ID about 600px away at the right
 - **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
-- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Fix by:** S5-C0j (placed in S5-C0)
 - **Status:** open
 
 ### TD-161: The tree's match count counts rows the collapsed tree doesn't show
 - **Added:** S4-C21
 - **What:** Requirements says "11 requirements" while the collapsed tree shows 6 top-level rows; it could say how many are shown
 - **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
-- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Fix by:** S5-C0i (placed in S5-C0)
 - **Status:** open
 
 ### TD-162: The board cuts off its last column at 1100px without a hint
 - **Added:** S4-C21
 - **What:** at 1100px the board's Done column is cut off at the right edge, with nothing saying the board scrolls sideways (SVAR's board, UI-SVR)
 - **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
-- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Fix by:** S5-C0l (placed in S5-C0)
 - **Status:** open
 
 ### TD-163: Activity has no day headings
 - **Added:** S4-C21
 - **What:** Project settings › Activity is a flat list: a lead asking what changed this week reads each row's time, and a burst of edits to one item takes a row each; day headings over the feed (and History's) would fix the first (UI-TBL-9)
 - **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
-- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Fix by:** S5-C0l (placed in S5-C0)
 - **Status:** open
 
 ### TD-164: Trash filters with a native select, not the filter bar
 - **Added:** S4-C21
 - **What:** Project settings › Trash's Type filter is a native select from S2-C21, while its sibling tabs (Members, Activity) use the filter bar (UI-TBL-10); it also shows above an empty trash
 - **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
-- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Fix by:** S5-C0l (placed in S5-C0)
 - **Status:** open
 
 ### TD-165: My work's tiles fill a phone's first screen
 - **Added:** S4-C21
 - **What:** at 390px My work's four summary tiles stack about 420px tall, zeros included, before any work shows; a 2×2 grid at small widths, or quieter zero tiles, would fix it
 - **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
-- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
-- **Status:** open
-
-### TD-166: No keyboard shortcuts on the lists, and reordering takes three steps
-- **Added:** S4-C21
-- **What:** the backlog, the board and the tree have no shortcut to move between rows, focus search or open the selected row; reordering is select, Move, then a choice; no bulk status change or move
-- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
-- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Fix by:** S5-C0l (placed in S5-C0)
 - **Status:** open
 
 ### TD-167: The Timeline doesn't mark overlapping phases
 - **Added:** S4-C21
 - **What:** the Timeline is a table: a phase starting before the one above ends ("Test – Pre-Architecture" from Dec 15 under "Planning" to Dec 31) shows nothing; the Gantt chart is v2 (DL-199), so this is a hint only, if wanted
 - **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
-- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Fix by:** S5-C10 (placed in S5-C0)
 - **Status:** open
 
 ### TD-168: A workspace admin's Add member offers Owner, then refuses it
 - **Added:** S4-C21
 - **What:** on the workspace's staff, a workspace admin's Add member dialog offers the Owner role and refuses it ("You don't have permission to do that.") only once the account details are filled in; the rank rule says each control offers only what you may do (design-doc §5)
 - **Why:** found by S4-C21's `user-guide-verifier` in Slice 1's dialog, outside this slice's rows; minor (the server refuses it, nothing is changed)
-- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Fix by:** S5-C0h (placed in S5-C0)
 - **Status:** open
 
 ### TD-169: A suggested username may count as empty on a quick submit
 - **Added:** S4-C21
 - **What:** once, in the workspace's Add member "create account" step, selecting Create account about 0.3 s after typing the Name gave "Username: This is required." while the suggested username showed in the field; with a longer pause it worked. Not reproduced
 - **Why:** found by S4-C21's `user-guide-verifier` once, in Slice 1's dialog; minor and not reproduced, so its cause is unknown
-- **Fix by:** Slice 5 (its planning places it in a row, or drops it)
+- **Fix by:** S5-C0h (placed in S5-C0)
 - **Status:** open
 
 ## Resolved
@@ -1081,3 +1074,7 @@ Entry format:
 ### TD-157: A row drag's drop line vanishes in forced-colors mode
 - **Added:** S4-C19
 - **Status:** resolved in S4-C21 (an unlayered `forced-colors` rule in `base.css` draws the drop point as a `CanvasText` border, as thick as the focus ring; `e2e/timeline.spec.ts` drags in forced colors and checks the border; it also resolves TD-139's drop line)
+
+### TD-166: No keyboard shortcuts on the lists, and reordering takes three steps
+- **Added:** S4-C21
+- **Status:** resolved in S5-C0 (closed as accepted: bulk edit is v2, screen inventory; shortcuts are looked at with Slice 7's search) (owner, Dec 24, 2026)

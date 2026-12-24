@@ -2,8 +2,8 @@
 
 Companion to `design-doc.md`, `schema-doc.md`, and `testing-strategy.md` (section references
 like §3 point to the design doc). This document covers **Slice 0 (skeleton)**, **Slice 1 (auth,
-tenancy, projects)**, **Slice 2 (requirements and approvals)**, **Slice 3 (tasks)**, and **Slice 4
-(workflow and readiness)**, plus placements for later slices. Later slices get the same treatment
+tenancy, projects)**, **Slice 2 (requirements and approvals)**, **Slice 3 (tasks)**, **Slice 4
+(workflow and readiness)**, and **Slice 5 (sprints, milestones, and gates)**, plus placements for later slices. Later slices get the same treatment
 when they're next up.
 
 ## How slices work
@@ -30,7 +30,7 @@ marked for the slice is in the model (the `slice-end` skill, "With step 2").
 | **2** | Requirements & approvals: Slice 1's leftovers and the owner's UI feedback first (S2-C0a to S2-C0j); requirements (tree, `RQ` numbering, rank, revisions compared, item history, delete and trash), approvals with named approvers and their replacement (My work's approvals section), `log_change()` and the activity log, the export-control gate, rendered markdown and the CSP; then "Show deactivated" on the built lists, the session list, favorite projects, and the Documentation page (DL-238). |
 | 3 | Tasks and subtasks, phases, workstreams, transition rules, rank for tasks; backlog and board (the board is SVAR Kanban through a wrapper, ui-design-guide §7.1; DL-64); copy branch name; My work's task sections (assigned, awaiting review) and summary; the project activity feed, the filter bar, CSV export, saved filters, and the project home's Get started checklist. Its first group, S3-C0a to S3-C0q and the outside review's Package 4 and 5 rows, polishes Slice 2's screens, applies the Slice 2 retro's code changes and the rest of the owner's Slice 2 feedback, and spikes the backlog's widget. |
 | 4 | Workflow and readiness: the Slice 3 retro's actions, the orchestrator-and-subagent workflow and its trial (with the auto-continue trial), what Waterline needs to track its own build, the owner's Slice 3 UI feedback, the outside chat handoff, and Slice 3's carried-over findings. Planned in S4-C0 from `docs/reviews/s4/S4-plan-draft.md` (DL-455). |
-| 5 | Sprints (module), including completing a sprint with unfinished tasks; milestones/gates. |
+| 5 | Slice 4's findings and the owner's UI feedback first (S5-C0a to S5-C0m); sprints (module), including completing a sprint with unfinished tasks; milestones, gates, and releases, with gate approvals; the visual timeline. |
 | 6 | Test cases, runs, results (with assignees), ad-hoc runs, re-running failed cases; My work's test-case section. |
 | 7 | Comments, tags (with the built-in per-type defaults, copied into new orgs and backfilled into existing ones), dependencies, links, search; the comment prompt when a task is sent back from review. |
 | 8 | Pre-deployment hardening: TD-12, the items of TD-14, TD-17, TD-83, and the nightly session cleanup as the job queue's first real job (with the worker back in the default stack, DL-404), with the other entries due before the first non-local deployment (TD-13, TD-28, TD-29, TD-63, TD-87) and the workspace audit log page (DL-393). Its checkpoints aren't defined yet. |
@@ -1959,29 +1959,105 @@ are in `docs/reviews/s4/rows/`.
       end shows how many days late it is.
 - [ ] Documentation's sidebar groups collapse, and Previous and Next look alike.
 
+## Slice 5 — Sprints, milestones, and gates
+
+**Goal:** a project plans its work in sprints, from the backlog to a completed sprint's summary; it
+tracks milestones, gates, and releases against their baselines, and signs gates off through
+approvals; the Timeline shows the plan as a picture beside its table; a module can be turned off;
+and the Slice 4 retro's findings and the owner's UI feedback are in (DL-482).
+
+**Before starting:** the plan record's questions (`docs/reviews/s5/S5-plan.md`, Part 5) answered by
+the owner (done, Dec 24, 2026, but for Q11, which only S5-C0m waits for); `uv run wl audit` green.
+The plan record's Part 2 holds each row's requirements, endpoints, and actions; the row's tasks go
+in `docs/reviews/s5/rows/S5-<row>.md`, written before it starts (DL-478, DL-482). Web rows are
+provisional until then.
+
+**Carry-in tech debt** (Fix by: Slice 5 or an S5 row):
+
+| TD | Row |
+|---|---|
+| TD-156 | S5-C0e |
+| TD-168, TD-169 | S5-C0h |
+| TD-158, TD-159, TD-161 | S5-C0i |
+| TD-160 | S5-C0j |
+| TD-162, TD-163, TD-164, TD-165 | S5-C0l |
+| TD-167 | S5-C10 |
+| TD-19, TD-64, TD-86, TD-116, TD-139 | S5-C16 (the tech-debt review and the manual pass) |
+
+**Groups** (the owner looks at each group's screens at its review points):
+
+| Group | Rows | Review point |
+|---|---|---|
+| G1 Cleanup | S5-C0a to S5-C0e | after S5-C0e |
+| G2 Feedback and polish | S5-C0f to S5-C0m | after S5-C0i and S5-C0m |
+| G3 Sprints | S5-C1 to S5-C7 | after S5-C5 and S5-C7 |
+| G4 Milestones and gates | S5-C8 to S5-C15 | after S5-C11 and S5-C15 |
+
+**Security reviewer:** S5-C0h, S5-C0k, S5-C1, S5-C8, S5-C12 and S5-C12a, and any row the `checkpoint` skill's list
+names.
+
+### Checkpoints
+
+| # | Checkpoint | Includes |
+|---|---|---|
+| 0 | Planning | This record; the build plan's Slice 5 section; the decision-log entries; the readiness review and `docs-consistency`; docs only |
+| 0a | Tooling and process deletions | Simplicity 5, 7, 12, 13; one tech-debt regex |
+| 0b | One actions menu, one announcer | Simplicity 1, 2, 6; the double clipboard announcement; one person-picker adapter, the Lead picker's search |
+| 0c | One side-panel composable | Simplicity 3 |
+| 0d | Item services' shared loading and locks | Simplicity 4 |
+| 0e | Our own focus tooltip | TD-156 |
+| 0f | Tabs, spacing, and forms | One tab style; "No changes to save" on hover and focus; admin-page spacing and columns; My work's rows |
+| 0g | Shell and navigation | The organization menu; favorites in the project menu; the project de-selected on Account; Documentation's groups open |
+| 0h | Adding people | The "already a member" bug; a way back; Users' missing add; TD-168, TD-169 |
+| 0i | Requirements page and filters | The toolbar, the hint, the filter menu; TD-158, TD-159, TD-161 |
+| 0j | Item panel and subtasks | The panel's header, tabs, Approval hint, status, More details; subtasks (TD-160) |
+| 0k | Restriction: categories hidden, exports marked | The UI hides categories; the CSV header and file name (DL-488) |
+| 0l | Smaller list fixes | TD-162, TD-163, TD-164, TD-165; a task count per workstream |
+| 0m | Documentation text | The guide pages rewritten |
+| 1 | Sprints: table and API | `sprint`; list, create, read, edit, delete |
+| 2 | Tasks in sprints | `task.sprint_id`; filter; move into a sprint |
+| 3 | Starting and completing a sprint | Start, complete, summary |
+| 4 | Sprints page and the module | The page and dialogs; `sprints` ships; the turned-off page |
+| 5 | Sprint planning in the backlog | Sprint sections; Move to sprint |
+| 6 | The task's sprint, and the sprint filter | Sprint on the task, in Create task, and as a filter |
+| 7 | Completing a sprint, and its summary | The complete dialog; the summary page |
+| 8 | Milestones: table and API | `milestone`; list, create, read, edit, delete |
+| 9 | Tasks in milestones | `task.milestone_id`; filter; progress |
+| 10 | Milestones on the Timeline | The table, its dialogs, slippage; phase-order warnings (TD-167); the dialogs' shared code |
+| 11 | Milestone page and the task's milestone | Panel and full page; Milestone on the task, lists, and board |
+| 12 | Gate approvals: requests | Request, read, cancel, approve by hand |
+| 12a | Gate approvals: decisions | Decide, re-open, replacement, My work, the feed |
+| 13 | Gate approvals: screens | The Approval section on a gate; My work |
+| 14 | The visual timeline | Phases as bars and milestones as markers, read-only |
+| 15 | Project home | Current sprint and next milestone; the checklist |
+| 16 | Slice verification | `slice-end` |
+
+### Done when
+
+- [ ] A member creates a sprint, fills it from the backlog by drag and by the Move menu, and starts
+      it; a second sprint can't be started while one is active.
+- [ ] The backlog and the board filter by sprint.
+- [ ] Completing a sprint asks where its unfinished tasks go; its summary lists what finished and
+      what rolled over.
+- [ ] With Sprints turned off, its sidebar entry is gone, its page says it's off, and turning it on
+      again brings everything back.
+- [ ] Milestones, gates, and releases show on the Timeline with their progress and days late, and in
+      the picture above the tables; the lists and the board filter by milestone.
+- [ ] A gate is requested, approved, rejected, and re-opened by named approvers, who find it on My
+      work; a member can't approve one by editing its status.
+- [ ] Adding someone already in the organization says so at the first step.
+- [ ] No screen shows restriction categories; an export with anything restricted in it says the
+      level in its file name.
+
 ## Later slices — placements decided so far
 
 Journey decisions (Oct 6–7, 2026) placed in the slice that builds their feature. These are
 notes for each slice's planning, not plans.
 
-- **Slice 5** (DL-481, the Slice 4 retro): S5-C0 places, as `S5-C0a` rows onward, the accepted
-  `simplicity-auditor` findings from S4-C21 (1 to 7, 12 and 13, and the six smaller items, to
-  revisit; `docs/reviews/s4/S4-C21.md`), the CSV exports' restriction marking (design-doc §3.1),
-  and every item of the owner's `docs/reviews/s4/S4-ui-feedback.md`.
-- **Slice 5** (DL-346): the backlog narrows to tasks without a sprint, beside its sprint
-  sections (design-doc §6, "Manual ordering").
-- **Slice 5** (DL-199): the Sprints page and a completed sprint's summary (from `activity_log`);
-  hard-deleting a planned sprint (its tasks back to the backlog); the Timeline's milestones and
-  slippage; releases as a milestone filter on lists and the board, with a progress bar on each
-  milestone; re-opening a gate (DL-195: a rejected round moves the milestone back to
-  `in_progress`; a `released` milestone can't be re-opened).
-- **Slice 5** (DL-239): the turned-off module page (design-doc §1.1, UI-SHL-13), with Sprints,
-  the first module that can be turned off.
-- **Slices 5 and 9** (DL-155): when `sprints` (Slice 5) or `github` (Slice 9) ships, whether
-  existing software projects get it turned on (DL-136).
-- **Slice 5:** completing a sprint with unfinished tasks moves them to the next planned sprint
-  (earliest `start_date`) or the backlog, in one request, each `sprint_id` change logged (design-doc
-  §6, Sprint).
+- **Slice 9** (DL-155): when `github` ships, whether existing software projects get it turned on
+  (DL-136; Sprints: on, DL-483).
+- **Slice 6** (DL-487): its planning places the board opening on the active sprint, with a control to
+  show every task, and TD-142 with it.
 - **Slice 6:** `test_result.assignee_id` (assigning a planned case); "Re-run failed cases"
   (a new run of the `failed` cases, optionally the `blocked` ones, as `not_run` rows, with
   `test_run.source_run_id`; design-doc §8); correcting a result while its run is open, with
@@ -2016,5 +2092,3 @@ notes for each slice's planning, not plans.
   screen").
 - **Slice 9** (DL-460): API keys and the public API for outside callers, tied to a named first
   consumer (DL-393); without one by Slice 9's planning, they wait.
-- **Not yet placed** (DL-448): a Tasks count per workstream on the Workstreams page (a field on
-  the workstream read), placed at a later slice's planning.
