@@ -39,7 +39,8 @@ Read `common.md` first.
 - **Files:** new `frontend/src/components/PageTabs.vue` and `tabLook.ts` beside it, with a spec;
   `views/task/TasksView.vue`; `views/project/ProjectSettingsTabs.vue`; the UI guide.
 - **Interface:** `<PageTabs label="Task views" :tabs="[{ label, to, current }]" />`. `tabLook.ts` exports
-  the class strings (`TAB_STRIP`, `TAB`, `TAB_CURRENT`, `TAB_OTHER`), which C0j also uses.
+  the class strings (`TAB_STRIP`, `TAB`, `TAB_CURRENT`, `TAB_OTHER`) and `TAB_TEXT` (`px-3 text-lg
+  font-medium`), part of `TAB`, which C0j also uses.
 - **Look:** Tasks' own, unchanged: strip `flex flex-wrap gap-x-4 border-b border-border-subtle` (it wraps,
   as Project settings' does at 320 px); link `-mb-px px-3 pb-3 text-lg font-medium no-underline`; the
   current one `border-b-3 border-accent text-text`; the others `text-text-muted hover:text-text`, with no
@@ -57,11 +58,12 @@ Read `common.md` first.
 - **Files:** `components/Button.vue`; `views/project/ProjectSettingsView.vue`;
   `views/user/ProfileForm.vue`; `components/NameSlugSettings.vue` (the organization's and the
   workspace's settings); their specs.
-- **Change:** `Button` gains an optional `reason: string`. With `blocked` and `reason` it puts the
-  text in a `<span hidden>` inside the button (`hidden` keeps it out of the button's name, and
+- **Change:** `Button` gains an optional `reason: string`. With `blocked` and `reason` it puts the text
+  in a `<span hidden>` inside the button (`hidden` keeps it out of the button's name, and
   `aria-describedby` still reads it; outside, `Button` would have two roots), points its own
   `aria-describedby` at it, and shows the same text with `v-tip` (C0e). The four places drop their
-  visible `<span>` and pass `:reason="unchanged ? 'No changes to save' : undefined"`.
+  visible `<span>` and their own `:aria-describedby` (it would win over `Button`'s), and pass
+  `:reason="unchanged ? 'No changes to save' : undefined"`.
 - **Visible text:** "No changes to save", in the tooltip only.
 - **Look:** the tooltip's (C0e). Nothing else beside the button.
 - **States:** changed form: no tooltip, no description. Pending: as today. Touch: a tap on the blocked
@@ -111,8 +113,9 @@ Read `common.md` first.
 ### T0f.5 My work's project rows
 - **Files:** `views/my_work/MyProjectRows.vue`, `MyWorkView.spec.ts`; `e2e/shell.spec.ts`.
 - **Change:** the row's one `RouterLink` (the project's name) covers the row: the `li` is
-  `relative`, the link gets `after:absolute after:inset-0`, and the star is `relative z-1` above it,
-  the `li` also `isolate`, which keeps that order inside the row. The key, the organization, the
+  `relative`, the link gets `after:absolute after:inset-0`, and the star is `relative
+  z-(--z-header)` above it, the `li` also `isolate`, which keeps that order inside the row (UI-STY-1:
+  z-indexes come from tokens). The key, the organization, the
   role, and the status stay plain text.
 - **Look:** as today, `hover:bg-hover` on the row; the focus ring stays on the name.
 - **Accessibility:** one link per row, named with the project's name; the star's button first, as today.

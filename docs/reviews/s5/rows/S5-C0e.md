@@ -40,7 +40,9 @@ the panel, which closes.
     and on `pointerenter` after 300 ms (not for touch).
   - **Hides** on `blur`, on a click (but on an `aria-disabled` button a click or a tap shows it: C0f's blocked
     Save), when the button is unmounted, and 100 ms after the pointer has
-    left both the button and the tooltip.
+    left both the button and the tooltip. Showing it cancels a hide that is waiting (a tap's
+    `pointerleave` comes before its click), and a `pointerdown` anywhere else hides it (a tapped button
+    may not take focus, so no `blur` would).
   - **Esc** while it shows, wherever focus is (a capturing `keydown` listener on `document`, there
     only while it shows): hides it, with `preventDefault()` and `stopPropagation()`, so neither the
     dialog's `cancel` nor the split pane's `keydown` acts.
@@ -59,7 +61,8 @@ the panel, which closes.
   - `tip.spec.ts`: "shows the name on focus", "shows it on hover after a moment", "not for a touch",
     "hides on blur", "Esc hides it and nothing else hears it" (the event is default-prevented and
     doesn't reach a parent's listener; a second Esc does), "stays while the pointer is on it", "goes
-    with its button", "nothing without a text", "a tap on a blocked button shows it", "Esc hides one shown by
+    with its button", "nothing without a text", "a tap on a blocked button shows it, and
+    it stays until a tap elsewhere", "Esc hides one shown by
     hover".
   - The three components' tooltip cases change to it; their `title` assertions go.
   - `e2e/task-detail.spec.ts` › "an icon button's name shows on focus in the narrow panel, and Esc

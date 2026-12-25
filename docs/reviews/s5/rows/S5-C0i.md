@@ -77,19 +77,26 @@ Read `common.md` first.
   goes to the filter's chip (`chipButtons[name]`); when unticking the last value takes the chip
   away, to Add filter, as `remove` does. Date filters stay open: they are two fields. A search in
   Find doesn't close it.
-- **Keyboard:** Enter and Space on a focused box or radio are handled on `keydown`: they choose it
-  if it isn't chosen, then close (a native box ignores Enter, and Space on a chosen radio fires no
-  `change`). The arrow keys on Sort's radios choose as they move: a `change` made while an arrow key
-  is down applies and doesn't close. Esc closes as today. Sort's field and direction are two
-  choices, so setting both takes two openings.
-- **Announcement:** the count's, as today (UI-TBL-3).
+- **Keyboard:** Enter and Space on a focused box or radio are handled on `keydown`: a box they toggle,
+  ticked or not; a radio they choose if it isn't chosen; then the popover closes (a native box ignores
+  Enter, and Space on a chosen radio fires no `change`). The arrow keys on Sort's radios choose as they
+  move: a `change` made while an arrow key is down applies and doesn't close. Esc closes as today.
+  Sort's field and direction are two choices, so setting both takes two openings.
+- **Announcement:** the count's, as today (UI-TBL-3). "Me unticked." and "None unticked." are still said
+  once the popover has closed: `onHide` clears only Find's waiting message.
 - **Rules:** UI-TBL-10 "each change applies at once, and from S5-C0i closes the popover (DL-489)".
 - **Tests:** `FilterBar.spec.ts` › "choosing a value applies it, closes the popover, and focuses the
   chip", "unticking the last value focuses Add filter", "None closes it", "a person added closes
-  it", "a date doesn't", "an arrow key on a sort doesn't, Enter does", "the host answers a tick
+  it", "a date doesn't", "an arrow key on a sort doesn't, Enter does", "Space unticks a ticked box, then
+  closes it", "the host answers a tick
   later: focus is still on the chip". The specs that ticked two values in one opening now open the
-  chip again: a changed behavior, so those edits are expected. `e2e/backlog.spec.ts` › "a long
-  Workstream filter: found by name…" follows. Proves R0i.2.
+  chip again: a changed behavior, so those edits are expected. Replaced, since they assert that the
+  popover stays open: `FilterBar.spec.ts` › "keeps a chip whose last value is unticked until its
+  popover closes…", "keeps a person unticked in the popover listed…", "keeps a long list in its
+  order…", "keeps the chip expanded and controlling the popover after a tick…"; and the Assignee
+  steps of `e2e/backlog.spec.ts` (~171 to 213). "says the values None unticked, and None a value
+  unticked…" stays, one tick to an opening. `e2e/backlog.spec.ts` › "a long Workstream filter: found
+  by name…" follows. Proves R0i.2.
 - **Leaves alone:** what is sent, the URL, and the order of values while it is open.
 
 ### T0i.3 The menu's groups, and List settings

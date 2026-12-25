@@ -4078,7 +4078,8 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   Restriction as a two-column definition list. The actions stay in the header, not at the bottom
   (the owner, over `S2-ui-feedback.md`).
 - **Supersedes:** none
-- **Superseded by:** DL-387 (in part: the icon buttons after the title)
+- **Superseded by:** DL-387 (in part: the icon buttons after the title); DL-491, in part (the
+  two-column list)
 - **Applies to:** build plan (S3-C0d)
 - **Source:** owner, Nov 9, 2026 (chat session, UI polish; handoff decision 5)
 
@@ -4087,7 +4088,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Decision:** The full page uses the same action set beside its `h1` (Edit, Change status, ⋯),
   with the ID and status badge under the `h1`, and the same definition list.
 - **Supersedes:** none
-- **Superseded by:** none
+- **Superseded by:** DL-491, in part (the two-column list)
 - **Applies to:** build plan (S3-C0d)
 - **Source:** owner, Nov 9, 2026 (chat session, UI polish; handoff decision 6)
 
@@ -6431,10 +6432,12 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   milestone that is reached isn't "released". (3) A row's menu has no Change role when the user could
   give only the role the person already has. (4) The backlog shows no section headings until the
   project has an active or planned sprint. (5) Only a project admin moves a gate out of `approved`,
-  to `released` or `cancelled` too. The rest of the row files' choices are in
-  `docs/reviews/s5/S5-C0.md`.
-- **Supersedes:** DL-449, in part (the home's two numbers)
+  to `released` or `cancelled` too. (6) More details shows its facts in one column in view mode, each
+  term beside its value; the edit form keeps two (added Dec 25, by the review of the row files'
+  fixes). The rest of the row files' choices are in `docs/reviews/s5/S5-C0.md`.
+- **Supersedes:** DL-449, in part (the home's two numbers); DL-325 and DL-326, in part (the two-column
+  list, in view mode)
 - **Superseded by:** none
-- **Applies to:** design-doc §6.2, §11 (as each row is built); build plan (S5-C0h, S5-C5, S5-C8, S5-C12a, S5-C13)
+- **Applies to:** design-doc §6.2, §11 (as each row is built); build plan (S5-C0h, S5-C0j, S5-C5, S5-C8, S5-C12a, S5-C13)
 - **Source:** the session, Dec 24, 2026, by its own recommendations, as the owner asked for S5-C0's row files
   only; reported to the owner with S5-C0, to confirm or overrule

@@ -86,10 +86,11 @@ Read `common.md` first.
   `views/requirement/RequirementFacts.vue`, `components/TaskBacklog.vue`, `views/timeline/TimelineView.vue`,
   `views/workstream/WorkstreamsView.vue` (their handles), `composables/useItemDetail.ts`; specs.
 - **Change:**
-  - Tabs: `tabPt` (`composables/useItemDetail.ts`) already draws the bar; `tabLook.ts` also exports
-    `TAB_TEXT` (`px-3 text-lg font-medium`), which it and `PageTabs` use. `tabPt` keeps its own
-    padding, bar, and line: its comment says a tab pulled over the line is clipped, so the strip's
-    classes can't be used whole. Still PrimeVue's `role="tab"`.
+  - Tabs: `tabPt` (`composables/useItemDetail.ts`) already draws the bar; it takes C0f's `TAB_TEXT` for
+    its text, so its `font-normal` goes and every tab is `font-medium` (which still undoes Aura's 600;
+    its comment says so). `tabPt` keeps its own bottom padding, bar, and line: its comment says a tab
+    pulled over the line is clipped, so the strip's classes can't be used whole. Still PrimeVue's
+    `role="tab"`.
   - Approval hint: the reason beside the blocked button becomes `text-sm text-text-muted` under the
     buttons with a leading `info` icon (`aria-hidden`), still the button's `aria-describedby`. It renders
     only while its cause holds (a pending request, or Rejected), as today; the sentences are unchanged.
@@ -98,11 +99,13 @@ Read `common.md` first.
     a value): `TaskFacts` and `RequirementFacts` take an `inline` prop, set in view mode only, which
     draws a pair as `flex gap-2` with the term `min-w-28 shrink-0`. The edit form keeps its spacing.
   - Handles: `size-6` grip in a `--control-height` box, `text-text` on `hover:bg-hover`; the same in every
-    list with one (backlog, phases, workstreams, subtasks), so they match. The requirement tree has none.
+    list with one (backlog, phases, workstreams), so they match. Subtasks and the requirement tree have
+    none.
 - **Rules:** UI-TOK-9, UI-TOK-10 (a blocked action's reason stays visible), UI-TOK-6 (24 px targets).
 - **Tests:** `ApprovalSection.spec.ts` › "the hint shows while a request is pending", "none once it's
   decided", "a rejected requirement says why, once". `ItemDetails.spec.ts` › axe with the new layout.
-  The detail specs' tab cases unedited. Proves R0j.3, R0j.4, R0j.6, R0j.8.
+  The detail specs' tab cases are unedited but one: `RequirementView.spec.ts` ~344 expects
+  `font-medium` on the other tab too, not `font-normal`. Proves R0j.3, R0j.4, R0j.6, R0j.8.
 - **Leaves alone:** which facts each group holds; drag behavior.
 
 ### T0j.3 (O) Two versions of subtasks to try
@@ -139,7 +142,10 @@ Read `common.md` first.
 
 ## Docs
 
-UI guide: UI-SHL-11's Header and UI-SVR-6 (their "from S5-C0j" becomes the rule), §8's `ItemPanel` line.
+UI guide: UI-SHL-11's Header and UI-SVR-6 (their "from S5-C0j" becomes the rule); UI-SHL-11's details:
+one column in view mode, the edit form keeping two (DL-491 (6)), and its "the statuses as the status menu
+lists them"; §8's `ItemPanel`, `StatusMenu`, and `ItemActionsMenu` lines. The developer guide's lines on
+`StatusMenu` and `ItemActionsMenu` (~999, ~1241).
 Design-doc §6 where it says the Actions menu changes a card's status. The guide pages on tasks, the board,
 and requirements. Screenshots: the task and requirement panels. Tech debt: TD-160 to Resolved.
 

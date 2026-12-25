@@ -53,8 +53,9 @@ Read `common.md` first.
     list's spec, as in `services/requirement.py`: its query model forbids other parameters) and
     leaves out projects where that account has an explicit membership; an unknown email leaves out
     none.
-- **Layers:** the check is `OrgService`'s; the projects filter `ProjectMemberService`'s, through
-  `ProjectRepository.live_in_org(org_id, not_on=user_id)`.
+- **Layers:** the check is `OrgService`'s; the projects filter is `ProjectMemberService`'s, in the
+  `CustomFilter`'s `apply` (no explicit membership for the account with that email, lowercased and
+  trimmed); `ProjectRepository.live_in_org` is unchanged.
 - **Tests:** `test_org_member_check.py` › "a member", "not a member", "a deactivated account", "an unknown
   email is neither", "an email in capitals", "a missing email is a 422", "a member without the right gets
   a 403", "someone outside the organization gets a 404", "another organization's admin gets a 404".
@@ -97,8 +98,9 @@ Read `common.md` first.
   focus. Proves R0h.3.
 
 ### T0h.4 Roles offered, and the username's error
-- **Files:** `views/workspace/StaffView.vue`, `views/org/OrgMembersView.vue`,
-  `views/roster/NewAccountFields.vue`, `composables/useUsernameSuggestion.ts`, their specs.
+- **Files:** `views/workspace/StaffView.vue`, `views/org/OrgMembersView.vue`, `views/roster/roster.ts`,
+  `RosterPage.vue`, `ChangeRoleDialog.vue`, `NewAccountFields.vue`,
+  `composables/useUsernameSuggestion.ts`, their specs.
 - **Change:**
   - `roster.roles` (used by Add) keeps Owner and Admin only when the workspace's
     `allowed_actions` has `workspace_staff.manage_admins`, or the organization's has
@@ -107,7 +109,9 @@ Read `common.md` first.
   - Change role lists the person's current role and those the user may give. An admin may still step
     down on their own row (`services/roster.py`), so Admin and Member show there. With only the
     current one left (an admin without `manage_admins` on a Member's row), the row's menu has no
-    Change role.
+    Change role. `Roster` gains an optional `rolesFor?(row): RoleOption[]`, which these two pages
+    set: `ChangeRoleDialog` offers it, else `roles`, and `RosterPage` leaves Change role out when it
+    gives only the current role. A project's roster doesn't set it.
   - When a suggestion fills the username, `NewAccountFields` emits `edit` `'username'`, which clears its
     error; `edited` stays false, so suggestions go on.
 - **Rules:** design-doc §5's rank rule ("each control offers only what you may do"); UI-TOK-10.

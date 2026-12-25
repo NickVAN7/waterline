@@ -89,14 +89,17 @@ Read `common.md` first.
   changed", "export control is named". `ActivityView.spec.ts` › "Field doesn't offer the categories;
   an old link's chip names it". `e2e/projects.spec.ts` › a step: no "Categories" on the create
   dialog or in settings. Replaced: the category assertions in `ProjectHomeView.spec.ts` (~111),
-  `ItemHistory.spec.ts` (~323), `RequirementView.spec.ts` (~874, ~927), and `e2e/projects.spec.ts`
-  (~71, ~78, which tick "Financial"). Proves R0k.1.
+  `ItemHistory.spec.ts` (~323), `RequirementView.spec.ts` (~874, ~927), `RestrictionBadge.spec.ts` (~26,
+  ~36), `ProjectSettingsView.spec.ts` (~208 to 222, ~606 to 628, which tick `pii`; ~640, the old
+  sentence), `CreateProjectDialog.spec.ts` (~325, which ticks `financial`; ~358, whose 422 now shows in
+  the alert), and `e2e/projects.spec.ts` (~71, ~78, which tick "Financial"). Proves R0k.1.
 - **Leaves alone:** the export-control confirmation on adding people; the 403 for lowering without the
   right.
 
 ## Docs
 
-Design-doc §3.1 (as built), the build plan's CSV convention, the behavior reference (exports), the guide's
+UI-FBK-6 (its "From S5-C0k" becomes the rule); the screen inventory's three "until S5-C0k" lines;
+design-doc §3.1 (as built), the build plan's CSV convention, the behavior reference (exports), the guide's
 project settings and requirements pages. Screenshots: Project settings, New project.
 
 ## Done when
