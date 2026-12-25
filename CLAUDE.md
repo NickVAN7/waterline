@@ -7,7 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S5-C0 (Slice 5's planning) done (DL-482 to DL-491); next: S5-C0a (Tooling and process deletions).
+S5-C0a (Tooling and process deletions) done (DL-492); next: S5-C0b (One actions menu, one announcer).
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)
@@ -102,8 +102,8 @@ outside the current checkpoint's scope.
 
 Hooks block edits to generated files, committed migrations, `.pre-commit-config.yaml` (the
 owner's, DL-30), git's own files (DL-31), the lockfiles, `.env` files, `.claude/settings.json`,
-`.claude/hooks/`, and the frozen spec tests (DL-459, DL-465; developer guide section 11). The git guard (DL-391): **each git or gh command
-is its own Bash call, with nothing else in it** (no `&&`, `;`, `|`, `$(...)`, or redirects); use
+and `.claude/hooks/` (DL-465; developer guide section 11). The git guard (DL-391): **each git or
+gh command is its own Bash call, with nothing else in it** (no `&&`, `;`, `|`, `$(...)`, or redirects); use
 `git -C <path>` for another directory and `git commit -F - <<'EOF'` for a message. When a hook
 blocks you, do what its message says; never work around one with shell commands.
 

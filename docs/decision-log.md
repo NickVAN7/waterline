@@ -5983,7 +5983,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   backend, tracing, an error-tracking service. No spec test is deleted, weakened, or rewritten
   without the owner's approval (S4-C8 stops for it).
 - **Supersedes:** none
-- **Superseded by:** none
+- **Superseded by:** DL-492, in part (S4-C1's spec-test freeze)
 - **Applies to:** build plan (Slice 4); `docs/audit/`
 - **Source:** owner, Dec 11–12, 2026 (S4-C0, the Slice 4 plan's review; `docs/reviews/s4/S4-plan.md`)
 
@@ -6065,7 +6065,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   environment, so only the owner turns it on, by starting the session that way; S4-C2 (the
   format hook) and later tooling rows use it.
 - **Supersedes:** none
-- **Superseded by:** none
+- **Superseded by:** DL-492, in part (the freeze file)
 - **Applies to:** `.claude/hooks/protect_files.py`, developer guide section 11 (at S4-C1);
   build plan (S4-C1, S4-C2)
 - **Source:** owner, Dec 13, 2026 (S4-C0, Q-C1-1 in `docs/reviews/s4/rows/S4-C1.md`)
@@ -6441,3 +6441,17 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Applies to:** design-doc §6.2, §11 (as each row is built); build plan (S5-C0h, S5-C0j, S5-C5, S5-C8, S5-C12a, S5-C13)
 - **Source:** the session, Dec 24, 2026, by its own recommendations, as the owner asked for S5-C0's row files
   only; reported to the owner with S5-C0, to confirm or overrule
+
+### DL-492: The spec-test freeze goes; the recorded hashes stay
+- **Date:** 2026-12-25
+- **Decision:** `wl spec-freeze`, `.claude/spec-freeze.txt`, and their part of `protect_files.py` are
+  deleted: they repeated a check. The review record still holds each spec test's hash,
+  `checkpoint-reviewer` still compares the files with them, and changing a spec test still needs the
+  owner's approval. What is lost: a spec test edited by accident is found at the review, no longer
+  stopped at the edit.
+- **Supersedes:** DL-459, in part (S4-C1's spec-test freeze); DL-465, in part (the freeze file)
+- **Superseded by:** none
+- **Applies to:** `.claude/hooks/protect_files.py`, the `checkpoint` and `test-writer` skills,
+  `builder`; build plan; developer guide sections 3 and 11
+- **Source:** owner, Dec 22, 2026 (DL-481 (1): S4-C21's simplicity finding 12), placed at S5-C0
+  (`docs/reviews/s5/S5-plan.md`, R0a.3)

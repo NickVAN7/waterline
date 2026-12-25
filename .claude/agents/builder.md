@@ -54,7 +54,7 @@ guess.
   make it pass without doing something the task doesn't say, ask. You may add a test only when a
   gate needs it (coverage, a surviving mutant), written as `.claude/skills/test-writer/SKILL.md`
   says and listed in `DONE`.
-- Never: a file listed in `.claude/spec-freeze.txt`; a spec test under `backend/tests/**/rules/`
+- Never: a spec test under `backend/tests/**/rules/`
   or `backend/tests/**/authz/`; a migration; anything in `.claude/`; anything in `docs/` the task
   doesn't name.
 - Never run `git commit`, `git stash`, `git checkout`, or `git restore`. The working tree may hold

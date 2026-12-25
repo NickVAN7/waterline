@@ -31,7 +31,7 @@ Read `common.md` first.
 
 ## Tasks
 
-### T0a.1 (O) `wl tokens` without `--json`
+### T0a.1 (O) (WTL-131) `wl tokens` without `--json`
 - **Files:** `tools/cli/src/waterline_cli/main.py` (the `as_json` option, its branch, and `import
   json` if nothing else uses it), `tools/cli/tests/test_tokens.py`, `docs/developer-guide.md` section
   3 (the `wl tokens` row).
@@ -39,7 +39,7 @@ Read `common.md` first.
   (`wl tokens 2026-12-15 --json` exits 2). `test_the_table_ends_with_the_total` passes unedited.
   Proves R0a.1.
 
-### T0a.2 (O) The audit lens
+### T0a.2 (O) (WTL-132) The audit lens
 - **Files:** `.claude/agents/simplicity-auditor.md`, `.claude/audit/SOURCES.md`.
 - **Change:** in "The lens", delete: "React / JSX" with its code block; both "Verification" headings
   with their lists; and the four Red Flags about idempotency (the `SELECT` then `INSERT` race, the
@@ -47,7 +47,7 @@ Read `common.md` first.
   copied say what is left out, and so does `SOURCES.md`. Every line kept stays verbatim.
 - **Tests:** none (an agent's text). Proves R0a.2, by the reviewer's read.
 
-### T0a.3 (O) The spec-test freeze goes
+### T0a.3 (O) (WTL-133) The spec-test freeze goes
 - **Files, deleted:** `tools/cli/src/waterline_cli/spec_freeze.py`, `.claude/spec-freeze.txt`.
 - **Files, changed:**
   - `tools/cli/src/waterline_cli/main.py`: the `spec-freeze` command and its two imports.
@@ -68,7 +68,7 @@ Read `common.md` first.
 - **Tests:** the hook test above; `uv run wl spec-freeze` exits 2 (no such command). Proves R0a.3.
 - **Leaves alone:** every other guard in `protect_files.py`; the records under `docs/reviews/s4/`.
 
-### T0a.4 (O) No `queueing_lock`
+### T0a.4 (O) (WTL-134) No `queueing_lock`
 - **Files:** `backend/app/jobs/enqueue.py`: `_defer` keeps only its first branch and `enqueue_ping`
   loses the argument, so `AlreadyEnqueued` and the savepoint go, and both return `int`.
   `backend/tests/integration/jobs/test_enqueue.py`: the two queueing-lock tests go.
@@ -81,7 +81,7 @@ Read `common.md` first.
   still holds. The spike and scenario G are evidence.
 - **Tests:** the other enqueue tests pass unedited. Proves R0a.4.
 
-### T0a.5 (O) One tech-debt expression
+### T0a.5 (O) (WTL-135) One tech-debt expression
 - **Files:** `tools/cli/src/waterline_cli/tech_debt.py`.
 - **Change:** one compiled `_FIELD` (`^- \*\*(?P<name>[^*:]+):\*\*(?P<value>…)` up to the next field or
   the end) reads an entry's fields into a `dict`; `overdue` looks at `Status` and `Fix by`.

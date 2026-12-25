@@ -27,7 +27,7 @@ async def test_a_job_logs_with_its_requests_id(
 
     async with concurrency() as session:
         with request_id.set("abcdefgh-1234"):
-            await enqueue_ping(session, "hello", queueing_lock="ping")
+            await enqueue_ping(session, "hello")
         await session.commit()
     logger, recorder = logging.getLogger("app.jobs.tasks.ping"), Recorder()
     logger.addHandler(recorder)

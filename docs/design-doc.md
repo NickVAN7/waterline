@@ -1863,9 +1863,8 @@ dependency; procrastinate 3.10.0, SQLAlchemy 2.1.1, psycopg 3.3.6, Postgres 18.6
 3. **Getting the driver connection is library-specific**, so it lives only in `enqueue.py`
    (convention 5).
 4. **A failed enqueue fails the request.** The defer runs in the request's transaction, so an
-   error there aborts it. Where a conflict is expected (a `queueing_lock` for "at most one
-   pending job"), `enqueue.py` defers inside a savepoint and treats `AlreadyEnqueued` as
-   "already queued".
+   error there aborts it. Work that needs at most one pending job adds a `queueing_lock` inside
+   a savepoint then (scenario G).
 5. **Convention 4 (outbox) still applies.** Transactional enqueue makes the job itself
    reliable, but a later move to a Redis-backed queue couldn't be transactional, so work whose
    loss matters (webhook deliveries) keeps its own row (`github_webhook_delivery`) as the

@@ -424,6 +424,13 @@ Entry format:
 - **Fix by:** S5-C0h (placed in S5-C0)
 - **Status:** open
 
+### TD-170: mutmut crashed in its clean run, before any mutant
+- **Added:** S5-C0a
+- **What:** in the first `wl check --closing S5-C0a`, `mutmut run` died with a segmentation fault (exit 139) in its clean run, reading an environment variable (`get_mutant_under_test`) inside `tests/unit/rules/test_rank_limits.py` › `test_10000_drops_just_after_one_rank_still_give_a_rank_between`. The stack's top is in `docs/reviews/s5/S5-C0a.md`
+- **Why:** a native crash in the tool, as TD-151's, which asked for a new entry if it came back; the gate stops red, so it can't hide a surviving mutant, and a rerun is the workaround
+- **Fix by:** S5-C16 (the slice's tech-debt review)
+- **Status:** open
+
 ## Resolved
 
 ### TD-1: pre-commit has no frontend or generated-file hooks

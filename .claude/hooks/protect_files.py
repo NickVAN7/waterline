@@ -1,6 +1,6 @@
 """PreToolUse hook: block Claude's file tools from editing generated files, committed migrations,
-the pre-commit configuration (DL-30), git's own files (DL-31), the lockfiles, env files, Claude's
-settings and hooks, the spec-test freeze list, and the spec tests it lists (DL-459, DL-465).
+the pre-commit configuration (DL-30), git's own files (DL-31), the lockfiles, env files, and
+Claude's settings and hooks (DL-465).
 
 Reads the hook input (JSON) on stdin. Exit code 2 blocks the tool call and shows stderr to Claude;
 exit code 0 lets the normal permission flow continue. With `WATERLINE_GUARDRAIL_EDIT=1` in the
@@ -40,7 +40,6 @@ PROTECTED = {
     "backend/uv.lock": _LOCKFILE,
     "tools/cli/uv.lock": _LOCKFILE,
     "frontend/package-lock.json": _LOCKFILE,
-    ".claude/spec-freeze.txt": "The spec-test freeze changes only through `uv run wl spec-freeze`.",
 }
 # Claude's guardrails (AGT-3): open only under the owner's override (DL-465).
 GUARDRAILS = {
@@ -49,7 +48,6 @@ GUARDRAILS = {
     ),
 }
 HOOKS_DIR = ".claude/hooks/"
-FREEZE_FILE = ".claude/spec-freeze.txt"
 OVERRIDE = "WATERLINE_GUARDRAIL_EDIT"
 
 
@@ -57,20 +55,6 @@ def is_env_file(rel: str) -> bool:
     """`.env`, or `.env.<anything>` but the committed `.env.example`, at any depth (SEC-2)."""
     name = rel.rsplit("/", 1)[-1]
     return name == ".env" or (name.startswith(".env.") and name != ".env.example")
-
-
-def frozen(root: Path) -> set[str]:
-    """The freeze list's entries: its non-blank, non-comment lines; none without the file."""
-    try:
-        lines = (root / FREEZE_FILE).read_text().splitlines()
-    except FileNotFoundError:
-        return set()
-    return {line.strip() for line in lines if line.strip() and not line.strip().startswith("#")}
-
-
-def is_frozen(rel: str, entries: set[str]) -> bool:
-    """`rel` is a listed file, or under a listed directory."""
-    return any(rel == entry or rel.startswith(entry.rstrip("/") + "/") for entry in entries)
 
 
 def is_git_internal(path: Path) -> bool:
@@ -140,14 +124,6 @@ def main() -> int:
                 file=sys.stderr,
             )
             return 2
-
-    if is_frozen(rel, frozen(root)):
-        print(
-            f"Blocked: {rel} is a frozen spec test for this checkpoint; changing it needs the "
-            "owner's approval (CLAUDE.md, Always).",
-            file=sys.stderr,
-        )
-        return 2
 
     if rel in GENERATED_FILES:
         # stderr is how a blocking hook tells Claude why.
