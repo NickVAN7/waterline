@@ -7,7 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S5-C0 (Slice 5's planning) done (DL-482 to DL-490); next: S5-C0a (Tooling and process deletions).
+S5-C0 (Slice 5's planning) done (DL-482 to DL-491); next: S5-C0a (Tooling and process deletions).
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)

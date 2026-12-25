@@ -5795,7 +5795,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   started checklist is shown again from Project settings, not from the home.
 - **Supersedes:** none (the S3-C30 row and design-doc §11 named the current phase and the status
   control without their form)
-- **Superseded by:** none
+- **Superseded by:** DL-491, in part (the home's two numbers become three)
 - **Applies to:** design-doc §11 "Project home"; build plan (S3-C30); screen inventory ("Project
   home")
 - **Source:** owner, Dec 7, 2026 (S3-C30's start; each as recommended but showing it again,
@@ -6324,13 +6324,15 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Decision:** Slice 5 is one slice of 31 rows in groups, as `docs/reviews/s5/S5-plan.md` records:
   cleanup (S5-C0a to C0e), feedback and polish (C0f to C0m), sprints (C1 to C7), milestones and
   gates (C8 to C15), and verification (C16), with the owner's looks after C0e, C0i, C0m, C5, C7,
-  C11 and C15. The plan holds each row's requirements, endpoints and actions; its tasks are written
-  in its file under `docs/reviews/s5/rows/` before the row starts. TD-166 (list shortcuts, bulk
+  C11 and C15. The plan holds each row's requirements, endpoints and actions; its tasks are in
+  its file under `docs/reviews/s5/rows/`, all written in S5-C0 and read against the code again when
+  the row starts. TD-166 (list shortcuts, bulk
   edit) is closed as accepted.
 - **Supersedes:** none
 - **Superseded by:** none
 - **Applies to:** build plan (the Slice 5 section, "Later slices"); tech debt
-- **Source:** owner, Dec 24, 2026 (S5-C0; `docs/reviews/s5/S5-plan.md`, Q1, Q5, Q12)
+- **Source:** owner, Dec 24, 2026 (S5-C0; `docs/reviews/s5/S5-plan.md`, Q1, Q5, Q12; the row files,
+  when asked the same day: this entry first said they came later, which was the session's choice)
 
 ### DL-483: Existing software projects get Sprints when it ships
 - **Date:** 2026-12-24
@@ -6420,3 +6422,19 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Superseded by:** none
 - **Applies to:** design-doc §6.2; schema-doc (`milestone`); build plan (S5-C8, S5-C12, S5-C12a)
 - **Source:** owner, Dec 24, 2026 (S5-C0; `docs/reviews/s5/S5-plan.md`, Q15)
+
+### DL-491: What the row files settle beyond the plan
+- **Date:** 2026-12-24
+- **Decision:** (1) The project home gains a third number, gates awaiting approval, linked to the
+  Timeline and shown only when it isn't 0; "pending approvals" counts requirements only, as its link
+  does. (2) A milestone's `released` status is labelled "Completed" on every kind, since a plain
+  milestone that is reached isn't "released". (3) A row's menu has no Change role when the user could
+  give only the role the person already has. (4) The backlog shows no section headings until the
+  project has an active or planned sprint. (5) Only a project admin moves a gate out of `approved`,
+  to `released` or `cancelled` too. The rest of the row files' choices are in
+  `docs/reviews/s5/S5-C0.md`.
+- **Supersedes:** DL-449, in part (the home's two numbers)
+- **Superseded by:** none
+- **Applies to:** design-doc §6.2, §11 (as each row is built); build plan (S5-C0h, S5-C5, S5-C8, S5-C12a, S5-C13)
+- **Source:** the session, Dec 24, 2026, by its own recommendations, as the owner asked for S5-C0's row files
+  only; reported to the owner with S5-C0, to confirm or overrule

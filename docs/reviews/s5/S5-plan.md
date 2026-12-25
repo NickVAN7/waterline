@@ -17,8 +17,8 @@ and §10, the schema doc, the screen inventory, and the code on `s5` at `9499099
 
 **Conventions.** Rows C0a to C0m come before the features (DL-457); features start at C1. A
 requirement is `R<row>.<n>`. Each row's tasks go in `docs/reviews/s5/rows/S5-<row>.md`, their only
-copy (DL-478), written before the row starts. Web rows are provisional until then (build plan,
-"Planning a slice", sizing 2). Tests come first, by `row-test-writer` (DL-479); a row marked
+copy (DL-478), with what the rows share in `common.md`. They were written after this plan, against
+the code, so where the two differ the row file wins (DL-482). Tests come first, by `row-test-writer` (DL-479); a row marked
 **spec** also starts with `spec-test-writer`.
 
 ---
@@ -100,7 +100,7 @@ mutation keeps the existing order: `authorize()`, change, `log_change()`.
 - R0b.2 Every hand-written announce timer whose behavior matches uses `useAnnouncer`;
   `ANNOUNCE_DELAY_MS` moves there. A timer that differs on purpose is listed in the review record.
 - R0b.3 `WorkstreamDialog`'s member search uses `useMemberNames`.
-- R0b.4 A copy is announced once.
+- R0b.4 Copying to the clipboard and saying so is written once (the audit found the code twice).
 - R0b.5 The dialogs that hand-write the person picker's adapter share one, and the Lead picker searches
   instead of loading every member page.
 
@@ -394,6 +394,7 @@ module is off (`authorized(..., module=ProjectModule.SPRINTS)`, which exists).
 | DL-488: A CSV export's name carries the level, not the categories (Q14) | DL-481 (2), in part |
 | DL-489: The panel's header and status button; a choice closes a filter's popover; Documentation's groups open | DL-469 (1), in part; UI-SHL-5, UI-SHL-11, UI-TBL-10, UI-SVR-6, in part |
 | DL-490: A gate's rules follow a requirement's (Q15) | none |
+| DL-491: What the row files settle beyond the plan | DL-449, in part |
 
 **Docs:** the build plan (a Slice 5 section; "Later slices" loses what is placed); design-doc §1.1,
 §3.1, and §6; the schema doc (`sprint`); the screen inventory (the milestone page, the visual

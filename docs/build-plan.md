@@ -1968,9 +1968,9 @@ and the Slice 4 retro's findings and the owner's UI feedback are in (DL-482).
 
 **Before starting:** the plan record's questions (`docs/reviews/s5/S5-plan.md`, Part 5) answered by
 the owner (done, Dec 24, 2026, but for Q11, which only S5-C0m waits for); `uv run wl audit` green.
-The plan record's Part 2 holds each row's requirements, endpoints, and actions; the row's tasks go
-in `docs/reviews/s5/rows/S5-<row>.md`, written before it starts (DL-478, DL-482). Web rows are
-provisional until then.
+The plan record's Part 2 holds each row's requirements, endpoints, and actions; the row's tasks are
+in `docs/reviews/s5/rows/S5-<row>.md`, which wins where the two differ, and is read against the code
+again when the row starts (DL-478, DL-482).
 
 **Carry-in tech debt** (Fix by: Slice 5 or an S5 row):
 
