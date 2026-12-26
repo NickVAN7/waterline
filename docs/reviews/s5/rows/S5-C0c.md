@@ -27,7 +27,7 @@ discard dialog, and `panelDeleted` with the "moved to Trash" message. They diffe
 
 ## Tasks
 
-### T0c.1 (O) `useItemPanel`
+### T0c.1 (O) (WTL-141) `useItemPanel`
 - **Files:** new `frontend/src/composables/useItemPanel.ts` and its spec; `views/task/TasksView.vue`;
   `views/requirement/RequirementsView.vue`.
 - **Interface:**
@@ -43,7 +43,7 @@ useItemPanel<Id extends string | number>({
   reload: () => Promise<unknown>, // the list, after a delete in the panel
   deletedText?: (id: string) => string, // default "<ID> moved to Trash."; milestones have no Trash (C11)
 }): {
-  openId, panelId,                         // refs: today's openNumber and panelNumber
+  panelId,                                 // a ref: today's panelNumber
   panel, detail, discarding,               // template refs the page binds
   go(id: Id, { bySelection }?): void,      // `openTask`, with the selection flag
   dismiss(): void,                         // `closePanel`
@@ -76,3 +76,24 @@ None: no rule and no behavior changes.
 ## Done when
 
 The commit edits no file named `*View.spec.ts` and nothing in `frontend/e2e/`; `keepEdits` exists once.
+
+## Settled details
+
+Settled when the row started (Dec 25, 2026); they win over the text above.
+
+- **`detail`'s type:** each page reads more from it than the composable does (`editing`, and
+  requirements' `awaiting`), so the composable has a second type parameter, `Detail extends { dirty:
+  boolean }`, and a page names both: `useItemPanel<number, InstanceType<typeof TaskDetail>>({ … })`.
+- **`shown`** stays in the pages, so each page clears it when `panelId` changes (the old watcher did
+  both at once). A watcher runs before the next render, so the last item's title never shows over the
+  next one.
+- **`go(id, { bySelection: true })`** on the item already open is no selection: the title takes focus,
+  as today. Without the flag, the opened title always takes focus.
+- **`kept`** runs only after Keep editing, once the selection flag is cleared, as today.
+- **`useItemPanel.spec.ts`** mounts a small host that calls the composable in `setup`, on a real router
+  with memory or web history, and binds a stand-in or the real `ItemPanel` and `ConfirmDialog`. One case
+  beyond the four named, since no page passes it yet: "says the page's own words for a deleted item"
+  (`deletedText`). The rest is covered by the pages' specs.
+- **`openId`** isn't returned: nothing reads it, here or in C11's row (`checkpoint-reviewer`'s question).
+- **The title's clearing** has a spec of its own, `views/itemPanelSwap.spec.ts`, for both pages (review
+  findings 2 and 3), so no `*View.spec.ts` is edited.

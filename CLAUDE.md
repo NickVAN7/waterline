@@ -7,7 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S5-C0b (One actions menu, one announcer) done (DL-493); next: S5-C0c (One side-panel composable).
+S5-C0c (One side-panel composable) done; next: S5-C0d (Item services' shared loading and locks).
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)

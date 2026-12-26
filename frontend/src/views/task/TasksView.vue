@@ -20,14 +20,8 @@
 // shows (S3-C14). A refused move tells the page
 // (TD-85): a stale view is reloaded, and after a 403 so is what the user may do. Loading, the
 // not-found page, and the redirect are `useProjectPage`'s.
-import { computed, nextTick, ref, watch } from 'vue'
-import {
-  onBeforeRouteLeave,
-  onBeforeRouteUpdate,
-  type RouteLocationNormalized,
-  useRoute,
-  useRouter,
-} from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import { api, client } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -48,7 +42,7 @@ import SuccessStatus from '@/components/SuccessStatus.vue'
 import TaskBacklog from '@/components/TaskBacklog.vue'
 import TaskBoard from '@/components/TaskBoard.vue'
 import { type Action, allows } from '@/composables/allowedActions'
-import { useAnnouncer } from '@/composables/useAnnouncer'
+import { useItemPanel } from '@/composables/useItemPanel'
 import { useListQuery } from '@/composables/useListQuery'
 import { useMemberNames, UUID } from '@/composables/useMemberNames'
 import { useLoad } from '@/composables/useLoad'
@@ -311,41 +305,33 @@ watch(
 
 const movable = computed(() => allows(loaded.value, 'task.update'))
 
-// The task open in the side panel, from the URL (`?open=TA-7`), or null.
-const openNumber = computed(() => {
-  const match = /^TA-(\d+)$/.exec(String(route.query.open ?? ''))
-  return match ? Number(match[1]) : null
-})
-const panel = ref<InstanceType<typeof ItemPanel>>()
-// What the panel holds: kept while it closes, so focus goes back before its content does.
-const panelNumber = ref<number | null>(null)
-const shown = ref<Task>()
-watch(
-  () => (allowed.value ? openNumber.value : null),
-  async (number, was) => {
-    if (!number) return panel.value?.close()
-    shown.value = undefined
-    panelNumber.value = number
-    await nextTick()
-    // A selection that opened it keeps focus on the list (DL-435); the ID or Open moves it.
-    const takeFocus = !bySelection
-    bySelection = false
-    if (!was) await panel.value?.open({ takeFocus })
-    else await panel.value?.swapped({ takeFocus })
+// The task open in the side panel (`?open=TA-7`), and where a deleted one went; `done`'s region is
+// its own, apart from the count's.
+const {
+  panelId,
+  panel,
+  detail,
+  discarding,
+  go,
+  dismiss,
+  closed,
+  deleted,
+  said: done,
+} = useItemPanel<number, InstanceType<typeof TaskDetail>>({
+  parse: (open) => Number(/^TA-(\d+)$/.exec(open)?.[1]) || null,
+  format: (number) => `TA-${number}`,
+  projectKey: () => loaded.value!.key,
+  allowed,
+  tabs: { 'project-backlog': 'the backlog', 'project-board': 'the board' },
+  kept: () => {
+    boardRef.value?.selectOpen()
+    backlogRef.value?.selectOpen()
   },
-  { immediate: true },
-)
-let bySelection = false
-// Opening a task: the board's Open, or selecting one at split widths. The selected task is the
-// open one there (DL-432); below 80rem, where the panel covers the list, selecting only selects.
-const wide = useSplitWidth()
-function openTask(number: number) {
-  // Already open: the same address goes nowhere, so the title takes focus, as opening gives it.
-  if (number === panelNumber.value) return panel.value?.focusTitle()
-  const to = { query: { ...route.query, open: `TA-${number}` } }
-  // Another task swaps in, in place: Back still closes the panel.
-  void (panelNumber.value ? router.replace(to) : router.push(to))
-}
+  reload: () => tasks.run(),
+})
+// What the panel shows, once loaded: never the last task's title over the next one.
+const shown = ref<Task>()
+watch(panelId, () => (shown.value = undefined))
 // The panel's opener gone (Open, taken away as the width crossed 80rem): the selected card,
 // else the heading.
 const boardRef = ref<InstanceType<typeof TaskBoard>>()
@@ -354,17 +340,15 @@ const creating = ref<InstanceType<typeof CreateTaskDialog>>()
 function panelFallback() {
   if (!boardRef.value?.focusSelected()) void focusHeading()
 }
+// Selecting a task at split widths opens it: the selected task is the open one there (DL-432);
+// below 80rem, where the panel covers the list, selecting only selects.
+const wide = useSplitWidth()
 function onSelect(number: number) {
-  if (!wide.value) return
-  bySelection = number !== panelNumber.value
-  openTask(number)
+  if (wide.value) go(number, { bySelection: true })
 }
 // The board's `open`: at split widths a selection (Open is only below 80rem), so it keeps focus on
 // the card as the backlog's row does (DL-435).
-function onBoardOpen(number: number) {
-  if (wide.value) bySelection = number !== panelNumber.value
-  openTask(number)
-}
+const onBoardOpen = (number: number) => go(number, { bySelection: wide.value })
 
 // A change made in the panel (a save, a status) shows in the list: it reloads, keeping the open
 // task selected. Not on the first load, which changes nothing.
@@ -373,67 +357,12 @@ function detailChanged(task: Task) {
   shown.value = task
   if (before && before.number === task.number && before.version !== task.version) void tasks.run()
 }
-// Unsaved edits in the panel (DL-323): Close, Esc, Back, another task, Open full page, and the
-// other tab each change the route, so each asks here first, naming the task being left and what
-// happens, as the requirements' panel does.
-const detail = ref<InstanceType<typeof TaskDetail>>()
-const discarding = ref<InstanceType<typeof ConfirmDialog>>()
-async function keepEdits(to: RouteLocationNormalized): Promise<boolean> {
-  if (!detail.value?.dirty || !panelNumber.value) return true
-  const leaving = `${loaded.value!.key}-TA-${panelNumber.value}`
-  const next = to.name !== route.name ? null : String(to.query.open ?? '')
-  if (next === `TA-${panelNumber.value}`) return true
-  const tab = { 'project-backlog': 'the backlog', 'project-board': 'the board' }[String(to.name)]
-  const happens =
-    next === null
-      ? tab
-        ? `Switching to ${tab} discards them.`
-        : 'Leaving this page discards them.'
-      : next
-        ? `Opening ${loaded.value!.key}-${next} discards them.`
-        : 'Closing the panel discards them.'
-  const discard =
-    (await discarding.value?.open({
-      title: 'Discard your changes?',
-      text: `Your edits to ${leaving} aren't saved. ${happens}`,
-      button: 'Discard changes',
-      variant: 'danger',
-      dismiss: 'Keep editing',
-      // An opening by selection keeps focus on the list (DL-435): the dialog returns it there.
-      navigates: !bySelection,
-    })) ?? true
-  if (!discard) {
-    // Kept editing: the open task is still the selected one (DL-432), and the next opening is
-    // judged afresh.
-    bySelection = false
-    boardRef.value?.selectOpen()
-    backlogRef.value?.selectOpen()
-  }
-  return discard
-}
-onBeforeRouteUpdate(keepEdits)
-onBeforeRouteLeave(keepEdits)
 // The other tab, with the filters the two share (DL-430): not the backlog's own (its Status filter,
 // Order, and toggle), nor the open task.
 const OWN = ['status', 'sort', SHOW_CLOSED, 'open']
 const shared = computed(() =>
   Object.fromEntries(Object.entries(route.query).filter(([name]) => !OWN.includes(name))),
 )
-
-function panelClosed() {
-  panelNumber.value = null
-  closePanel()
-}
-// Esc or Close: Back, when the entry before is the list without the panel; otherwise (a shared
-// link) the list replaces it, as the requirements'.
-function closePanel() {
-  if (!route.query.open) return
-  const rest = { ...route.query }
-  delete rest.open
-  const to = router.resolve({ query: rest })
-  if (router.options.history.state.back === to.fullPath) router.back()
-  else void router.replace(to)
-}
 
 // Beside the filters; the old number stays through a reload, not through a first load or an error.
 const countText = computed(() => {
@@ -442,29 +371,6 @@ const countText = computed(() => {
   const n = data.items.length
   return `${n.toLocaleString()}${data.truncated ? '+' : ''} ${n === 1 && !data.truncated ? 'task' : 'tasks'}`
 })
-
-// Where a deleted task went: from the task's page (`history.state.deleted`, said once, not again
-// on a reload of this entry) or from the panel; its region is its own, apart from the count's.
-const { said: done, announce } = useAnnouncer()
-const sayDeleted = (id: string) => announce(`${id} moved to Trash.`)
-const arrived = router.options.history.state.deleted as string | undefined
-if (window.history.state?.deleted)
-  window.history.replaceState({ ...window.history.state, deleted: undefined }, '')
-watch(
-  () => !!loaded.value && allowed.value,
-  (shownNow) => {
-    if (shownNow && arrived && !done.value) sayDeleted(arrived)
-  },
-  { immediate: true },
-)
-// Deleted in the panel: it closes onto the list, focus on the h1 rather than the row's link, which
-// is gone.
-async function panelDeleted(id: string) {
-  panel.value?.close({ returnFocus: false })
-  sayDeleted(id)
-  await tasks.run()
-  await focusHeading()
-}
 
 const announcement = computed(() => {
   if (project.loading.value && !loaded.value) return 'Loading the project…'
@@ -625,7 +531,7 @@ const announcement = computed(() => {
               :tasks="tasks.data.value.items"
               :movable="movable"
               :phase-names="options.data.value?.phaseNames"
-              :open-number="panelNumber"
+              :open-number="panelId"
               :opens-on-select="wide"
               actions-to="#task-actions"
               @stale="tasks.run"
@@ -641,7 +547,7 @@ const announcement = computed(() => {
                 :tasks="tasks.data.value.items"
                 :movable="movable && !order"
                 :sort="order"
-                :open-number="panelNumber"
+                :open-number="panelId"
                 :opens-on-select="wide"
                 actions-to="#task-actions"
                 @sort="setOrder"
@@ -653,21 +559,21 @@ const announcement = computed(() => {
           </template>
         </section>
         <ItemPanel
-          v-if="panelNumber"
+          v-if="panelId"
           ref="panel"
           :title="
             detail?.editing
-              ? `Editing ${loaded.key}-TA-${panelNumber}`
-              : (shown?.title ?? `${loaded.key}-TA-${panelNumber}`)
+              ? `Editing ${loaded.key}-TA-${panelId}`
+              : (shown?.title ?? `${loaded.key}-TA-${panelId}`)
           "
-          :label="`Task ${loaded.key}-TA-${panelNumber}`"
-          :full-page="{ name: 'project-task', params: { key: loaded.key, number: panelNumber } }"
+          :label="`Task ${loaded.key}-TA-${panelId}`"
+          :full-page="{ name: 'project-task', params: { key: loaded.key, number: panelId } }"
           :fallback-focus="panelFallback"
-          @dismiss="closePanel"
-          @closed="panelClosed"
+          @dismiss="dismiss"
+          @closed="closed"
         >
           <template #meta>
-            <span class="font-mono text-text-muted">{{ `${loaded.key}-TA-${panelNumber}` }}</span>
+            <span class="font-mono text-text-muted">{{ `${loaded.key}-TA-${panelId}` }}</span>
             <Badge
               v-if="shown"
               :tone="TASK_STATUS[shown.status].tone"
@@ -677,15 +583,15 @@ const announcement = computed(() => {
           </template>
           <TaskDetail
             ref="detail"
-            :key="panelNumber"
+            :key="panelId"
             in-panel
             :project="loaded"
-            :number="panelNumber"
+            :number="panelId"
             :reload-project="reloadProject"
             :focus-heading="() => panel?.focusTitle()"
             @changed="detailChanged"
             @gone="tasks.run"
-            @deleted="panelDeleted"
+            @deleted="deleted"
           />
         </ItemPanel>
       </div>

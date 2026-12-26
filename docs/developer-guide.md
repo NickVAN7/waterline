@@ -1006,6 +1006,7 @@ frontend/src/
                      useLoad, useListQuery, usePasswordPolicy, useAvailability, useRouteOrg, useSettingsSave,
                      useSignOut, useTheme, usePeopleList,
                      useSplitWidth (the item panel's 80rem split width, DL-383),
+                     useItemPanel (a list page's open item: its URL, unsaved edits, delete),
                      useUsernameSuggestion, useWorkspace,
                      temporaryPassword,
                      allowedActions (`allows()`)
@@ -1231,13 +1232,12 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   default width leaves `main`'s list 30rem, DL-385, and a drag belongs to the pointer that
   started it, a lost capture reverting it) and `<dialog>`
   (the overlay below), and one teleport that moves the content, its `meta` slot (ID and status)
-  and default slot (the item) under its header, between them. The list page owns it from its URL
-  (`?open=RQ-7`): it calls `open()` when the query names an item, `swapped()` when it names
-  another, and `close()` when it goes. Close and Esc only emit `dismiss`, and the page changes
-  the URL (Back when the entry before is the list without it, else a replace); `closed` comes
-  once it has closed. So every way out goes through the page's `onBeforeRouteUpdate` and
-  `onBeforeRouteLeave`, which ask **Discard your changes?** (`ConfirmDialog` with `navigates`)
-  while the item's `dirty` is true. The item's view is shared with its full page
+  and default slot (the item) under its header, between them. The list page calls
+  `useItemPanel` in `setup` with `parse` and `format` (its `?open=RQ-7`) and `reload`, and binds
+  `panel`, `detail`, `discarding`, `dismiss`, `closed`, and `deleted` in its template; it opens,
+  swaps, and closes the panel from the URL (Close goes Back when the entry before is the list
+  without it, else replaces). So every way out goes through its route guards, which ask **Discard
+  your changes?** while the item's `dirty` is true. The item's view is shared with its full page
   (`RequirementDetail`, with `inPanel`; its Actions menu is `ItemActionsMenu`, its fields in the forms
   `RequirementFields`), and tells the list what it shows (`changed`), so the list updates its row
   in place (`RequirementsTree`'s `update()`; the tree's data is a shallow ref) and marks the open
