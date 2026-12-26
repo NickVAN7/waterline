@@ -12,14 +12,14 @@
 // A requirement's ID opens it in the panel over the list as it is: the address keeps its filters.
 import Column from 'primevue/column'
 import TreeTable from 'primevue/treetable'
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 
 import { ApiError, NETWORK_ERROR, api, client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { AWAITING_APPROVAL, requirementStatusBadge } from '@/app/labels'
 import { focusHeading } from '@/app/routeFocus'
 import { useActionFailure } from '@/composables/useActionFailure'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 
 import Alert from './Alert.vue'
 import Badge from './Badge.vue'
@@ -388,14 +388,8 @@ const dismiss = () => dismissAlert(() => (canMove.value ? moveMenu.value?.focus(
 const EXPAND_BATCH = 25
 const EXPAND_LIMIT = 500
 const expanding = ref(false)
-const expandNote = ref('')
+const { said: expandNote, announce, quiet: clearNote } = useAnnouncer()
 const expandReasonId = useId()
-let announcing: ReturnType<typeof setTimeout> | undefined
-function clearNote() {
-  clearTimeout(announcing)
-  expandNote.value = ''
-}
-onBeforeUnmount(() => clearTimeout(announcing))
 // The note is about the requirement selected: another selection, or a reload (which clears the
 // selection), makes it stale.
 watch(selectionKeys, clearNote)
@@ -448,8 +442,8 @@ async function expandRequirement() {
     expandedKeys.value = { ...expandedKeys.value, ...open(branches.slice(at, at + EXPAND_BATCH)) }
   }
   expanding.value = false
-  // Set after a pause, so the same note again is announced again (UI-FBK-2); not if another
-  // selection, or a reload, came while it ran: the note would be about a row no longer selected.
+  // Not if another selection, or a reload, came while it ran: the note would be about a row no
+  // longer selected.
   if (selected.value?.[0][selected.value[1]] !== node) return
   const id = displayId(node.data)
   const count = shownUnder(node, expandedKeys.value)
@@ -459,7 +453,7 @@ async function expandRequirement() {
     : count === 1
       ? `Opened 1 row under ${id}.`
       : `Opened all ${count} rows under ${id}.`
-  announcing = setTimeout(() => (expandNote.value = text), ANNOUNCE_DELAY_MS)
+  announce(text)
 }
 
 // Right on a closed row only opens it (WAI treegrid): TreeTable also moves focus to the next row.

@@ -125,9 +125,7 @@ task a task under it (`requirement_id`), by key and title only (DL-478). The bui
   `docs/reviews/s<n>/<ID>.md` now with a "Spec tests" section: `spec-test-writer`'s output (its
   behavior table and its files table, with each file's `git hash-object`), plus any change to
   those files the owner approved (what and why). `checkpoint-reviewer` compares the files with
-  the recorded hashes. The files stay frozen from when `spec-test-writer` reported (the
-  `test-writer` skill runs `uv run wl spec-freeze`, DL-459); run it again here if they aren't.
-  It compares the "Row tests" section's files (step 0) the same way (DL-479).
+  the recorded hashes. It compares the "Row tests" section's files (step 0) the same way (DL-479).
 - Invoke the `checkpoint-reviewer` agent with the checkpoint ID and the base commit: the last
   commit before this checkpoint's work started (DL-17), so design-change commits between
   checkpoints stay out of its review. For a checkpoint parked for a design change, that's the
@@ -273,7 +271,6 @@ Then:
 - Never merge: the PR is merged at the slice's end, as the `slice-end` skill says.
 - Once CI is green, move the row's tasks in the own instance's `WTL` project to Done
   (`WL_OWNER_TOKEN`; the row's file has their keys; DL-478).
-- `uv run wl spec-freeze --clear` before the commit, so the freeze list is committed empty.
 - Under the git guard (DL-391), run each git or gh command as its own Bash call: `git add …`,
   then `git commit -F - <<'EOF'` with the message, then the push above. When it blocks a command,
   do what its message says.

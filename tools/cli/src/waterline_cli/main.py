@@ -4,7 +4,6 @@ A thin orchestrator: every command runs existing tools as subprocesses in the ri
 (docs/build-plan.md, "Developer CLI"). No application logic lives here.
 """
 
-import json
 import shlex
 import subprocess
 from datetime import datetime
@@ -18,8 +17,6 @@ from waterline_cli.audit import ALLOWLIST, AllowlistError, load_allowlist, uv_ig
 from waterline_cli.doctor import CHECKS, Status, run_checks
 from waterline_cli.review_copy import CopyError, describe, discard, make_copy
 from waterline_cli.runner import Step, find_repo_root, run_steps
-from waterline_cli.spec_freeze import FREEZE_FILE, FreezeError
-from waterline_cli.spec_freeze import content as spec_freeze_content
 from waterline_cli.tech_debt import TECH_DEBT, overdue
 from waterline_cli.tokens import count, parse_since, total, transcripts_dir
 
@@ -242,33 +239,9 @@ def fast(dry_run: DryRun = False) -> None:
     run_steps(steps.fast(changed_files()), dry_run=dry_run)
 
 
-@app.command("spec-freeze")
-def spec_freeze(
-    paths: Annotated[
-        list[Path] | None, typer.Argument(help="Spec test files or folders under backend/tests/.")
-    ] = None,
-    clear: Annotated[bool, typer.Option("--clear", help="Empty the list.")] = False,
-    dry_run: DryRun = False,
-) -> None:
-    """Freeze spec tests against edits by Claude's file tools for this checkpoint (DL-459), or
-    empty the list with --clear before the checkpoint's commit."""
-    root = find_repo_root()
-    try:
-        text = spec_freeze_content(root, paths or [], clear=clear)
-    except FreezeError as exc:
-        typer.secho(str(exc), fg=typer.colors.RED, err=True)
-        raise typer.Exit(1) from exc
-    if dry_run:
-        typer.echo(text, nl=False)
-        return
-    (root / FREEZE_FILE).write_text(text)
-    typer.echo(f"{FREEZE_FILE} lists {len(text.splitlines()) - 1} path(s).")
-
-
 @app.command()
 def tokens(
     since: Annotated[str, typer.Argument(help="An ISO date or datetime, UTC without an offset.")],
-    as_json: Annotated[bool, typer.Option("--json", help="Print JSON instead of a table.")] = False,
     dry_run: DryRun = False,
 ) -> None:
     """The tokens Claude Code's sessions in this repository used since then: the main session,
@@ -285,11 +258,6 @@ def tokens(
         _refuse(f"No transcripts in {folder}")
     agents = count(folder, start)
     everything = total(agents.values())
-    if as_json:
-        rows = [{"agent": agent, **counts} for agent, counts in agents.items()]
-        output = {"since": start.isoformat(), "rows": rows, "total": everything}
-        typer.echo(json.dumps(output, indent=2))
-        return
     table = {**agents, "total": everything}
     width = max(map(len, table))
     typer.echo(" " * width + "".join(f"{name:>16}" for name in everything))

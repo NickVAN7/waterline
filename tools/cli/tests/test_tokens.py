@@ -101,23 +101,12 @@ def use_folder(monkeypatch: pytest.MonkeyPatch, transcripts: Path) -> None:
     monkeypatch.setattr(main, "transcripts_dir", folder)
 
 
-def test_json_prints_the_rows_and_their_total(
-    transcripts: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_json_is_not_an_option(transcripts: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     use_folder(monkeypatch, transcripts)
 
     result = CliRunner().invoke(main.app, ["tokens", "2026-12-15", "--json"])
 
-    assert result.exit_code == 0, result.output
-    printed = json.loads(result.output)
-    assert printed["since"] == "2026-12-15T00:00:00+00:00"
-    assert [row["agent"] for row in printed["rows"]] == ["main", "builder", "ui-reviewer"]
-    assert printed["total"] == {
-        "input": 40,
-        "cache_creation": 50,
-        "cache_read": 700,
-        "output": 17,
-    }
+    assert result.exit_code == 2, result.output
 
 
 def test_the_table_ends_with_the_total(transcripts: Path, monkeypatch: pytest.MonkeyPatch) -> None:

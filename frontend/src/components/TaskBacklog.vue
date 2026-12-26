@@ -9,14 +9,14 @@
 // scroll region, and one Tab stop in the rows (PrimeVue's own leaves two once scrolled).
 import Column from 'primevue/column'
 import DataTable, { type DataTableRowReorderEvent } from 'primevue/datatable'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import { ApiError, NETWORK_ERROR, api, client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { PRIORITY_BADGE, TASK_STATUS } from '@/app/labels'
 import { focusHeading } from '@/app/routeFocus'
 import { useActionFailure } from '@/composables/useActionFailure'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 
 import Alert from './Alert.vue'
 import Badge from './Badge.vue'
@@ -311,23 +311,17 @@ const pt = {
 
 // A `table` row's `aria-selected` isn't read out (only a grid's is), so the choice is announced,
 // as the board's is (UI-SVR-4).
-const announcement = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
-onBeforeUnmount(() => clearTimeout(announcing))
+const { said: announcement, announce, quiet } = useAnnouncer()
 watch(selection, (task) => {
   // Every change ends what was being said: a selection gone isn't announced late.
-  clearTimeout(announcing)
-  announcement.value = ''
+  quiet()
   // The open task stays selected: a click on its row again, which unselects it in PrimeVue,
   // leaves it as it was (DL-432).
   if (!task && openRow()) return void (selection.value = openRow())
   // Only the user's own choice is told and said; the open task selected for them is neither.
   if (!task || task.number === props.openNumber) return
   emit('select', task.number)
-  announcing = setTimeout(
-    () => (announcement.value = `${displayId(task)} selected.`),
-    ANNOUNCE_DELAY_MS,
-  )
+  announce(`${displayId(task)} selected.`)
 })
 // Where selecting opens (split widths), a click on the selected row, closed since, opens it again
 // rather than unselecting it (PrimeVue's single selection toggles).

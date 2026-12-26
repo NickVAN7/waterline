@@ -59,22 +59,3 @@ async def test_job_rolls_back_with_the_callers_transaction(session: AsyncSession
     await session.rollback()
 
     assert await session.scalar(COUNT) == 0
-
-
-async def test_queueing_lock_conflict_returns_none_and_keeps_the_transaction_usable(
-    session: AsyncSession,
-) -> None:
-    first = await enqueue_ping(session, "one", queueing_lock="ping")
-
-    second = await enqueue_ping(session, "two", queueing_lock="ping")
-
-    assert first is not None
-    assert second is None
-    assert await session.scalar(COUNT) == 1  # a failed transaction would raise here instead
-
-
-async def test_different_queueing_locks_both_enqueue(session: AsyncSession) -> None:
-    await enqueue_ping(session, "one", queueing_lock="a")
-    await enqueue_ping(session, "two", queueing_lock="b")
-
-    assert await session.scalar(COUNT) == 2

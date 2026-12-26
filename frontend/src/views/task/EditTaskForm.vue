@@ -29,12 +29,7 @@ import ErrorState from '@/components/ErrorState.vue'
 import FormAlert from '@/components/FormAlert.vue'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import NumberField from '@/components/NumberField.vue'
-import PersonPicker, {
-  PERSON_PAGE,
-  type Person,
-  type PersonPage,
-  remaining,
-} from '@/components/PersonPicker.vue'
+import PersonPicker, { personSearch, type Person } from '@/components/PersonPicker.vue'
 import RequirementPicker from '@/components/RequirementPicker.vue'
 import SelectField from '@/components/SelectField.vue'
 import TextField from '@/components/TextField.vue'
@@ -195,14 +190,9 @@ async function retryLists() {
 }
 
 // The pickers' server search: people who may update the project's tasks (DL-347).
-async function searchPeople(q: string, offset: number): Promise<PersonPage> {
-  const page = await api(
-    client.GET('/api/projects/{key}/task-person-candidates', {
-      params: { path, query: { limit: PERSON_PAGE, offset, ...(q ? { q } : {}) } },
-    }),
-  )
-  return { items: page.items, more: remaining(page, offset) }
-}
+const searchPeople = personSearch((query) =>
+  api(client.GET('/api/projects/{key}/task-person-candidates', { params: { path, query } })),
+)
 function searchFailed(error: ApiError) {
   if (error.status === 403) emit('refused')
 }

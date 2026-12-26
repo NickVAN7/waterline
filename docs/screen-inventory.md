@@ -174,7 +174,7 @@ Every entity that can be created can also be updated: workspace, organization, u
 - Create a project: name, key (with the "can't change later" warning), type, modules with
   recommendations (**modules whose features haven't shipped can't be selected**, Oct 21, 2026;
   no module choice at all until one has, DL-402),
-  and optionally its **restriction** level (None / Internal / Confidential) and categories.
+  and optionally its **restriction** level (None / Internal / Confidential) and, until S5-C0k, categories (DL-485).
   *(Hidden for now: marking it export-controlled, which asks for a confirmation; design-doc
   §3.1.)* **Any org member can create a project and becomes its admin.**
 - Browse the projects I can access, across orgs, and switch between them.
@@ -185,7 +185,7 @@ Every entity that can be created can also be updated: workspace, organization, u
   fixed, with the reason.
 - Turn modules on or off, with the "this hides data" warning. Unshipped modules can't be
   turned on; the section is left out until one has shipped (DL-402).
-- Set restriction level and categories.
+- Set the restriction level (and, until S5-C0k, categories, DL-485).
 - *(Hidden for now.)* Mark a project export-controlled (inherited admins keep management access
   but lose content access unless they are explicit members); remove the mark (explicit project
   admins only).
@@ -533,7 +533,7 @@ panel vs. dialog.
 | **Project home** | status (a status menu for its admins), lead, current phase, milestone, and sprint; headline numbers: blocked work, untested requirements, pending approvals | Built (S1; current phase, status menu, blocked tasks, and pending approvals S3-C15, S3-C30, DL-449); untested requirements in 6; milestone and sprint in 5 |
 | **Org overview** | the org's projects with status and lead; archived projects below | Built (S1) |
 | **Board** | tasks by status; filter by sprint, assignee, workstream | 3 |
-| **Backlog** | ranked tasks not `done` or `cancelled` (DL-346); from Slice 5, those not in a sprint | 3 |
+| **Backlog** | ranked tasks not `done` or `cancelled` (DL-346); from S5-C5, with the Sprints module on, a section per active and planned sprint, then the tasks with no sprint | 3 |
 | **Sprints page and sprint summary** | sprints, their tasks, what finished and what rolled over | 5 |
 | **Requirement tree with coverage** | requirements, filterable (the matches as a flat list, each with its parent path, DL-442), with **coverage columns**: task count and progress, test-case count, latest result, approval state. **This is the traceability view in v1**; a separate requirement × test case matrix is not built | 2 (tree, approval), 3 (tasks), 6 (tests) |
 | **Timeline (dated table)** | phases and milestones with baseline vs. current dates and **slippage**; the Gantt chart replaces the visual in v2 | 3 (a basic page holding phases), 5 (milestones, slippage) |
@@ -582,9 +582,9 @@ and fills the gaps.
   (tasks, reviews, test cases; approvals are already cancelled by archiving). They stay
   visible inside the project.
 - **Deactivated users** are **left out of every picker** (assignee, reviewer, approver, lead,
-  member pickers; a current lead who has been deactivated stays in the lead picker, marked,
-  until replaced, DL-296) and **left out of the member and user lists** (org members,
-  project members, workspace staff and users), which show active people only. **Admins of that
+  member pickers; a current lead who has been deactivated stays in the lead field, whose help
+  says so, until replaced, DL-296, DL-493) and **left out of the member and user lists** (org
+  members, project members, workspace staff and users), which show active people only. **Admins of that
   scope** get a **"Show deactivated"** toggle, in those lists' List settings menu (DL-295, DL-419, S4-C15), which is
   how they find someone to reactivate;
   no one else sees deactivated people listed. Their existing work keeps their name with the
@@ -713,7 +713,8 @@ checkpoint. Routes for screens not yet built are proposals that each slice's pla
 | Send back from review (optional comment) | dialog | — | 3 (prompt 7) | — |
 | Sprints page and sprint summary | page | `…/:key/sprints`, `…/:key/sprints/:id` | 5 | — |
 | Create / edit sprint; complete sprint (where unfinished tasks go) | dialogs | — | 5 | — |
-| Timeline (phases and milestones, baseline vs. current, slippage) | page | `…/:key/timeline` | 3 (basic, phases), 5 (milestones, slippage) | Built (S3-C27, phases; S4-C19: drag to reorder, the baseline columns replaced by "<n> days late" on the End date) |
+| Milestone (details, its tasks, a gate's approval, history) | side panel / full page | `…/:key/milestones/:id` | 5 | — |
+| Timeline (phases and milestones, baseline vs. current, slippage; a read-only picture above the tables, DL-484) | page | `…/:key/timeline` | 3 (basic, phases), 5 (milestones, slippage) | Built (S3-C27, phases; S4-C19: drag to reorder, the baseline columns replaced by "<n> days late" on the End date) |
 
 ### Testing
 
@@ -855,8 +856,8 @@ error states; confirm dialog; the export-control confirmation dialogs (API-made 
   alternative to every drag, and password fields that allow paste and password managers; and
   bulk selection (UI-TBL-6 to UI-TBL-8).
 - **Data restriction** (design-doc §3.1; DL-134): a badge in the project header and on items
-  showing the level (None, Internal, Confidential) and categories as text, never color alone
-  (DL-137); the export-control confirmation dialogs, which the UI reaches only on a project made
+  showing the level (None, Internal, Confidential) and, until S5-C0k (DL-485), categories as text,
+  never color alone (DL-137); the export-control confirmation dialogs, which the UI reaches only on a project made
   export-controlled through the API (adding a member to it), since the UI no longer offers
   export control (DL-133).
 - **Markdown** (Oct 21, 2026): rendered in the browser (no raw HTML, no remote images); a plain

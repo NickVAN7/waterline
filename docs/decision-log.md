@@ -1800,7 +1800,8 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   sign-in and project-settings spacing.
 - **Supersedes:** ui-design-guide UI-SHL-4; DL-104, in part (the entry point and section nav);
   DL-85, in part (the theme choice's place)
-- **Superseded by:** DL-164, in part (the row that moves the theme choice)
+- **Superseded by:** DL-164, in part (the row that moves the theme choice);
+  DL-485, in part (the categories in the badge)
 - **Applies to:** ui-design-guide (UI-SHL-4, UI-SHL-5, UI-SHL-6, UI-SHL-10, UI-TOK-2,
   UI-FRM-13, UI-FRM-14, UI-FBK-6); design-doc §11; user guide; the feedback file; build plan
   (S2-C0d to S2-C0i)
@@ -2532,7 +2533,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   requirement tree (task count and progress, test-case count, latest result, approval state),
   filled in as Slices 3 and 5 ship, with no separate matrix page.
 - **Supersedes:** none
-- **Superseded by:** none
+- **Superseded by:** DL-484, in part (a read-only visual timeline in Slice 5)
 - **Applies to:** design-doc §6 (Requirement, Sprint, Milestone), §9; build plan ("Later
   slices": Slices 3, 4, 5); screen-inventory steps 3, 4, 6
 - **Source:** owner, Oct 26–27, 2026 (handoff decisions 17, 18, 20 to 22; the basic Timeline in
@@ -3723,7 +3724,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   lists, so they keep showing deactivated people.
 - **Supersedes:** none (narrows DL-200's "every picker" for the current lead; DL-113's marking
   stays for that one row)
-- **Superseded by:** none
+- **Superseded by:** DL-493, in part (the badge in the picker)
 - **Applies to:** design-doc §4 (`user.is_active`); screen inventory step 5; ui-design-guide
   UI-FBK-6; build plan (S2-C21a)
 - **Source:** owner, Nov 6, 2026 (chat session, S2-C21a re-cut)
@@ -4077,7 +4078,8 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   Restriction as a two-column definition list. The actions stay in the header, not at the bottom
   (the owner, over `S2-ui-feedback.md`).
 - **Supersedes:** none
-- **Superseded by:** DL-387 (in part: the icon buttons after the title)
+- **Superseded by:** DL-387 (in part: the icon buttons after the title); DL-491, in part (the
+  two-column list)
 - **Applies to:** build plan (S3-C0d)
 - **Source:** owner, Nov 9, 2026 (chat session, UI polish; handoff decision 5)
 
@@ -4086,7 +4088,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Decision:** The full page uses the same action set beside its `h1` (Edit, Change status, ⋯),
   with the ID and status badge under the `h1`, and the same definition list.
 - **Supersedes:** none
-- **Superseded by:** none
+- **Superseded by:** DL-491, in part (the two-column list)
 - **Applies to:** build plan (S3-C0d)
 - **Source:** owner, Nov 9, 2026 (chat session, UI polish; handoff decision 6)
 
@@ -5794,7 +5796,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   started checklist is shown again from Project settings, not from the home.
 - **Supersedes:** none (the S3-C30 row and design-doc §11 named the current phase and the status
   control without their form)
-- **Superseded by:** none
+- **Superseded by:** DL-491, in part (the home's two numbers become three)
 - **Applies to:** design-doc §11 "Project home"; build plan (S3-C30); screen inventory ("Project
   home")
 - **Source:** owner, Dec 7, 2026 (S3-C30's start; each as recommended but showing it again,
@@ -5981,7 +5983,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   backend, tracing, an error-tracking service. No spec test is deleted, weakened, or rewritten
   without the owner's approval (S4-C8 stops for it).
 - **Supersedes:** none
-- **Superseded by:** none
+- **Superseded by:** DL-492, in part (S4-C1's spec-test freeze)
 - **Applies to:** build plan (Slice 4); `docs/audit/`
 - **Source:** owner, Dec 11–12, 2026 (S4-C0, the Slice 4 plan's review; `docs/reviews/s4/S4-plan.md`)
 
@@ -6063,7 +6065,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   environment, so only the owner turns it on, by starting the session that way; S4-C2 (the
   format hook) and later tooling rows use it.
 - **Supersedes:** none
-- **Superseded by:** none
+- **Superseded by:** DL-492, in part (the freeze file)
 - **Applies to:** `.claude/hooks/protect_files.py`, developer guide section 11 (at S4-C1);
   build plan (S4-C1, S4-C2)
 - **Source:** owner, Dec 13, 2026 (S4-C0, Q-C1-1 in `docs/reviews/s4/rows/S4-C1.md`)
@@ -6114,7 +6116,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   hand** is a secondary (outlined) button, still after the divider, its confirmation unchanged.
 - **Supersedes:** DL-387 in part (the buttons after the title on its row); ui-design-guide
   UI-FRM-15 in part (Approve by hand as a quiet `ghost` button)
-- **Superseded by:** none
+- **Superseded by:** DL-489, in part ((1): the buttons on a row of their own)
 - **Applies to:** ui-design-guide UI-SHL-11, UI-FRM-15 (at S4-C16); build plan (S4-C16)
 - **Source:** owner, Dec 10–12, 2026 (`docs/reviews/s3/S3-ui-feedback.md`, S4-C0's plan,
   `docs/reviews/s4/rows/S4-C16.md`)
@@ -6222,7 +6224,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   its Status in plain text. (5) A picker's options wrap, for long requirement titles (owner,
   S4-C14a review).
 - **Supersedes:** DL-119 in part (the members page's two add buttons)
-- **Superseded by:** none
+- **Superseded by:** DL-486, in part ((2): the reason shows on hover and focus)
 - **Applies to:** ui-design-guide (UI-SHL-6, UI-SHL-15, UI-TOK-10, UI-FBK-6); the user guide (S4-C14a)
 - **Source:** owner, Dec 12, 2026 (S4-C0, Q25 (a) and R14.4, R14.6, R14.7 in
   `docs/reviews/s4/S4-plan.md`); (3) and (5) owner, Dec 17, 2026 (S4-C14a review)
@@ -6314,6 +6316,158 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   file (`repo-auditor` finding 3), a Slice 5 row. (3) Every item of the owner's
   `docs/reviews/s4/S4-ui-feedback.md` is placed at S5-C0.
 - **Supersedes:** design-doc §3.1's "Exports carry a restriction header | when exports exist"
-- **Superseded by:** none
+- **Superseded by:** DL-488, in part ((2): the categories in the file name)
 - **Applies to:** design-doc §3.1; build plan ("Later slices", Slice 5)
 - **Source:** owner, Dec 22, 2026 (the Slice 4 retro, S4-C21; `docs/reviews/s4/S4-C21.md`)
+
+### DL-482: Slice 5's plan
+- **Date:** 2026-12-24
+- **Decision:** Slice 5 is one slice of 31 rows in groups, as `docs/reviews/s5/S5-plan.md` records:
+  cleanup (S5-C0a to C0e), feedback and polish (C0f to C0m), sprints (C1 to C7), milestones and
+  gates (C8 to C15), and verification (C16), with the owner's looks after C0e, C0i, C0m, C5, C7,
+  C11 and C15. The plan holds each row's requirements, endpoints and actions; its tasks are in
+  its file under `docs/reviews/s5/rows/`, all written in S5-C0 and read against the code again when
+  the row starts. TD-166 (list shortcuts, bulk
+  edit) is closed as accepted.
+- **Supersedes:** none
+- **Superseded by:** none
+- **Applies to:** build plan (the Slice 5 section, "Later slices"); tech debt
+- **Source:** owner, Dec 24, 2026 (S5-C0; `docs/reviews/s5/S5-plan.md`, Q1, Q5, Q12; the row files,
+  when asked the same day: this entry first said they came later, which was the session's choice)
+
+### DL-483: Existing software projects get Sprints when it ships
+- **Date:** 2026-12-24
+- **Decision:** S5-C4's migration turns the `sprints` module on for every existing software
+  project, as it is for new ones; a project admin can turn it off. No task has a sprint yet, so
+  nothing leaves a backlog. GitHub's answer is Slice 9's.
+- **Supersedes:** none (DL-136 and DL-155 left it to the slice)
+- **Superseded by:** none
+- **Applies to:** design-doc §1.1; build plan (S5-C4)
+- **Source:** owner, Dec 24, 2026 (S5-C0; `docs/reviews/s5/S5-plan.md`, Q2)
+
+### DL-484: A simple visual timeline in Slice 5
+- **Date:** 2026-12-24
+- **Decision:** The Timeline page gains a read-only picture above its tables: phases as bars and
+  milestones as markers on one date axis, in our own markup. No drag, dependencies or zoom; the
+  tables stay the accessible version. The Gantt chart stays v2.
+- **Supersedes:** DL-199, in part (the Timeline was a dated table only)
+- **Superseded by:** none
+- **Applies to:** design-doc §6; screen inventory; build plan (S5-C14)
+- **Source:** owner, Dec 24, 2026 (S5-C0; `docs/reviews/s5/S5-plan.md`, Q3)
+
+### DL-485: Restriction categories are hidden from the screens
+- **Date:** 2026-12-24
+- **Decision:** From S5-C0k no screen shows or edits the categories `financial`, `proprietary` and
+  `pii`, which restrict nothing; the level stays. The API and the stored values are unchanged, and
+  a form that saves a restriction sends the stored categories back. An item with only
+  those has no badge; `export_controlled` still shows.
+- **Supersedes:** design-doc §3.1's badge row, in part (the categories in the badge)
+- **Superseded by:** none
+- **Applies to:** design-doc §3.1; build plan (S5-C0k)
+- **Source:** owner, Dec 24, 2026 (S5-C0; `docs/reviews/s5/S5-plan.md`, Q4)
+
+### DL-486: The unchanged form's reason shows on hover and focus
+- **Date:** 2026-12-24
+- **Decision:** From S5-C0f a settings form's blocked Save shows "No changes to save" when it is
+  hovered or has keyboard focus, and keeps it as its description for screen readers, instead of
+  always beside the button. Every other blocked action keeps its visible reason.
+- **Supersedes:** DL-476, in part ((2): the reason always beside Save)
+- **Superseded by:** none
+- **Applies to:** ui-design-guide (UI-TOK-10); build plan (S5-C0f)
+- **Source:** owner, Dec 24, 2026 (S5-C0; `docs/reviews/s5/S5-plan.md`, Q8)
+
+### DL-487: A sprint records when it was completed, and its tasks stay editable
+- **Date:** 2026-12-24
+- **Decision:** (1) `sprint.completed_at` is set when a sprint is completed, in the transaction that
+  logs its unfinished tasks' moves (those in the trash included), so the summary tells a rollover from
+  an ordinary move. (2) A completed sprint takes no new task, but its tasks may still change or move
+  out; the summary shows them as they are now and says so, Cancelled apart from Done. (3) The board
+  keeps showing every task in Slice 5, with Sprint as a filter; opening on the active sprint is
+  placed at Slice 6's planning, with TD-142.
+- **Supersedes:** none
+- **Superseded by:** none
+- **Applies to:** design-doc §6; schema-doc (`sprint`); build plan (S5-C2, S5-C3, S5-C6, "Later slices"); tech debt (TD-142)
+- **Source:** owner, Dec 24, 2026 (S5-C0; `docs/reviews/s5/S5-plan.md`, Q6, Q7, Q13, Q15)
+
+### DL-488: A CSV export's file name carries the level, not the categories
+- **Date:** 2026-12-24
+- **Decision:** An export is marked by the strictest effective restriction among the project and the
+  exported rows. Its file name carries the level, and `export-controlled` when set; the HTTP response
+  header carries the level and every category; the file itself has no added line.
+- **Supersedes:** DL-481, in part ((2): the categories in the file name)
+- **Superseded by:** none
+- **Applies to:** design-doc §3.1; build plan (S5-C0k)
+- **Source:** owner, Dec 24, 2026 (S5-C0; `docs/reviews/s5/S5-plan.md`, Q14)
+
+### DL-489: The item panel's header, the filter popover, and Documentation's groups
+- **Date:** 2026-12-24
+- **Decision:** From the owner's Slice 4 feedback: (1) the panel's Open full page, Copy link and Close
+  share the top line with the ID and status, and Actions the title's line (S5-C0j). (2) Status leaves
+  the Actions menu for a status button beside the title, which is then the board's non-drag
+  alternative (S5-C0j). (3) Choosing a value in a filter's popover applies it and closes the popover
+  (S5-C0i). (4) Documentation's sidebar groups start open (S5-C0g).
+- **Supersedes:** DL-469, in part ((1): the buttons on a row of their own); ui-design-guide UI-SHL-5, UI-SHL-11,
+  UI-TBL-10 and UI-SVR-6, in part
+- **Superseded by:** none
+- **Applies to:** ui-design-guide (the same rules); design-doc §6; build plan (S5-C0g, S5-C0i, S5-C0j)
+- **Source:** owner, Dec 24, 2026 (S5-C0; `docs/reviews/s5/S5-plan.md`, Q10, Part 6)
+
+### DL-490: A gate's approval rules follow a requirement's
+- **Date:** 2026-12-24
+- **Decision:** (1) A gate is approved by hand only through its approve endpoint; a `PATCH` to
+  `approved` is a 403 for a member and a 422 `use_approve` for a project admin. (2) Approving by hand,
+  cancelling, or releasing a gate cancels its pending request, logged, and a cancelled or released
+  gate takes no new one. (3) A milestone's `kind` can't change while it is approved or has any
+  request. (4) Milestone names are unique in a project.
+- **Supersedes:** none (design-doc §6.2 said it for requirements and test runs only)
+- **Superseded by:** none
+- **Applies to:** design-doc §6.2; schema-doc (`milestone`); build plan (S5-C8, S5-C12, S5-C12a)
+- **Source:** owner, Dec 24, 2026 (S5-C0; `docs/reviews/s5/S5-plan.md`, Q15)
+
+### DL-491: What the row files settle beyond the plan
+- **Date:** 2026-12-24
+- **Decision:** (1) The project home gains a third number, gates awaiting approval, linked to the
+  Timeline and shown only when it isn't 0; "pending approvals" counts requirements only, as its link
+  does. (2) A milestone's `released` status is labelled "Completed" on every kind, since a plain
+  milestone that is reached isn't "released". (3) A row's menu has no Change role when the user could
+  give only the role the person already has. (4) The backlog shows no section headings until the
+  project has an active or planned sprint. (5) Only a project admin moves a gate out of `approved`,
+  to `released` or `cancelled` too. (6) More details shows its facts in one column in view mode, each
+  term beside its value; the edit form keeps two (added Dec 25, by the review of the row files'
+  fixes). The rest of the row files' choices are in `docs/reviews/s5/S5-C0.md`.
+- **Supersedes:** DL-449, in part (the home's two numbers); DL-325 and DL-326, in part (the two-column
+  list, in view mode)
+- **Superseded by:** none
+- **Applies to:** design-doc §6.2, §11 (as each row is built); build plan (S5-C0h, S5-C0j, S5-C5, S5-C8, S5-C12a, S5-C13)
+- **Source:** the session, Dec 24, 2026, by its own recommendations, as the owner asked for S5-C0's row files
+  only; reported to the owner with S5-C0, to confirm or overrule
+
+### DL-492: The spec-test freeze goes; the recorded hashes stay
+- **Date:** 2026-12-25
+- **Decision:** `wl spec-freeze`, `.claude/spec-freeze.txt`, and their part of `protect_files.py` are
+  deleted: they repeated a check. The review record still holds each spec test's hash,
+  `checkpoint-reviewer` still compares the files with them, and changing a spec test still needs the
+  owner's approval. What is lost: a spec test edited by accident is found at the review, no longer
+  stopped at the edit.
+- **Supersedes:** DL-459, in part (S4-C1's spec-test freeze); DL-465, in part (the freeze file)
+- **Superseded by:** none
+- **Applies to:** `.claude/hooks/protect_files.py`, the `checkpoint` and `test-writer` skills,
+  `builder`; build plan; developer guide sections 3 and 11
+- **Source:** owner, Dec 22, 2026 (DL-481 (1): S4-C21's simplicity finding 12), placed at S5-C0
+  (`docs/reviews/s5/S5-plan.md`, R0a.3)
+
+### DL-493: The project's lead is a searching picker: its help says a lead is deactivated, and only an emptied field means none
+- **Date:** 2026-12-25
+- **Decision:** Project settings' Lead searches the project's members as they're typed, instead of
+  listing them all, so there is no list to mark a deactivated lead in. They stay in the field, by name,
+  until replaced, and the help text under it says "<name> is deactivated. Name an active member to
+  replace them." The project header keeps its "Deactivated" badge. An empty field means no lead, as on a
+  workstream, in place of the "No lead" option. So in every people picker, text typed that names no
+  one is never taken as no one: Enter over it doesn't submit the form, and leaving the field puts back
+  who was chosen. Before, a name typed over the lead, then Enter, saved the project with no lead.
+- **Supersedes:** DL-296, in part (the badge in the picker)
+- **Superseded by:** none
+- **Applies to:** design-doc §4 (`user.is_active`); screen inventory (tenancy and access model);
+  ui-design-guide UI-FBK-6, UI-FRM-12; build plan (S5-C0b)
+- **Source:** `docs/reviews/s5/rows/S5-C0b.md` (T0b.5), from the plan's R0b.5, and that row's UI review (the
+  typed text); confirmed by the owner, Dec 25, 2026, with S5-C0b's report

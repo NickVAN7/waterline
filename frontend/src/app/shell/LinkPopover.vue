@@ -9,11 +9,11 @@
 // ("12 projects.", "No projects match.") in a polite region outside the list's `aria-busy`, which a
 // screen reader holds back while it's set (DL-424).
 import Popover from 'primevue/popover'
-import { computed, h, nextTick, onBeforeUnmount, ref, watch, type FunctionalComponent } from 'vue'
+import { computed, h, nextTick, ref, watch, type FunctionalComponent } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 
 import { SEARCH_DELAY_MS } from '@/components/FilterBar.vue'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 import Icon from '@/components/Icon.vue'
 
 export type PopoverLink = { id: string; label: string; detail?: string; to: RouteLocationRaw }
@@ -108,9 +108,7 @@ watch(filter, (term) => {
   }, SEARCH_DELAY_MS)
 })
 
-const announcement = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
-// Cleared and set again, so the same count after another search is announced too.
+const { said: announcement, announce } = useAnnouncer()
 watch(
   () => props.busy,
   (busy) => {
@@ -119,17 +117,14 @@ watch(
     // No total: the search failed, which its caller's alert says.
     if (props.total === undefined) return
     const count = props.total
-    announcement.value = ''
-    clearTimeout(announcing)
-    announcing = setTimeout(() => {
-      const plural = props.name.toLowerCase()
-      announcement.value = count
+    const plural = props.name.toLowerCase()
+    announce(
+      count
         ? `${count} ${count === 1 ? (props.singular ?? plural) : plural}.`
-        : `No ${plural} match.`
-    }, ANNOUNCE_DELAY_MS)
+        : `No ${plural} match.`,
+    )
   },
 )
-onBeforeUnmount(() => clearTimeout(announcing))
 
 function toggle(event: Event) {
   if (!expanded.value) emit('open')

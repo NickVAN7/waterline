@@ -339,6 +339,24 @@ describe('FilterBar', () => {
       expect(popover()!.contains(wrapper.get('p[aria-live=polite]').element)).toBe(false)
     })
 
+    // S5-C0b's reviews. Bug: said after the popover has gone, over what the user went on to.
+    it('says nothing of a tick made just before the popover closes', async () => {
+      const wrapper = mountBar({ filters: [ASSIGNEE], values: { assignee: ['me'] } })
+      await flushPromises()
+      await button(wrapper, 'Assignee: Me')!.trigger('click')
+      await flushPromises()
+      vi.useFakeTimers()
+
+      inPopover('None').click()
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
+      )
+      await vi.runAllTimersAsync()
+
+      expect(popover()).toBeNull()
+      expect(wrapper.get('p[aria-live=polite]').text()).toBe('')
+    })
+
     it('says nothing when a tick unticks nothing else', async () => {
       const wrapper = mountBar({ filters: [ASSIGNEE] })
       await addFilter(wrapper, 'Assignee')

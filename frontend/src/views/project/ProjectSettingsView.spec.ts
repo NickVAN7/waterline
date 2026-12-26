@@ -1,5 +1,6 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -11,6 +12,7 @@ import { useCurrentUserStore } from '@/stores/currentUser'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, noContent, ok, validationFailed } from '@/test/api'
 import { stubDialog } from '@/test/overlay'
+import { choosePerson, openPicker, pickerOptions, typeInPicker } from '@/test/picker'
 import { project } from '@/test/projects'
 import { listPage } from '@/test/workspace'
 import { withTrailRoutes } from '@/test/router'
@@ -71,24 +73,20 @@ const NONE_SHIPPED: typeof GUIDANCE = {
   modules: GUIDANCE.modules.map((m) => ({ ...m, available: false })),
 }
 
-/** Mounts the page for `shown`; each later GET of the project answers with `next` if given. The
- * members come `pageSize` at a time. */
-async function mountAt(shown: Project, next: Project[] = [], pageSize = 200, guidance = GUIDANCE) {
+/** Mounts the page for `shown`; each later GET of the project answers with `next` if given. A
+ * search of the members finds them by name. */
+async function mountAt(shown: Project, next: Project[] = [], guidance = GUIDANCE) {
   useCurrentUserStore().me = me()
   const answers = [shown, ...next]
   const get = vi.spyOn(client, 'GET').mockImplementation(((
     path: string,
-    init?: { params?: { query?: { offset?: number } } },
+    init?: { params?: { query?: { q?: string } } },
   ) => {
     if (path === '/api/module-guidance') return Promise.resolve(ok(guidance))
     if (path === '/api/projects/{key}/members') {
-      const offset = init?.params?.query?.offset ?? 0
-      return Promise.resolve(
-        ok({
-          ...listPage(MEMBERS.slice(offset, offset + pageSize), MEMBERS.length),
-          offset,
-        }),
-      )
+      const q = (init?.params?.query?.q ?? '').toLowerCase()
+      const found = MEMBERS.filter((m) => m.name.toLowerCase().includes(q))
+      return Promise.resolve(ok(listPage(found, found.length)))
     }
     return Promise.resolve(ok(answers.length > 1 ? answers.shift()! : answers[0]!))
   }) as never)
@@ -113,7 +111,7 @@ async function mountAt(shown: Project, next: Project[] = [], pageSize = 200, gui
   await router.push(`/acme/projects/${shown.key}/settings`)
   const wrapper = mount(
     { template: '<main><RouterView :key="$route.path" /></main>' },
-    { global: { plugins: [router] }, attachTo: document.body },
+    { global: { plugins: [router, PrimeVue] }, attachTo: document.body },
   )
   await flushPromises()
   return { wrapper, get }
@@ -123,11 +121,18 @@ type Wrapper = Awaited<ReturnType<typeof mountAt>>['wrapper']
 
 const button = (wrapper: Wrapper, text: string) =>
   wrapper.findAll('button').find((b) => b.text() === text)!
-const options = (wrapper: Wrapper, id: string) =>
-  wrapper
-    .get(id)
-    .findAll('option')
-    .map((o) => o.text())
+const LEAD_ID = 'project-settings-lead-id'
+const lead = () => document.getElementById(LEAD_ID) as HTMLInputElement
+const memberSearches = (get: { mock: { calls: unknown[][] } }) =>
+  get.mock.calls.filter((call) => call[0] === '/api/projects/{key}/members')
+/** The members refused from now on (403); everything else answers as before. */
+function refuseMembers(get: Awaited<ReturnType<typeof mountAt>>['get']) {
+  const answer = get.getMockImplementation()! as (...args: unknown[]) => unknown
+  get.mockImplementation(((...args: unknown[]) =>
+    args[0] === '/api/projects/{key}/members'
+      ? Promise.resolve(failed(403, { code: 'forbidden', message: 'Forbidden.', details: {} }))
+      : answer(...args)) as never)
+}
 const body = (spy: { mock: { calls: unknown[][] } }, index = 0) =>
   (spy.mock.calls[index] as [string, { body: Record<string, unknown> }])[1].body
 const dialogs = (wrapper: Wrapper) => wrapper.findAll('dialog')
@@ -147,6 +152,7 @@ afterEach(() => {
   document.body.innerHTML = ''
   vi.restoreAllMocks()
 })
+enableAutoUnmount(afterEach)
 
 describe('ProjectSettingsView', () => {
   it('shows the project settings tabs with General current', async () => {
@@ -291,47 +297,193 @@ describe('ProjectSettingsView', () => {
     expect(useCurrentOrgStore().project?.name).toBe('Billing')
   })
 
-  it("offers the project's active members as lead, and No lead, which clears it (DL-293)", async () => {
-    const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }))
-    const patch = vi.spyOn(client, 'PATCH').mockResolvedValue(ok(project()))
+  // UI-FRM-12. Bug: only the first page of members offered, or the pick never sent.
+  it('finds a lead by searching the members', async () => {
+    const shown = project({ allowed_actions: ADMIN })
+    const { wrapper, get } = await mountAt(shown)
+    const patch = vi
+      .spyOn(client, 'PATCH')
+      .mockResolvedValue(ok(project({ ...shown, lead_id: 'u-ann', lead_name: 'Ann Lee' })))
+    // The project's read has no email for its lead: by name alone.
+    expect(lead().value).toBe('Liam Lead')
+    expect(wrapper.get(`label[for="${LEAD_ID}"]`).text()).toBe('Lead')
 
-    expect(options(wrapper, '#project-settings-lead-id')).toEqual([
-      'No lead',
-      'Liam Lead (liam@acme.example)',
-      'Ann Lee (ann@acme.example)',
-      'Casey Cole (casey@acme.example)',
-    ])
-    // Name and email in full, not cut off at 20rem (S4-C21).
-    expect(wrapper.get('#project-settings-lead-id').classes()).toContain('max-w-full')
-    await wrapper.get('#project-settings-lead-id').setValue('')
-    expect(wrapper.text()).toContain('This project has no lead.')
+    await typeInPicker(LEAD_ID, 'ann')
+    expect(pickerOptions(LEAD_ID)).toEqual(['Ann Lee (ann@acme.example)'])
+    expect(memberSearches(get).at(-1)![1]).toEqual({
+      params: { path: { key: 'ERP' }, query: { limit: 20, offset: 0, q: 'ann' } },
+    })
+    await expectNoA11yViolations(wrapper)
+    await choosePerson(LEAD_ID, 'ann')
+    expect(lead().value).toBe('Ann Lee (ann@acme.example)')
     await submitForm(wrapper, 0)
 
-    expect(body(patch)).toMatchObject({ lead_id: null })
+    expect(body(patch)).toEqual({ lead_id: 'u-ann' })
+    expect(wrapper.text()).toContain('Settings saved.')
+    expect(wrapper.get('header').text()).toContain('Lead: Ann Lee')
   })
 
-  it('keeps a deactivated lead, from the project, marked and selected until replaced (DL-296)', async () => {
-    const { wrapper } = await mountAt(
-      project({
-        lead_id: 'u-dee',
-        lead_name: 'Dee Gone',
-        lead_is_active: false,
-        allowed_actions: ADMIN,
-      }),
-    )
+  it('clearing the lead saves none', async () => {
+    const shown = project({ allowed_actions: ADMIN })
+    const { wrapper } = await mountAt(shown)
+    const patch = vi
+      .spyOn(client, 'PATCH')
+      .mockResolvedValue(
+        ok(project({ ...shown, lead_id: null, lead_name: null, lead_is_active: null })),
+      )
+    expect(wrapper.text()).toContain('Who to ask about the project. It gives no extra permissions.')
 
-    expect(options(wrapper, '#project-settings-lead-id')).toEqual([
-      'No lead',
+    await typeInPicker(LEAD_ID, '')
+    expect(wrapper.text()).toContain(
+      'This project has no lead. Name one of its members, so people know who to ask about it.',
+    )
+    await submitForm(wrapper, 0)
+
+    expect(body(patch)).toEqual({ lead_id: null })
+    expect(wrapper.text()).toContain('Settings saved.')
+    expect(lead().value).toBe('')
+  })
+
+  it("keeps a deactivated lead until it's changed", async () => {
+    const shown = project({
+      lead_id: 'u-dee',
+      lead_name: 'Dee Gone',
+      lead_is_active: false,
+      allowed_actions: ADMIN,
+    })
+    const { wrapper } = await mountAt(shown)
+    const patch = vi.spyOn(client, 'PATCH').mockResolvedValue(ok(shown))
+    const help = 'Dee Gone is deactivated. Name an active member to replace them.'
+
+    expect(lead().value).toBe('Dee Gone')
+    expect(wrapper.text()).toContain(help)
+    expect(wrapper.get('header').text()).toContain('Deactivated')
+
+    // Another field saved: they stay the lead, which isn't sent (DL-296).
+    await wrapper.get('#project-settings-name').setValue('Billing')
+    await submitForm(wrapper, 0)
+    expect(body(patch)).toEqual({ name: 'Billing' })
+    expect(lead().value).toBe('Dee Gone')
+
+    await choosePerson(LEAD_ID, 'ann')
+    expect(wrapper.text()).not.toContain(help)
+    await submitForm(wrapper, 0)
+    expect(body(patch, 1)).toEqual({ lead_id: 'u-ann' })
+  })
+
+  // Bug: every page of members fetched whenever Settings opens.
+  it('asks for no members until the field is used', async () => {
+    const { get } = await mountAt(
+      project({ lead_id: null, lead_name: null, lead_is_active: null, allowed_actions: ADMIN }),
+    )
+    expect(memberSearches(get)).toHaveLength(0)
+
+    expect(await openPicker(LEAD_ID)).toEqual([
       'Liam Lead (liam@acme.example)',
       'Ann Lee (ann@acme.example)',
       'Casey Cole (casey@acme.example)',
-      'Dee Gone · Deactivated',
     ])
-    expect(wrapper.get<HTMLSelectElement>('#project-settings-lead-id').element.value).toBe('u-dee')
-    expect(wrapper.text()).toContain(
-      'Dee Gone is deactivated. Name an active member to replace them.',
+    expect(memberSearches(get)).toHaveLength(1)
+  })
+
+  // Bug: the saved values compared with the person picked (their email too), so the lead chosen
+  // again counts as a change.
+  it('blocks Save again when the saved lead is chosen again', async () => {
+    const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }))
+    const blocked = () => button(wrapper, 'Save settings').attributes('aria-disabled') === 'true'
+
+    await choosePerson(LEAD_ID, 'ann')
+    expect(blocked()).toBe(false)
+    await choosePerson(LEAD_ID, 'liam')
+
+    expect(lead().value).toBe('Liam Lead (liam@acme.example)')
+    expect(blocked()).toBe(true)
+  })
+
+  it('reads the project again when a lead search is refused, keeping what was typed', async () => {
+    const shown = project({ allowed_actions: ADMIN })
+    const { wrapper, get } = await mountAt(shown, [project({ ...shown, name: 'Renamed' })])
+    const reads = () => get.mock.calls.filter((c) => c[0] === '/api/projects/{key}').length
+    const before = reads()
+    refuseMembers(get)
+    await wrapper.get('#project-settings-description').setValue('Typed description')
+
+    await typeInPicker(LEAD_ID, 'ann')
+
+    expect(reads()).toBe(before + 1)
+    expect(wrapper.get('h1').text()).toBe('Renamed settings')
+    expect(wrapper.get<HTMLTextAreaElement>('#project-settings-description').element.value).toBe(
+      'Typed description',
     )
-    expect(wrapper.get('header').text()).toContain('Deactivated')
+    expect(lead().value).toBe('ann')
+    expect(wrapper.text()).toContain("Couldn't search. Type again to try again.")
+  })
+
+  // UI-FBK-13. Bug: focus lost on the body, the field that held it gone with the form.
+  it('puts focus on the h1 when a refused lead search took the edit away', async () => {
+    const { wrapper, get } = await mountAt(project({ allowed_actions: ADMIN }), [
+      project({ allowed_actions: ['project.view', 'project.raise_restriction'] }),
+    ])
+    refuseMembers(get)
+
+    await typeInPicker(LEAD_ID, 'ann')
+
+    expect(wrapper.find('#project-settings-name').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get('h1').element)
+  })
+
+  // S4-C21, lost once in S5-C0b. Bug: a chosen "Name (email)" cut off at 20rem.
+  it('gives the lead the whole width of the field', async () => {
+    await mountAt(project({ allowed_actions: ADMIN }))
+
+    const field = document.getElementById(LEAD_ID)!.closest('.p-autocomplete')!
+    expect(field.className).toContain('max-w-full')
+  })
+
+  // S5-C0b's review. Bug: the first reload's end unmarked the second as ours, so its answer refilled
+  // the forms over what was typed.
+  it('keeps what was typed through two refused lead searches, the reloads overlapping', async () => {
+    const shown = project({ allowed_actions: ADMIN })
+    const { wrapper, get } = await mountAt(shown)
+    refuseMembers(get)
+    const answers: (() => void)[] = []
+    const refuse = get.getMockImplementation()! as (...args: unknown[]) => unknown
+    get.mockImplementation(((...args: unknown[]) =>
+      args[0] === '/api/projects/{key}'
+        ? new Promise((resolve) => answers.push(() => resolve(ok(shown))))
+        : refuse(...args)) as never)
+    const description = () =>
+      wrapper.get<HTMLTextAreaElement>('#project-settings-description').element.value
+    await wrapper.get('#project-settings-description').setValue('Typed description')
+
+    await typeInPicker(LEAD_ID, 'ann')
+    await typeInPicker(LEAD_ID, 'anne')
+    expect(answers).toHaveLength(2)
+    for (const answer of answers) {
+      answer()
+      await flushPromises()
+    }
+
+    expect(description()).toBe('Typed description')
+  })
+
+  // S5-C0b's reviews. Bug: focus taken from the control the user had moved on to.
+  it('leaves focus where the user moved it when a refused lead search takes the edit away', async () => {
+    const { wrapper, get } = await mountAt(project({ allowed_actions: ADMIN }), [
+      project({ allowed_actions: ['project.view', 'project.raise_restriction'] }),
+    ])
+    const tab = wrapper.get<HTMLElement>('nav[aria-label="Project settings"] a').element
+    refuseMembers(get)
+    const refuse = get.getMockImplementation()! as (...args: unknown[]) => unknown
+    get.mockImplementation(((...args: unknown[]) => {
+      if (args[0] === '/api/projects/{key}/members') tab.focus()
+      return refuse(...args)
+    }) as never)
+
+    await typeInPicker(LEAD_ID, 'ann')
+
+    expect(wrapper.find('#project-settings-name').exists()).toBe(false)
+    expect(document.activeElement).toBe(tab)
   })
 
   it("shows the server's 422 under the lead and focuses it", async () => {
@@ -360,7 +512,6 @@ describe('ProjectSettingsView', () => {
       const { wrapper } = await mountAt(
         project({ enabled_modules: [], allowed_actions: ADMIN }),
         [],
-        200,
         NONE_SHIPPED,
       )
 

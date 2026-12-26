@@ -19,7 +19,7 @@ import ErrorState from '@/components/ErrorState.vue'
 import FilterBar, { type FilterChanges } from '@/components/FilterBar.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import Pagination from '@/components/Pagination.vue'
-import RowActions from '@/components/RowActions.vue'
+import MoreActionsMenu from '@/components/MoreActionsMenu.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import { allows } from '@/composables/allowedActions'
@@ -242,7 +242,7 @@ const announcement = computed(() => {
                   {{ user.is_active ? ACTIVE : DEACTIVATED.label }}
                 </td>
                 <td v-if="withActions" class="p-2 text-right">
-                  <RowActions :name="user.name" :actions="actionsFor(user)" />
+                  <MoreActionsMenu row :name="user.name" :actions="actionsFor(user)" />
                 </td>
               </tr>
             </tbody>

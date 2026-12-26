@@ -15,14 +15,10 @@ import Button from '@/components/Button.vue'
 import FormAlert from '@/components/FormAlert.vue'
 import FormField from '@/components/FormField.vue'
 import ModalDialog from '@/components/ModalDialog.vue'
-import PersonPicker, {
-  PERSON_PAGE,
-  remaining,
-  type Person,
-  type PersonPage,
-} from '@/components/PersonPicker.vue'
+import PersonPicker, { type Person } from '@/components/PersonPicker.vue'
 import TextField from '@/components/TextField.vue'
 import { dismissToSubmit, retryFromSubmit, useFormErrors } from '@/composables/useFormErrors'
+import { useMemberNames } from '@/composables/useMemberNames'
 
 type Workstream = components['schemas']['WorkstreamItem']
 type WorkstreamRead = components['schemas']['WorkstreamRead']
@@ -76,20 +72,10 @@ const leadHelp = computed(() =>
     : "One of the project's members. Empty for no lead.",
 )
 
-async function searchMembers(q: string, offset: number): Promise<PersonPage> {
-  const page = await api(
-    client.GET('/api/projects/{key}/members', {
-      params: {
-        path: { key: props.projectKey },
-        query: { limit: PERSON_PAGE, offset, ...(q ? { q } : {}) },
-      },
-    }),
-  )
-  return {
-    items: page.items.map(({ user_id, name, email }) => ({ user_id, name, email })),
-    more: remaining(page, offset),
-  }
-}
+const { search: searchMembers } = useMemberNames(
+  () => props.projectKey,
+  () => [],
+)
 function searchFailed(error: ApiError) {
   if (error.status === 403) emit('refused')
 }

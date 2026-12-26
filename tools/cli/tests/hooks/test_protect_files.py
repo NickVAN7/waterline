@@ -217,7 +217,6 @@ def test_the_hook_runs_as_claude_code_runs_it(repo: Path, tmp_path: Path) -> Non
 
 
 LOCKFILES = ["uv.lock", "backend/uv.lock", "tools/cli/uv.lock", "frontend/package-lock.json"]
-FROZEN = "backend/tests/unit/rules/test_a.py"
 
 
 @pytest.fixture
@@ -277,7 +276,6 @@ def test_claude_settings_and_hooks_are_blocked(
         (".claude/hooks/protect_files.py", 0),
         ("uv.lock", 2),
         (".env", 2),
-        (".claude/spec-freeze.txt", 2),
     ],
 )
 def test_the_owner_override_opens_settings_and_hooks_only(
@@ -294,53 +292,13 @@ def test_the_owner_override_opens_settings_and_hooks_only(
     assert code == expected
 
 
-def freeze(repo: Path, *lines: str) -> None:
-    (repo / ".claude").mkdir(exist_ok=True)
-    (repo / ".claude" / "spec-freeze.txt").write_text("".join(f"{line}\n" for line in lines))
-
-
 @pytest.mark.usefixtures("no_override")
-def test_a_frozen_spec_test_is_blocked(
+def test_a_spec_test_is_not_blocked(
     repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    freeze(repo, "# a comment", "", FROZEN)
+    spec_test = "backend/tests/unit/rules/test_a.py"
+    # The list the hook read until S5-C0a: naming the file there no longer blocks it.
+    (repo / ".claude").mkdir()
+    (repo / ".claude/spec-freeze.txt").write_text(f"{spec_test}\n")
 
-    code, err = run_hook(monkeypatch, capsys, edit(str(repo / FROZEN)))
-
-    assert code == 2
-    assert f"{FROZEN} is a frozen spec test" in err
-
-
-@pytest.mark.usefixtures("no_override")
-def test_an_unfrozen_spec_test_is_allowed(
-    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    freeze(repo, "# a comment", "", FROZEN)
-
-    code, _ = run_hook(monkeypatch, capsys, edit(str(repo / "backend/tests/unit/rules/test_b.py")))
-
-    assert code == 0
-
-
-@pytest.mark.usefixtures("no_override")
-def test_a_file_under_a_frozen_directory_is_blocked(
-    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    freeze(repo, "backend/tests/unit/rules/")
-
-    blocked, _ = run_hook(monkeypatch, capsys, edit(str(repo / FROZEN)))
-    beside, _ = run_hook(
-        monkeypatch, capsys, edit(str(repo / "backend/tests/unit/rules_other/test_a.py"))
-    )
-
-    assert (blocked, beside) == (2, 0)
-
-
-@pytest.mark.usefixtures("no_override")
-def test_the_freeze_file_is_blocked(
-    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    code, err = run_hook(monkeypatch, capsys, edit(str(repo / ".claude/spec-freeze.txt")))
-
-    assert code == 2
-    assert "uv run wl spec-freeze" in err
+    assert run_hook(monkeypatch, capsys, edit(str(repo / spec_test))) == (0, "")

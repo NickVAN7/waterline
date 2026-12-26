@@ -18,14 +18,8 @@
 // Trash filtered to requirements (DL-350). The filter bar (DL-351, DL-441) narrows the tree to its
 // matches, a flat list each with its parent path (DL-442), in the URL (UI-TBL-2); it has no
 // search, since the tree takes no `q`. Export CSV downloads the matches (S3-C14).
-import { computed, nextTick, ref, watch } from 'vue'
-import {
-  onBeforeRouteLeave,
-  onBeforeRouteUpdate,
-  type RouteLocationNormalized,
-  useRoute,
-  useRouter,
-} from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 import { api, client } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -51,7 +45,7 @@ import RequirementsTree from '@/components/RequirementsTree.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import { allows } from '@/composables/allowedActions'
-import { useAnnouncer } from '@/composables/useAnnouncer'
+import { useItemPanel } from '@/composables/useItemPanel'
 import { useListQuery } from '@/composables/useListQuery'
 import { useLoad } from '@/composables/useLoad'
 import { useMemberNames, UUID } from '@/composables/useMemberNames'
@@ -270,73 +264,28 @@ watch(
 
 const creating = ref<InstanceType<typeof CreateRequirementDialog>>()
 
-// The requirement open in the side panel, from the URL (`?open=RQ-7`), or null.
-const route = useRoute()
+// The requirement open in the side panel (`?open=RQ-7`), and where a deleted one went.
 const router = useRouter()
-const openNumber = computed(() => {
-  const match = /^RQ-(\d+)$/.exec(String(route.query.open ?? ''))
-  return match ? Number(match[1]) : null
+const {
+  panelId,
+  panel,
+  detail,
+  discarding,
+  dismiss,
+  closed,
+  deleted,
+  said: done,
+} = useItemPanel<number, InstanceType<typeof RequirementDetail>>({
+  parse: (open) => Number(/^RQ-(\d+)$/.exec(open)?.[1]) || null,
+  format: (number) => `RQ-${number}`,
+  projectKey: () => loaded.value!.key,
+  allowed,
+  reload: () => tree.run(),
 })
-const panel = ref<InstanceType<typeof ItemPanel>>()
 const treeView = ref<InstanceType<typeof RequirementsTree>>()
-// What the panel holds: kept while it closes, so focus goes back before its content does.
-const panelNumber = ref<number | null>(null)
+// What the panel shows, once loaded: never the last requirement's title over the next one.
 const shown = ref<Requirement>()
-watch(
-  () => (allowed.value ? openNumber.value : null),
-  async (number, was) => {
-    if (!number) return panel.value?.close()
-    shown.value = undefined
-    panelNumber.value = number
-    await nextTick()
-    if (!was) await panel.value?.open()
-    else await panel.value?.swapped()
-  },
-  { immediate: true },
-)
-function panelClosed() {
-  panelNumber.value = null
-  closePanel()
-}
-// Unsaved edits in the panel (DL-323): Close, Esc, Back, another item's ID, and Open full page
-// each change the route, so each asks here first, naming the item being left and what happens.
-const detail = ref<InstanceType<typeof RequirementDetail>>()
-const discarding = ref<InstanceType<typeof ConfirmDialog>>()
-async function keepEdits(to: RouteLocationNormalized): Promise<boolean> {
-  if (!detail.value?.dirty || !panelNumber.value) return true
-  const leaving = `${loaded.value!.key}-RQ-${panelNumber.value}`
-  const next = to.name !== route.name ? null : String(to.query.open ?? '')
-  if (next === `RQ-${panelNumber.value}`) return true
-  const happens =
-    next === null
-      ? 'Leaving this page discards them.'
-      : next
-        ? `Opening ${loaded.value!.key}-${next} discards them.`
-        : 'Closing the panel discards them.'
-  return (
-    (await discarding.value?.open({
-      title: 'Discard your changes?',
-      text: `Your edits to ${leaving} aren't saved. ${happens}`,
-      button: 'Discard changes',
-      variant: 'danger',
-      dismiss: 'Keep editing',
-      // The panel then focuses the new title, the ID it closes onto, or the new page's h1.
-      navigates: true,
-    })) ?? true
-  )
-}
-onBeforeRouteUpdate(keepEdits)
-onBeforeRouteLeave(keepEdits)
-// Esc or Close: Back, when the entry before is the list without the panel (it was opened here),
-// so history doesn't gain an entry per opening; otherwise (a shared link) the list replaces it.
-function closePanel() {
-  if (!route.query.open) return
-  const query = { ...route.query }
-  delete query.open
-  const list = router.resolve({ query })
-  if (router.options.history.state.back === list.fullPath) router.back()
-  else void router.replace(list)
-}
+watch(panelId, () => (shown.value = undefined))
 // What the panel shows names it, and a change made there shows in the tree's row.
 function shownChanged(requirement: Requirement) {
   shown.value = requirement
@@ -347,30 +296,6 @@ function shownChanged(requirement: Requirement) {
 function awaitingChanged(number: number, pending: boolean) {
   const row = tree.data.value?.items.find((item) => item.number === number)
   if (row) treeView.value?.update({ id: row.id, awaiting_approval: pending })
-}
-// Where a deleted requirement went: set in another task once the page is there, so the live region
-// that holds it is read (UI-FRM-6).
-const { said: done, announce } = useAnnouncer()
-const sayDeleted = (id: string) => announce(`${id} moved to Trash.`)
-// From the requirement's page: said once, not again on a reload of this entry (the browser keeps
-// the entry's state).
-const arrived = router.options.history.state.deleted as string | undefined
-if (window.history.state?.deleted)
-  window.history.replaceState({ ...window.history.state, deleted: undefined }, '')
-watch(
-  () => !!loaded.value && allowed.value,
-  (shownNow) => {
-    if (shownNow && arrived && !done.value) sayDeleted(arrived)
-  },
-  { immediate: true },
-)
-// Deleted in the panel: it closes onto the tree, focus on the h1 rather than the row's link,
-// which may be gone.
-async function panelDeleted(id: string) {
-  panel.value?.close({ returnFocus: false })
-  sayDeleted(id)
-  await tree.run()
-  await focusHeading()
 }
 </script>
 
@@ -510,7 +435,7 @@ async function panelDeleted(id: string) {
                 :project-key="loaded.key"
                 :items="tree.data.value.items"
                 :movable="allows(loaded, 'requirement.update')"
-                :open-number="panelNumber"
+                :open-number="panelId"
                 :filtered="tree.data.value.filtered"
                 actions-to="#requirement-actions"
                 @stale="tree.run"
@@ -519,24 +444,24 @@ async function panelDeleted(id: string) {
             </template>
           </section>
           <ItemPanel
-            v-if="panelNumber"
+            v-if="panelId"
             ref="panel"
             :title="
               detail?.editing
-                ? `Editing ${loaded.key}-RQ-${panelNumber}`
-                : (shown?.title ?? `${loaded.key}-RQ-${panelNumber}`)
+                ? `Editing ${loaded.key}-RQ-${panelId}`
+                : (shown?.title ?? `${loaded.key}-RQ-${panelId}`)
             "
-            :label="`Requirement ${loaded.key}-RQ-${panelNumber}`"
+            :label="`Requirement ${loaded.key}-RQ-${panelId}`"
             :full-page="{
               name: 'project-requirement',
-              params: { key: loaded.key, number: panelNumber },
+              params: { key: loaded.key, number: panelId },
             }"
             :fallback-focus="focusHeading"
-            @dismiss="closePanel"
-            @closed="panelClosed"
+            @dismiss="dismiss"
+            @closed="closed"
           >
             <template #meta>
-              <span class="font-mono text-text-muted">{{ `${loaded.key}-RQ-${panelNumber}` }}</span>
+              <span class="font-mono text-text-muted">{{ `${loaded.key}-RQ-${panelId}` }}</span>
               <Badge
                 v-if="shown"
                 :tone="requirementStatusBadge(shown).tone"
@@ -554,16 +479,16 @@ async function panelDeleted(id: string) {
             </template>
             <RequirementDetail
               ref="detail"
-              :key="panelNumber"
+              :key="panelId"
               in-panel
               :project="loaded"
-              :number="panelNumber"
+              :number="panelId"
               :reload-project="reloadProject"
               :focus-heading="() => panel?.focusTitle()"
               @changed="shownChanged"
-              @awaiting="(pending: boolean) => awaitingChanged(panelNumber!, pending)"
+              @awaiting="(pending: boolean) => awaitingChanged(panelId!, pending)"
               @gone="tree.run"
-              @deleted="panelDeleted"
+              @deleted="deleted"
             />
           </ItemPanel>
         </div>

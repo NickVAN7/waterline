@@ -18,10 +18,10 @@
 // it. Shared by every item that opens this way (requirements; tasks in Slice 3).
 import { useSplitWidth } from '@/composables/useSplitWidth'
 import Tooltip from 'primevue/tooltip'
-import { inject, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { inject, nextTick, ref, useId, watch } from 'vue'
 import { type RouteLocationRaw, useRouter } from 'vue-router'
 
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useCopy } from '@/composables/useCopy'
 
 import Icon from './Icon.vue'
 
@@ -165,8 +165,7 @@ async function open({ takeFocus = true } = {}): Promise<void> {
 async function swapped({ takeFocus = true } = {}): Promise<void> {
   rememberOpener()
   // The last item's "Link copied." isn't this one's.
-  clearTimeout(announcing)
-  said.value = ''
+  quiet()
   await nextTick()
   if (takeFocus || !wide.value) heading.value?.focus()
 }
@@ -225,29 +224,17 @@ function escape(event: KeyboardEvent) {
   emit('dismiss')
 }
 
-const said = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
-onBeforeUnmount(() => clearTimeout(announcing))
-
-// What happened, through the live region: never a false success (as TemporaryPasswordNotice).
-async function copy(): Promise<void> {
-  said.value = ''
-  clearTimeout(announcing)
-  let text = props.fullPage
-    ? "Couldn't copy the link. Open the full page and copy its address."
-    : "Couldn't copy the link. Copy the page's address instead."
-  try {
-    await navigator.clipboard.writeText(
-      props.fullPage
-        ? new URL(router.resolve(props.fullPage).href, window.location.origin).href
-        : window.location.href,
-    )
-    text = 'Link copied.'
-  } catch {
-    // Blocked or unavailable: `text` says so.
-  }
-  announcing = setTimeout(() => (said.value = text), ANNOUNCE_DELAY_MS)
-}
+const { said, copy, quiet } = useCopy()
+const copyLink = () =>
+  props.fullPage
+    ? copy(new URL(router.resolve(props.fullPage).href, window.location.origin).href, {
+        done: 'Link copied.',
+        failed: "Couldn't copy the link. Open the full page and copy its address.",
+      })
+    : copy(window.location.href, {
+        done: 'Link copied.',
+        failed: "Couldn't copy the link. Copy the page's address instead.",
+      })
 
 const iconButton =
   'inline-flex size-(--control-height-sm) items-center justify-center rounded-md text-text hover:bg-hover'
@@ -323,7 +310,7 @@ const vTooltip = Tooltip
           aria-label="Copy link"
           title="Copy link"
           :class="iconButton"
-          @click="copy"
+          @click="copyLink"
         >
           <Icon name="link" />
         </button>

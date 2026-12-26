@@ -386,7 +386,8 @@ dialog {
   state (archived project, last owner, no rows selected, a settings form with no
   changes to save: DL-476): `aria-disabled="true"` (the control
   stays focusable), `--color-disabled-bg`, `--color-disabled-text`, `--color-disabled-border`,
-  and the reason as text tied by `aria-describedby`. Exception: a selection toolbar's action may
+  and the reason as text tied by `aria-describedby`. From S5-C0f a settings form's unchanged Save
+  shows its reason on hover and keyboard focus only, still its description (DL-486). Exception: a selection toolbar's action may
   stay hidden until something is selected (DL-466; not a table's bulk actions, UI-TBL-8). No `opacity` for disabled. A native
   `disabled` attribute is rare: only when a nearby control already explains why. **Pending is
   not a disabled look:** a pending button keeps its colors, shows a spinner and its pending
@@ -493,7 +494,7 @@ render inside the full shell when signed in.
   Documentation (the landing page), then the guide's groups (a label naming each list) and pages,
   the current one marked as an admin page's is (DL-338; from S3-C0g). Each group collapses, a
   `<details>` open when it holds the current page (reset on every page change, so a group the reader opened or closed keeps that only until then), its `<summary>` the group's name in
-  `text-text`, a rule above each group after the first, its pages indented (S4-C20).
+  `text-text`, a rule above each group after the first, its pages indented (S4-C20). From S5-C0g every group starts open (DL-489).
 - **UI-SHL-6** **Project selector and project pages.** The selector is a menu button showing the
   current project ("Choose a project" with none, as on My work, which clears it; S4-C13) that opens a disclosure popover of **links** (not a Select or listbox),
   headed by the current org's name (it lists that org's projects only, the first 50): the user's favorites first in a
@@ -592,7 +593,8 @@ render inside the full shell when signed in.
     S3-C23, DL-425) has no **Open full page**, and **Copy link** copies the list's address with it
     open. For requirements, the tree's ID opens it at `…/requirements?open=RQ-<n>` (DL-262); for
     tasks, the backlog's at `…/tasks/backlog?open=TA-<n>`.
-  - **Header:** the item's ID (mono) and status badge, with **Awaiting approval** beside it
+  - **Header** (from S5-C0j the three buttons share the ID and status's line, Actions the title's, and
+    status has its own button beside the title, DL-489): the item's ID (mono) and status badge, with **Awaiting approval** beside it
     while a request is pending (DL-386); then the title, the panel's heading, a type size above
     its sections (`text-xl` in the panel, `text-2xl` on the page; F15, DL-396), described by the
     ID and status so they're read as it takes focus. **Open full page**, **Copy link**, and
@@ -781,7 +783,9 @@ render inside the full shell when signed in.
   chosen); a people picker is the shared `PersonPicker`, which
   opens its list on focus and searches the server as the user types (DL-137, DL-422);
   past a full page, a muted last row says "<n> more matches, click to expand", and choosing it
-  adds the next page, its first person the active option (DL-423). Choosing
+  adds the next page, its first person the active option (DL-423). Text typed that names no one
+  is never taken as no one (DL-493): Enter over it doesn't submit the form, and leaving the field
+  puts back who was chosen and says so; only an emptied field means none. Choosing
   several people adds each from the picker to a list below it, each with a Remove button named
   for the person (the approvers); a default that names no one is a radio beside it (**Me** /
   **Someone else**, the first admin).
@@ -961,7 +965,8 @@ render inside the full shell when signed in.
   **restriction** is a badge in the project header, not a banner (DL-137; from S2-C0d): the level
   and each category as text, with the tone's icon (Internal info, Confidential warning;
   categories with no level show "No restriction level" in Internal's tone; a project with no
-  level and no categories has none), never color alone. The badge starts with a visually hidden
+  level and no categories has none), never color alone. From S5-C0k the badge leaves out every
+  category but `export_controlled`, and there is none for the others alone (DL-485). The badge starts with a visually hidden
   "Restriction: ", so read alone it says what it is (DL-179; from S2-C0g). A content item's
   badge (a requirement's, from S2-C18) shows its effective restriction, its own with the
   project's (design-doc §3.1, DL-265). A "Deactivated" neutral badge follows a deactivated
@@ -977,9 +982,9 @@ render inside the full shell when signed in.
   those lists' List settings menu (UI-TBL-10, DL-419, S4-C15), in the URL like any list filter (UI-TBL-2), which mixes deactivated people in
   (with only deactivated people, the "nothing yet" empty state, and for those admins one
   sentence pointing to the checkbox, DL-297), and the badge and Status column apply there (DL-200, DL-295, DL-297; the built Slice 1
-  lists change in S2-C21a, DL-238). The lead picker keeps a current lead who has been
-  deactivated, with the badge, until replaced; the access reviews keep listing deactivated
-  people (DL-296). Items still assigned to them are highlighted.
+  lists change in S2-C21a, DL-238). The lead field keeps a current lead who has been
+  deactivated until replaced, and its help text says they are (DL-493); the access reviews keep
+  listing deactivated people (DL-296). Items still assigned to them are highlighted.
 - **UI-FBK-7** **Confirmations** for destructive or irreversible actions use a dialog
   (UI-FRM-14), never `window.confirm`, `alert`, or `prompt`.
 - **UI-FBK-8** **Empty states** distinguish two cases. *Nothing exists yet:* a heading ("No members
@@ -1133,7 +1138,8 @@ Decided in screen-inventory step 5; restated so the reviewer has one list.
   ticked (focus moves in, on the first value ticked or else the first; DL-442); where the value
   may be unset (a person, a reference), **None** comes first, set apart from the values by a
   divider, and ticking it unticks the others, as ticking a value unticks it (a filter may list
-  None alone: the tree's Tasks, DL-443); each change applies at once; past 10 values a **Find**
+  None alone: the tree's Tasks, DL-443); each change applies at once, and from S5-C0i closes the
+  popover (DL-489); past 10 values a **Find**
   field narrows the list to the chosen ones and the first 20 matches; a person filter lists Me and
   the people chosen, with **Add a person** (`PersonPicker`) for more; a date filter is a range,
   not values: its popover holds **From** and **To** date fields, each optional and inclusive, and
@@ -1263,7 +1269,7 @@ alternative.**
 - **UI-SVR-6** **The non-drag alternative is ours (UI-TBL-5, WCAG 2.5.7).** None of the three
   widgets has keyboard dragging, and Kanban's own card menu is unreachable by keyboard, so the
   alternative sits **outside** the widget and calls the store. Board: Enter or Space selects a
-  card (`select-card`); the open task's **Actions** menu changes its status (design-doc §6: the
+  card (`select-card`); the open task's **Actions** menu (from S5-C0j its status button, DL-489) changes its status (design-doc §6: the
   alternative to a cross-column drop), and the backlog's Move menu sets its place, the board's
   order within a column being the project's one order (DL-345; S4-C18, R18.6). From 80rem
   selecting a card opens it (DL-432); below, where the panel covers the board, **Open**, shown

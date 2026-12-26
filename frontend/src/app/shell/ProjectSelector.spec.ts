@@ -13,7 +13,7 @@ import { stubDialog, stubResizeObserver } from '@/test/overlay'
 import { projectItem } from '@/test/projects'
 import { testRouter } from '@/test/router'
 import { SEARCH_DELAY_MS } from '@/components/FilterBar.vue'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { ANNOUNCE_DELAY_MS } from '@/composables/useAnnouncer'
 
 import ProjectSelector from './ProjectSelector.vue'
 

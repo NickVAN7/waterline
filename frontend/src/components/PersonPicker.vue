@@ -5,6 +5,28 @@ export const PERSON_PAGE = 20
 /** How many more the server has past a page fetched from `offset`, for `PersonPage.more`. */
 export const remaining = (page: { items: unknown[]; total: number }, offset: number) =>
   page.total - offset - page.items.length
+
+type Fetch<T> = (query: {
+  limit: number
+  offset: number
+  q?: string
+}) => Promise<{ items: T[]; total: number }>
+/** The picker's `search` over a paged list endpoint: `fetch` makes the request (no `q` for '', which
+ * the API refuses), `toPeople` leaves some out or renames their fields. `more` counts everyone the
+ * server has, those left out too. */
+export function personSearch<T extends Person>(
+  fetch: Fetch<T>,
+): (q: string, offset: number) => Promise<{ items: T[]; more: number }>
+export function personSearch<T>(fetch: Fetch<T>, toPeople: (items: T[]) => Person[]): Search
+export function personSearch(
+  fetch: Fetch<Person>,
+  toPeople: (items: Person[]) => Person[] = (items) => items,
+): Search {
+  return async (q, offset) => {
+    const page = await fetch({ limit: PERSON_PAGE, offset, ...(q ? { q } : {}) })
+    return { items: toPeople(page.items), more: remaining(page, offset) }
+  }
+}
 </script>
 
 <script setup lang="ts">
@@ -39,6 +61,8 @@ export type Person = { user_id: string; name: string; email: string }
 /** A page of the search: its people (the caller may leave some out), and how many more the
  * server has past it, which the last row offers. */
 export type PersonPage = { items: Person[]; more: number }
+/** The server search: the page of people matching `q` (all of them for '') from `offset`. */
+export type Search = (q: string, offset: number) => Promise<PersonPage>
 // The last row of a full page: not a person, it adds the next page.
 type More = { more: number }
 type Option = Person | More
@@ -53,9 +77,10 @@ const props = defineProps<{
   error?: string
   /** Ids of text outside the field that explains it (a dialog step's reason, DL-118). */
   describedBy?: string
-  /** The server search: the page of people matching `q` (all of them for '') from `offset`. */
-  search: (q: string, offset: number) => Promise<PersonPage>
+  search: Search
   disabled?: boolean
+  /** Takes the field's whole width, for a page form's "Name (email)" (S4-C21), not 20rem. */
+  wide?: boolean
   /** Opens on focus with everything listed though one is chosen, its text selected to type over:
    * for a field that always has a choice ("None"). Closed on focus while it has an error, which the
    * list would cover. */
@@ -69,9 +94,14 @@ const model = defineModel<Person | null>({ required: true })
 
 // The combobox's own value: the text while the user types, the person once one is chosen.
 const value = ref<Person | string | null>(model.value)
+// The one chosen before the user typed over them, put back if the text left behind names no one:
+// only an emptied field means none (UI-FRM-12).
+let before: Person | null = null
 // Cleared or set by the caller (the dialog reopened, a reset).
 function follow(person: Person | null) {
-  if (person !== value.value && (person || typeof value.value === 'object')) value.value = person
+  if (person === value.value || (!person && typeof value.value === 'string')) return
+  value.value = person
+  before = null
 }
 watch(model, follow)
 const suggestions = ref<Option[]>([])
@@ -80,7 +110,8 @@ let query = ''
 let offset = 0
 const searchFailed = ref(false)
 const SEARCH_FAILED = "Couldn't search. Type again to try again."
-// Its own live message, cleared and set again, so a second failure in a row is announced too.
+// Its own live message (a failed search, a choice put back), cleared and set again, so a repeat is
+// announced too.
 const { said: announcement, announce: say } = useAnnouncer()
 
 const optionLabel = (option: Option) =>
@@ -114,8 +145,19 @@ const failedId = `${props.id}-search-failed`
 // The listbox, named by the combobox's `aria-controls` (PrimeVue names its panel instead).
 const listId = `${props.id}-list`
 
+const hasText = () => typeof value.value === 'string' && !!value.value.trim()
+
 function changed(next: Option | string | null) {
   if (isMore(next)) return void expand()
+  if (typeof next === 'string') before = model.value ?? before
+  else {
+    // Null is `force-selection` emptying the field as it's left.
+    if (!next && hasText() && before) {
+      next = before
+      say(`${props.label} is still ${before.name}.`)
+    }
+    before = null
+  }
   value.value = next
   const person = typeof next === 'object' ? next : null
   if (person === model.value) return
@@ -203,9 +245,15 @@ const searchMessage = computed(() => {
 // scope: Tab after arrowing to another option (PrimeVue's, in every picker).
 // Esc also drops PrimeVue's debounced search still to come, which opened the list again after Esc
 // closed it (an answer already on its way doesn't).
+// Enter submits the form around the picker unless an option is highlighted: not over text that names
+// no one, which would be saved as no one. PrimeVue, which closes the list on it, isn't told either.
 function onKeydownCapture(event: KeyboardEvent) {
   const field = event.target as HTMLElement
   const box = combobox.value
+  if (event.key === 'Enter' && field.id === props.id && hasText()) {
+    event.preventDefault()
+    if (box?.focusedOptionIndex === -1) event.stopPropagation()
+  }
   if (event.key === 'Escape' && field.id === props.id && box?.searchTimeout)
     clearTimeout(box.searchTimeout)
   if (props.browse && event.key === 'Tab' && field.id === props.id && box) {
@@ -281,7 +329,7 @@ defineExpose({ focus: () => document.getElementById(props.id)?.focus() })
             'min-h-(--control-height) w-full',
             invalid ? 'border-2 border-tone-danger-edge' : '',
           ]"
-          class="w-full max-w-80"
+          :class="['w-full', wide ? 'max-w-full' : 'max-w-80']"
           @complete="complete($event.query)"
           @before-show="beforeShow"
           @focus="selectText"

@@ -137,8 +137,8 @@ the backend that is updated when a module's slice ships. Until then, seeding ski
 (every project created before Slice 5 starts with no modules), the API refuses enabling it (422
 `validation_error` on `enabled_modules`, as above), and module guidance still lists it as
 recommended, with `available` false. The UI offers no module choice until a module has shipped
-(DL-402); from then, an unshipped one is a disabled checkbox with "Not available yet". When `sprints` (Slice 5) and `github` (Slice 9) ship, that slice decides
-whether existing software projects get the module turned on.
+(DL-402); from then, an unshipped one is a disabled checkbox with "Not available yet". When `sprints` ships (S5-C4), existing software projects get it turned on
+(DL-483); Slice 9 decides it for `github`.
 
 - **Disabling a module hides it; it never deletes data.** Re-enabling brings everything back.
   A disabled module's endpoints return 404 for that project. In the UI, a turned-off module's
@@ -405,11 +405,12 @@ v1 they drive badges, logging, and the export-control access rules below. Column
 
   | Rule | Arrives |
   |---|---|
-  | A badge in the project header and on items: level and categories, as text, never color alone (DL-137) | v1 |
+  | A badge in the project header and on items: the level (and, until S5-C0k, the categories), as text, never color alone (DL-137) | v1 |
+  | The categories but `export_controlled` restrict nothing, so from S5-C0k no screen shows or edits them; the API and stored values stay (DL-485) | Slice 5 |
   | Changes logged: `audit_event` for projects (§10.1), `activity_log` for items (§10) | v1 |
   | The export-controlled rules above | v1 |
   | Notifications show no content for Confidential and above, only a link | v1.5 |
-  | Exports carry the restriction (level and categories) as an HTTP response header and in the file name, never as a line inside the file, which would break a spreadsheet import (DL-481) | Slice 5 |
+  | Exports carry the strictest restriction among the project and the exported rows: the level (and `export-controlled`) in the file name, the level and categories in an HTTP response header, never a line inside the file, which would break a spreadsheet import (DL-481, DL-488) | Slice 5 |
   | AI features: never `export_controlled`; Confidential only through a workspace-approved provider | v2 |
   | Retention rules per level or category | v2+ |
 
@@ -497,8 +498,8 @@ Workspace (the firm: tenant boundary)
   show active people only; that scope's admins get a "Show deactivated" filter on those lists
   (`include_deactivated`, refused to anyone else; DL-293, DL-294), which is how they find
   someone to reactivate, and no one else sees deactivated people listed (DL-200). A lead who has
-  been deactivated stays in the lead picker, marked, until replaced (§1.1); the access reviews
-  keep listing deactivated people (DL-296).
+  been deactivated stays in the lead field, whose help says so, until replaced (§1.1, DL-493);
+  the access reviews keep listing deactivated people (DL-296).
 - `is_system_admin` — may perform any action in any workspace, org, or project, except
   personal actions such as deciding another person's approval (§5) and the content of an
   export-controlled project they aren't an explicit member of (§3.1). Workspaces and orgs
@@ -1121,7 +1122,10 @@ requirement approval.
   `approved`.
 - **Completing a gate request** moves the milestone to `approved`. Only gates use `approved`;
   a project admin can also set it or move it out of `approved` by hand (§5; logged like any
-  status change), so a gate signed off outside the app can still be recorded. **Completing a test-run
+  status change), so a gate signed off outside the app can still be recorded; by hand only through its
+  approve endpoint, as a requirement (DL-490). Approving by hand, cancelling, or releasing a gate
+  cancels its pending request, logged; a cancelled or released gate takes no new one, and `kind` can't
+  change while it's approved or has any request (DL-490). **Completing a test-run
   request** moves the run to `completed` (if it isn't already).
 - **A rejected request changes nothing** on the entity, for every entity type, except a
   re-open round (below); the request's status and the `approval` rows record the rejection, and
@@ -1234,7 +1238,9 @@ requirement approval.
   request; each task's `sprint_id` change is logged as usual (§10).
 - **The Sprints page** (Slice 5, DL-199) lists planned, active, and completed sprints; a
   completed sprint's summary (what finished, what rolled over) is reconstructed from
-  `activity_log` until sprint snapshots exist. A `planned` sprint can be hard deleted, its
+  `activity_log` until sprint snapshots exist: a rollover is a task moved out at the sprint's
+  `completed_at`. A completed sprint takes no new task, but its tasks may still change or move out, so
+  the summary shows them as they are now and says so (DL-487). A `planned` sprint can be hard deleted, its
   tasks returning to the backlog; active and completed sprints can't be deleted (§9).
 
 ### Milestone
@@ -1249,7 +1255,8 @@ requirement approval.
   each milestone shows a progress bar (DL-199).
 - **The Timeline page** is a dated table of phases and milestones, baseline vs. current dates
   and slippage: a basic version holding phases in Slice 3, milestones and slippage in Slice 5.
-  The Gantt chart is v2 (DL-199).
+  From S5-C14 a read-only picture stands above the tables: phases as bars and milestones as
+  markers on one date axis (DL-484). The Gantt chart is v2 (DL-199).
 
 ### Manual ordering (rank)
 - One rank per task (not per view). The backlog shows tasks in rank order; a board column shows
@@ -1259,7 +1266,8 @@ requirement approval.
   `cancelled` (a **Show done and cancelled** toggle in the filter bar shows the rest, DL-425);
   the board has five columns, To do, In progress, Blocked, In review, and Done, with Cancelled
   left off (filterable in the backlog). Slice 5 narrows the backlog to tasks without a sprint
-  (Sprint planning, below).
+  (Sprint planning, below); the board still shows every task, with Sprint as a
+  filter, until a later slice opens it on the active sprint (DL-487).
 - Rank is the default **manual** sort. Users can switch a view to sort by priority, due date,
   etc. (display-only); drag-to-reorder is available only in manual sort.
 - New items go to the bottom by default. Requirement and subtask ranks are meaningful among
@@ -1327,7 +1335,7 @@ requirement approval.
 - **Non-drag alternatives:** every draggable list offers "Move to top" / "Move to bottom",
   "Move up" / "Move down", and "Move after…" (place the item after one the user picks) menu
   actions, so every drag has a single-pointer alternative (WCAG 2.5.7, §1) and keyboard users
-  and long lists are served. On the board, the open task's Actions menu (its status) is the
+  and long lists are served. On the board, the open task's status (in its Actions menu; from S5-C0j its own button, DL-489) is the
   alternative to a cross-column drop, and the backlog's Move menu to a drop within a column, the
   two sharing one order (DL-345; S4-C18).
 
@@ -1717,7 +1725,7 @@ ships in Slice 3 (DL-239).
 GitHub is not part of it.
 
 **The project home's numbers and status** (from Slice 3; `docs/reviews/s3/S3-plan.md`, Q11,
-Q12f, DL-449): the home shows the project's current phase, the first active phase in the
+Q12f, DL-449, and from S5-C13 a third number, gates awaiting approval, DL-491): the home shows the project's current phase, the first active phase in the
 Timeline's order (or that none is in progress), and two headline numbers, blocked tasks and
 pending approvals (untested requirements join in Slice 6), each a link to its list filtered to
 them (the backlog to Blocked, the requirement tree to Awaiting approval); whoever may update the
@@ -1855,9 +1863,8 @@ dependency; procrastinate 3.10.0, SQLAlchemy 2.1.1, psycopg 3.3.6, Postgres 18.6
 3. **Getting the driver connection is library-specific**, so it lives only in `enqueue.py`
    (convention 5).
 4. **A failed enqueue fails the request.** The defer runs in the request's transaction, so an
-   error there aborts it. Where a conflict is expected (a `queueing_lock` for "at most one
-   pending job"), `enqueue.py` defers inside a savepoint and treats `AlreadyEnqueued` as
-   "already queued".
+   error there aborts it. Work that needs at most one pending job adds a `queueing_lock` inside
+   a savepoint then (scenario G).
 5. **Convention 4 (outbox) still applies.** Transactional enqueue makes the job itself
    reliable, but a later move to a Redis-backed queue couldn't be transactional, so work whose
    loss matters (webhook deliveries) keeps its own row (`github_webhook_delivery`) as the

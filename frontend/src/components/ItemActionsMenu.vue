@@ -15,7 +15,7 @@ import Tooltip from 'primevue/tooltip'
 import { computed, ref, useId } from 'vue'
 
 import Icon from './Icon.vue'
-import type { MoreAction } from './MoreActionsMenu.vue'
+import type { RunAction } from './MoreActionsMenu.vue'
 
 export type ItemStatuses = {
   status: string
@@ -26,7 +26,7 @@ export type ItemStatuses = {
 const props = defineProps<{
   onEdit?: () => void
   statuses?: ItemStatuses
-  more?: MoreAction[]
+  more?: RunAction[]
   pending?: boolean
 }>()
 const emit = defineEmits<{ change: [status: string] }>()

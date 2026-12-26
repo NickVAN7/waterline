@@ -5,7 +5,8 @@
  */
 import { onScopeDispose, ref, type Ref } from 'vue'
 
-import { ANNOUNCE_DELAY_MS } from './useFormErrors'
+/** How long an announcement waits after being cleared, so it registers as a change. */
+export const ANNOUNCE_DELAY_MS = 100
 
 export function useAnnouncer(): {
   said: Ref<string>

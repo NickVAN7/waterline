@@ -21,12 +21,7 @@ import Icon from '@/components/Icon.vue'
 import FormAlert from '@/components/FormAlert.vue'
 import GroupError from '@/components/GroupError.vue'
 import ModalDialog from '@/components/ModalDialog.vue'
-import PersonPicker, {
-  PERSON_PAGE,
-  remaining,
-  type Person,
-  type PersonPage,
-} from '@/components/PersonPicker.vue'
+import PersonPicker, { personSearch, type Person } from '@/components/PersonPicker.vue'
 import TextField from '@/components/TextField.vue'
 import { dismissToSubmit, retryFromSubmit, useFormErrors } from '@/composables/useFormErrors'
 
@@ -72,11 +67,10 @@ const candidates = (query: { q?: string; user_id?: string[]; limit: number; offs
   )
 
 // Everyone matching, less those already listed.
-async function search(q: string, offset: number): Promise<PersonPage> {
+const search = personSearch(candidates, (people) => {
   const listed = new Set(approvers.value.map((a) => a.user_id))
-  const page = await candidates({ limit: PERSON_PAGE, offset, ...(q ? { q } : {}) })
-  return { items: page.items.filter((c) => !listed.has(c.user_id)), more: remaining(page, offset) }
-}
+  return people.filter((c) => !listed.has(c.user_id))
+})
 
 function searchFailed(error: ApiError) {
   if (error.status === 403) emit('refused')

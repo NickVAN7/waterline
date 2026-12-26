@@ -21,7 +21,7 @@ import FilterBar, { type EnumFilter, type FilterChanges } from '@/components/Fil
 import type { SavedFilterTarget } from '@/components/SavedFiltersMenu.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import Pagination from '@/components/Pagination.vue'
-import RowActions, { type RowAction } from '@/components/RowActions.vue'
+import MoreActionsMenu, { type MoreAction } from '@/components/MoreActionsMenu.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import { allows, type Action } from '@/composables/allowedActions'
@@ -157,8 +157,8 @@ const roleChanger = ref<InstanceType<typeof ChangeRoleDialog>>()
 const remover = ref<InstanceType<typeof RemoveDialog>>()
 const account = ref<InstanceType<typeof AccountActions>>()
 
-function actionsFor(row: RosterRow): RowAction[] {
-  const roster: RowAction[] = allows(row, props.manage)
+function actionsFor(row: RosterRow): MoreAction[] {
+  const roster: MoreAction[] = allows(row, props.manage)
     ? [
         { label: 'Change role', run: () => void roleChanger.value?.open(row) },
         {
@@ -320,7 +320,7 @@ const announcement = computed(() => {
                 <td class="p-2 break-words">{{ row.email }}</td>
                 <td class="p-2">{{ roleLabels[row.role as R] }}</td>
                 <td v-if="withActions" class="p-2 text-right">
-                  <RowActions :name="row.name" :actions="actionsFor(row)" />
+                  <MoreActionsMenu row :name="row.name" :actions="actionsFor(row)" />
                 </td>
               </tr>
             </tbody>

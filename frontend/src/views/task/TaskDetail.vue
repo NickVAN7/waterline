@@ -35,7 +35,7 @@ import ErrorState from '@/components/ErrorState.vue'
 import ItemActionsMenu from '@/components/ItemActionsMenu.vue'
 import ItemHistory from '@/components/ItemHistory.vue'
 import MarkdownView from '@/components/MarkdownView.vue'
-import type { MoreAction } from '@/components/MoreActionsMenu.vue'
+import type { RunAction } from '@/components/MoreActionsMenu.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import { allows } from '@/composables/allowedActions'
@@ -148,7 +148,7 @@ const restrictable = computed(
   () =>
     allows(task.value, 'task.raise_restriction') || allows(task.value, 'task.lower_restriction'),
 )
-const moreActions = computed<MoreAction[]>(() => {
+const moreActions = computed<RunAction[]>(() => {
   const shown = task.value
   if (!shown) return []
   return [
