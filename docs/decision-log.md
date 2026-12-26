@@ -6470,4 +6470,4 @@ Design changes are applied with the `design-change` skill, which adds the entrie
 - **Applies to:** design-doc §4 (`user.is_active`); screen inventory (tenancy and access model);
   ui-design-guide UI-FBK-6, UI-FRM-12; build plan (S5-C0b)
 - **Source:** `docs/reviews/s5/rows/S5-C0b.md` (T0b.5), from the plan's R0b.5, and that row's UI review (the
-  typed text); reported to the owner with S5-C0b, to confirm or overrule
+  typed text); confirmed by the owner, Dec 25, 2026, with S5-C0b's report

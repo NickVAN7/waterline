@@ -3,7 +3,7 @@
 Read `common.md` first.
 
 - **Prerequisites:** S5-C0e (the tooltip the blocked Save uses)
-- **Built by:** T0f.1 and T0f.2 (O), shared code later rows build on; the rest builder
+- **Built by:** T0f.1, T0f.2 and T0f.6 (O), shared code later rows build on; the rest builder
 - **Owner's look:** with C0g to C0i, after C0i: every page with tabs, the four forms, My work's rows
 - **Leaves out:** the item panel's bottom tabs (C0j uses this row's look), the markdown editor's
   Write and Preview
@@ -32,6 +32,8 @@ Read `common.md` first.
 - **R0f.5** Account shows the email as a field like Name, which can't be edited.
 - **R0f.6** The whole project row on My work opens the project; the star stays its own control, and the
   row is one link for a keyboard and a screen reader.
+- **R0f.7** Project settings' Lead says how to have no lead, and PrimeVue's fields have the text size of
+  ours (TD-171, TD-172).
 
 ## Tasks
 
@@ -124,6 +126,18 @@ Read `common.md` first.
   badge's position (the link covers the badge, so a click on the badge itself times out), the
   project opens; Back; click the star, the page stays. Proves R0f.6.
 - **Leaves alone:** the order, the star's behavior, `SummaryTiles`.
+
+### T0f.6 (O) The Lead field's help, and PrimeVue fields' text size (TD-171, TD-172)
+- **Files:** `views/project/ProjectSettingsView.vue`, `app/theme/preset.ts`, their specs.
+- **Change:** the help for an active lead adds "Empty for no lead."; while a name is typed over the lead,
+  the help stays the saved lead's, and "This project has no lead." shows only for an emptied field or a
+  project with none. `preset.ts` maps `formField.fontSize` to `--text-base`, so the person picker, date,
+  and number fields match ours at 16 px; look at each place that has one, the filter bar included.
+- **Visible text:** "Who to ask about the project. It gives no extra permissions. Empty for no lead."
+  (owner, Dec 25, 2026)
+- **Tests:** `ProjectSettingsView.spec.ts` › "the lead's help says how to have none, and doesn't say
+  there's none while a name is typed". `e2e/person-picker.spec.ts`: the Lead field's computed font size is
+  the Name field's. Proves R0f.7.
 
 ## Touches (consumers)
 

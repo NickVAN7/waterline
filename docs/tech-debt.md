@@ -441,7 +441,7 @@ Entry format:
 ### TD-172: Project settings' Lead doesn't say how to have no lead
 - **Added:** S5-C0b
 - **What:** the "No lead" option is gone and the help doesn't say that an empty field means none, as the workstream dialog's does; and while a name is typed over the lead, the help already reads "This project has no lead."
-- **Why:** the row keeps the three help texts as they were, so new wording is the owner's to decide
+- **Why:** the row keeps the three help texts as they were, so new wording was the owner's to decide: the owner approved adding "Empty for no lead." (Dec 25, 2026)
 - **Fix by:** S5-C0f (tabs, spacing, and forms)
 - **Status:** open
 
