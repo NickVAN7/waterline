@@ -582,9 +582,9 @@ and fills the gaps.
   (tasks, reviews, test cases; approvals are already cancelled by archiving). They stay
   visible inside the project.
 - **Deactivated users** are **left out of every picker** (assignee, reviewer, approver, lead,
-  member pickers; a current lead who has been deactivated stays in the lead picker, marked,
-  until replaced, DL-296) and **left out of the member and user lists** (org members,
-  project members, workspace staff and users), which show active people only. **Admins of that
+  member pickers; a current lead who has been deactivated stays in the lead field, whose help
+  says so, until replaced, DL-296, DL-493) and **left out of the member and user lists** (org
+  members, project members, workspace staff and users), which show active people only. **Admins of that
   scope** get a **"Show deactivated"** toggle, in those lists' List settings menu (DL-295, DL-419, S4-C15), which is
   how they find someone to reactivate;
   no one else sees deactivated people listed. Their existing work keeps their name with the

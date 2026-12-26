@@ -6,7 +6,7 @@
 // the person's `is_active`.
 import { ref } from 'vue'
 
-import type { RowAction } from '@/components/RowActions.vue'
+import type { MoreAction } from '@/components/MoreActionsMenu.vue'
 import { allows, type Action } from '@/composables/allowedActions'
 import { useCurrentUserStore } from '@/stores/currentUser'
 
@@ -26,8 +26,8 @@ const confirm = ref<InstanceType<typeof AccountConfirmDialog>>()
 
 type Row = Person & { is_active: boolean; allowed_actions: Action[] }
 
-function actionsFor(row: Row): RowAction[] {
-  const actions: RowAction[] = []
+function actionsFor(row: Row): MoreAction[] {
+  const actions: MoreAction[] = []
   if (allows(row, 'user.manage')) {
     actions.push({ label: 'Edit details', run: () => void details.value?.open(row) })
     if (row.id !== store.me?.user.id) {

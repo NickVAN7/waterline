@@ -1,27 +1,32 @@
 <script setup lang="ts">
 // An item's ⋯ More actions menu (DL-325): one icon button named with the item ("More actions for
-// ERP-RQ-7", its tooltip the native `title`, as `RowActions`), opening PrimeVue's Menu
-// (UI-STY-3). Only the actions given are listed, so the caller passes those `allowed_actions`
-// allow; nothing is rendered without any (hidden, not disabled). A `danger` action comes after a
-// separator, in the danger color. An action its state rules out (a subtask's Move up on the
-// first) stays listed and focusable with the reason in its label, `aria-disabled` in the disabled
-// tokens, as `MoveToMenu`'s (UI-TOK-10). The menu is in a fixed layer, as `StatusMenu`'s, so it
-// works inside the side panel's modal dialog.
+// ERP-RQ-7", its tooltip the native `title`), opening PrimeVue's Menu (UI-STY-3). With `row`, a
+// people table row's (UI-TBL-4): "Actions for Jane Doe", smaller and without a border. Only the
+// actions given are listed, so the caller passes those `allowed_actions` allow; nothing is rendered
+// without any (hidden, not disabled). A `danger` action comes after a separator, in the danger
+// color. An action its state rules out (a subtask's Move up on the first) stays listed and
+// focusable with the reason in its label, `aria-disabled` in the disabled tokens, as
+// `MoveToMenu`'s (UI-TOK-10). The menu is in a fixed layer, as `StatusMenu`'s, so it works inside
+// the side panel's modal dialog.
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import Tooltip from 'primevue/tooltip'
 import { computed, ref, useId } from 'vue'
+import type { RouteLocationRaw } from 'vue-router'
 
 import Icon from './Icon.vue'
 
-export type MoreAction = {
+export type RunAction = {
   label: string
   run: () => void
   danger?: boolean
   blockedReason?: string
 }
+/** An action runs `run`; a page to go to is a link (`to`), so it reads as navigation (UI-FRM-15). */
+export type MoreAction = RunAction | { label: string; to: RouteLocationRaw }
 
-const props = defineProps<{ name: string; actions: MoreAction[] }>()
+const props = defineProps<{ name: string; actions: MoreAction[]; row?: boolean }>()
+const title = computed(() => `${props.row ? 'Actions' : 'More actions'} for ${props.name}`)
 
 const id = useId()
 const layerId = useId()
@@ -33,6 +38,7 @@ defineExpose({ focus: () => button.value?.focus() })
 
 const items = computed<MenuItem[]>(() =>
   props.actions.flatMap((action, index) => {
+    if ('to' in action) return [{ label: action.label, route: action.to }]
     const item: MenuItem = {
       label: action.blockedReason ? `${action.label} (${action.blockedReason})` : action.label,
       danger: action.danger,
@@ -75,14 +81,15 @@ const vTooltip = Tooltip
   <template v-if="actions.length">
     <button
       ref="button"
-      v-tooltip.focus="'More actions'"
+      v-tooltip.focus="row ? 'Actions' : 'More actions'"
       type="button"
       aria-haspopup="menu"
       :aria-controls="expanded ? id : undefined"
       :aria-expanded="expanded ? 'true' : 'false'"
-      :aria-label="`More actions for ${name}`"
-      title="More actions"
-      class="inline-flex size-(--control-height) items-center justify-center rounded-md border border-border text-text hover:bg-hover"
+      :aria-label="title"
+      :title="row ? title : 'More actions'"
+      class="inline-flex items-center justify-center rounded-md text-text hover:bg-hover"
+      :class="row ? 'size-(--control-height-sm)' : 'size-(--control-height) border border-border'"
       @click="toggle"
     >
       <Icon name="more" />
@@ -97,10 +104,21 @@ const vTooltip = Tooltip
       :model="items"
       popup
       :append-to="`#${layerId}`"
-      :aria-label="`More actions for ${name}`"
+      :aria-label="title"
       :pt="pt"
       @show="expanded = true"
       @hide="expanded = false"
-    />
+    >
+      <template #item="{ item, props: itemProps }">
+        <RouterLink v-if="item.route" v-slot="{ href, navigate }" :to="item.route" custom>
+          <a :href="href" v-bind="itemProps.action" @click="navigate"
+            ><span v-bind="itemProps.label">{{ item.label }}</span></a
+          >
+        </RouterLink>
+        <a v-else v-bind="itemProps.action"
+          ><span v-bind="itemProps.label">{{ item.label }}</span></a
+        >
+      </template>
+    </Menu>
   </template>
 </template>

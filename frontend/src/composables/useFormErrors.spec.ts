@@ -2,13 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, NETWORK_ERROR } from '@/api/client'
 
-import {
-  retryFromSubmit,
-  ANNOUNCE_DELAY_MS,
-  FORM_MESSAGES,
-  refetchNeeded,
-  useFormErrors,
-} from './useFormErrors'
+import { ANNOUNCE_DELAY_MS } from './useAnnouncer'
+import { retryFromSubmit, FORM_MESSAGES, refetchNeeded, useFormErrors } from './useFormErrors'
 
 const LABELS = { email: 'Email', password: 'Password' }
 

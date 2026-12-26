@@ -431,6 +431,20 @@ Entry format:
 - **Fix by:** S5-C16 (the slice's tech-debt review)
 - **Status:** open
 
+### TD-171: PrimeVue's fields have smaller text than our own
+- **Added:** S5-C0b
+- **What:** the person picker, date, and number fields show 14px text (Aura's `form.field.font.size`, which `preset.ts` doesn't map) beside our 16px ones. Project settings' Lead now sits in a column of 16px fields
+- **Why:** it was so in every such field before this row, and the one-line fix changes all of them, some in tight spots (the filter bar), so it needs a look at each
+- **Fix by:** S5-C0f (tabs, spacing, and forms)
+- **Status:** open
+
+### TD-172: Project settings' Lead doesn't say how to have no lead
+- **Added:** S5-C0b
+- **What:** the "No lead" option is gone and the help doesn't say that an empty field means none, as the workstream dialog's does; and while a name is typed over the lead, the help already reads "This project has no lead."
+- **Why:** the row keeps the three help texts as they were, so new wording is the owner's to decide
+- **Fix by:** S5-C0f (tabs, spacing, and forms)
+- **Status:** open
+
 ## Resolved
 
 ### TD-1: pre-commit has no frontend or generated-file hooks

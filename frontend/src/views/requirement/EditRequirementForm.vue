@@ -15,12 +15,7 @@ import type { components } from '@/api/schema'
 import Button from '@/components/Button.vue'
 import DetailsGroup from '@/components/DetailsGroup.vue'
 import FormAlert from '@/components/FormAlert.vue'
-import PersonPicker, {
-  PERSON_PAGE,
-  type Person,
-  type PersonPage,
-  remaining,
-} from '@/components/PersonPicker.vue'
+import PersonPicker, { personSearch, type Person } from '@/components/PersonPicker.vue'
 import TextField from '@/components/TextField.vue'
 import { allows } from '@/composables/allowedActions'
 import { dismissToSubmit, retryFromSubmit, useFormErrors } from '@/composables/useFormErrors'
@@ -79,17 +74,13 @@ async function focus(target: string) {
 // The people who may create requirements here: `requirement.create` has `task.update`'s role
 // rule, so the task pickers' candidates are exactly they (Q-C16-1); the save's own check refuses
 // anyone else with a field error.
-async function searchPeople(q: string, offset: number): Promise<PersonPage> {
-  const page = await api(
+const searchPeople = personSearch((query) =>
+  api(
     client.GET('/api/projects/{key}/task-person-candidates', {
-      params: {
-        path: { key: props.projectKey },
-        query: { limit: PERSON_PAGE, offset, ...(q ? { q } : {}) },
-      },
+      params: { path: { key: props.projectKey }, query },
     }),
-  )
-  return { items: page.items, more: remaining(page, offset) }
-}
+  ),
+)
 function searchFailed(error: ApiError) {
   if (error.status === 403) emit('refused')
 }

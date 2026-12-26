@@ -49,7 +49,7 @@ import ItemDetails from '@/components/ItemDetails.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import MarkdownView from '@/components/MarkdownView.vue'
 import CreateTaskDialog from '@/views/task/CreateTaskDialog.vue'
-import type { MoreAction } from '@/components/MoreActionsMenu.vue'
+import type { RunAction } from '@/components/MoreActionsMenu.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import ItemActionsMenu from '@/components/ItemActionsMenu.vue'
 import Skeleton from '@/components/Skeleton.vue'
@@ -224,7 +224,7 @@ async function afterAddTask() {
 }
 // ⋯ More actions (DL-325): Change restriction…, then Delete… after a separator; only those
 // `allowed_actions` allow, so an empty menu isn't shown.
-const moreActions = computed<MoreAction[]>(() => {
+const moreActions = computed<RunAction[]>(() => {
   const shown = requirement.value
   if (!shown) return []
   return [

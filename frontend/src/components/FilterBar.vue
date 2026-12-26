@@ -40,7 +40,7 @@ import Popover from 'primevue/popover'
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
 import { calendarDay, type SortField } from '@/app/labels'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { ANNOUNCE_DELAY_MS, useAnnouncer } from '@/composables/useAnnouncer'
 
 import DateField from './DateField.vue'
 import Icon from './Icon.vue'
@@ -408,13 +408,14 @@ const listing = computed(() => {
 
 // What the popover says: the find field's result once typing settles (UI-TBL-3's count, for the
 // popover's list), and the boxes a tick unticked.
-const said = ref('')
+const { said, announce, quiet } = useAnnouncer()
+// The find field's own timer: it waits for the typing too, and counts when it fires.
 let saying: ReturnType<typeof setTimeout> | undefined
 watch(found, () => {
   if (!editing.value || !isLong(live(editing.value))) return
   pin(editing.value)
   clearTimeout(saying)
-  said.value = ''
+  quiet()
   // Only for text typed: emptied (by the user, or by opening a filter) the full list is back.
   if (!found.value.trim()) return
   saying = setTimeout(() => {
@@ -426,11 +427,9 @@ watch(found, () => {
   }, SEARCH_DELAY_MS + ANNOUNCE_DELAY_MS)
 })
 onBeforeUnmount(() => clearTimeout(saying))
-// Set after a pause, so the same words again are said again (UI-FRM-6).
 function say(text: string) {
   clearTimeout(saying)
-  said.value = ''
-  saying = setTimeout(() => (said.value = text), ANNOUNCE_DELAY_MS)
+  announce(text)
 }
 
 const person = ref<Person | null>(null)
@@ -469,8 +468,10 @@ async function onHide() {
   }
   const filter = editing.value
   editing.value = undefined
-  // A find result typed just before closing isn't said after the popover has gone.
+  // Neither a find result typed, nor a box ticked, just before closing is said after the popover
+  // has gone.
   clearTimeout(saying)
+  quiet()
   // A day refused as the popover closes (Esc, before the field took it) is said, not dropped.
   if (filter?.date && Object.values(typing).some((text) => text.trim() && !isDay(text.trim())))
     say(`${filter.label} filter unchanged: enter a date as YYYY-MM-DD.`)

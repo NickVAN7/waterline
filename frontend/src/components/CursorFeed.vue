@@ -4,7 +4,7 @@
 // many came. It reloads when `stamp` changes; `loaded` gives the host each first page. The
 // entries are an `ol`, each `li` focusable for "Show more"; the `item` slot draws one, and the
 // `empty` slot may replace the empty state.
-import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { nextTick, ref, shallowRef, watch } from 'vue'
 
 import { ApiError, NETWORK_ERROR, referenceFor } from '@/api/client'
 import Alert from '@/components/Alert.vue'
@@ -12,7 +12,7 @@ import Button from '@/components/Button.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import Skeleton from '@/components/Skeleton.vue'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 import { useLoad } from '@/composables/useLoad'
 
 type Feed = { items: T[]; next_cursor: string | null }
@@ -39,11 +39,9 @@ const nextCursor = ref<string | null>(null)
 const more = ref(false)
 const moreFailed = ref('')
 const moreReference = ref<string>()
-const said = ref('')
+const { said, announce, quiet } = useAnnouncer()
 const list = ref<HTMLOListElement>()
 const moreButton = ref<InstanceType<typeof Button>>()
-let announcing: ReturnType<typeof setTimeout> | undefined
-onBeforeUnmount(() => clearTimeout(announcing))
 
 // The entry at `index`, focused; the host's heading when there's none to take it.
 async function focusEntry(index: number) {
@@ -62,8 +60,7 @@ async function load() {
   generation += 1
   moreFailed.value = ''
   // A reload makes "2 more entries" stale (frontend/CLAUDE.md, result notes).
-  clearTimeout(announcing)
-  said.value = ''
+  quiet()
   if (await first.run()) {
     generation += 1
     const feed = first.data.value!
@@ -88,8 +85,7 @@ function dismissMore() {
 async function showMore() {
   more.value = true
   moreFailed.value = ''
-  clearTimeout(announcing)
-  said.value = ''
+  quiet()
   const started = generation
   const [one, many] = props.noun
   try {
@@ -100,10 +96,7 @@ async function showMore() {
     nextCursor.value = page.next_cursor
     await focusEntry(at)
     const count = page.items.length
-    announcing = setTimeout(
-      () => (said.value = `${count} more ${count === 1 ? one : many}`),
-      ANNOUNCE_DELAY_MS,
-    )
+    announce(`${count} more ${count === 1 ? one : many}`)
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
     if (started !== generation) return

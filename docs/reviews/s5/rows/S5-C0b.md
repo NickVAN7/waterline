@@ -31,7 +31,7 @@ Read `common.md` first.
 
 ## Tasks
 
-### T0b.1 (O) One actions menu
+### T0b.1 (O) (WTL-136) One actions menu
 - **Files:** `components/MoreActionsMenu.vue`, `RowActions.vue` and its spec (deleted),
   `views/roster/RosterPage.vue`, `views/workspace/UsersView.vue`, `views/user/AccountActions.vue`
   (the type), and their specs, all under `frontend/src/`.
@@ -44,7 +44,7 @@ Read `common.md` first.
   name, the tooltip "Actions", a link item with its `href`, focus back on the button before an action
   runs, and nothing without actions. Roster's and Users' specs pass unedited. Proves R0b.1.
 
-### T0b.2 (O) One announcer
+### T0b.2 (O) (WTL-137) One announcer
 - **Files:** `composables/useAnnouncer.ts` (exports `ANNOUNCE_DELAY_MS`), `useFormErrors.ts`,
   `useActionFailure.ts`, `app/shell/LinkPopover.vue`, `views/requirement/RequirementRevisions.vue`,
   `components/TaskBacklog.vue`, `RequirementsTree.vue`, `CursorFeed.vue`, `FilterBar.vue` (`say` only),
@@ -58,7 +58,7 @@ Read `common.md` first.
   `grep -rn "ANNOUNCE_DELAY_MS" frontend/src --include=*.vue` finds only `FilterBar` and
   `NameSlugSettings`.
 
-### T0b.3 (O) Copy, once
+### T0b.3 (O) (WTL-138) Copy, once
 - **Files:** new `composables/useCopy.ts` with its spec, `components/ItemPanel.vue`,
   `components/TemporaryPasswordNotice.vue`.
 - **Change:** `useCopy()` returns `{ said, copy(text, { done, failed }), quiet }`: it writes to the
@@ -68,7 +68,7 @@ Read `common.md` first.
 - **Tests:** `useCopy.spec.ts`: "says done once the clipboard took it", "says failed when it's
   blocked", "says it again on a second copy". Both components' specs pass unedited. Proves R0b.4.
 
-### T0b.4 (O) One person-search adapter
+### T0b.4 (O) (WTL-139) One person-search adapter
 - **Files:** `components/PersonPicker.vue`'s module script, `composables/useMemberNames.ts`,
   `views/workstream/WorkstreamDialog.vue`, `views/task/EditTaskForm.vue`,
   `views/requirement/EditRequirementForm.vue`, `views/requirement/RequestApprovalDialog.vue`,
@@ -86,7 +86,7 @@ Read `common.md` first.
   rest": no `q` for `''`, and `more` = total − offset − the page's items even when `toPeople` drops
   one. The dialogs' specs pass unedited. Proves R0b.3, R0b.5.
 
-### T0b.5 (O) The Lead picker searches
+### T0b.5 (O) (WTL-140) The Lead picker searches
 - **Files:** `views/project/ProjectSettingsView.vue`, its spec, `views/project/members.ts`
   (`allMembers`: deleted if this was its last caller), `frontend/e2e/projects.spec.ts` where it
   chooses a lead.
@@ -106,6 +106,26 @@ Read `common.md` first.
   "asks for no members until the field is used" (no `GET …/members` on load). The cases
   asserting the "No lead" and "· Deactivated" options (~294 to 335) are replaced by these. Proves R0b.5.
 
+## Settled details
+
+Settled when the row started (Dec 25, 2026); they win over the text above.
+
+- **T0b.1, T0b.2:** `row-test-writer` moves `RowActions.spec.ts`' cases into `MoreActionsMenu.spec.ts`
+  and deletes the file, and changes the specs' import of `ANNOUNCE_DELAY_MS` to
+  `@/composables/useAnnouncer`; no assertion changes.
+- **T0b.1, a link item** has only `label` and `to`: no caller blocks a link or marks one as danger (the
+  review's finding 4).
+- **T0b.5, a refused search (403):** the project is read again, as after a failed save. If the user may
+  still change the details, the form keeps what was typed. If not, the form is gone and focus goes to
+  the `h1`, as a dismissed alert's does when its form has gone (UI-FBK-13): the search has no alert to
+  hold it.
+- **T0b.5, the name shown:** the project's read has no email for the lead, so a saved lead shows by name
+  alone ("Liam Lead"), and one just picked as "Liam Lead (liam@acme.example)", as in `WorkstreamDialog`.
+- **T0b.5, end to end:** no e2e test chooses a lead in Project settings today. `projects.spec.ts` gains a
+  step where it is already on that page, on the project it made, whose one member is Olivia Ortiz (its
+  lead): clear Lead and save ("Settings saved.", the header's badge "No lead"), then search for her, pick
+  her by keyboard, and save (the header's "Lead: Olivia Ortiz").
+
 ## Touches (consumers)
 
 The callers named above are every caller at `338d72b`; `grep` again at the start.
@@ -113,9 +133,9 @@ The callers named above are every caller at `338d72b`; `grep` again at the start
 ## Docs
 
 The three lines naming `RowActions` (`docs/developer-guide.md`, twice;
-`.claude/skills/vue-screen/SKILL.md`) name `MoreActionsMenu`. UI-FBK-6: a deactivated lead is named
-in the picker's help text, not badged. User guide, project settings page: only if it says how a lead
-is chosen. The plan's R0b.4 is already reworded.
+`.claude/skills/vue-screen/SKILL.md`) name `MoreActionsMenu`. UI-FBK-6, design-doc §4, and the screen
+inventory: a deactivated lead is named in the picker's help text, not badged. User guide, project
+settings page: only if it says how a lead is chosen. The plan's R0b.4 is already reworded.
 
 ## Done when
 

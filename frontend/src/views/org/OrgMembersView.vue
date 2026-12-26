@@ -5,7 +5,7 @@
 import { computed, ref } from 'vue'
 
 import { api, client } from '@/api/client'
-import { PERSON_PAGE, remaining } from '@/components/PersonPicker.vue'
+import { personSearch } from '@/components/PersonPicker.vue'
 import type { components } from '@/api/schema'
 import { orgCrumb } from '@/app/crumbs'
 import { ORG_ROLE, PROJECT_ROLE } from '@/app/labels'
@@ -89,14 +89,9 @@ const roster = computed<Roster>(() => ({
         },
       }),
     ),
-  searchPeople: async (q, offset) => {
-    const page = await api(
-      client.GET('/api/orgs/{org_id}/members', {
-        params: { path: path(), query: { limit: PERSON_PAGE, offset, ...(q ? { q } : {}) } },
-      }),
-    )
-    return { items: page.items, more: remaining(page, offset) }
-  },
+  searchPeople: personSearch((query) =>
+    api(client.GET('/api/orgs/{org_id}/members', { params: { path: path(), query } })),
+  ),
 }))
 
 // The workspace comes first, so the rows and Add member (and their dialogs) appear only once the

@@ -783,7 +783,9 @@ render inside the full shell when signed in.
   chosen); a people picker is the shared `PersonPicker`, which
   opens its list on focus and searches the server as the user types (DL-137, DL-422);
   past a full page, a muted last row says "<n> more matches, click to expand", and choosing it
-  adds the next page, its first person the active option (DL-423). Choosing
+  adds the next page, its first person the active option (DL-423). Text typed that names no one
+  is never taken as no one (DL-493): Enter over it doesn't submit the form, and leaving the field
+  puts back who was chosen and says so; only an emptied field means none. Choosing
   several people adds each from the picker to a list below it, each with a Remove button named
   for the person (the approvers); a default that names no one is a radio beside it (**Me** /
   **Someone else**, the first admin).
@@ -980,9 +982,9 @@ render inside the full shell when signed in.
   those lists' List settings menu (UI-TBL-10, DL-419, S4-C15), in the URL like any list filter (UI-TBL-2), which mixes deactivated people in
   (with only deactivated people, the "nothing yet" empty state, and for those admins one
   sentence pointing to the checkbox, DL-297), and the badge and Status column apply there (DL-200, DL-295, DL-297; the built Slice 1
-  lists change in S2-C21a, DL-238). The lead picker keeps a current lead who has been
-  deactivated, with the badge, until replaced; the access reviews keep listing deactivated
-  people (DL-296). Items still assigned to them are highlighted.
+  lists change in S2-C21a, DL-238). The lead field keeps a current lead who has been
+  deactivated until replaced, and its help text says they are (DL-493); the access reviews keep
+  listing deactivated people (DL-296). Items still assigned to them are highlighted.
 - **UI-FBK-7** **Confirmations** for destructive or irreversible actions use a dialog
   (UI-FRM-14), never `window.confirm`, `alert`, or `prompt`.
 - **UI-FBK-8** **Empty states** distinguish two cases. *Nothing exists yet:* a heading ("No members

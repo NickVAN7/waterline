@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { ANNOUNCE_DELAY_MS } from '@/composables/useAnnouncer'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { stubDialog, stubWidth } from '@/test/overlay'
 import { testRouter } from '@/test/router'

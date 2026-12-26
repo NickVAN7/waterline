@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 
-import { useAnnouncer } from './useAnnouncer'
-import { ANNOUNCE_DELAY_MS } from './useFormErrors'
+import { ANNOUNCE_DELAY_MS, useAnnouncer } from './useAnnouncer'
 
 beforeEach(() => {
   vi.useFakeTimers()

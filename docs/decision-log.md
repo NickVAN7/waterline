@@ -3724,7 +3724,7 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   lists, so they keep showing deactivated people.
 - **Supersedes:** none (narrows DL-200's "every picker" for the current lead; DL-113's marking
   stays for that one row)
-- **Superseded by:** none
+- **Superseded by:** DL-493, in part (the badge in the picker)
 - **Applies to:** design-doc §4 (`user.is_active`); screen inventory step 5; ui-design-guide
   UI-FBK-6; build plan (S2-C21a)
 - **Source:** owner, Nov 6, 2026 (chat session, S2-C21a re-cut)
@@ -6455,3 +6455,19 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   `builder`; build plan; developer guide sections 3 and 11
 - **Source:** owner, Dec 22, 2026 (DL-481 (1): S4-C21's simplicity finding 12), placed at S5-C0
   (`docs/reviews/s5/S5-plan.md`, R0a.3)
+
+### DL-493: The project's lead is a searching picker: its help says a lead is deactivated, and only an emptied field means none
+- **Date:** 2026-12-25
+- **Decision:** Project settings' Lead searches the project's members as they're typed, instead of
+  listing them all, so there is no list to mark a deactivated lead in. They stay in the field, by name,
+  until replaced, and the help text under it says "<name> is deactivated. Name an active member to
+  replace them." The project header keeps its "Deactivated" badge. An empty field means no lead, as on a
+  workstream, in place of the "No lead" option. So in every people picker, text typed that names no
+  one is never taken as no one: Enter over it doesn't submit the form, and leaving the field puts back
+  who was chosen. Before, a name typed over the lead, then Enter, saved the project with no lead.
+- **Supersedes:** DL-296, in part (the badge in the picker)
+- **Superseded by:** none
+- **Applies to:** design-doc §4 (`user.is_active`); screen inventory (tenancy and access model);
+  ui-design-guide UI-FBK-6, UI-FRM-12; build plan (S5-C0b)
+- **Source:** `docs/reviews/s5/rows/S5-C0b.md` (T0b.5), from the plan's R0b.5, and that row's UI review (the
+  typed text); reported to the owner with S5-C0b, to confirm or overrule

@@ -9,6 +9,8 @@ import { nextTick, ref } from 'vue'
 import { ApiError, NETWORK_ERROR, referenceFor } from '@/api/client'
 import { focusHeading } from '@/app/routeFocus'
 
+import { useAnnouncer } from './useAnnouncer'
+
 export type FormAlert = {
   tone: 'danger' | 'warning'
   message: string
@@ -30,9 +32,6 @@ export const FORM_MESSAGES = {
   network: "We couldn't reach the server.",
   generic: 'Something went wrong. Try again.',
 }
-
-/** How long an announcement waits after being cleared, so it registers as a change. */
-export const ANNOUNCE_DELAY_MS = 100
 
 /**
  * `labels` names each field the form shows (its key is the API field name). Errors whose code is
@@ -56,13 +55,7 @@ export function useFormErrors<F extends string>(
     alert.value = shown
     alertKey.value += 1
   }
-  const announcement = ref('')
-  let announcing: ReturnType<typeof setTimeout> | undefined
-
-  function silence(): void {
-    clearTimeout(announcing)
-    announcement.value = ''
-  }
+  const { said: announcement, announce: say, quiet: silence } = useAnnouncer()
 
   function reset(): void {
     fieldErrors.value = {}
@@ -90,21 +83,13 @@ export function useFormErrors<F extends string>(
       invalid.length === 1
         ? `1 field needs attention: ${names}`
         : `${invalid.length} fields need attention: ${names}`
-    // `reset()` cleared it; setting it a little later, in another task, lets the browser see the
-    // region empty first, so a second identical failure is read again (UI-FRM-6).
-    announcing = setTimeout(() => {
-      announcement.value = text
-    }, ANNOUNCE_DELAY_MS)
+    say(text)
   }
 
-  /** The alert's dismiss button: the alert goes, and that's announced (UI-FBK-13), set in another
-   * task so a repeat is read again (UI-FRM-6). */
+  /** The alert's dismiss button: the alert goes, and that's announced (UI-FBK-13). */
   function dismissAlert(): void {
     alert.value = null
-    silence()
-    announcing = setTimeout(() => {
-      announcement.value = 'Alert dismissed'
-    }, ANNOUNCE_DELAY_MS)
+    say('Alert dismissed')
   }
 
   /** The one check the client makes (UI-FRM-4): required fields aren't empty. Returns the first

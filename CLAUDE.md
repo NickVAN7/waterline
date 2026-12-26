@@ -7,7 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S5-C0a (Tooling and process deletions) done (DL-492); next: S5-C0b (One actions menu, one announcer).
+S5-C0b (One actions menu, one announcer) done (DL-493); next: S5-C0c (One side-panel composable).
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)

@@ -989,7 +989,7 @@ frontend/src/
                      SelectField, PasswordField, PasswordRequirements, TemporaryPasswordField,
                      TemporaryPasswordNotice, Badge, EmptyState, ErrorState, Skeleton,
                      Pagination, SuccessStatus, PageHeader, ModalDialog, ItemPanel,
-                     ConfirmDialog, GroupError, RowActions, MoreActionsMenu, Icon,
+                     ConfirmDialog, GroupError, MoreActionsMenu, Icon,
                      NameSlugSettings, FilterBar (a list's search, filters, and toggle,
                      UI-TBL-10),
                      CursorFeed (a cursor-paged feed with "Show more", UI-TBL-9),
@@ -1002,8 +1002,8 @@ frontend/src/
                      TaskBacklog (the backlog: DataTable with row reorder, DL-372),
                      DateField and NumberField (PrimeVue's DatePicker and InputNumber on
                      FormField, DL-438)
-  composables/       shared logic: useFormErrors, useActionFailure, useAnnouncer, useLoad, useListQuery,
-                     usePasswordPolicy, useAvailability, useRouteOrg, useSettingsSave,
+  composables/       shared logic: useFormErrors, useActionFailure, useAnnouncer, useCopy,
+                     useLoad, useListQuery, usePasswordPolicy, useAvailability, useRouteOrg, useSettingsSave,
                      useSignOut, useTheme, usePeopleList,
                      useSplitWidth (the item panel's 80rem split width, DL-383),
                      useUsernameSuggestion, useWorkspace,
@@ -1211,7 +1211,7 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   element marked `data-autofocus` (a confirmation's Cancel) or the first field (its title with
   `startOnTitle`, for a first field that opens a list on focus, DL-378), and closing
   returns focus to whatever had it, or to `fallbackFocus` when that's gone (a removed row).
-  `RowActions` puts focus back on its own button before an action runs, so a dialog it opens
+  `MoreActionsMenu` puts focus back on its own button before an action runs, so a dialog it opens
   returns there. Specs call `stubDialog()` (`@/test/overlay`): jsdom has no `showModal()`. A
   confirmation whose action moves focus itself (a navigation) passes `navigates`, so it doesn't
   return focus to its opener a task later (`ConfirmDialog`). A form
