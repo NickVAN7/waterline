@@ -207,9 +207,10 @@ Entry format:
 
 ### TD-86: npm overrides pin `minimatch` and `glob`
 - **Added:** `658e50b` (`chore(deps):`, Oct 31, 2026; logged after the fact)
-- **What:** `frontend/package.json` has `overrides` pinning `minimatch` 11.0.10 and `glob`
-  14.0.6 (raised from 11.0.3 and 14.0.3 on Dec 1, 2026, for GHSA-qxr8-q827-836c; `minimatch`
-  to 11.0.10 on Dec 5, 2026, for GHSA-3924-r96c-gp9w), past the
+- **What:** `frontend/package.json` has `overrides` pinning `minimatch` 11.0.25 and `glob`
+  15.0.8 (raised from 11.0.3 and 14.0.3 on Dec 1, 2026, for GHSA-qxr8-q827-836c; `minimatch`
+  to 11.0.10 on Dec 5, 2026, for GHSA-3924-r96c-gp9w; both on Dec 30, 2026, for
+  GHSA-p9q2-3w37-w9wr and three `glob` advisories), past the
   versions their parent packages ask for, to clear `wl audit` (GHSA-g3hv-75wg-m249,
   GHSA-3g3m-2fjr-6pw4).
 - **Why:** the parents hadn't released versions that pull the fixed ones; an override silently
