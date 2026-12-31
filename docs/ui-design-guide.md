@@ -163,7 +163,7 @@ The logo's middle blue (`#197bb0`) is 4.8:1 on white and 3.8:1 on the dark page,
 for brand uses and is not an interface token. Error red stays red; the accent is never used for
 errors.
 
-Every foreground/background pair below was checked against its WCAG minimum in both themes (150
+Every foreground/background pair below was checked against its WCAG minimum in both themes (154
 checks, all passing): text, muted text, links, and placeholders on page, panel, and raised
 surfaces; button text on accent and danger; component borders, the focus ring, and the required
 asterisk (danger as text) on all three surfaces; the hover and selected surfaces against text,
@@ -385,8 +385,9 @@ dialog {
   state (archived project, last owner, no rows selected, a settings form with no
   changes to save: DL-476): `aria-disabled="true"` (the control
   stays focusable), `--color-disabled-bg`, `--color-disabled-text`, `--color-disabled-border`,
-  and the reason as text tied by `aria-describedby`. From S5-C0f a settings form's unchanged Save
-  shows its reason on hover and keyboard focus only, still its description (DL-486). Exception: a selection toolbar's action may
+  and the reason as text tied by `aria-describedby`. A settings form's unchanged Save
+  shows its reason on hover, on keyboard focus, and when pressed, never at rest, still its description
+  (`Button`'s `reason`, DL-486). Exception: a selection toolbar's action may
   stay hidden until something is selected (DL-466; not a table's bulk actions, UI-TBL-8). No `opacity` for disabled. A native
   `disabled` attribute is rare: only when a nearby control already explains why. **Pending is
   not a disabled look:** a pending button keeps its colors, shows a spinner and its pending
@@ -674,13 +675,19 @@ render inside the full shell when signed in.
   zone keeps its bordered box (UI-FRM-14) and no divider. A section closed by default (Account's
   Sessions, DL-476) keeps its `<section>`, its `h2` inside the `<summary>` of a `<details>`, the
   rest after it in `mt-4 flex flex-col gap-4`.
+- **UI-SHL-16** **Page tabs** (S5-C0f): a page's tabs are links in `PageTabs`: 20 px text, the current one
+  with `aria-current="page"` and a 3 px accent bar. From S5-C0j an item's tabs take the same text
+  (`tabLook.ts`' `TAB_TEXT`) on PrimeVue's `Tabs`; the markdown editor's Write and Preview keep their own look.
 
 ---
 
 ## 5. Forms
 
 - **UI-FRM-1** Every control has a visible `<label for>`. A placeholder never replaces a
-  label, and nothing essential appears only as a placeholder.
+  label, and nothing essential appears only as a placeholder. A value the user can't change, shown
+  among fields (Account's email), is a `readonly` field, not a disabled one: it takes focus, so it's read and
+  copied, on `--color-disabled-bg` with `--color-text-muted` text and the usual border (`TextField`'s
+  `readonly`; owner, S5-C0f), and its help says who can change it.
 - **UI-FRM-2** **Required marking:** a required field's label ends with a **red, bold asterisk**
   in `--color-danger` (at least 6:1 on every surface), marked `aria-hidden="true"`, and the
   control has `aria-required="true"`. A form with any required field starts with the legend
@@ -840,7 +847,8 @@ render inside the full shell when signed in.
   visible while the pointer is over it, and is dismissed with Esc. A hint is never the only copy:
   the same text is in `aria-describedby` or the accessible name. Hard rules use visible help
   text (UI-FRM-3), not a hint. The side panel's icon buttons, the Actions menu's, and the ⋯ menus' show their
-  names in our own tooltip, `v-tip` (`app/tip.ts`), with no `title` beside it: one element in the
+  names in our own tooltip, `v-tip` (`app/tip.ts`), with no `title` beside it, and a blocked Save its
+  reason (UI-TOK-10): one element in the
   browser's top layer, so it shows above a modal dialog, and its Esc closes nothing else (S5-C0e,
   TD-156). The other icon buttons still have a `title`, on hover only (TD-174).
 
@@ -1418,7 +1426,7 @@ Shared components live in `src/components/`; each has a spec that calls the axe 
 
 | Check | When | How |
 |---|---|---|
-| Token contrast | In `wl check` (a docs consistency test, TD-61) | `check_contrast.py` reads every `light-dark()` pair and checks it against §3.1's minimums in both themes (150 checks today); a new token pair is added to its list in the same change (UI-TOK-3) |
+| Token contrast | In `wl check` (a docs consistency test, TD-61) | `check_contrast.py` reads every `light-dark()` pair and checks it against §3.1's minimums in both themes (154 checks today); a new token pair is added to its list in the same change (UI-TOK-3) |
 | axe in component tests | Every view and shared component spec | `vitest-axe` through one shared `expectNoA11yViolations()`. Use the tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`. axe-core's only WCAG 2.2 rule, `target-size` (tag `wcag22aa`), is **disabled by default** and must be opted into, so the shared setup proves it is running with a deliberately undersized-target fixture that must fail. axe does not automate Focus Not Obscured (2.4.11), which is why `expectFocusNotObscured()` below exists. jsdom has no layout, so contrast and target size are not really checked here: axe reports contrast as "incomplete" there, so treat `incomplete` as unchecked, not as a pass |
 | axe in end-to-end tests | Every screen each flow visits, **once in light and once in dark** (`colorScheme` emulation) | `@axe-core/playwright` with the same tags. This is where contrast and target size are actually checked |
 | Focus not obscured | A sticky-header fixture (S1-C14), then the shell pages (from S1-C14a), a page with a toast showing, and a table with rows selected | End-to-end helper `expectFocusNotObscured()`: press Tab through the page; after each press, `document.elementFromPoint` at the centre of the focused element's box must return that element or a descendant. With a sticky selection toolbar showing, scroll so a row sits at the top edge and Tab to it; it must not be under the toolbar. Proven able to fail on a test fixture with a sticky header (S1-C14, DL-89) |

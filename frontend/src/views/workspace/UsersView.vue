@@ -140,7 +140,7 @@ const announcement = computed(() => {
   />
   <div v-else class="flex flex-col gap-6">
     <PageHeader title="Users" :crumbs="[WORKSPACE_CRUMB, { label: 'Users' }]" />
-    <SuccessStatus :message="done" />
+    <SuccessStatus :message="done" class="not-empty:-mb-3 empty:-mb-6" />
     <FilterBar
       ref="bar"
       search-label="Search users"

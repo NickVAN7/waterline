@@ -28,7 +28,26 @@ test("text that names no one never replaces the project's lead (UI-FRM-12)", asy
   // Left with no one chosen, it shows the lead again, and there's nothing to save.
   await lead.press('Tab')
   await expect(lead).toHaveValue(saved)
-  await expect(page.getByText('No changes to save').first()).toBeVisible()
+  const save = page.getByRole('button', { name: 'Save settings', exact: true })
+  await expect(save).toHaveAttribute('aria-disabled', 'true')
+  await expect(save).toHaveAccessibleDescription('No changes to save')
+  // In Save settings' tooltip only, not on the page (R0f.2, DL-486).
+  await expect(page.getByText('No changes to save').first()).toBeHidden()
   await expect(page.getByText('Settings saved.')).toHaveCount(0)
   expect(saves).toBe(0)
+})
+
+// TD-171: PrimeVue's fields take their size from the preset, ours from the page.
+test("the Lead field's text is the size of the Name field's, and its box as high", async ({
+  page,
+}) => {
+  await signIn(page, 'olivia')
+  await page.goto('/acme/projects/ERP/settings')
+  const name = page.getByRole('textbox', { name: 'Name', exact: true })
+  const lead = page.getByRole('combobox', { name: 'Lead', exact: true })
+
+  await expect(name).toHaveCSS('font-size', '16px')
+  await expect(lead).toHaveCSS('font-size', '16px')
+  const [nameBox, leadBox] = [await name.boundingBox(), await lead.boundingBox()]
+  expect(Math.abs(leadBox!.height - nameBox!.height)).toBeLessThan(1)
 })

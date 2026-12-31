@@ -166,11 +166,8 @@ const retry = retryFromSubmit(formElement, submit)
           type="submit"
           :pending="pending"
           :blocked="unchanged"
-          :aria-describedby="unchanged ? 'name-slug-unchanged' : undefined"
+          :reason="unchanged ? 'No changes to save' : undefined"
           >Save settings</Button
-        >
-        <span v-if="unchanged" id="name-slug-unchanged" class="text-sm text-text-muted"
-          >No changes to save</span
         >
       </div>
       <SuccessStatus :message="done" />

@@ -37,6 +37,7 @@ import ErrorState from '@/components/ErrorState.vue'
 import FilterBar, { type EnumFilter, type FilterChanges } from '@/components/FilterBar.vue'
 import { pickFilters } from '@/components/filters'
 import ItemPanel from '@/components/ItemPanel.vue'
+import PageTabs from '@/components/PageTabs.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import TaskBacklog from '@/components/TaskBacklog.vue'
@@ -418,24 +419,19 @@ const announcement = computed(() => {
           >Open Trash</RouterLink
         >
       </SuccessStatus>
-      <!-- Tasks' views: the current one marked by more than color (UI-TOK-9). -->
+      <!-- Tasks' views. -->
       <div class="flex flex-col gap-3">
-        <nav aria-label="Task views" class="-mt-3 flex gap-4 border-b border-border-subtle">
-          <RouterLink
-            v-for="tab in TABS"
-            :key="tab.name"
-            :to="{ name: tab.name, params: { key: loaded.key }, query: shared }"
-            :aria-current="tab.name === route.name ? 'page' : undefined"
-            :class="[
-              '-mb-px px-3 pb-3 text-lg font-medium',
-              // The bar only on the current tab: forced colors draw a transparent border too (TD-112).
-              tab.name === route.name
-                ? 'border-b-3 border-accent text-text'
-                : 'text-text-muted hover:text-text',
-            ]"
-            >{{ tab.label }}</RouterLink
-          >
-        </nav>
+        <PageTabs
+          class="-mt-3"
+          label="Task views"
+          :tabs="
+            TABS.map((tab) => ({
+              label: tab.label,
+              to: { name: tab.name, params: { key: loaded!.key }, query: shared },
+              current: tab.name === route.name,
+            }))
+          "
+        />
         <div class="flex flex-wrap items-end gap-4">
           <FilterBar
             ref="bar"

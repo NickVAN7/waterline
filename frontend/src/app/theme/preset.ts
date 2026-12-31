@@ -66,6 +66,9 @@ export const overrides = {
     },
     focusRing,
     formField: {
+      // Aura's is 14px, beside our own fields' 16 (TD-171); the padding keeps them as high as ours.
+      fontSize: 'var(--text-base)',
+      paddingY: 'calc(1.25 * var(--spacing))',
       focusRing,
       background: token('bg'),
       disabledBackground: token('disabled-bg'),

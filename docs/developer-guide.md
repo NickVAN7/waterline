@@ -991,7 +991,8 @@ frontend/src/
   components/        shared UI components: Button, Alert, FormAlert, FormField, TextField,
                      SelectField, PasswordField, PasswordRequirements, TemporaryPasswordField,
                      TemporaryPasswordNotice, Badge, EmptyState, ErrorState, Skeleton,
-                     Pagination, SuccessStatus, PageHeader, ModalDialog, ItemPanel,
+                     Pagination, SuccessStatus, PageHeader, PageTabs (a page's tabs; their look in
+                     `tabLook.ts`, UI-SHL-16), ModalDialog, ItemPanel,
                      ConfirmDialog, GroupError, MoreActionsMenu, Icon,
                      NameSlugSettings, FilterBar (a list's search, filters, and toggle,
                      UI-TBL-10),

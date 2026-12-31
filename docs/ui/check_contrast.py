@@ -71,6 +71,11 @@ for st in ("color-hover", "color-selected"):
 pairs += [
     ("color-disabled-text", "color-disabled-bg", 3.0, "disabled label (readability floor, not a WCAG minimum)"),
 ]
+# A read-only field (S5-C0f) isn't disabled: it takes focus and is read
+pairs += [
+    ("color-text-muted", "color-disabled-bg", 4.5, "read-only field's text"),
+    ("color-border", "color-disabled-bg", 3.0, "read-only field's border"),
+]
 for tone in ("success", "warning", "danger", "info", "neutral"):
     pairs += [
         (f"color-tone-{tone}-fg", f"color-tone-{tone}-bg", 4.5, f"{tone} text on fill"),

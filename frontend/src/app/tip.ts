@@ -75,9 +75,10 @@ function hideSoon() {
   closing = window.setTimeout(hide, CLOSE_MS)
 }
 
-/** Not over the open menu of a menu button: it would cover the first item. */
+/** Not over the open menu of a menu button: it would cover the first item. A button without a text
+ * leaves the tooltip of the one that has focus. */
 function hover(button: HTMLElement) {
-  if (button.getAttribute('aria-expanded') !== 'true') show(button)
+  if (texts.get(button) && button.getAttribute('aria-expanded') !== 'true') show(button)
 }
 
 /** Esc hides the tooltip alone: neither the panel nor a dialog around it hears it. */

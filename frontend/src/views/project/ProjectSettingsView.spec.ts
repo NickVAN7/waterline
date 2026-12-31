@@ -119,8 +119,14 @@ async function mountAt(shown: Project, next: Project[] = [], guidance = GUIDANCE
 
 type Wrapper = Awaited<ReturnType<typeof mountAt>>['wrapper']
 
+// By the start of its text: a blocked Save's hidden reason follows its label.
 const button = (wrapper: Wrapper, text: string) =>
-  wrapper.findAll('button').find((b) => b.text() === text)!
+  wrapper.findAll('button').find((b) => b.text().startsWith(text))!
+/** The text a button's `aria-describedby` points at. */
+const reason = (wrapper: Wrapper, text: string) =>
+  document.getElementById(button(wrapper, text).attributes('aria-describedby') ?? '')
+/** How often the page has the reason, shown or not: once in each blocked Save. */
+const said = (wrapper: Wrapper) => wrapper.text().split('No changes to save').length - 1
 const LEAD_ID = 'project-settings-lead-id'
 const lead = () => document.getElementById(LEAD_ID) as HTMLInputElement
 const memberSearches = (get: { mock: { calls: unknown[][] } }) =>
@@ -168,6 +174,17 @@ describe('ProjectSettingsView', () => {
     ])
   })
 
+  // R0f.1: Tasks' look (`PageTabs`), not the smaller one these had.
+  it("draws its tabs as Tasks' views are, the strip pulled up to the header", async () => {
+    const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }))
+
+    const nav = wrapper.get('nav[aria-label="Project settings"]')
+    expect(nav.classes()).toEqual(expect.arrayContaining(['-mt-3', 'flex-wrap', 'gap-x-4']))
+    expect(nav.get('a[aria-current=page]').classes()).toEqual(
+      expect.arrayContaining(['px-3', 'pb-3', 'text-lg', 'border-b-3', 'border-accent']),
+    )
+  })
+
   it.each([
     ['none, on My work', null],
     ['another', project({ id: 'another', key: 'PORTAL' })],
@@ -200,14 +217,16 @@ describe('ProjectSettingsView', () => {
     const blocked = () => button(wrapper, 'Save restriction').attributes('aria-disabled') === 'true'
 
     expect(blocked()).toBe(true)
-    expect(wrapper.get('#restriction-unchanged').text()).toBe('No changes to save')
-    expect(button(wrapper, 'Save restriction').attributes('aria-describedby')).toBe(
-      'restriction-unchanged',
-    )
+    // Its description, in the tooltip only: not on the page at rest (R0f.2, DL-486).
+    expect(reason(wrapper, 'Save restriction')?.textContent).toBe('No changes to save')
+    expect(reason(wrapper, 'Save restriction')!.hidden).toBe(true)
+    expect(said(wrapper)).toBe(2)
 
     await wrapper.get('input[type=radio][value=confidential]').setValue(true)
     expect(blocked()).toBe(false)
-    expect(wrapper.find('#restriction-unchanged').exists()).toBe(false)
+    expect(button(wrapper, 'Save restriction').attributes('aria-describedby')).toBeUndefined()
+    // Save settings' alone.
+    expect(said(wrapper)).toBe(1)
   })
 
   it('blocks Save restriction for the restriction as loaded, and again once a change is saved', async () => {
@@ -234,14 +253,15 @@ describe('ProjectSettingsView', () => {
     const blocked = () => button(wrapper, 'Save settings').attributes('aria-disabled') === 'true'
 
     expect(blocked()).toBe(true)
-    expect(wrapper.get('#details-unchanged').text()).toBe('No changes to save')
-    expect(button(wrapper, 'Save settings').attributes('aria-describedby')).toBe(
-      'details-unchanged',
-    )
+    // Its description, in the tooltip only: not on the page at rest (R0f.2, DL-486).
+    expect(reason(wrapper, 'Save settings')?.textContent).toBe('No changes to save')
+    expect(reason(wrapper, 'Save settings')!.hidden).toBe(true)
+    expect(said(wrapper)).toBe(2)
 
     await wrapper.get('#project-settings-name').setValue('Billing')
     expect(blocked()).toBe(false)
-    expect(wrapper.find('#details-unchanged').exists()).toBe(false)
+    // Save restriction's alone.
+    expect(said(wrapper)).toBe(1)
     expect(button(wrapper, 'Save settings').attributes('aria-describedby')).toBeUndefined()
 
     await wrapper.get('#project-settings-name').setValue(shown.name)
@@ -342,6 +362,62 @@ describe('ProjectSettingsView', () => {
     expect(body(patch)).toEqual({ lead_id: null })
     expect(wrapper.text()).toContain('Settings saved.')
     expect(lead().value).toBe('')
+  })
+
+  // R0f.7, TD-172. Bug: a name half typed over the lead, and the page already says there is none.
+  describe("the lead's help", () => {
+    const NONE =
+      'This project has no lead. Name one of its members, so people know who to ask about it.'
+    const help = (wrapper: Wrapper) => wrapper.get(`#${LEAD_ID}-help`).text()
+
+    it("the lead's help says how to have none, and doesn't say there's none while a name is typed", async () => {
+      const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }))
+      const active =
+        'Who to ask about the project. It gives no extra permissions. Empty for no lead.'
+      expect(help(wrapper)).toBe(active)
+
+      await typeInPicker(LEAD_ID, 'ann')
+      expect(help(wrapper)).toBe(active)
+
+      await typeInPicker(LEAD_ID, '')
+      expect(help(wrapper)).toBe(NONE)
+
+      // Typed again from the emptied field: still the saved lead's.
+      await typeInPicker(LEAD_ID, 'ann')
+      expect(help(wrapper)).toBe(active)
+    })
+
+    it("stays a deactivated lead's while a name is typed", async () => {
+      const { wrapper } = await mountAt(
+        project({
+          lead_id: 'u-dee',
+          lead_name: 'Dee Gone',
+          lead_is_active: false,
+          allowed_actions: ADMIN,
+        }),
+      )
+
+      await typeInPicker(LEAD_ID, 'ann')
+      expect(help(wrapper)).toBe('Dee Gone is deactivated. Name an active member to replace them.')
+
+      await typeInPicker(LEAD_ID, '')
+      expect(help(wrapper)).toBe(NONE)
+    })
+
+    it('says there is none while a name is typed on a project with no lead', async () => {
+      const { wrapper } = await mountAt(
+        project({ lead_id: null, lead_name: null, lead_is_active: null, allowed_actions: ADMIN }),
+      )
+
+      await typeInPicker(LEAD_ID, 'ann')
+      expect(help(wrapper)).toBe(NONE)
+
+      // One chosen, not saved yet.
+      await choosePerson(LEAD_ID, 'ann')
+      expect(help(wrapper)).toBe(
+        'Who to ask about the project. It gives no extra permissions. Empty for no lead.',
+      )
+    })
   })
 
   it("keeps a deactivated lead until it's changed", async () => {

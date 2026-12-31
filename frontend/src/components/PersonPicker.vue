@@ -280,7 +280,8 @@ function selectText(event: Event) {
   if (props.browse) setTimeout(() => document.activeElement === field && field.select())
 }
 
-defineExpose({ focus: () => document.getElementById(props.id)?.focus() })
+// `hasText`: text is typed that names no one (yet), so a null model doesn't mean an emptied field.
+defineExpose({ focus: () => document.getElementById(props.id)?.focus(), hasText })
 </script>
 
 <template>

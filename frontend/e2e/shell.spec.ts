@@ -29,6 +29,32 @@ test('My work lists the projects the user can open, in the shell', async ({ page
   await expect(page.getByRole('navigation', { name: 'Project' })).toHaveCount(0)
   await expectNoA11yViolations(page)
   await expectFocusNotObscured(page)
+
+  // The whole row opens the project (R0f.6): clicked over its status, where only the row is.
+  const acme = page.getByRole('region', { name: 'Acme Manufacturing' })
+  const row = acme.getByRole('listitem')
+  const [box, status] = [
+    (await row.boundingBox())!,
+    (await row.getByText('Planning', { exact: true }).boundingBox())!,
+  ]
+  await row.click({
+    position: {
+      x: status.x + status.width / 2 - box.x,
+      y: status.y + status.height / 2 - box.y,
+    },
+  })
+  await expect(page).toHaveURL('/acme/projects/PORTAL')
+  await page.goBack()
+  await expect(page).toHaveURL('/')
+
+  // The star is above the link: the page stays. Pressed twice, casey's favorites end as they were.
+  const star = acme.getByRole('button', { name: 'Favorite Customer Portal' })
+  await expect(star).toHaveAttribute('aria-pressed', 'false')
+  await star.click()
+  await expect(star).toHaveAttribute('aria-pressed', 'true')
+  await star.click()
+  await expect(star).toHaveAttribute('aria-pressed', 'false')
+  await expect(page).toHaveURL('/')
 })
 
 // S3-C0f: My work's sections in order; an archived project is left out, its org's list one link
@@ -390,13 +416,35 @@ test('account settings save the profile, and change password is its own page', a
   await expect(page.getByRole('menu')).toHaveCount(0)
   await expect(page).toHaveURL('/account')
   await expect(page.getByRole('heading', { level: 1, name: 'Account settings' })).toBeFocused()
-  const save = page.getByRole('button', { name: 'Save profile' })
+  // The email, to read and copy, not to change (R0f.5): focus reaches it.
+  const email = page.getByRole('textbox', { name: 'Email', exact: true })
+  await expect(email).toHaveValue('casey@harbor.example')
+  await expect(email).not.toBeEditable()
+  await email.click()
+  await expect(email).toBeFocused()
+
+  // Save's reason: not on the page at rest, always its description, and in the tooltip on keyboard
+  // focus and on hover (R0f.2, DL-486).
+  const save = page.getByRole('button', { name: 'Save profile', exact: true })
+  const reason = page.getByRole('tooltip')
   await expect(save).toHaveAttribute('aria-disabled', 'true')
-  await expect(page.getByText('No changes to save')).toBeVisible()
+  await expect(save).toHaveAccessibleDescription('No changes to save')
+  await expect(page.getByText('No changes to save')).toBeHidden()
+  await page.getByRole('textbox', { name: 'Username', exact: true }).focus()
+  await page.keyboard.press('Tab')
+  await expect(save).toBeFocused()
+  await expect(reason).toHaveText('No changes to save')
+  await expectNoA11yViolations(page)
+  await page.keyboard.press('Shift+Tab')
+  await expect(reason).toBeHidden()
+  await save.hover()
+  await expect(reason).toHaveText('No changes to save')
   // A space at the end of the name, which the server trims, so the shared demo account stays as
   // other tests expect it.
   const name = page.getByRole('textbox', { name: 'Name', exact: true })
   await name.fill((await name.inputValue()) + ' ')
+  await expect(save).toHaveAccessibleDescription('')
+  await expect(reason).toBeHidden()
   await save.click()
   await expect(page.getByText('Profile saved.')).toBeVisible()
   await expectNoA11yViolations(page)

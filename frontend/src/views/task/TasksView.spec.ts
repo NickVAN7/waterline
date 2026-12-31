@@ -233,6 +233,14 @@ describe('TasksView: the backlog', () => {
     expect(current.getAttribute('href')).toBe(BACKLOG)
   })
 
+  // R0f.1: `PageTabs`, whose strip wraps at 320 px; it stays pulled up to the header.
+  it('has its views on a strip that wraps', async () => {
+    await mountAt(BACKLOG)
+
+    const views = document.querySelector('nav[aria-label="Task views"]')!
+    expect([...views.classList]).toEqual(expect.arrayContaining(['-mt-3', 'flex-wrap']))
+  })
+
   it('has the move menu for those who may update tasks, and not for readers', async () => {
     await mountAt(BACKLOG, [MOVER])
     await selectFirstRow()

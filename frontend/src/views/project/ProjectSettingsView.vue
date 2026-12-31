@@ -188,13 +188,16 @@ async function leadSearchFailed(error: ApiError) {
     await focusHeading()
 }
 
+const leadPicker = ref<InstanceType<typeof PersonPicker>>()
 const leadHelp = computed(() => {
   const current = loaded.value
-  if (!values.value.lead_id)
+  // While a name is typed over the lead, no one is chosen, but the lead is still the saved one.
+  const id = values.value.lead_id || (leadPicker.value?.hasText() ? current?.lead_id : null)
+  if (!id)
     return 'This project has no lead. Name one of its members, so people know who to ask about it.'
-  if (values.value.lead_id === current?.lead_id && current.lead_is_active === false)
+  if (id === current?.lead_id && current.lead_is_active === false)
     return `${current.lead_name ?? 'The lead'} is deactivated. Name an active member to replace them.`
-  return 'Who to ask about the project. It gives no extra permissions.'
+  return 'Who to ask about the project. It gives no extra permissions. Empty for no lead.'
 })
 
 function moduleWarning(module: ProjectModule): string {
@@ -565,6 +568,7 @@ const dismissArchiveAlert = () => dismissToSubmit(archiveErrors, archiveForm)
               />
               <PersonPicker
                 id="project-settings-lead-id"
+                ref="leadPicker"
                 v-model="lead"
                 label="Lead"
                 wide
@@ -609,14 +613,8 @@ const dismissArchiveAlert = () => dismissToSubmit(archiveErrors, archiveForm)
                   type="submit"
                   :pending="details.pending.value"
                   :blocked="details.unchanged.value"
-                  :aria-describedby="details.unchanged.value ? 'details-unchanged' : undefined"
+                  :reason="details.unchanged.value ? 'No changes to save' : undefined"
                   >Save settings</Button
-                >
-                <span
-                  v-if="details.unchanged.value"
-                  id="details-unchanged"
-                  class="text-sm text-text-muted"
-                  >No changes to save</span
                 >
               </div>
               <SuccessStatus :message="details.done.value" />
@@ -719,14 +717,8 @@ const dismissArchiveAlert = () => dismissToSubmit(archiveErrors, archiveForm)
                   type="submit"
                   :pending="restrict.pending.value"
                   :blocked="restrict.unchanged.value"
-                  :aria-describedby="restrict.unchanged.value ? 'restriction-unchanged' : undefined"
+                  :reason="restrict.unchanged.value ? 'No changes to save' : undefined"
                   >Save restriction</Button
-                >
-                <span
-                  v-if="restrict.unchanged.value"
-                  id="restriction-unchanged"
-                  class="text-sm text-text-muted"
-                  >No changes to save</span
                 >
               </div>
               <SuccessStatus :message="restrict.done.value" />

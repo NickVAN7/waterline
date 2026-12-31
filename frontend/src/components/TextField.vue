@@ -12,6 +12,8 @@ withDefaults(
     type?: 'text' | 'email'
     autocomplete?: string
     required?: boolean
+    /** Takes focus, to read and copy, but isn't edited. */
+    readonly?: boolean
     help?: string
     error?: string
     /** Ids of text outside the field that describes it (a dialog step's text, DL-118). */
@@ -21,6 +23,7 @@ withDefaults(
     type: 'text',
     autocomplete: undefined,
     required: false,
+    readonly: false,
     help: undefined,
     error: undefined,
     describedBy: undefined,
@@ -49,12 +52,18 @@ defineExpose({ focus: () => input.value?.focus() })
         :type="type"
         :name="id"
         :autocomplete="autocomplete"
+        :readonly="readonly"
         :aria-required="required ? 'true' : undefined"
         :aria-invalid="invalid ? 'true' : undefined"
         :aria-describedby="ids"
         :class="[
-          'min-h-(--control-height) w-full rounded-md bg-bg px-3 text-text placeholder:text-placeholder',
-          invalid ? 'border-2 border-tone-danger-edge' : 'border border-border',
+          'min-h-(--control-height) w-full rounded-md px-3 placeholder:text-placeholder',
+          readonly
+            ? 'border border-border bg-disabled-bg text-text-muted'
+            : [
+                'bg-bg text-text',
+                invalid ? 'border-2 border-tone-danger-edge' : 'border border-border',
+              ],
         ]"
       />
     </template>

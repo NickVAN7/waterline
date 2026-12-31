@@ -418,20 +418,6 @@ Entry format:
 - **Fix by:** S5-C16 (the slice's tech-debt review)
 - **Status:** open
 
-### TD-171: PrimeVue's fields have smaller text than our own
-- **Added:** S5-C0b
-- **What:** the person picker, date, and number fields show 14px text (Aura's `form.field.font.size`, which `preset.ts` doesn't map) beside our 16px ones. Project settings' Lead now sits in a column of 16px fields
-- **Why:** it was so in every such field before this row, and the one-line fix changes all of them, some in tight spots (the filter bar), so it needs a look at each
-- **Fix by:** S5-C0f (tabs, spacing, and forms)
-- **Status:** open
-
-### TD-172: Project settings' Lead doesn't say how to have no lead
-- **Added:** S5-C0b
-- **What:** the "No lead" option is gone and the help doesn't say that an empty field means none, as the workstream dialog's does; and while a name is typed over the lead, the help already reads "This project has no lead."
-- **Why:** the row keeps the three help texts as they were, so new wording was the owner's to decide: the owner approved adding "Empty for no lead." (Dec 25, 2026)
-- **Fix by:** S5-C0f (tabs, spacing, and forms)
-- **Status:** open
-
 ### TD-173: A password check that fails for want of memory says the password is wrong
 - **Added:** S5-C0d
 - **What:** `verify_password` (`app/core/security.py`) turns every Argon2 `VerificationError` into a non-match, so a correct password is refused as "The email or password is incorrect." when the hash can't allocate its memory (shown by capping a process's memory: `VerificationError: Memory allocation error`, not `VerifyMismatchError`). Found while looking into one failure of `test_the_manual_pass_prints_that_it_built_its_states` in S5-C0d's first gate; that failure's own cause isn't known, and may be the workstation's (TD-170)
@@ -444,6 +430,13 @@ Entry format:
 - **What:** the filter bar's Remove (two), List settings, the breadcrumbs' "…", a password's Show and Hide, and a requirement's Show subtasks have a native `title`, which keyboard focus never shows; UI-FRM-17 asks for both. Each has its accessible name.
 - **Why:** the row covers only the buttons that had PrimeVue's tooltip, and leaves every other `title` alone (UI review)
 - **Fix by:** S5-C16 (the slice's tech-debt review): `v-tip` in place of each `title`, and UI-FRM-10's wording for the password's
+- **Status:** open
+
+### TD-175: Four pages keep a doubled gap under their header
+- **Added:** S5-C0f
+- **What:** an empty `SuccessStatus` sits in the page's `gap-6` column on Trash, My work, Timeline, and an organization's projects, so 48px show where the people pages have 24. Trash shows it most, a tab beside Members.
+- **Why:** the row names the people pages and Organizations only (UI review)
+- **Fix by:** S5-C16 (the slice's tech-debt review): the people pages' `not-empty:-mb-3 empty:-mb-6`
 - **Status:** open
 
 ## Resolved
@@ -1105,3 +1098,13 @@ Entry format:
 ### TD-166: No keyboard shortcuts on the lists, and reordering takes three steps
 - **Added:** S4-C21
 - **Status:** resolved in S5-C0 (closed as accepted: bulk edit is v2, screen inventory; shortcuts are looked at with Slice 7's search) (owner, Dec 24, 2026)
+
+### TD-171: PrimeVue's fields have smaller text than our own
+- **Added:** S5-C0b
+- **Status:** resolved in S5-C0f: `preset.ts` maps `formField.fontSize` to `--text-base`, and its padding so the
+  fields stay as high as ours; each place that has one looked at, the filter bar included
+
+### TD-172: Project settings' Lead doesn't say how to have no lead
+- **Added:** S5-C0b
+- **Status:** resolved in S5-C0f: the help adds "Empty for no lead.", and stays the saved lead's while a name is
+  typed

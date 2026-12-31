@@ -7,7 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S5-C0e (Our own focus tooltip) done; next: S5-C0f (Tabs, spacing, and forms).
+S5-C0f (Tabs, spacing, and forms) done; next: S5-C0g (Shell and navigation).
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)

@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { vTip } from './tip'
 
-// Two icon buttons with a tooltip and a plain one, in a parent that listens for keys as the side
-// panel does. Hover opens after 300 ms and closes 100 ms after the pointer has left (S5-C0e).
+// Two icon buttons with a tooltip, a plain one, and one whose tooltip has no text, in a parent that
+// listens for keys as the side panel does. Hover opens after 300 ms and closes 100 ms after the pointer has left (S5-C0e).
 function mountButtons(props: { text?: string; blocked?: boolean } = {}) {
   const heard = vi.fn()
   const wrapper = mount(
@@ -17,6 +17,7 @@ function mountButtons(props: { text?: string; blocked?: boolean } = {}) {
             :aria-disabled="blocked ? 'true' : undefined" />
           <button id="close" v-tip="'Close'" type="button" aria-label="Close" />
           <button id="plain" type="button">Save</button>
+          <button id="textless" v-tip="undefined" type="button">Cancel</button>
         </div>`,
     },
     { props, global: { directives: { tip: vTip } }, attachTo: document.body },
@@ -231,6 +232,18 @@ describe('vTip', () => {
     vi.advanceTimersByTime(1000)
 
     expect(shown()).toBeNull()
+  })
+
+  // Bug: the pointer at rest on any ordinary `Button`, whose tooltip has no text, took away the
+  // focused button's (S5-C0f's reviews).
+  it('stays when the pointer rests on a button without a text', () => {
+    mountButtons()
+    focusByKeyboard('copy')
+
+    point(button('textless'), 'pointerenter')
+    vi.advanceTimersByTime(1000)
+
+    expect(shown()).toBe('Copy link')
   })
 
   // Bug: left over the button, which kept focus as its row moved (checkpoint review, finding 1).

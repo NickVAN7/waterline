@@ -93,6 +93,20 @@ describe('OrgsView', () => {
     await expectNoA11yViolations(wrapper)
   })
 
+  // R0f.4.
+  it('the Owners column is centered', async () => {
+    vi.spyOn(client, 'GET').mockResolvedValue(ok(listPage(ORGS)))
+
+    const { wrapper } = await mountWorkspaceView(OrgsView, '/workspace/orgs')
+
+    expect(wrapper.findAll('th').at(-1)!.text()).toBe('Owners')
+    expect(wrapper.findAll('tr > :last-child').map((cell) => cell.classes('text-center'))).toEqual([
+      true,
+      true,
+      true,
+    ])
+  })
+
   it('offers Create organization only with org.create, and says who can when there are none', async () => {
     vi.spyOn(client, 'GET').mockResolvedValue(ok(listPage([])))
 

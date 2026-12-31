@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // Project settings' tabs (R13.4, DL-470): General, Members, Activity and Trash, each shown to who
-// may open its page; the current one marked by more than color (UI-TOK-9), as Tasks' views are;
-// four of them, so they wrap at 320px (UI-SHL-7).
+// may open its page.
 import { computed } from 'vue'
 
+import PageTabs from '@/components/PageTabs.vue'
 import { allows } from '@/composables/allowedActions'
 import type { Project } from '@/stores/currentOrg'
 
@@ -45,23 +45,15 @@ const tabs = computed(() =>
 </script>
 
 <template>
-  <nav
-    aria-label="Project settings"
-    class="-mt-3 flex flex-wrap gap-x-4 border-b border-border-subtle"
-  >
-    <RouterLink
-      v-for="tab in tabs"
-      :key="tab.id"
-      :to="{ name: tab.name, params: { key: project.key } }"
-      :aria-current="tab.id === current ? 'page' : undefined"
-      :class="[
-        '-mb-px px-1 pb-2 font-medium',
-        // The bar only on the current tab: forced colors draw a transparent border too (TD-112).
-        tab.id === current
-          ? 'border-b-3 border-accent text-text'
-          : 'text-text-muted hover:text-text',
-      ]"
-      >{{ tab.label }}</RouterLink
-    >
-  </nav>
+  <PageTabs
+    class="-mt-3"
+    label="Project settings"
+    :tabs="
+      tabs.map((tab) => ({
+        label: tab.label,
+        to: { name: tab.name, params: { key: project.key } },
+        current: tab.id === current,
+      }))
+    "
+  />
 </template>

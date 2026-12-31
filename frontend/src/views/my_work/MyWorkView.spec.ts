@@ -180,6 +180,38 @@ describe('MyWorkView', () => {
     expect(rows[0]!.text()).not.toContain('Organization')
   })
 
+  // R0f.6. The link covers its row and the star lies above it: jsdom draws neither, so the click is
+  // `e2e/shell.spec.ts`'s. Bugs: a row that isn't `relative`, so its link covers the whole list; one
+  // that isn't `isolate`, so its star shows over the sticky header.
+  it('each row is one link and one star', async () => {
+    const starrable = { allowed_actions: ['project.favorite' as const] }
+    vi.spyOn(client, 'GET').mockResolvedValue(
+      work({
+        available: true,
+        items: [projectItem('ERP', starrable), projectItem('PORTAL', starrable)],
+        total: 2,
+      }),
+    )
+
+    const wrapper = await mountView()
+
+    const rows = section(wrapper, 'projects').findAll('li')
+    expect(
+      rows.map((li) => li.findAll('a, button').map((c) => c.attributes('aria-label') ?? c.text())),
+    ).toEqual([
+      ['Favorite ERP project', 'ERP project'],
+      ['Favorite PORTAL project', 'PORTAL project'],
+    ])
+    expect(rows[0]!.classes()).toEqual(expect.arrayContaining(['relative', 'isolate']))
+    expect(rows[0]!.get('a').classes()).toEqual(
+      expect.arrayContaining(['after:absolute', 'after:inset-0']),
+    )
+    expect(rows[0]!.get('button').classes()).toEqual(
+      expect.arrayContaining(['relative', 'z-(--z-header)']),
+    )
+    await expectNoA11yViolations(wrapper)
+  })
+
   it('lists the approvals waiting for the user, each opening its requirement (DL-236)', async () => {
     vi.spyOn(client, 'GET').mockResolvedValue(
       work(ONE_PROJECT, {

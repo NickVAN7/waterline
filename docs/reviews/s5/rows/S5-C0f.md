@@ -37,7 +37,7 @@ Read `common.md` first.
 
 ## Tasks
 
-### T0f.1 (O) One page-tabs component
+### T0f.1 (O) (WTL-144) One page-tabs component
 - **Files:** new `frontend/src/components/PageTabs.vue` and `tabLook.ts` beside it, with a spec;
   `views/task/TasksView.vue`; `views/project/ProjectSettingsTabs.vue`; the UI guide.
 - **Interface:** `<PageTabs label="Task views" :tabs="[{ label, to, current }]" />`. `tabLook.ts` exports
@@ -56,7 +56,7 @@ Read `common.md` first.
   `ProjectSettingsTabs`' existing cases pass unedited. `e2e/shell.spec.ts` › "Project settings' tabs
   stay inside the page at 320 CSS px, text spaced out" passes unedited. Proves R0f.1.
 
-### T0f.2 (O) The Save's reason on hover and focus
+### T0f.2 (O) (WTL-145) The Save's reason on hover and focus
 - **Files:** `components/Button.vue`; `views/project/ProjectSettingsView.vue`;
   `views/user/ProfileForm.vue`; `components/NameSlugSettings.vue` (the organization's and the
   workspace's settings); their specs.
@@ -84,7 +84,7 @@ Read `common.md` first.
   specs, which now match its start. Proves R0f.2.
 - **Leaves alone:** every other blocked action's visible reason (`aria-describedby` with text beside it).
 
-### T0f.3 The space on the people pages
+### T0f.3 (WTL-146) The space on the people pages
 - **Files:** `views/roster/RosterPage.vue`, `views/workspace/UsersView.vue`,
   `views/workspace/OrgsView.vue`; `e2e/workspace-admin.spec.ts`; `OrgsView.spec.ts`.
 - **Change:** each page's `<SuccessStatus>` gets the class `TasksView.vue` already uses for this,
@@ -99,7 +99,7 @@ Read `common.md` first.
 - **Leaves alone:** `SuccessStatus` itself, and that it stays in the page while empty (a live region that
   appears with its words isn't read).
 
-### T0f.4 Account's email as a field
+### T0f.4 (WTL-147) Account's email as a field
 - **Files:** `components/TextField.vue`, `views/user/ProfileForm.vue`, their specs.
 - **Change:** `TextField` gains `readonly?: boolean`, passed to the input, with the disabled tokens'
   background and text (`bg-disabled-bg text-disabled-text border-disabled-border`). `ProfileForm`'s
@@ -112,7 +112,7 @@ Read `common.md` first.
 - **Tests:** `AccountView.spec.ts` › "the email is a read-only field with who to ask", "saving sends no
   email". Proves R0f.5.
 
-### T0f.5 My work's project rows
+### T0f.5 (WTL-148) My work's project rows
 - **Files:** `views/my_work/MyProjectRows.vue`, `MyWorkView.spec.ts`; `e2e/shell.spec.ts`.
 - **Change:** the row's one `RouterLink` (the project's name) covers the row: the `li` is
   `relative`, the link gets `after:absolute after:inset-0`, and the star is `relative
@@ -127,7 +127,7 @@ Read `common.md` first.
   project opens; Back; click the star, the page stays. Proves R0f.6.
 - **Leaves alone:** the order, the star's behavior, `SummaryTiles`.
 
-### T0f.6 (O) The Lead field's help, and PrimeVue fields' text size (TD-171, TD-172)
+### T0f.6 (O) (WTL-149) The Lead field's help, and PrimeVue fields' text size (TD-171, TD-172)
 - **Files:** `views/project/ProjectSettingsView.vue`, `app/theme/preset.ts`, their specs.
 - **Change:** the help for an active lead adds "Empty for no lead."; while a name is typed over the lead,
   the help stays the saved lead's, and "This project has no lead." shows only for an emptied field or a
@@ -138,6 +138,23 @@ Read `common.md` first.
 - **Tests:** `ProjectSettingsView.spec.ts` › "the lead's help says how to have none, and doesn't say
   there's none while a name is typed". `e2e/person-picker.spec.ts`: the Lead field's computed font size is
   the Name field's. Proves R0f.7.
+
+## Settled details (when the row started, Dec 31, 2026)
+
+- **T0f.2:** `e2e/person-picker.spec.ts` (~31) also asserts "No changes to save" is visible at rest: replaced
+  like the others.
+- **T0f.4:** the "* Required field" line stays first; the email field comes next, directly above Name. The
+  input's border, background, and text classes for `readonly` replace the usual ones, they aren't added to
+  them. Its value is `store.me?.user.email ?? ''`. No `autocomplete`.
+- **T0f.4, the look** (owner, Dec 31, 2026; replaces the task's Change and Rules on color): a read-only field is
+  `border border-border bg-disabled-bg text-text-muted`. The disabled text and border fall short on a field that
+  takes focus and is read (4.09:1 and 1.64:1 in light, UI-TOK-3). `check_contrast.py` has the two new pairs
+  (the orchestrator's).
+- **T0f.4, tests:** also replaced: `AccountView.spec.ts` ~70, which finds the email in the page's text.
+- **T0f.5, tests:** the star is clicked twice, so casey's favorites in the shared demo data end as they were.
+- **T0f.6:** also changes `components/PersonPicker.vue`, which alone knows whether text is typed: it exposes its
+  `hasText()`. While that's true and no one is chosen, the help is the one the saved lead has (deactivated,
+  active, or none); a project with no saved lead still says "This project has no lead." while a name is typed.
 
 ## Touches (consumers)
 

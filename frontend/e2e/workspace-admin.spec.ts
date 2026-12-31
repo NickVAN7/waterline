@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, test } from '@playwright/test'
 
 import { expectFocusNotObscured, expectNoA11yViolations } from './support/a11y'
 import { signIn } from './support/demo'
@@ -44,6 +44,49 @@ test('the organizations and users pages list the workspace', async ({ page }) =>
   await expect(users.locator('colgroup > col')).toHaveCount(6)
   await expectNoA11yViolations(page)
   await expectFocusNotObscured(page)
+})
+
+/** The empty space between two elements, one under the other, in CSS px. */
+async function gap(above: Locator, below: Locator): Promise<number> {
+  const [top, bottom] = [(await above.boundingBox())!, (await below.boundingBox())!]
+  return bottom.y - (top.y + top.height)
+}
+
+// R0f.3. Bug: an empty live region between two parts of the page, its own gap doubling theirs.
+test('the people pages keep one spacing', async ({ page }) => {
+  await signIn(page, 'wendy')
+  // The header's last line: the title, and the page's button where it has one.
+  const header = page.getByRole('heading', { level: 1 }).locator('..')
+  const bar = page.getByRole('group', { name: 'Filters' })
+
+  await page.goto('/workspace/staff')
+  const staff = page.getByRole('table', { name: 'Staff' })
+  await expect(staff).toBeVisible()
+  expect.soft(Math.abs((await gap(header, bar)) - 24), 'Staff, header to bar').toBeLessThan(1)
+  expect.soft(Math.abs((await gap(bar, staff)) - 24), 'Staff, bar to table').toBeLessThan(1)
+
+  await page.goto('/acme/members')
+  const members = page.getByRole('table', { name: 'Members' })
+  await expect(members).toBeVisible()
+  expect.soft(Math.abs((await gap(header, bar)) - 24), 'org members, to bar').toBeLessThan(1)
+  expect.soft(Math.abs((await gap(bar, members)) - 24), 'org members, to table').toBeLessThan(1)
+
+  await page.goto('/workspace/users')
+  const users = page.getByRole('table', { name: 'Users in the workspace' })
+  await expect(users).toBeVisible()
+  expect.soft(Math.abs((await gap(header, bar)) - 24), 'Users, header to bar').toBeLessThan(1)
+  expect.soft(Math.abs((await gap(bar, users)) - 24), 'Users, bar to table').toBeLessThan(1)
+
+  await page.goto('/acme/projects/PORTAL/members')
+  await expect(members).toBeVisible()
+  const tabs = page.getByRole('navigation', { name: 'Project settings' })
+  expect.soft(Math.abs((await gap(tabs, bar)) - 24), 'project members, to bar').toBeLessThan(1)
+  expect.soft(Math.abs((await gap(bar, members)) - 24), 'project members, to table').toBeLessThan(1)
+
+  await page.goto('/workspace/orgs')
+  const orgs = page.getByRole('table', { name: 'Organizations in the workspace' })
+  await expect(orgs).toBeVisible()
+  expect.soft(Math.abs((await gap(header, orgs)) - 24), 'Organizations').toBeLessThan(1)
 })
 
 test("a person's access review opens from their row", async ({ page }) => {

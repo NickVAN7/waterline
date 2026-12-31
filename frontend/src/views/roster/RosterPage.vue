@@ -228,7 +228,7 @@ const announcement = computed(() => {
         <Button v-if="canAdd" @click="adder?.open()">Add member</Button>
       </PageHeader>
     </slot>
-    <SuccessStatus :message="done" />
+    <SuccessStatus :message="done" class="not-empty:-mb-3 empty:-mb-6" />
     <FilterBar
       ref="bar"
       search-label="Search people"

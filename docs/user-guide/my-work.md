@@ -26,10 +26,10 @@ well.
 ## See your projects
 
 Each organization you belong to has its own section, listing the projects you can open there,
-with your role on each and its status. The projects in progress come first. To see every
-project in an organization, the completed and cancelled ones included, follow the link at the end
-of its section. Archived projects are there too: open **List settings** (**⋯**) and choose **Show
-archived**.
+with your role on each and its status. Select a row to open its project. The projects in
+progress come first. To see every project in an organization, the completed and cancelled ones
+included, follow the link at the end of its section. Archived projects are there too: open
+**List settings** (**⋯**) and choose **Show archived**.
 
 ## Decide on approvals
 
