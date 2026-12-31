@@ -412,15 +412,16 @@ when the owning service calls it (DL-70).
 | `org` | organization, membership | 1 | user; roster (its member rules); tag (copies the default tags into a new org, from Slice 7); project (only through its registered `on_member_removed` handler); approval (approver replacement, from Slice 2) |
 | `project` | project (incl. modules and module guidance), project_membership, project_favorite (from S2-C21c, DL-307) | 1 | org, workspace; roster (its member rules: the email-first add and create, the lock order, and registering `on_member_removed`, DL-71); user (creating a user for the project goes through the org service); approval (approver replacement, from Slice 2); requirement (only through its registered `on_restriction_changed` handler, from S2-C6, DL-208) |
 | `roster` *(service only; no tables)* | none (writes the workspace, org, and (from S1-C12) project areas' membership rows only when their services call it: the membership rules they share, DL-70, DL-71) | 1 | user |
+| `item` *(service only; no tables)* | none (the base of the requirement and task services: loading an item by its key and number, and locking its row; S5-C0d) | 5 | — |
 | `numbering` *(service + repository only)* | project_counter; `task.next_subtask_number` | 1 | — |
-| `requirement` | requirement, requirement_revision | 2 | numbering, approval, task, testcase; project (registers `on_restriction_changed` with it, from S2-C6) |
+| `requirement` | requirement, requirement_revision | 2 | item, numbering, approval, task, testcase; project (registers `on_restriction_changed` with it, from S2-C6) |
 | `approval` | approval_request, approval | 2 | approvable areas via registered handlers only |
 | `audit` *(`log_change()` in `app/audit/`; not a service)* | activity_log | 2 | — |
 | `audit_event` *(`log_admin_event()` in `app/audit/`; not a service)* | audit_event | 1 | — |
 | `activity` *(read side)* | none (reads activity_log) | 2 | — |
 | `phase` | phase | 3 | — |
 | `workstream` | workstream | 3 | — |
-| `task` | task, subtask, task_dependency (from Slice 7) | 3 | numbering |
+| `task` | task, subtask, task_dependency (from Slice 7) | 3 | item, numbering |
 | `milestone` | milestone | 5 | approval (registers `on_approved`) |
 | `sprint` | sprint | 5 | task |
 | `testcase` | testcase, requirement_testcase | 6 | numbering |
@@ -483,7 +484,7 @@ ERP modules (Slices 10+) get their own entries when they're designed.
 
   | Layer | Services | May call |
   |---|---|---|
-  | 1 | user, numbering, approval, activity, saved_filter, comment, tag, link, search, my_work, health | no other service (approval and user reach areas only through registered handlers) |
+  | 1 | item (the base class of the requirement and task services, S5-C0d), user, numbering, approval, activity, saved_filter, comment, tag, link, search, my_work, health | no other service (approval and user reach areas only through registered handlers) |
   | 1b | roster (the membership rules workspace staff, org members, and from S1-C12 project members share, DL-70, DL-71) | layer 1 |
   | 2 | auth, workspace, org | layers 1–1b |
   | 3 | project, phase, workstream, milestone | layers 1–2 |

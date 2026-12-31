@@ -427,8 +427,8 @@ Entry format:
 
 ### TD-170: mutmut crashed in its clean run, before any mutant
 - **Added:** S5-C0a
-- **What:** in the first `wl check --closing S5-C0a`, `mutmut run` died with a segmentation fault (exit 139) in its clean run, reading an environment variable (`get_mutant_under_test`) inside `tests/unit/rules/test_rank_limits.py` › `test_10000_drops_just_after_one_rank_still_give_a_rank_between`. The stack's top is in `docs/reviews/s5/S5-C0a.md`
-- **Why:** a native crash in the tool, as TD-151's, which asked for a new entry if it came back; the gate stops red, so it can't hide a surviving mutant, and a rerun is the workaround
+- **What:** in the first `wl check --closing S5-C0a`, `mutmut run` died with a segmentation fault (exit 139) in its clean run, reading an environment variable (`get_mutant_under_test`) inside `tests/unit/rules/test_rank_limits.py` › `test_10000_drops_just_after_one_rank_still_give_a_rank_between`. The stack's top is in `docs/reviews/s5/S5-C0a.md`. Again in S5-C0d's second and third gates, each time elsewhere: in Hypothesis's `choices_to_bytes` under `test_approval_policy.py` › `test_the_outcome_doesnt_depend_on_the_rows_order`, then in `get_mutant_under_test` under `test_rank.py` › `test_rank_between_neighbors_after_many_edge_inserts_sorts_strictly_between`
+- **Why:** a native crash, as TD-151's, which asked for a new entry if it came back. Probably this workstation's CPU, not the tool (the owner's diagnosis, Dec 30, 2026; no crash in any run with its turbo off): in S5-C0d `alembic` crashed too, in the end-to-end stack's container, on another Python build (3.14.8, not 3.14.4), and TD-152's failure came back (`database disk image is malformed` while combining coverage, though every file on disk then passed SQLite's integrity check). The gate stops red, so it can't hide a surviving mutant, and a rerun is the workaround
 - **Fix by:** S5-C16 (the slice's tech-debt review)
 - **Status:** open
 
@@ -444,6 +444,13 @@ Entry format:
 - **What:** the "No lead" option is gone and the help doesn't say that an empty field means none, as the workstream dialog's does; and while a name is typed over the lead, the help already reads "This project has no lead."
 - **Why:** the row keeps the three help texts as they were, so new wording was the owner's to decide: the owner approved adding "Empty for no lead." (Dec 25, 2026)
 - **Fix by:** S5-C0f (tabs, spacing, and forms)
+- **Status:** open
+
+### TD-173: A password check that fails for want of memory says the password is wrong
+- **Added:** S5-C0d
+- **What:** `verify_password` (`app/core/security.py`) turns every Argon2 `VerificationError` into a non-match, so a correct password is refused as "The email or password is incorrect." when the hash can't allocate its memory (shown by capping a process's memory: `VerificationError: Memory allocation error`, not `VerifyMismatchError`). Found while looking into one failure of `test_the_manual_pass_prints_that_it_built_its_states` in S5-C0d's first gate; that failure's own cause isn't known, and may be the workstation's (TD-170)
+- **Why:** older than the row, which moves item loading only, and authentication code gets its own review; it fails closed, so nobody gets in who shouldn't
+- **Fix by:** S5-C16 (the slice's tech-debt review)
 - **Status:** open
 
 ## Resolved

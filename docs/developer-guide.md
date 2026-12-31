@@ -526,7 +526,10 @@ against it). Design-doc §5 has the rules; the build plan's "Authorization (§5)
 - **Endpoints on one entity** take `authorized(loader, action, module=...)`
   (`app/routers/deps.py`): `loader` is a dependency returning `(entity, target)` or None; the
   endpoint gets the entity only once the check passes (404 for missing or unseen, then the
-  module, then 403). `hide_denial=True` makes every denial a 404 (the access review).
+  module, then 403). `hide_denial=True` makes every denial a 404 (the access review). A
+  requirement's and a task's loaders call `load` and `load_deleted` (the trash) of their services'
+  shared base, `ItemService` (`app/services/item.py`), which also locks an item's row
+  (`_lock_live`).
 - **Lists** scope their query: `project_scope(ctx)` / `org_scope(ctx)` give the `Scope`, and
   `scope_clause(scope, id_column, workspace_column, org_column)` (`app/repositories/base.py`)
   the `WHERE`. A list of content across projects (My work's approvals, tasks, and reviews) takes

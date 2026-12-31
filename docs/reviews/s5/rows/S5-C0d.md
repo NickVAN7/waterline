@@ -21,7 +21,7 @@ first (`ProjectRepository.hold`), then the item's row (DL-235, TD-74).
 
 ## Tasks
 
-### T0d.1 (O) The shared base
+### T0d.1 (O) (WTL-142) The shared base
 - **Files:** new `backend/app/services/item.py`, `services/requirement.py`, `services/task.py`,
   `backend/pyproject.toml` (the layer contract).
 - **Change:** a generic base class both services extend:

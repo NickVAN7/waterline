@@ -13,7 +13,7 @@ from app.audit.change_log import log_change
 from app.authz.actions import Action
 from app.authz.authorize import allowed_actions, authorize, ensure
 from app.authz.context import AuthzContext
-from app.authz.target import Target, project_target
+from app.authz.target import project_target
 from app.core import labels
 from app.core.base_model import check_version
 from app.core.csv import CsvExport, export_query, selected
@@ -81,6 +81,7 @@ from app.schemas.requirement import (
     TrashItem,
 )
 from app.services.approval import ApprovalService
+from app.services.item import ItemService
 from app.services.numbering import NumberingService
 from app.services.project import (
     check_item_restriction,
@@ -158,31 +159,10 @@ def _categories(requirement: Requirement) -> list[RestrictionCategory]:
     return [RestrictionCategory(c) for c in requirement.restriction_categories]
 
 
-class RequirementService:
+class RequirementService(ItemService[Requirement]):
     def __init__(self, session: AsyncSession) -> None:
-        self.session = session
         self.repository = RequirementRepository(session)
-
-    async def load(self, key: str, number: int) -> tuple[Requirement, Target] | None:
-        """The requirement `number` in project `key`, as a target inside its project."""
-        project = await ProjectRepository(self.session).get_by_key(key)
-        if project is None:
-            return None
-        requirement = await self.repository.get_by_number(project.id, number)
-        return None if requirement is None else (requirement, project_target(project, requirement))
-
-    async def load_deleted(self, key: str, number: int) -> tuple[Requirement, Target] | None:
-        """The requirement `number` in project `key` if it's in the trash, as a target inside its
-        project."""
-        project = await ProjectRepository(self.session).get_by_key(key)
-        if project is None:
-            return None
-        requirement = await self.repository.get_deleted_by_number(project.id, number)
-        return None if requirement is None else (requirement, project_target(project, requirement))
-
-    async def _project(self, requirement: Requirement) -> Project:
-        # A foreign key, so never None; the loader's project, an identity-map hit.
-        return cast(Project, await self.session.get(Project, requirement.project_id))
+        super().__init__(session, self.repository)
 
     async def _current_context(self, ctx: AuthzContext) -> AuthzContext:
         """The caller's authorization context loaded again, for a check made under locks a
@@ -192,12 +172,6 @@ class RequirementService:
             # Deactivated meanwhile: no access at all, as `ApprovalService` counts it.
             raise NotFoundError
         return await UserRepository(self.session).authz_context(user)
-
-    async def _lock_live(self, requirement: Requirement) -> None:
-        """Lock the row and read it again; one deleted meanwhile is a 404."""
-        await self.repository.lock(requirement)
-        if requirement.deleted_at is not None:
-            raise NotFoundError
 
     def _log(
         self,

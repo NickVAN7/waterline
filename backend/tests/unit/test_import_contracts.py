@@ -158,6 +158,11 @@ def test_current_app_keeps_every_contract(tmp_path: Path) -> None:
             id="lower-service-reaches-higher-through-jobs",
         ),
         pytest.param(
+            {"app/services/item.py": "import app.services.task\n", "app/services/task.py": ""},
+            "Service layers: services call lower layers only",
+            id="item-base-imports-an-item-service",
+        ),
+        pytest.param(
             {"app/services/requirement.py": "import app.services.wiring\n"},
             "Service layers: services call lower layers only",
             id="service-imports-the-wiring",

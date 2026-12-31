@@ -90,6 +90,9 @@ Follow the `migration` skill.
 - Every mutation in this order: `authorize()` → change → `log_change()`; the request
   dependency commits. The service never commits (`flush()` only when it needs generated
   values).
+- The requirement and task services get `load`, `load_deleted`, `_project`, and `_lock_live` from
+  `ItemService` (`services/item.py`): extend it for an item with a number and a trash, never copy
+  them.
 - Numbers only from the numbering service; rank, counters, an item's restriction, a tree
   item's parent change (a move, a delete's promote, a restore at the top level), and a new
   item's first revision pointer only through the direct-update helper (no `version` bump, so a
