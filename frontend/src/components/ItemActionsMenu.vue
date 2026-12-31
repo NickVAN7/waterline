@@ -6,13 +6,14 @@
 // `MoreActionsMenu` lists them (a blocked one with its reason in the disabled tokens, a danger one
 // after a separator in the danger color). Only what's given is listed, so the caller passes what
 // `allowed_actions` allow; with nothing, no button (hidden, not disabled). One icon button,
-// "Actions" (its tooltip the native `title`), opening PrimeVue's Menu (UI-STY-3); a status change
+// "Actions" (its tooltip `v-tip`), opening PrimeVue's Menu (UI-STY-3); a status change
 // pending shows on it (UI-FRM-8). The menu is in a fixed layer, as `StatusMenu`'s, so it works
 // inside the side panel's modal dialog.
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
-import Tooltip from 'primevue/tooltip'
 import { computed, ref, useId } from 'vue'
+
+import { vTip } from '@/app/tip'
 
 import Icon from './Icon.vue'
 import type { RunAction } from './MoreActionsMenu.vue'
@@ -108,22 +109,19 @@ const pt = {
           : undefined,
   }),
 }
-// Its name on keyboard focus too (TD-107, owner's pick at S4-C16a): `title` stays for hover.
-const vTooltip = Tooltip
 </script>
 
 <template>
   <template v-if="items.length">
     <button
       ref="button"
-      v-tooltip.focus="'Actions'"
+      v-tip="'Actions'"
       type="button"
       aria-haspopup="menu"
       :aria-controls="expanded ? id : undefined"
       :aria-expanded="expanded ? 'true' : 'false'"
       :aria-disabled="pending ? 'true' : undefined"
       aria-label="Actions"
-      title="Actions"
       class="inline-flex size-(--control-height) items-center justify-center rounded-md border border-border text-text hover:bg-hover"
       @click="toggle"
     >

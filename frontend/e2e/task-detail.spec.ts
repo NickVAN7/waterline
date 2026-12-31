@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, type Page, test, type TestInfo } from '@playwright/test'
 
 import { expectNoA11yViolations } from './support/a11y'
 import { signIn } from './support/demo'
@@ -64,7 +64,10 @@ test('a task: opened by selecting it, its page, Edit, and Change status', async 
     ),
   ).toBe(true)
   // An icon button's name shows on keyboard focus too, in our tokens (TD-107, UI-STY-6).
-  await panel.getByRole('button', { name: 'Copy link' }).focus()
+  // Reached by Tab: focus set by script after the drag's mouse press isn't `:focus-visible`.
+  await panel.getByRole('button', { name: 'Close' }).focus()
+  await page.keyboard.press('Shift+Tab')
+  await expect(panel.getByRole('button', { name: 'Copy link' })).toBeFocused()
   await expect(page.getByRole('tooltip')).toHaveText('Copy link')
   await expectOnlyTokenColors(page, '[role=tooltip]')
   await row.focus()
@@ -137,6 +140,71 @@ test('a task: opened by selecting it, its page, Edit, and Change status', async 
   await expect(page.locator('main header').getByText('Status: In progress')).toBeVisible()
 })
 
+/** A new task with a subtask, open in the panel 1000px wide (a modal dialog), its title focused. */
+async function openNarrowPanel(page: Page, testInfo: TestInfo, height = 800) {
+  await page.setViewportSize({ width: 1000, height })
+  await signIn(page, 'liam')
+  const stamp = `tip-${testInfo.project.name}-${Date.now()}`
+  const headers = { Origin: new URL(page.url()).origin }
+  const created = await page.request.post('/api/projects/ERP/tasks', {
+    headers,
+    data: { title: `Tooltip ${stamp}` },
+  })
+  const { number } = await created.json()
+  await page.request.post(`/api/projects/ERP/tasks/${number}/subtasks`, {
+    headers,
+    data: { title: 'Map', description: '' },
+  })
+  await page.goto(`/acme/projects/ERP/tasks/backlog?open=TA-${number}`)
+  const dialog = page.getByRole('dialog', { name: `Tooltip ${stamp}` })
+  await expect(dialog.getByRole('heading', { name: `Tooltip ${stamp}` })).toBeFocused()
+  const id = `ERP-TA-${number}.1`
+  const more = dialog.getByRole('button', { name: `More actions for ${id}` })
+  await expect(more).toBeAttached()
+  return {
+    dialog,
+    copy: dialog.getByRole('button', { name: 'Copy link' }),
+    beforeMore: dialog.getByRole('button', { name: `Add description to ${id}` }),
+    more,
+    tooltip: page.getByRole('tooltip'),
+  }
+}
+
+/** From the panel's title back by keyboard: Close, then Copy link. */
+async function tabToCopyLink(page: Page, copy: Locator) {
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Shift+Tab')
+  await expect(copy).toBeFocused()
+}
+
+/** On top at its center: behind the dialog, or inert outside it, another element answers. */
+const onTop = (tooltip: Locator) =>
+  tooltip.evaluate((tip) => {
+    const box = tip.getBoundingClientRect()
+    return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === tip
+  })
+
+/** How many px the tooltip's gap under or over its button, or between their centers, is off. */
+async function offBy(
+  expected: number,
+  button: Locator,
+  tooltip: Locator,
+  gap: 'under' | 'over' | 'center',
+) {
+  const at = (await button.boundingBox())!
+  const tip = (await tooltip.boundingBox())!
+  const gaps = {
+    under: tip.y - (at.y + at.height),
+    over: at.y - (tip.y + tip.height),
+    center: tip.x + tip.width / 2 - (at.x + at.width / 2),
+  }
+  return Math.abs(gaps[gap] - expected)
+}
+
+/** Well past the 100 ms it waits before it hides: what shows after this stays. */
+const pastItsHide = (page: Page) =>
+  page.evaluate(() => new Promise((done) => setTimeout(done, 400)))
+
 test.describe('below 80rem, the panel a modal dialog', () => {
   test.use({ viewport: { width: 1100, height: 800 } })
 
@@ -199,6 +267,159 @@ test.describe('below 80rem, the panel a modal dialog', () => {
     await expect(editing).toBeVisible()
     await expect(page.getByRole('dialog', { name: 'Discard your changes?' })).toHaveCount(0)
     await expect(assignee).toBeFocused()
+  })
+
+  // R0e.1 to R0e.3 (TD-156, WCAG 1.4.13): ours is in the top layer with the dialog, where the
+  // pointer can reach it, and the Esc that hides it isn't the dialog's.
+  test("an icon button's name shows on focus in the narrow panel, and Esc hides only it", async ({
+    page,
+  }, testInfo) => {
+    const { dialog, copy, tooltip } = await openNarrowPanel(page, testInfo)
+
+    await tabToCopyLink(page, copy)
+    await expect(copy).not.toHaveAttribute('title')
+    await expect(tooltip).toHaveText('Copy link')
+    await expect(tooltip).toBeVisible()
+    expect(await onTop(tooltip)).toBe(true)
+
+    await page.keyboard.press('Escape')
+    await expect(tooltip).toBeHidden()
+    // Two frames on, a panel that had taken the key would be gone.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    )
+    await expect(dialog).toBeVisible()
+    await expect(copy).toBeFocused()
+
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+  })
+
+  // T0e.1, Place (UI-TOK-5: 4px off, clear of the focus ring).
+  test("an icon button's tooltip is under it, over it with no room below, and inside the window", async ({
+    page,
+  }, testInfo) => {
+    const { dialog, copy, more, tooltip } = await openNarrowPanel(page, testInfo)
+
+    await tabToCopyLink(page, copy)
+    await expect(tooltip).toHaveText('Copy link')
+    await expect.poll(() => offBy(4, copy, tooltip, 'under')).toBeLessThanOrEqual(1)
+    await expect.poll(() => offBy(0, copy, tooltip, 'center')).toBeLessThanOrEqual(1)
+
+    // The subtask's menu, at the panel's right edge: centered, its tooltip would leave the window.
+    await more.hover()
+    await expect(tooltip).toHaveText('More actions')
+    await expect.poll(() => offBy(4, more, tooltip, 'under')).toBeLessThanOrEqual(1)
+    const [at, tip] = [(await more.boundingBox())!, (await tooltip.boundingBox())!]
+    expect(at.x + at.width / 2 + tip.width / 2).toBeGreaterThan(1000)
+    expect(tip.x + tip.width).toBeLessThanOrEqual(1000)
+
+    // The window's foot just under the Actions button.
+    const actions = dialog.getByRole('button', { name: 'Actions', exact: true })
+    const box = (await actions.boundingBox())!
+    await page.setViewportSize({ width: 1000, height: Math.ceil(box.y + box.height) + 10 })
+    await actions.hover()
+    await expect(tooltip).toHaveText('Actions')
+    await expect.poll(() => offBy(4, actions, tooltip, 'over')).toBeLessThanOrEqual(1)
+  })
+
+  // R0e.1, R0e.2: on hover too, above the dialog, and the pointer can rest on it.
+  test("an icon button's tooltip shows on hover in the narrow panel, and stays under the pointer", async ({
+    page,
+  }, testInfo) => {
+    const { dialog, copy, tooltip } = await openNarrowPanel(page, testInfo)
+
+    await copy.hover()
+    await expect(tooltip).toHaveText('Copy link')
+    expect(await onTop(tooltip)).toBe(true)
+
+    const box = (await tooltip.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 })
+    await pastItsHide(page)
+    await expect(tooltip).toBeVisible()
+
+    await dialog.getByRole('heading', { name: /^Tooltip / }).hover()
+    await expect(tooltip).toBeHidden()
+  })
+
+  // T0e.1, Place. By focus, the pointer elsewhere: under the pointer, a scroll moves the button
+  // away, which hides it anyway.
+  test("an icon button's tooltip hides when the panel scrolls", async ({ page }, testInfo) => {
+    const { dialog, copy, tooltip } = await openNarrowPanel(page, testInfo, 300)
+    await dialog.getByRole('heading', { name: /^Tooltip / }).hover()
+
+    await tabToCopyLink(page, copy)
+    await expect(tooltip).toHaveText('Copy link')
+    expect(await onTop(tooltip)).toBe(true)
+    await pastItsHide(page)
+    await expect(tooltip).toBeVisible()
+
+    await page.mouse.wheel(0, 60)
+    await expect.poll(() => dialog.evaluate((panel) => panel.scrollTop)).toBeGreaterThan(0)
+    await expect(tooltip).toBeHidden()
+    await expect(copy).toBeFocused()
+  })
+
+  // R0e.1, R0e.2: that scroll is the focus's own, so it isn't one that hides it.
+  test('an icon button tabbed to out of view shows its tooltip as it scrolls in, and keeps it', async ({
+    page,
+  }, testInfo) => {
+    const { dialog, beforeMore, more, tooltip } = await openNarrowPanel(page, testInfo, 300)
+    // On the control before it, the panel scrolled back to its top.
+    await beforeMore.focus()
+    await dialog.evaluate((panel) => (panel.scrollTop = 0))
+    await expect(more).not.toBeInViewport()
+
+    await page.keyboard.press('Tab')
+
+    await expect(more).toBeFocused()
+    await expect(more).toBeInViewport({ ratio: 1 })
+    await pastItsHide(page)
+    await expect(tooltip).toHaveText('More actions')
+    await expect(tooltip).toBeVisible()
+    await expect.poll(() => offBy(4, more, tooltip, 'under')).toBeLessThanOrEqual(1)
+  })
+
+  // UI-TOK-5: the button keeps focus as its row moves down, since the other row's element moves.
+  test('an icon button whose row moves keeps its tooltip off it', async ({ page }, testInfo) => {
+    const { dialog, more, tooltip } = await openNarrowPanel(page, testInfo)
+    const field = dialog.getByRole('textbox', { name: 'New subtask', exact: true })
+    await field.fill('Load')
+    await field.press('Enter')
+    const ids = dialog.locator('li[data-subtask] .font-mono')
+    await expect(ids).toHaveText([/\.1$/, /\.2$/])
+
+    await more.focus()
+    await page.keyboard.press('Enter')
+    const down = page.getByRole('menuitem', { name: 'Move down', exact: true })
+    const id = (await down.getAttribute('id'))!
+    await expect(async () => {
+      await page.keyboard.press('ArrowDown')
+      await expect(page.getByRole('menu')).toHaveAttribute('aria-activedescendant', id, {
+        timeout: 200,
+      })
+    }).toPass()
+    await page.keyboard.press('Enter')
+
+    await expect(ids).toHaveText([/\.2$/, /\.1$/])
+    await expect(more).toBeFocused()
+    await expect(tooltip).toHaveText('More actions')
+    await expect.poll(() => offBy(4, more, tooltip, 'under')).toBeLessThanOrEqual(1)
+  })
+
+  // UI-TOK-9: forced colors drop its background, so its edge is a line.
+  test("an icon button's tooltip passes axe, and has an edge in forced colors", async ({
+    page,
+  }, testInfo) => {
+    const { copy, tooltip } = await openNarrowPanel(page, testInfo)
+    await tabToCopyLink(page, copy)
+    await expect(tooltip).toHaveText('Copy link')
+    await expectNoA11yViolations(page)
+    await expect(tooltip).toBeVisible()
+
+    await page.emulateMedia({ forcedColors: 'active' })
+    await expect(tooltip).toHaveCSS('outline-style', 'solid')
+    await expect(tooltip).not.toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)')
   })
 
   // The checklist inside the modal panel (S3-C24, DL-439): its ⋯ menu works there (a fixed layer),

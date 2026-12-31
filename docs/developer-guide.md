@@ -982,7 +982,7 @@ frontend/src/
                      layouts (AppLayout is the shell), shell/ (OrgMenu, UserMenu,
                      ProjectSelector, ProjectPages, LinkPopover, SidebarLink), labels.ts
                      (display labels),
-                     routeFocus.ts,
+                     routeFocus.ts, tip.ts (`v-tip`, an icon button's tooltip),
                      session.ts; unhandledErrors.ts (a component's error or a rejection nobody
                      caught: logged, and UnhandledAlert.vue's
                      alert); guards/auth.ts; styles/ (main.css, tokens.css, base.css);

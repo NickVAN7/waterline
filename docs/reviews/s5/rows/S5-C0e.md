@@ -25,7 +25,7 @@ the panel, which closes.
 
 ## Tasks
 
-### T0e.1 (O) The `v-tip` directive
+### T0e.1 (O) (WTL-143) The `v-tip` directive
 - **Files:** new `frontend/src/app/tip.ts` with its spec; `components/ItemPanel.vue`,
   `ItemActionsMenu.vue`, `MoreActionsMenu.vue`; `app/styles/base.css` (its look);
   `app/theme/preset.ts` (its `tooltip` block goes); their specs; `frontend/e2e/task-detail.spec.ts`.
@@ -48,7 +48,8 @@ the panel, which closes.
     dialog's `cancel` nor the split pane's `keydown` acts.
   - **Place:** centered under the button, 4 px below; above it when there's no room below; kept inside
     the window's sides. Set from `getBoundingClientRect()` when it shows; it hides on scroll.
-  - Without `showPopover` (the component tests' DOM) the element is only shown and hidden.
+  - Shown and hidden by its `hidden` attribute too, so it works without `showPopover` (the component
+    tests' DOM): hidden, the element stays in the page with `hidden` set.
 - **Visible text:** each button's tooltip is what its `v-tooltip` says today: "Open full page", "Copy
   link", "Close", "Actions", "More actions".
 - **Look:** as the preset's: background `--color-text`, text `--color-bg`, `--text-xs`, `rounded-sm`,

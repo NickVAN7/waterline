@@ -100,8 +100,7 @@ items in §10. A **second spike** covered the SVAR widgets (§7.1).
   accessible name.
 - **UI-STY-5** Adding a UI dependency, or changing the major version of PrimeVue or Tailwind, is
   a design change, reviewed like other tooling.
-- **UI-STY-6** Every PrimeVue component in use (a directive, such as Tooltip, too: its colors
-  and font size, S4-C16a) has its colors mapped in the preset (§3.5) and
+- **UI-STY-6** Every PrimeVue component in use has its colors mapped in the preset (§3.5) and
   its states (default, hover, focus, selected, disabled, invalid) checked in both themes before
   it ships. A component whose default colors still show is a bug.
 - **UI-STY-7** SVAR Vue (`@svar-ui/*`, MIT) is the only widget library besides PrimeVue, and
@@ -123,7 +122,7 @@ screen-reader pass at slice verification, **R** the `ui-reviewer` agent.
 | 1.4.1 Use of color | Status, RAG, badges, restriction, selection, and form errors always carry text, an icon, or a shape too; a link in running text is underlined | UI-FBK-5, UI-FRM-5, UI-TOK-9, UI-TOK-13 | R, M |
 | 1.4.3 / 1.4.11 Contrast | Text 4.5:1; component boundaries, icons, and focus ring 3:1, in both themes | UI-TOK-3 | A (browser only), R |
 | 1.4.4 / 1.4.10 / 1.4.12 Resize, reflow, text spacing | rem font sizes; no horizontal page scroll down to 320 CSS px; no fixed heights on text | UI-TOK-4, UI-SHL-7 | M, R |
-| 1.4.13 Content on hover or focus | A hint appears on hover and on keyboard focus, stays while hovered, and Esc dismisses it | UI-FRM-17 | M, R |
+| 1.4.13 Content on hover or focus | A hint appears on hover and on keyboard focus, stays while hovered, and Esc dismisses it | UI-FRM-17 | E, M, R |
 | 2.1.1 / 2.1.2 Keyboard | Everything operable by keyboard; no traps outside modals | UI-STY-3 | M, R |
 | 2.2.1 Timing adjustable | Toasts pause on hover and focus, can be dismissed, and never carry the only copy of a message | UI-FBK-9 | R |
 | 2.4.1 Bypass blocks | Skip link first | UI-SHL-1 | A, M |
@@ -600,8 +599,8 @@ render inside the full shell when signed in.
     ID and status so they're read as it takes focus. **Open full page**, **Copy link**, and
     **Close** come first, one right-aligned row above the ID and the title, in reading and Tab
     order, so Shift+Tab from the focused title reaches Close (icon buttons, each with an
-    accessible name, a `title` for hover and PrimeVue's `v-tooltip.focus` for keyboard focus,
-    its colors and size mapped in the preset, TD-107, TD-156; DL-469); then one **Actions** menu (icon `menu`): **Edit**, the
+    accessible name, and the same words in our tooltip, `v-tip`, on hover and keyboard focus,
+    UI-FRM-17; DL-469); then one **Actions** menu (icon `menu`): **Edit**, the
     statuses as the status menu lists them, and the other actions, each group after a separator
     (its danger items after another, the menu hidden when empty; `ItemActionsMenu`, R16.8), and
     the item's fields (`ItemDetails`, under a hidden "Details" `h2`, beside Description's):
@@ -840,7 +839,10 @@ render inside the full shell when signed in.
   as the row-remove X): a short text that appears on pointer hover **and** on keyboard focus, stays
   visible while the pointer is over it, and is dismissed with Esc. A hint is never the only copy:
   the same text is in `aria-describedby` or the accessible name. Hard rules use visible help
-  text (UI-FRM-3), not a hint.
+  text (UI-FRM-3), not a hint. The side panel's icon buttons, the Actions menu's, and the ⋯ menus' show their
+  names in our own tooltip, `v-tip` (`app/tip.ts`), with no `title` beside it: one element in the
+  browser's top layer, so it shows above a modal dialog, and its Esc closes nothing else (S5-C0e,
+  TD-156). The other icon buttons still have a `title`, on hover only (TD-174).
 
 ---
 
@@ -1099,6 +1101,8 @@ Decided in screen-inventory step 5; restated so the reviewer has one list.
   button**: the remove X is 32×32, its accessible name is "Remove <name>", and it carries a hint
   ("Remove") on hover and focus (UI-FRM-17); the action still opens a confirm dialog. An icon
   control is never hover-only, never has a generic name, and never appears only on hover.
+  A menu button's tooltip (`v-tip`, UI-FRM-17) is the short "Actions", its accessible name the
+  longer one.
 - **UI-TBL-5** Any drag has a single-pointer alternative in a menu ("Move to top", "Move
   up", "Move after…"; design-doc §6). No drag appears before Slice 2, so this is checked from
   then on.

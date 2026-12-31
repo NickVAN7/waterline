@@ -32,6 +32,12 @@ const menu = () => document.querySelector<HTMLElement>('[role=menu]')
 const items = () => [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
 const labels = () => items().map((li) => li.textContent!.trim())
 const content = (li: HTMLElement) => li.querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
+const tooltip = () => document.querySelector('[role=tooltip]:not([hidden])')
+// jsdom only guesses at `:focus-visible` from the events before it: here, the keyboard's.
+const focusByKeyboard = (element: HTMLElement) => {
+  vi.spyOn(element, 'matches').mockImplementation((selector) => selector === ':focus-visible')
+  element.focus()
+}
 const separators = () => document.querySelectorAll('[role=separator]').length
 
 beforeEach(stubResizeObserver)
@@ -41,19 +47,19 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 describe('ItemActionsMenu', () => {
-  // TD-107. Bug: the name shown on hover only (`title`), so a sighted keyboard user sees a bare icon.
+  // TD-107, R0e.3. Bugs: the name shown on hover only (`title`), so a sighted keyboard user sees a
+  // bare icon; a native `title` left, a second tooltip beside ours.
   it('shows its name as a tooltip on keyboard focus too', async () => {
     const wrapper = mountMenu({ onEdit: vi.fn() })
     await flushPromises()
 
-    await wrapper.get('button').trigger('focus')
-    // It shows on the next tick (its `showDelay`, 0).
-    await new Promise((resolve) => setTimeout(resolve))
+    const button = wrapper.get('button')
+    focusByKeyboard(button.element)
 
-    expect(document.querySelector('[role=tooltip]')?.textContent).toBe('Actions')
-    await wrapper.get('button').trigger('blur')
-    await new Promise((resolve) => setTimeout(resolve))
-    expect(document.querySelector('[role=tooltip]')).toBeNull()
+    expect(tooltip()?.textContent).toBe('Actions')
+    expect(button.attributes('title')).toBeUndefined()
+    button.element.blur()
+    expect(tooltip()).toBeNull()
   })
 
   it('lists Edit, the statuses and the other actions in one Actions menu, in groups (R16.8)', async () => {
@@ -65,7 +71,6 @@ describe('ItemActionsMenu', () => {
 
     const button = wrapper.get('button')
     expect(button.attributes('aria-label')).toBe('Actions')
-    expect(button.attributes('title')).toBe('Actions')
     expect(button.attributes('aria-haspopup')).toBe('menu')
     await open(wrapper)
     expect(button.attributes('aria-expanded')).toBe('true')

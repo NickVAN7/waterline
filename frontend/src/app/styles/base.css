@@ -14,6 +14,25 @@
     outline-offset: calc(-1 * var(--focus-ring-width));
   }
 
+  /* An icon button's tooltip (`app/tip.ts`, S5-C0e): the page's text pair inverted, over the
+     browser's own popover look; placed by the script. The outline shows only in forced colors,
+     which drop the background (UI-TOK-9). */
+  .tip {
+    position: fixed;
+    inset: auto;
+    /* Not the room right of `left`, which would narrow it near the window's side. */
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--spacing));
+    margin: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    outline: 1px solid transparent;
+    padding: var(--spacing) calc(2 * var(--spacing));
+    font-size: var(--text-xs);
+    color: var(--color-bg);
+    background: var(--color-text);
+  }
+
   html {
     /* Keeps keyboard focus clear of the sticky header, an app-level alert and a sticky
        selection toolbar (when one is showing), and any visible toasts */

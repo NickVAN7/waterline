@@ -17,10 +17,10 @@
 // `fallbackFocus`. Esc that something inside has cancelled (an edit form, a menu) doesn't close
 // it. Shared by every item that opens this way (requirements; tasks in Slice 3).
 import { useSplitWidth } from '@/composables/useSplitWidth'
-import Tooltip from 'primevue/tooltip'
 import { inject, nextTick, ref, useId, watch } from 'vue'
 import { type RouteLocationRaw, useRouter } from 'vue-router'
 
+import { vTip } from '@/app/tip'
 import { useCopy } from '@/composables/useCopy'
 
 import Icon from './Icon.vue'
@@ -240,8 +240,6 @@ const iconButton =
   'inline-flex size-(--control-height-sm) items-center justify-center rounded-md text-text hover:bg-hover'
 
 defineExpose({ open, close, swapped, focusTitle: () => heading.value?.focus() })
-// Its name on keyboard focus too (TD-107, owner's pick at S4-C16a): `title` stays for hover.
-const vTooltip = Tooltip
 </script>
 
 <template>
@@ -297,28 +295,25 @@ const vTooltip = Tooltip
       <div class="flex justify-end gap-1">
         <RouterLink
           v-if="fullPage"
-          v-tooltip.focus="'Open full page'"
+          v-tip="'Open full page'"
           :to="fullPage"
           aria-label="Open full page"
-          title="Open full page"
           :class="iconButton"
           ><Icon name="external"
         /></RouterLink>
         <button
-          v-tooltip.focus="'Copy link'"
+          v-tip="'Copy link'"
           type="button"
           aria-label="Copy link"
-          title="Copy link"
           :class="iconButton"
           @click="copyLink"
         >
           <Icon name="link" />
         </button>
         <button
-          v-tooltip.focus="'Close'"
+          v-tip="'Close'"
           type="button"
           aria-label="Close"
-          title="Close"
           :class="iconButton"
           @click="emit('dismiss')"
         >

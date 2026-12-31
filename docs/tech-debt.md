@@ -205,17 +205,15 @@ Entry format:
 - **Fix by:** Slice 9 (the end of v1), or sooner if `approval_request` grows large: an index on `(requested_by, status)`, through a design change (owner, S2-C22 tech-debt review, Nov 8, 2026)
 - **Status:** open
 
-### TD-86: npm overrides pin `minimatch` and `glob`
+### TD-86: An npm override pins `minimatch`
 - **Added:** `658e50b` (`chore(deps):`, Oct 31, 2026; logged after the fact)
-- **What:** `frontend/package.json` has `overrides` pinning `minimatch` 11.0.25 and `glob`
-  15.0.8 (raised from 11.0.3 and 14.0.3 on Dec 1, 2026, for GHSA-qxr8-q827-836c; `minimatch`
-  to 11.0.10 on Dec 5, 2026, for GHSA-3924-r96c-gp9w; both on Dec 30, 2026, for
-  GHSA-p9q2-3w37-w9wr and three `glob` advisories), past the
-  versions their parent packages ask for, to clear `wl audit` (GHSA-g3hv-75wg-m249,
-  GHSA-3g3m-2fjr-6pw4).
+- **What:** `frontend/package.json` has an `overrides` entry pinning `minimatch` 11.0.31, past the
+  versions its parent packages (ESLint, typescript-eslint, `@redocly/openapi-core`) ask for, to
+  clear `wl audit` (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). `glob`'s override went on Dec 31,
+  2026: `js-beautify` 2.1.0 asks for a fixed one itself (GHSA-w4g8-mp59-hhc3)
 - **Why:** the parents hadn't released versions that pull the fixed ones; an override silently
   outlives its need, so it's logged here.
-- **Fix by:** Slice 5 (its tech-debt review), and at any dependency bump before it: remove the `overrides`, reinstall, and rerun `uv run wl audit`; was S4-C21: still needed (removing them brings back the `minimatch` and `glob` advisories) (owner, S4-C21 tech-debt review, Dec 21, 2026)
+- **Fix by:** Slice 5 (its tech-debt review), and at any dependency bump before it: remove the override, reinstall, and rerun `uv run wl audit`; was S4-C21: still needed (removing it brings back the `minimatch` advisories; retried Dec 31, 2026: 9 moderate) (owner, S4-C21 tech-debt review, Dec 21, 2026)
 - **Status:** open
 
 ### TD-87: The CSP allows inline styles
@@ -336,18 +334,6 @@ Entry format:
 - **Fix by:** Slice 8 (one set-based `UPDATE` per model, with one log entry per item kept)
 - **Status:** open
 
-### TD-156: An icon button's focus tooltip is hidden in the narrow panel, and its Esc closes the panel
-- **Added:** S4-C16a
-- **What:** the focus tooltips that resolved TD-107 (PrimeVue's `v-tooltip.focus`) are appended
-  to `document.body`: in the side panel below 80rem, a modal `<dialog>` in the top layer, they
-  sit behind it, so the panel's Open full page, Copy link, Close and Actions show no name on
-  focus there. Esc hides the tooltip but isn't stopped, so the same Esc closes the panel
-  (WCAG 1.4.13 asks that it dismiss the tooltip alone)
-- **Why:** the installed PrimeVue tooltip has no `appendTo` or Esc option; the owner picked it
-  over a tooltip of our own (S4-C16a, Dec 19, 2026)
-- **Fix by:** S5-C0e (placed in S5-C0); was Slice 5 (a row of its own: a small tooltip of our own, placed at Slice 5's planning); was S4-C21: an AA failure (WCAG 1.4.13), so not accepted, and a new component isn't the slice-end's (owner, S4-C21 tech-debt review, Dec 21, 2026)
-- **Status:** open
-
 ### TD-158: The requirements toolbar stacks onto three lines in the split pane
 - **Added:** S4-C21
 - **What:** with a requirement open in the split pane, the filter bar, the match count, "Select a requirement to expand or move it.", Expand requirement and Move stack into three lines over the tree, about 140px of the 560px pane; the backlog shows its Move only once a row is selected (DL-433 placed these on the filters' line)
@@ -451,6 +437,13 @@ Entry format:
 - **What:** `verify_password` (`app/core/security.py`) turns every Argon2 `VerificationError` into a non-match, so a correct password is refused as "The email or password is incorrect." when the hash can't allocate its memory (shown by capping a process's memory: `VerificationError: Memory allocation error`, not `VerifyMismatchError`). Found while looking into one failure of `test_the_manual_pass_prints_that_it_built_its_states` in S5-C0d's first gate; that failure's own cause isn't known, and may be the workstation's (TD-170)
 - **Why:** older than the row, which moves item loading only, and authentication code gets its own review; it fails closed, so nobody gets in who shouldn't
 - **Fix by:** S5-C16 (the slice's tech-debt review)
+- **Status:** open
+
+### TD-174: Some icon buttons' names still show on hover only
+- **Added:** S5-C0e
+- **What:** the filter bar's Remove (two), List settings, the breadcrumbs' "…", a password's Show and Hide, and a requirement's Show subtasks have a native `title`, which keyboard focus never shows; UI-FRM-17 asks for both. Each has its accessible name.
+- **Why:** the row covers only the buttons that had PrimeVue's tooltip, and leaves every other `title` alone (UI review)
+- **Fix by:** S5-C16 (the slice's tech-debt review): `v-tip` in place of each `title`, and UI-FRM-10's wording for the password's
 - **Status:** open
 
 ## Resolved
@@ -1099,6 +1092,11 @@ Entry format:
   upward in the short window, still covered a Priority radio while it faded out as focus left;
   the backlog's Move menu did the same to a header. `expectFocusNotObscured` now waits for running
   transitions to end before it judges each focus)
+
+### TD-156: An icon button's focus tooltip is hidden in the narrow panel, and its Esc closes the panel
+- **Added:** S4-C16a
+- **Status:** resolved in S5-C0e: a tooltip of our own (`v-tip`, `app/tip.ts`) in the browser's top
+  layer, inside the open dialog, and its Esc goes no further
 
 ### TD-157: A row drag's drop line vanishes in forced-colors mode
 - **Added:** S4-C19

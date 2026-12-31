@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // An item's ⋯ More actions menu (DL-325): one icon button named with the item ("More actions for
-// ERP-RQ-7", its tooltip the native `title`), opening PrimeVue's Menu (UI-STY-3). With `row`, a
+// ERP-RQ-7", its tooltip `v-tip`), opening PrimeVue's Menu (UI-STY-3). With `row`, a
 // people table row's (UI-TBL-4): "Actions for Jane Doe", smaller and without a border. Only the
 // actions given are listed, so the caller passes those `allowed_actions` allow; nothing is rendered
 // without any (hidden, not disabled). A `danger` action comes after a separator, in the danger
@@ -10,9 +10,10 @@
 // the side panel's modal dialog.
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
-import Tooltip from 'primevue/tooltip'
 import { computed, ref, useId } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
+
+import { vTip } from '@/app/tip'
 
 import Icon from './Icon.vue'
 
@@ -73,21 +74,18 @@ const pt = {
         : undefined,
   }),
 }
-// Its name on keyboard focus too (TD-107, owner's pick at S4-C16a): `title` stays for hover.
-const vTooltip = Tooltip
 </script>
 
 <template>
   <template v-if="actions.length">
     <button
       ref="button"
-      v-tooltip.focus="row ? 'Actions' : 'More actions'"
+      v-tip="row ? 'Actions' : 'More actions'"
       type="button"
       aria-haspopup="menu"
       :aria-controls="expanded ? id : undefined"
       :aria-expanded="expanded ? 'true' : 'false'"
       :aria-label="title"
-      :title="row ? title : 'More actions'"
       class="inline-flex items-center justify-center rounded-md text-text hover:bg-hover"
       :class="row ? 'size-(--control-height-sm)' : 'size-(--control-height) border border-border'"
       @click="toggle"
