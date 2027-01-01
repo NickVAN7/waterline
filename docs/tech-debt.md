@@ -439,6 +439,20 @@ Entry format:
 - **Fix by:** S5-C16 (the slice's tech-debt review): the people pages' `not-empty:-mb-3 empty:-mb-6`
 - **Status:** open
 
+### TD-176: A long project menu's top edge is off a phone's screen
+- **Added:** S5-C0g
+- **What:** at 390 by 800 px with a long list, the project menu is 516px high and opens upward from the selector, its top 10px above the page (only its padding there; more on a shorter screen). `LinkPopover`'s list is capped at `max-h-80` whatever the screen's height.
+- **Why:** older than the row, which leaves the height as it was; found while looking at the row's change
+- **Fix by:** S5-C16 (the slice's tech-debt review): cap the list by the screen's height too
+- **Status:** open
+
+### TD-177: The two menus' other links can be current with no visible mark
+- **Added:** S5-C0g
+- **What:** `RouterLink` itself sets `aria-current="page"` on an exact match: on an organization's Members page, the menu's Members link is announced as the current page but looks like the others (UI-TOK-9). On an organization's project list with no project selected, "All projects" gets it, and `LinkPopover` then opens with focus there, not on the first project.
+- **Why:** older than the row, whose text covers the current organization's and project's rows only (UI review)
+- **Fix by:** S5-C16 (the slice's tech-debt review): the sidebar's mark on the current link, and focus by `a[aria-current="true"]`
+- **Status:** open
+
 ## Resolved
 
 ### TD-1: pre-commit has no frontend or generated-file hooks

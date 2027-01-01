@@ -4,9 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { client } from '@/api/client'
 import { applyStoredTheme, THEME_KEY } from '@/composables/useTheme'
+import { useCurrentOrgStore } from '@/stores/currentOrg'
 import { useCurrentUserStore } from '@/stores/currentUser'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, ok, PASSWORD_POLICY, validationFailed } from '@/test/api'
+import { project } from '@/test/projects'
 import { testRouter } from '@/test/router'
 import { listPage } from '@/test/workspace'
 
@@ -52,6 +54,19 @@ afterEach(() => {
 })
 
 describe('AccountView', () => {
+  // R0g.4, UI-SHL-6: as My work does.
+  it('no project stays selected', async () => {
+    const nav = useCurrentOrgStore()
+    useCurrentUserStore().me = me()
+    await flushPromises() // a new user clears the selection by itself: only the view may, below
+    nav.select(project())
+    expect(nav.project?.key).toBe('ERP')
+
+    await mountView()
+
+    expect(nav.project).toBeNull()
+  })
+
   it('shows the profile, filled in, the theme choice, and a link to change the password', async () => {
     const wrapper = await mountView()
 

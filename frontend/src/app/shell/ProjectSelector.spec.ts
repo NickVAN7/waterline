@@ -13,6 +13,7 @@ import { stubDialog, stubResizeObserver } from '@/test/overlay'
 import { projectItem } from '@/test/projects'
 import { testRouter } from '@/test/router'
 import { SEARCH_DELAY_MS } from '@/components/FilterBar.vue'
+import { PATHS } from '@/components/Icon.vue'
 import { ANNOUNCE_DELAY_MS } from '@/composables/useAnnouncer'
 
 import ProjectSelector from './ProjectSelector.vue'
@@ -403,6 +404,44 @@ describe('ProjectSelector', () => {
       ['Alpha A', 'Gamma C', 'Epsilon E'],
     ])
     await expectNoA11yViolations(document.body)
+  })
+
+  // R0g.3. Bugs: an outlined star (not a favorite's), or one a screen reader reads beside the
+  // heading; the divider above Favorites, or on both groups.
+  it('Favorites has its star and a divider after it', async () => {
+    const all = [item('A', 'Alpha'), item('B', 'Beta')]
+    await openSelector(page(all), [], page([all[1]!]))
+
+    const [favorites, rest] = [...dialog().querySelectorAll('[role=group]')]
+    expect(headings()).toEqual(['Favorites', `All projects in ${ACME.name}`])
+    const icons = [...favorites!.querySelectorAll('svg')]
+    expect(icons.map((svg) => [svg.getAttribute('aria-hidden'), svg.getAttribute('fill')])).toEqual(
+      [['true', 'currentColor']],
+    )
+    expect(icons[0]!.querySelector('path')!.getAttribute('d')).toBe(PATHS.star[0])
+    expect(rest!.querySelector('svg')).toBeNull()
+    expect([...rest!.classList]).toEqual(
+      expect.arrayContaining(['border-t', 'border-border-subtle', 'mt-2', 'pt-2']),
+    )
+    expect([...favorites!.classList]).not.toContain('border-t')
+    expect(
+      [favorites!, rest!].map((group) =>
+        ['text-sm', 'font-semibold', 'text-text'].every((name) =>
+          group.querySelector('p')!.classList.contains(name),
+        ),
+      ),
+    ).toEqual([true, true])
+    await expectNoA11yViolations(document.body)
+  })
+
+  it('no divider without favorites', async () => {
+    await openSelector()
+
+    expect(names()).toEqual(['ERP rollout ERP', 'Portal PORTAL'])
+    const list = dialog().querySelector('[aria-busy]')!
+    expect(list.classList.contains('border-t')).toBe(false)
+    expect(list.querySelector('.border-t')).toBeNull()
+    expect(list.querySelector('svg')).toBeNull()
   })
 
   it('shows one list without favorites', async () => {

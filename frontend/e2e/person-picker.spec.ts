@@ -50,4 +50,13 @@ test("the Lead field's text is the size of the Name field's, and its box as high
   await expect(lead).toHaveCSS('font-size', '16px')
   const [nameBox, leadBox] = [await name.boundingBox(), await lead.boundingBox()]
   expect(Math.abs(leadBox!.height - nameBox!.height)).toBeLessThan(1)
+
+  // Their text starts at the same place, and the list's options are its size too (R0g.6).
+  await expect(name).toHaveCSS('padding-left', '12px')
+  await expect(lead).toHaveCSS('padding-left', '12px')
+  await lead.press('ControlOrMeta+a')
+  await lead.pressSequentially('liam')
+  const option = page.getByRole('option', { name: /^Liam Lewis/ })
+  await expect(option).toBeVisible()
+  await expect(option).toHaveCSS('font-size', '16px')
 })

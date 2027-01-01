@@ -29,8 +29,8 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
   to be able to change a setting (without that, Settings opens on Members), and Activity and Trash
   need you to read the project's content. Trash also opens from the Requirements page's header,
   filtered to requirements, and from a deleted task's message, filtered to tasks.
-- My work belongs to no project, so opening it leaves the project you were in; the organization
-  stays.
+- My work and Account's pages belong to no project, so opening one leaves the project you were in;
+  the organization stays.
 - An address with an organization's old slug, or a lowercase project key, goes to the project's
   own address. Something you can't see looks exactly like something that doesn't exist.
 

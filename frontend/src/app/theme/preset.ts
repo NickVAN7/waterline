@@ -66,8 +66,10 @@ export const overrides = {
     },
     focusRing,
     formField: {
-      // Aura's is 14px, beside our own fields' 16 (TD-171); the padding keeps them as high as ours.
+      // Aura's is 14px, beside our own fields' 16 (TD-171); the padding keeps them as high as ours,
+      // and starts their text where ours does.
       fontSize: 'var(--text-base)',
+      paddingX: 'calc(3 * var(--spacing))',
       paddingY: 'calc(1.25 * var(--spacing))',
       focusRing,
       background: token('bg'),
@@ -111,6 +113,7 @@ export const overrides = {
     list: {
       option: {
         ...textColors,
+        fontSize: 'var(--text-base)',
         focusBackground: token('hover'),
         selectedBackground: token('selected'),
         selectedFocusBackground: token('selected'),

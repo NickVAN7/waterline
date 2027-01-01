@@ -3,7 +3,7 @@
 Read `common.md` first.
 
 - **Prerequisites:** S5-C0f
-- **Built by:** builder
+- **Built by:** T0g.4 (O), the theme every PrimeVue field uses; the rest builder
 - **Owner's look:** with C0f, after C0i: the organization menu, the project menu, Documentation's sidebar
 - **Leaves out:** what the menus list, their search fields, and the header's other menus
 
@@ -30,10 +30,12 @@ Read `common.md` first.
 - **R0g.3** The project menu sets Favorites apart from all projects: a heading, a divider, and the star.
 - **R0g.4** Account's pages de-select the project, as My work does.
 - **R0g.5** Documentation's sidebar groups start open, and still collapse (DL-489).
+- **R0g.6** PrimeVue's fields start their text where ours do, and their options have the text size of ours
+  (S5-C0f's U5; added by the owner, Dec 31, 2026).
 
 ## Tasks
 
-### T0g.1 The two menus
+### T0g.1 (WTL-150) The two menus
 - **Files:** `app/shell/LinkPopover.vue` (its rows are its own small `LinkRow`), `OrgMenu.vue`,
   `ProjectSelector.vue`, their specs; `e2e/shell.spec.ts`.
 - **Change:**
@@ -50,6 +52,12 @@ Read `common.md` first.
     text-text`; "Favorites" has the filled `star` icon before it (`aria-hidden`), and the second
     group a `border-t border-border-subtle` with `mt-2 pt-2`. With no favorites there is one group
     and no divider.
+  - Settled details: all the popover's text starts where the names do (`pl-3`): its heading, the group
+    headings, the Filter button, "Showing…", the empty text, and `ProjectSelector`'s footer rows, whose
+    comment says they line up with the rows. The open filter field and its label stay as they are: a
+    label starts at its field's edge, as `FormField`'s do. The `pl-8` is on each administration link (with
+    `pr-2`), not on the `ul`, so its highlight is as wide as the other rows'. The current project's key turns
+    bold with its name, since the sidebar's classes are on the row.
 - **Visible text:** unchanged: "Favorites", "All projects in <org>", "Overview", "Members", "Settings".
 - **States:** loading, empty, and the search's no-match text as today.
 - **Rules:** UI-TOK-9 "For a navigation item, `aria-current="page"` plus the same bar" (here the row
@@ -64,7 +72,7 @@ Read `common.md` first.
 - **Leaves alone:** the Tab order (search, rows), but the administration links now come right after their
   organization.
 
-### T0g.2 Account de-selects the project
+### T0g.2 (WTL-151) Account de-selects the project
 - **Files:** `views/user/AccountView.vue`, `AccountPasswordView.vue`, their specs; `e2e/shell.spec.ts`.
 - **Change:** each calls `useCurrentOrgStore().clearProject()` in setup, as `MyWorkView.vue` does.
 - **Tests:** each view's spec › "no project stays selected". `e2e/shell.spec.ts` › "account settings save
@@ -72,7 +80,7 @@ Read `common.md` first.
   the sidebar lists no project pages. Proves R0g.4.
 - **Leaves alone:** the forced change-password page and the no-access page, which have no selector.
 
-### T0g.3 Documentation's groups
+### T0g.3 (WTL-152) Documentation's groups
 - **Files:** `views/docs/DocsNav.vue`, its spec; `e2e/shell.spec.ts`.
 - **Change:** every `<details>` renders `open`. A group the reader closed stays closed until the page
   changes, and then opens again, as today's reset does (`:key="group:slug"`).
@@ -81,6 +89,16 @@ Read `common.md` first.
   group first. Replaced: `DocsNav.spec.ts`'s "opens the current page's group only", "moving to
   another page opens that page's group only…", and "a closed group opens on click";
   `e2e/shell.spec.ts` ~260 to 266. Proves R0g.5.
+
+### T0g.4 (O) (WTL-153) PrimeVue's fields: side padding and option text
+- **Files:** `app/theme/preset.ts`; `e2e/person-picker.spec.ts`.
+- **Change:** `semantic.formField.paddingX` is `calc(3 * var(--spacing))`, our fields' `px-3` (Aura's is
+  10 px); `semantic.list.option.fontSize` is `var(--text-base)` (Aura's is 14 px).
+- **Visible text, States, API:** unchanged.
+- **Tests:** `e2e/person-picker.spec.ts` › "the Lead field's text is the size of the Name field's, and its
+  box as high" gains: both have the same `padding-left`, and an option of Lead's open list has `font-size`
+  16px. Proves R0g.6.
+- **Leaves alone:** the calendar's and the menus' text, and the options' own padding.
 
 ## Docs
 

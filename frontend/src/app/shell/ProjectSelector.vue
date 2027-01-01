@@ -127,7 +127,7 @@ const restLinks = computed(() => {
 const groups = computed(() =>
   favoriteLinks.value.length && projects.value.length
     ? [
-        { label: 'Favorites', links: favoriteLinks.value },
+        { label: 'Favorites', icon: 'star' as const, links: favoriteLinks.value },
         { label: `All projects in ${nav.org?.name}`, links: restLinks.value },
       ]
     : undefined,
@@ -157,7 +157,9 @@ const links = computed(() =>
       <span class="sr-only">Project: </span>{{ nav.project?.name ?? 'Choose a project' }}
     </template>
     <template #header>
-      <p class="m-0 border-b border-border-subtle px-2 pb-2 font-semibold">{{ nav.org.name }}</p>
+      <p class="m-0 border-b border-border-subtle pr-2 pb-2 pl-3 font-semibold">
+        {{ nav.org.name }}
+      </p>
     </template>
     <template #empty>
       <!-- Kept while Try again runs, so focus stays on it (UI-FBK-15). -->
@@ -186,7 +188,7 @@ const links = computed(() =>
       <div class="flex flex-col border-t border-border-subtle pt-2">
         <RouterLink
           :to="{ name: 'org-projects', params: { orgSlug: nav.org.slug } }"
-          class="flex min-h-(--control-height) items-center justify-between gap-2 rounded-md px-2 font-medium text-text no-underline hover:bg-hover"
+          class="flex min-h-(--control-height) items-center justify-between gap-2 rounded-md pr-2 pl-3 font-medium text-text no-underline hover:bg-hover"
           @click="close"
         >
           All projects<Icon name="chevron-right" />
@@ -194,7 +196,7 @@ const links = computed(() =>
         <button
           v-if="allows(nav.org, 'project.create')"
           type="button"
-          class="flex min-h-(--control-height) items-center rounded-md px-2 text-left text-text hover:bg-hover"
+          class="flex min-h-(--control-height) items-center rounded-md pr-2 pl-3 text-left text-text hover:bg-hover"
           @click="newProject(close)"
         >
           New project
