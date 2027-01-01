@@ -119,6 +119,8 @@ themselves are `docs/ui-design-guide.md`'s, by ID.
 - A value a form keeps but doesn't render (project settings' `export_controlled`, DL-133) is sent
   from the latest server data on every save, never from the form: a reload that keeps what was
   typed would bring a stale one back, and no control could remove it (S2-C0d review).
+- A select whose options follow `allowed_actions` resets a chosen value no longer offered: a native
+  select shows it blank, and the form still sends it (S5-C0h review).
 - A dialog's search or lookup that fails says so at its own field, not in the form's alert, whose
   Retry and dismiss belong to the submit (UI-FRM-7; S1-C16b review).
 - A PrimeVue list that can scroll (an `AutoComplete` opened on focus) scrolls its listbox, the

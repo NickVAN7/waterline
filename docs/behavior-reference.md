@@ -261,6 +261,8 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
 - **Adding a person** goes email first: an existing account is confirmed (you see only its
   email), otherwise a new account gets a temporary password, shown once, which they change at
   first sign-in. An organization add can join chosen projects in the same step: all or nothing.
+  It lists only projects they aren't on: someone removed from the organization may have kept some.
+  The Users page adds no one itself, since an account always starts in the staff or an organization.
 - An organization's slug change moves its pages to the new address; links to its own pages with
   the old slug stop working, while links to its projects still reach the project.
 - A user's organization count of projects includes archived ones; an organization's project

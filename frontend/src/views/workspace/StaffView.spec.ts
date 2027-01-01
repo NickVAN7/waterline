@@ -7,7 +7,15 @@ import type { components } from '@/api/schema'
 import { chooseListSetting, listSetting, listSettingsButton } from '@/test/listSettings'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { choosePerson } from '@/test/picker'
-import { failed, noContent, ok, PASSWORD_POLICY, validationFailed } from '@/test/api'
+import {
+  failed,
+  me,
+  noContent,
+  ok,
+  PASSWORD_POLICY,
+  validationFailed,
+  workspaceEntry,
+} from '@/test/api'
 import { stubDialog, stubResizeObserver } from '@/test/overlay'
 import { trail } from '@/test/trail'
 import {
@@ -41,9 +49,44 @@ const MO = row('Mo Member', {
   allowed_actions: ['workspace_staff.manage', 'user.manage', 'user.view_access'],
 })
 const DEE = row('Dee Gone', { is_active: false })
+// What the staff's admins may do (DL-56): a workspace admin; an owner or a system admin.
+const ADMIN = ['workspace.view', 'workspace_staff.manage'] as const
+const OWNER = [...ADMIN, 'workspace_staff.manage_admins'] as const
 
 function staffAnswers(rows: Row[] = [OLGA, MO, DEE]) {
   return vi.spyOn(client, 'GET').mockResolvedValue(ok(listPage(rows)))
+}
+
+type Wrapper = Awaited<ReturnType<typeof mountWorkspaceView>>['wrapper']
+
+const offered = (wrapper: Wrapper, select: string) =>
+  wrapper
+    .get(select)
+    .findAll('option')
+    .map((o) => o.text())
+
+async function openAdd(wrapper: Wrapper) {
+  await wrapper
+    .findAll('button')
+    .find((b) => b.text() === 'Add member')!
+    .trigger('click')
+  await flushPromises()
+}
+
+const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
+
+async function openActions(wrapper: Wrapper, name: string) {
+  await wrapper.get(`button[aria-label="Actions for ${name}"]`).trigger('click')
+  await flushPromises()
+}
+
+async function openChangeRole(wrapper: Wrapper, name: string) {
+  await openActions(wrapper, name)
+  menuItems()
+    .find((li) => li.textContent?.trim() === 'Change role')!
+    .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
+    .click()
+  await flushPromises()
 }
 
 beforeEach(() => {
@@ -283,7 +326,7 @@ describe('StaffView', () => {
   it('gives each row the actions its allowed_actions carry, and none to a row with none', async () => {
     staffAnswers()
 
-    const { wrapper } = await mountWorkspaceView(StaffView, '/workspace/staff')
+    const { wrapper } = await mountWorkspaceView(StaffView, '/workspace/staff', [...OWNER])
 
     const menus = wrapper.findAll('tbody tr').map((tr) => tr.find('button[aria-haspopup=menu]'))
     expect(menus.map((m) => m.exists() && m.attributes('aria-label'))).toEqual([
@@ -411,10 +454,7 @@ describe('StaffView', () => {
             : ok(listPage([OLGA, MO, DEE])),
       )) as never)
     const post = vi.spyOn(client, 'POST').mockResolvedValue(ok(row('Ann Lee'), 201))
-    const { wrapper } = await mountWorkspaceView(StaffView, '/workspace/staff', [
-      'workspace.view',
-      'workspace_staff.manage',
-    ])
+    const { wrapper } = await mountWorkspaceView(StaffView, '/workspace/staff', [...OWNER])
     await wrapper
       .findAll('button')
       .find((b) => b.text() === 'Add member')!
@@ -454,7 +494,7 @@ describe('StaffView', () => {
         ]),
       )
       .mockResolvedValue(ok({ ...owner, role: 'admin' }))
-    const { wrapper } = await mountWorkspaceView(StaffView, '/workspace/staff')
+    const { wrapper } = await mountWorkspaceView(StaffView, '/workspace/staff', [...OWNER])
     await wrapper.get('button[aria-label="Actions for Olga Owner"]').trigger('click')
     await flushPromises()
     ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
@@ -598,5 +638,92 @@ describe('StaffView', () => {
     expect(document.activeElement).toBe(
       wrapper.get('button[aria-label="Actions for Ann Lee"]').element,
     )
+  })
+
+  it('an admin is offered Member only', async () => {
+    staffAnswers()
+    const { wrapper } = await mountWorkspaceView(StaffView, '/workspace/staff', [...ADMIN])
+
+    await openAdd(wrapper)
+
+    expect(offered(wrapper, '#add-role')).toEqual(['Member'])
+    expect(wrapper.get<HTMLSelectElement>('#add-role').element.value).toBe('member')
+  })
+
+  it('an owner every role', async () => {
+    staffAnswers()
+    const { wrapper } = await mountWorkspaceView(StaffView, '/workspace/staff', [...OWNER])
+
+    await openAdd(wrapper)
+
+    expect(offered(wrapper, '#add-role')).toEqual(['Owner', 'Admin', 'Member'])
+    expect(wrapper.get<HTMLSelectElement>('#add-role').element.value).toBe('member')
+  })
+
+  it("an admin's own row offers Admin and Member", async () => {
+    const casey = row('Casey Cole', {
+      user_id: me().user.id,
+      role: 'admin',
+      allowed_actions: ['workspace_staff.manage'],
+    })
+    staffAnswers([OLGA, casey])
+    const { wrapper } = await mountWorkspaceView(StaffView, '/workspace/staff', [...ADMIN])
+
+    await openChangeRole(wrapper, 'Casey Cole')
+
+    expect(offered(wrapper, '#role-change')).toEqual(['Admin', 'Member'])
+    expect(wrapper.get<HTMLSelectElement>('#role-change').element.value).toBe('admin')
+  })
+
+  it("no Change role on a member's row for an admin", async () => {
+    staffAnswers([OLGA, row('Mo Member', { allowed_actions: ['workspace_staff.manage'] })])
+    const { wrapper } = await mountWorkspaceView(StaffView, '/workspace/staff', [...ADMIN])
+
+    await openActions(wrapper, 'Mo Member')
+
+    expect(menuItems().map((li) => li.textContent?.trim())).toEqual(['Remove from staff'])
+  })
+
+  it("another person's role change leaves the user's own rights as loaded", async () => {
+    const get = staffAnswers([OLGA, row('Mo Member', { allowed_actions: [...OWNER] })])
+    vi.spyOn(client, 'PATCH').mockResolvedValue(ok(MO))
+    const { wrapper } = await mountWorkspaceView(StaffView, '/workspace/staff', [...OWNER])
+    await openChangeRole(wrapper, 'Mo Member')
+
+    await wrapper.get('#role-change').setValue('admin')
+    await wrapper.get<HTMLSelectElement>('#role-change').element.form!.requestSubmit()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain("Mo Member's role changed.")
+    expect(get).not.toHaveBeenCalledWith('/api/auth/me')
+  })
+
+  it('an owner who steps down to Admin is then offered Member only', async () => {
+    const casey = row('Casey Cole', {
+      user_id: me().user.id,
+      role: 'owner',
+      allowed_actions: ['workspace_staff.manage'],
+    })
+    let role: Row['role'] = 'owner'
+    vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+      Promise.resolve(
+        path === '/api/auth/me'
+          ? ok(me({ workspaces: [workspaceEntry([...ADMIN])] }))
+          : ok(listPage([OLGA, { ...casey, role }])),
+      )) as never)
+    vi.spyOn(client, 'PATCH').mockImplementation((() => {
+      role = 'admin'
+      return Promise.resolve(ok({ ...casey, role }))
+    }) as never)
+    const { wrapper } = await mountWorkspaceView(StaffView, '/workspace/staff', [...OWNER])
+    await openChangeRole(wrapper, 'Casey Cole')
+
+    await wrapper.get('#role-change').setValue('admin')
+    await wrapper.get<HTMLSelectElement>('#role-change').element.form!.requestSubmit()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain("Casey Cole's role changed.")
+    await openAdd(wrapper)
+    expect(offered(wrapper, '#add-role')).toEqual(['Member'])
   })
 })

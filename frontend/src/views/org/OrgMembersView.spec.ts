@@ -48,8 +48,8 @@ const PROJECTS = [
   { id: 'p-sec', key: 'SEC', name: 'Secure', export_controlled: true },
 ]
 
-/** The API: the org, the password policy, the user check (`exists`), the add's projects (DL-379),
- * and the members, by path. */
+/** The API: the org, the password policy, the user check (`exists`), the member check (neither a
+ * member nor deactivated), the add's projects (DL-379), and the members, by path. */
 function answers(rows: Row[] = [OLIVIA, ANN], exists = true) {
   return vi
     .spyOn(client, 'GET')
@@ -61,9 +61,11 @@ function answers(rows: Row[] = [OLIVIA, ANN], exists = true) {
             ? ok(PASSWORD_POLICY)
             : path.endsWith('user-check')
               ? ok({ email: 'ben@acme.example', exists })
-              : path === '/api/orgs/{org_id}/member-projects'
-                ? ok(listPage(PROJECTS))
-                : ok(listPage(rows)),
+              : path === '/api/orgs/{org_id}/member-check'
+                ? ok({ already_member: false, inactive: false })
+                : path === '/api/orgs/{org_id}/member-projects'
+                  ? ok(listPage(PROJECTS))
+                  : ok(listPage(rows)),
       )) as never)
 }
 
@@ -76,7 +78,25 @@ async function chooseFromMenu(label: string) {
   await flushPromises()
 }
 
+type Wrapper = Awaited<ReturnType<typeof mountOrgView>>['wrapper']
+
+const offered = (wrapper: Wrapper, select: string) =>
+  wrapper
+    .get(select)
+    .findAll('option')
+    .map((o) => o.text())
+
+async function openAdd(wrapper: Wrapper) {
+  await wrapper
+    .findAll('button')
+    .find((b) => b.text() === 'Add member')!
+    .trigger('click')
+  await flushPromises()
+}
+
+// What the org's admins may do (DL-68): an org admin; an owner, or the workspace's admins.
 const ADMIN = ['org.view', 'org_member.manage'] as const
+const OWNER = [...ADMIN, 'org_member.manage_admins'] as const
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -148,7 +168,7 @@ describe('OrgMembersView', () => {
     ).toEqual(['Change role', 'Remove from organization'])
   })
 
-  it("adds a person to the org, checking the email in the org's workspace", async () => {
+  it("adds a person to the org, checking the email in the org's workspace, then in the org", async () => {
     const get = answers()
     const post = vi.spyOn(client, 'POST').mockResolvedValue(ok(row('Ben Lee'), 201))
     const { wrapper } = await mountOrgView(OrgMembersView, '/acme/members', [...ADMIN])
@@ -169,6 +189,9 @@ describe('OrgMembersView', () => {
 
     expect(get).toHaveBeenCalledWith('/api/workspaces/{workspace_id}/user-check', {
       params: { path: { workspace_id: WORKSPACE }, query: { email: 'ben@acme.example' } },
+    })
+    expect(get).toHaveBeenCalledWith('/api/orgs/{org_id}/member-check', {
+      params: { path: { org_id: ACME.id }, query: { email: 'ben@acme.example' } },
     })
     expect(post).toHaveBeenCalledWith('/api/orgs/{org_id}/members', {
       params: { path: { org_id: ACME.id } },
@@ -205,7 +228,7 @@ describe('OrgMembersView', () => {
     await flushPromises()
 
     expect(get).toHaveBeenCalledWith('/api/orgs/{org_id}/member-projects', {
-      params: { path: { org_id: ACME.id }, query: { limit: 200 } },
+      params: { path: { org_id: ACME.id }, query: { limit: 200, email: 'ben@acme.example' } },
     })
     expect(post).toHaveBeenCalledWith('/api/orgs/{org_id}/members', {
       params: { path: { org_id: ACME.id } },
@@ -224,7 +247,7 @@ describe('OrgMembersView', () => {
   it('creates an account and its membership in one step when the email has none', async () => {
     answers([OLIVIA, ANN], false)
     const post = vi.spyOn(client, 'POST').mockResolvedValue(ok(row('Ben Lee'), 201))
-    const { wrapper } = await mountOrgView(OrgMembersView, '/acme/members', [...ADMIN])
+    const { wrapper } = await mountOrgView(OrgMembersView, '/acme/members', [...OWNER])
     await wrapper
       .findAll('button')
       .find((b) => b.text() === 'Add member')!
@@ -265,7 +288,7 @@ describe('OrgMembersView', () => {
         ]),
       )
       .mockResolvedValue(ok({ ...owner, role: 'admin' }))
-    const { wrapper } = await mountOrgView(OrgMembersView, '/acme/members', [...ADMIN])
+    const { wrapper } = await mountOrgView(OrgMembersView, '/acme/members', [...OWNER])
     await wrapper.get('button[aria-label="Actions for Olivia Owner"]').trigger('click')
     await flushPromises()
     await chooseFromMenu('Change role')
@@ -384,6 +407,39 @@ describe('OrgMembersView', () => {
     expect(document.title).toBe("You can't open this page · Waterline")
   })
 
+  it('an admin who steps down to Member gets the 403 page, its heading focused, on the first page of a visit', async () => {
+    const casey = row('Casey Cole', {
+      user_id: me().user.id,
+      role: 'admin',
+      allowed_actions: ['org_member.manage'],
+    })
+    const get = answers([OLIVIA, casey])
+    const before = get.getMockImplementation() as (path: string) => unknown
+    const patch = vi.spyOn(client, 'PATCH').mockImplementation((() => {
+      // A plain member from here on: sees the org, may not manage its members.
+      get.mockImplementation(((path: string) =>
+        path === '/api/orgs/{org_id}/members'
+          ? Promise.resolve(failed(403, { code: 'forbidden', message: '', details: {} }))
+          : path === '/api/auth/me'
+            ? Promise.resolve(ok(me({ orgs: [{ ...acme(['org.view']), role: 'member' }] })))
+            : before(path)) as never)
+      return Promise.resolve(ok({ ...casey, role: 'member', allowed_actions: [] }))
+    }) as never)
+    const { wrapper } = await mountOrgPages('/acme/members', [...ADMIN])
+    await wrapper.get('button[aria-label="Actions for Casey Cole"]').trigger('click')
+    await flushPromises()
+    await chooseFromMenu('Change role')
+
+    await wrapper.get('#role-change').setValue('member')
+    await wrapper.get<HTMLSelectElement>('#role-change').element.form!.requestSubmit()
+    await flushPromises()
+
+    expect(patch).toHaveBeenCalledOnce()
+    expect(wrapper.get('h1').text()).toBe("You can't open this page")
+    expect(document.activeElement).toBe(wrapper.get('h1').element)
+    expect(document.title).toBe("You can't open this page · Waterline")
+  })
+
   it('is the 403 page, without asking the API, for an org member who may not manage it', async () => {
     const get = answers()
 
@@ -437,5 +493,54 @@ describe('OrgMembersView', () => {
     expect(wrapper.text()).toContain("Couldn't load the members")
     expect(wrapper.find('tbody').exists()).toBe(false)
     expect(get).not.toHaveBeenCalledWith('/api/orgs/{org_id}/members', expect.anything())
+  })
+
+  it('an admin is offered Member only', async () => {
+    answers()
+    const { wrapper } = await mountOrgView(OrgMembersView, '/acme/members', [...ADMIN])
+
+    await openAdd(wrapper)
+
+    expect(offered(wrapper, '#add-role')).toEqual(['Member'])
+    expect(wrapper.get<HTMLSelectElement>('#add-role').element.value).toBe('member')
+  })
+
+  it('an owner every role', async () => {
+    answers()
+    const { wrapper } = await mountOrgView(OrgMembersView, '/acme/members', [...OWNER])
+
+    await openAdd(wrapper)
+
+    expect(offered(wrapper, '#add-role')).toEqual(['Owner', 'Admin', 'Member'])
+    expect(wrapper.get<HTMLSelectElement>('#add-role').element.value).toBe('member')
+  })
+
+  it("an admin's own row offers Admin and Member", async () => {
+    const casey = row('Casey Cole', {
+      user_id: me().user.id,
+      role: 'admin',
+      allowed_actions: ['org_member.manage'],
+    })
+    answers([OLIVIA, casey])
+    const { wrapper } = await mountOrgView(OrgMembersView, '/acme/members', [...ADMIN])
+
+    await wrapper.get('button[aria-label="Actions for Casey Cole"]').trigger('click')
+    await flushPromises()
+    await chooseFromMenu('Change role')
+
+    expect(offered(wrapper, '#role-change')).toEqual(['Admin', 'Member'])
+    expect(wrapper.get<HTMLSelectElement>('#role-change').element.value).toBe('admin')
+  })
+
+  it("no Change role on a member's row for an admin", async () => {
+    answers([OLIVIA, row('Mo Member', { allowed_actions: ['org_member.manage'] })])
+    const { wrapper } = await mountOrgView(OrgMembersView, '/acme/members', [...ADMIN])
+
+    await wrapper.get('button[aria-label="Actions for Mo Member"]').trigger('click')
+    await flushPromises()
+
+    expect(
+      [...document.querySelectorAll('[role=menuitem]')].map((li) => li.textContent?.trim()),
+    ).toEqual(['Remove from organization'])
   })
 })

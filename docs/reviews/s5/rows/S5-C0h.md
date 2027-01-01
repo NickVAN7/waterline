@@ -37,7 +37,7 @@ Read `common.md` first.
 
 ## Tasks
 
-### T0h.1 (O) The member check, and the projects by person
+### T0h.1 (O) (WTL-154) The member check, and the projects by person
 - **Files:** `backend/app/routers/org.py`, `routers/project.py`, `services/org.py`,
   `services/project_members.py`, `repositories/project.py`, `schemas/org.py`, `schemas/project.py`;
   `backend/tests/api/test_org_member_check.py` (new), `test_org_member_projects.py`.
@@ -63,29 +63,35 @@ Read `common.md` first.
   none", "without `email` as before". Proves R0h.1, R0h.2, R0h.7.
 - **Leaves alone:** `user-check`, and the add's own checks, which stay the final word.
 
-### T0h.2 The dialog's first step and projects
+### T0h.2 (WTL-155) The dialog's first step and projects
 - **Files:** `views/roster/roster.ts` (`memberCheck?(email)`, and `memberProjects?(email)`),
   `AddPersonDialog.vue`, `views/org/OrgMembersView.vue`, their specs; `e2e/org-admin.spec.ts`.
 - **Change:** on Continue, when the account exists and the roster has `memberCheck`, it is asked next:
   - `already_member`: stay on the email step, the error under Email, focus on it.
-  - `inactive`: the same, with its own message.
+  - `inactive`: the same, with its own message. Both true: `already_member`'s message, the order of the
+    add's own refusals (`services/roster.py`, `add`).
   - otherwise go on, and load the projects for that email then, not when the dialog opens. A changed
     email loads them again; a kept pick that isn't offered any more is dropped, as `reloadProjects`
     does. The last email's list isn't shown while another's loads.
   - Step 2's Email can still change: `create()`'s re-check runs `memberCheck` too, with its error
-    under that Email, and asks for the new email's projects.
+    under that Email, and asks for the new email's projects when it is someone's account. With no
+    account the list is the same, so it isn't loaded again and the picks stay.
+  - Only picks the step shows are sent, counted in the done message, or asked to be confirmed: while the
+    list loads for another email, or after a load that failed, there are none. They come back with the
+    list, as above.
 - **Visible text:** "This person is already a member." and "This account is deactivated.", the server's
   words for the same refusals. Pending: "Checking the email…", as today.
-- **States:** a failed check is the step's alert with Try again, as `user-check`'s. No project left to
+- **States:** a failed check is the step's alert with Retry, as `user-check`'s. No project left to
   offer: `AlsoAddToProjects`' own "The organization has no projects to add them to.", as today.
 - **Rules:** UI-FRM-13, UI-FRM-6 (focus the first invalid field).
 - **Tests:** `AddPersonDialog.spec.ts` › "a member is refused under Email, at the first step", "a
   deactivated account too", "asks for the projects of the person typed", "another email asks again",
-  "an email changed on step 2 is checked for membership too". `e2e/org-admin.spec.ts` › "adding
+  "an email changed on step 2 is checked for membership too", "picks the step doesn't show aren't sent" (the
+  next email's list loading; failed), "a new person's email corrected on step 2 keeps the picks". `e2e/org-admin.spec.ts` › "adding
   someone already in the organization stops at the email". Proves R0h.1, R0h.2.
 - **Leaves alone:** the staff's and a project's rosters, which have no `memberCheck`.
 
-### T0h.3 Back from "Add current member"
+### T0h.3 (WTL-156) Back from "Add current member"
 - **Files:** `views/project/AddMemberDialog.vue` (emits `back`), `ProjectMembersView.vue`,
   `views/roster/RosterPage.vue` (its `dialogs` slot also passes `add`), their specs;
   `e2e/project-members.spec.ts`.
@@ -97,7 +103,7 @@ Read `common.md` first.
   "Back opens Add a person". `e2e/project-members.spec.ts` › a step: Add current member, Back, Email has
   focus. Proves R0h.3.
 
-### T0h.4 Roles offered, and the username's error
+### T0h.4 (WTL-157) Roles offered, and the username's error
 - **Files:** `views/workspace/StaffView.vue`, `views/org/OrgMembersView.vue`, `views/roster/roster.ts`,
   `RosterPage.vue`, `ChangeRoleDialog.vue`, `NewAccountFields.vue`,
   `composables/useUsernameSuggestion.ts`, their specs.
@@ -111,17 +117,22 @@ Read `common.md` first.
     current one left (an admin without `manage_admins` on a Member's row), the row's menu has no
     Change role. `Roster` gains an optional `rolesFor?(row): RoleOption[]`, which these two pages
     set: `ChangeRoleDialog` offers it, else `roles`, and `RosterPage` leaves Change role out when it
-    gives only the current role. A project's roster doesn't set it.
+    gives only the current role. A project's roster doesn't set it. The roles stay in today's order
+    (Owner, Admin, Member).
+  - After a role change on the user's own row, `RosterPage` also reloads `/me` (`store.load()`, its
+    failure ignored, as `forbidden()` does), beside the list: what they may give has changed (R0h.5).
+    Another person's row reloads the list only, as today.
   - When a suggestion fills the username, `NewAccountFields` emits `edit` `'username'`, which clears its
     error; `edited` stays false, so suggestions go on.
 - **Rules:** design-doc §5's rank rule ("each control offers only what you may do"); UI-TOK-10.
 - **Tests:** `StaffView.spec.ts` › "an admin is offered Member only", "an owner every role";
   `OrgMembersView.spec.ts` the same two; in both, "an admin's own row offers Admin and Member", "no
-  Change role on a member's row for an admin". `AddPersonDialog.spec.ts` › "a quick submit's 'This
+  Change role on a member's row for an admin"; `StaffView.spec.ts` › "an owner who steps down to Admin is then offered Member
+  only". `AddPersonDialog.spec.ts` › "a quick submit's 'This
   is required.' goes when the suggestion arrives" (fails before the fix). Proves R0h.5, R0h.6.
 - **Leaves alone:** project rosters: a project admin may give every project role.
 
-### T0h.5 The Users page's Add member
+### T0h.5 (WTL-158) The Users page's Add member
 - **Files:** `views/workspace/UsersView.vue`, its spec; `e2e/workspace-admin.spec.ts`.
 - **Change:** in the header, PrimeVue's `Menu` under a `Button`, as `StatusMenu` does: a secondary
   button "Add member" with a chevron, holding two links: "To the workspace's staff" →

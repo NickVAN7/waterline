@@ -253,6 +253,23 @@ describe('ProjectMembersView', () => {
     expect(document.activeElement).toBe(openDialog(wrapper).get('h2').element)
   })
 
+  it('Back opens Add a person, on its email step, empty', async () => {
+    const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }), [member('Ann Lee')])
+    await pageButton(wrapper, 'Add member')!.trigger('click')
+    await flushPromises()
+    await wrapper.get('#add-email').setValue('ann@acme.example')
+    await dialogButton(wrapper, 'Add current acme member')!.trigger('click')
+    await flushPromises()
+
+    await dialogButton(wrapper, 'Back')!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.findAll('dialog[open]')).toHaveLength(1)
+    const email = openDialog(wrapper).get<HTMLInputElement>('#add-email')
+    expect(email.element.value).toBe('')
+    expect(document.activeElement).toBe(email.element)
+  })
+
   it('opens Access review from the ⋯ menu', async () => {
     const { router } = await mountAt(project({ allowed_actions: ADMIN }), [member('Ann Lee')])
 
@@ -349,6 +366,32 @@ describe('ProjectMembersView', () => {
     expect(del).toHaveBeenCalledWith('/api/projects/{key}/members/{user_id}', {
       params: { path: { key: 'ERP', user_id: 'u-ann' } },
     })
+  })
+
+  it('an admin who steps down loses the admin controls, with focus on the h1, not <body> (UI-FRM-14)', async () => {
+    const casey = member('Casey Cole', {
+      user_id: me().user.id,
+      role: 'admin',
+      allowed_actions: ['project_member.manage'],
+    })
+    const { wrapper } = await mountAt(
+      project({ allowed_actions: ADMIN }),
+      [casey],
+      [project({ allowed_actions: ['project.view'] })],
+    )
+    vi.spyOn(client, 'PATCH').mockImplementation((() => {
+      Object.assign(casey, { role: 'member', allowed_actions: [] })
+      return Promise.resolve(ok(casey))
+    }) as never)
+
+    await rowAction(wrapper, 0, 'Change role')
+    await wrapper.get('#role-change').setValue('member')
+    await openDialog(wrapper).get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain("Casey Cole's role changed.")
+    expect(pageButton(wrapper, 'Add member')).toBeUndefined()
+    expect(document.activeElement).toBe(wrapper.get('h1').element)
   })
 
   it('reloads the project, the list, and /me after a 403 in a dialog, dropping what is gone (UI-FRM-7)', async () => {

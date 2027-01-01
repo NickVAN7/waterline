@@ -60,6 +60,18 @@ describe('ChangeRoleDialog', () => {
     expect(wrapper.emitted('done')).toEqual([["Olga Owner's role changed."]])
   })
 
+  // A native select would show it blank, and still send it.
+  it('goes back to the current role when the chosen one is no longer offered', async () => {
+    const { wrapper, roster } = await openDialog()
+    await wrapper.get('#role-change').setValue('admin')
+
+    await wrapper.setProps({
+      roster: { ...roster, rolesFor: () => roster.roles.filter((r) => r.value !== 'admin') },
+    })
+
+    expect(wrapper.get<HTMLSelectElement>('#role-change').element.value).toBe('owner')
+  })
+
   it('sends nothing when the role is unchanged, so no new owner travels with a no-op (TD-26)', async () => {
     const { wrapper, roster } = await openDialog()
 

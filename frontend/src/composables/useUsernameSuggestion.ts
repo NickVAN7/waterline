@@ -15,6 +15,7 @@ export function useUsernameSuggestion(
   username: Ref<string>,
   suggest: (name: string) => Promise<string | null>,
   edited: Ref<boolean>,
+  filled: () => void,
 ) {
   let timer: ReturnType<typeof setTimeout> | undefined
   // A suggestion still pending when the form goes would ask the API for nothing.
@@ -26,7 +27,10 @@ export function useUsernameSuggestion(
     timer = setTimeout(async () => {
       try {
         const suggestion = await suggest(next)
-        if (!edited.value && name.value === next && suggestion) username.value = suggestion
+        if (!edited.value && name.value === next && suggestion) {
+          username.value = suggestion
+          filled()
+        }
       } catch (error) {
         // No suggestion: the admin types a username, and the server checks it on submit.
         if (!(error instanceof ApiError)) throw error

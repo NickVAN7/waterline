@@ -44,6 +44,27 @@ test('the organizations and users pages list the workspace', async ({ page }) =>
   await expect(users.locator('colgroup > col')).toHaveCount(6)
   await expectNoA11yViolations(page)
   await expectFocusNotObscured(page)
+
+  // People are added on Staff and Organizations, which its Add member leads to (R0h.4).
+  const add = page.getByRole('main').getByRole('button', { name: 'Add member' })
+  await add.click()
+  await expect(page.getByRole('menuitem', { name: 'To an organization' })).toBeVisible()
+  await expectNoA11yViolations(page)
+  // By the keyboard too: Esc comes back to the button, Enter follows the link.
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menuitem', { name: 'To an organization' })).toBeHidden()
+  await expect(add).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menuitem', { name: 'To an organization' })).toBeVisible()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: 'Organizations' })).toBeFocused()
+
+  await page.goto('/workspace/users')
+  await add.click()
+  await page.getByRole('menuitem', { name: "To the workspace's staff" }).click()
+  await expect(page).toHaveURL('/workspace/staff')
+  await expect(page.getByRole('heading', { level: 1, name: 'Workspace staff' })).toBeFocused()
 })
 
 /** The empty space between two elements, one under the other, in CSS px. */

@@ -162,6 +162,23 @@ test('adding someone to the org adds them to the projects chosen on the last ste
   )
 })
 
+// R0h.1: the refusal comes at the first step, not after the person's projects are chosen. `ben` is
+// one of `acme`'s members; nothing is added.
+test('adding someone already in the organization stops at the email', async ({ page }) => {
+  await signIn(page, 'olivia')
+  await page.goto('/acme/members')
+  await page.getByRole('button', { name: 'Add member' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add member' })
+  const email = dialog.getByRole('textbox', { name: 'Email', exact: true })
+  await email.fill('ben@harbor.example')
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+
+  await expect(email).toHaveAccessibleDescription(/This person is already a member\./)
+  await expect(email).toBeFocused()
+  await expect(dialog.getByRole('button', { name: 'Continue' })).toBeVisible()
+  await expectNoA11yViolations(page)
+})
+
 // TD-137: the replacement-owner picker in a real browser. The last owner's step down is refused,
 // which changes nothing, and the dialog is cancelled, so `acme` keeps `olivia` as its owner.
 test('the last owner stepping down is asked for a new owner, chosen from a list, by keyboard', async ({

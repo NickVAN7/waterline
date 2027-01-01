@@ -397,20 +397,6 @@ Entry format:
 - **Fix by:** S5-C10 (placed in S5-C0)
 - **Status:** open
 
-### TD-168: A workspace admin's Add member offers Owner, then refuses it
-- **Added:** S4-C21
-- **What:** on the workspace's staff, a workspace admin's Add member dialog offers the Owner role and refuses it ("You don't have permission to do that.") only once the account details are filled in; the rank rule says each control offers only what you may do (design-doc §5)
-- **Why:** found by S4-C21's `user-guide-verifier` in Slice 1's dialog, outside this slice's rows; minor (the server refuses it, nothing is changed)
-- **Fix by:** S5-C0h (placed in S5-C0)
-- **Status:** open
-
-### TD-169: A suggested username may count as empty on a quick submit
-- **Added:** S4-C21
-- **What:** once, in the workspace's Add member "create account" step, selecting Create account about 0.3 s after typing the Name gave "Username: This is required." while the suggested username showed in the field; with a longer pause it worked. Not reproduced
-- **Why:** found by S4-C21's `user-guide-verifier` once, in Slice 1's dialog; minor and not reproduced, so its cause is unknown
-- **Fix by:** S5-C0h (placed in S5-C0)
-- **Status:** open
-
 ### TD-170: mutmut crashed in its clean run, before any mutant
 - **Added:** S5-C0a
 - **What:** in the first `wl check --closing S5-C0a`, `mutmut run` died with a segmentation fault (exit 139) in its clean run, reading an environment variable (`get_mutant_under_test`) inside `tests/unit/rules/test_rank_limits.py` › `test_10000_drops_just_after_one_rank_still_give_a_rank_between`. The stack's top is in `docs/reviews/s5/S5-C0a.md`. Again in S5-C0d's second and third gates, each time elsewhere: in Hypothesis's `choices_to_bytes` under `test_approval_policy.py` › `test_the_outcome_doesnt_depend_on_the_rows_order`, then in `get_mutant_under_test` under `test_rank.py` › `test_rank_between_neighbors_after_many_edge_inserts_sorts_strictly_between`
@@ -451,6 +437,13 @@ Entry format:
 - **What:** `RouterLink` itself sets `aria-current="page"` on an exact match: on an organization's Members page, the menu's Members link is announced as the current page but looks like the others (UI-TOK-9). On an organization's project list with no project selected, "All projects" gets it, and `LinkPopover` then opens with focus there, not on the first project.
 - **Why:** older than the row, whose text covers the current organization's and project's rows only (UI review)
 - **Fix by:** S5-C16 (the slice's tech-debt review): the sidebar's mark on the current link, and focus by `a[aria-current="true"]`
+- **Status:** open
+
+### TD-178: Stepping down on a project with Show deactivated on may lose focus
+- **Added:** S5-C0h
+- **What:** a project admin who steps down with Show deactivated on starts a second list load once the project read turns the toggle off; if that read answers before the list, the focus check in `RosterPage`'s `roleChanged` runs before the second load takes away the row's menu, and focus falls to `<body>` (UI-FRM-14)
+- **Why:** found by the UI review's second pass from the code, not reproduced; it needs that toggle and that order of answers, and the change itself is saved
+- **Fix by:** S5-C16 (the slice's manual pass checks it: stepping down on a project, the toggle on)
 - **Status:** open
 
 ## Resolved
@@ -1112,6 +1105,16 @@ Entry format:
 ### TD-166: No keyboard shortcuts on the lists, and reordering takes three steps
 - **Added:** S4-C21
 - **Status:** resolved in S5-C0 (closed as accepted: bulk edit is v2, screen inventory; shortcuts are looked at with Slice 7's search) (owner, Dec 24, 2026)
+
+### TD-168: A workspace admin's Add member offers Owner, then refuses it
+- **Added:** S4-C21
+- **Status:** resolved in S5-C0h: Add member and Change role, on the staff and in an organization, offer only the
+  roles the user may give
+
+### TD-169: A suggested username may count as empty on a quick submit
+- **Added:** S4-C21
+- **Status:** resolved in S5-C0h: reproduced (Create account within 300 ms of typing the name; the suggestion then
+  filled the field, and the error stayed); a suggestion now clears the username's error
 
 ### TD-171: PrimeVue's fields have smaller text than our own
 - **Added:** S5-C0b

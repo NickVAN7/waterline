@@ -522,7 +522,7 @@ render inside the full shell when signed in.
   (DL-97). The per-project access review is its own page, `/{org_slug}/projects/{key}/access`,
   opened from the ⋯ menu of the members page, not a pages item; the members page has one
   Add member (by email first), whose dialog's **Add current <org slug> member** opens the picker
-  instead (DL-476).
+  instead (DL-476), and the picker's **Back** opens the email step again.
 - **UI-SHL-7** **Content width:** `main` takes the whole width beside the sidebar (and beside
   the split pane when it's open, UI-SHL-11), with at least 4 (`p-4`) side padding: a page's
   header, lists, tables, and card grids span it (DL-360). A form or settings page keeps its form
@@ -801,7 +801,8 @@ render inside the full shell when signed in.
   **email-first** add-person flow asks for the email first and checks it (the user check, DL-66).
   If an account exists, a confirm step says only "An account already exists for <email>. Add
   them?" (never the account's name or username) and adds them on confirm; if it is already a
-  member, the error says so. This step, and a project's step to add an account from outside the
+  member, the error says so (on an organization, at step 1, under Email, as for a deactivated account).
+  This step, and a project's step to add an account from outside the
   organization to it too (`join_org`), start on Back (DL-117; UI-FRM-14). Step 1 checks the
   email's format before the user check. Otherwise step 2 shows the email as an **editable** field,
   checked again through the user check on Create account if it changed since the last check (an

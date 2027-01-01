@@ -12,6 +12,7 @@ from app.core.lists import Page
 from app.routers.deps import ERRORS, AuthzContextDep, authorized, load_org, load_workspace
 from app.schemas.org import (
     MemberAdd,
+    MemberCheck,
     MemberCreate,
     MemberRead,
     MemberRoleUpdate,
@@ -78,6 +79,13 @@ async def list_members(
 ) -> Page[MemberRead]:
     """The org's members, each row with the actions the caller may take on it."""
     return await OrgService(session).list_members(ctx, org, query)
+
+
+@router.get("/orgs/{org_id}/member-check", responses=ERRORS)
+async def check_member(org: MembersManaged, email: str, session: SessionDep) -> MemberCheck:
+    """An org add's first step: whether the account with `email` is already a member, and whether
+    it's deactivated; both false when there is none. For whoever may add org members."""
+    return await OrgService(session).check_member(org, email)
 
 
 @router.post("/orgs/{org_id}/members", status_code=status.HTTP_201_CREATED, responses=ERRORS)

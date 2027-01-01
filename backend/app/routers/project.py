@@ -196,7 +196,8 @@ async def org_member_projects(
     org: OrgMembersManaged, query: MemberProjectQuery, session: SessionDep
 ) -> Page[MemberProject]:
     """An org add's projects step (DL-379): the org's live projects, by name, with whether each
-    is export-controlled; for whoever may add org members."""
+    is export-controlled; for whoever may add org members. `email` leaves out those its account is
+    an explicit member of."""
     return await ProjectMemberService(session).member_projects(org, query)
 
 

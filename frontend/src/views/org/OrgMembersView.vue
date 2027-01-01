@@ -38,10 +38,14 @@ const projectsOf = (options: AddOptions) =>
         ...(pick.exportControlled ? { export_control_confirmed: pick.confirmed } : {}),
       }) as components['schemas']['MemberProjectAdd'],
   )
+const ROLES = (Object.keys(ORG_ROLE) as Role[]).map((value) => ({ value, label: ORG_ROLE[value] }))
+// Only `manage_admins` gives Owner or Admin (DL-68).
+const mayGive = (role: string) => role === 'member' || allows(org.value, 'org_member.manage_admins')
 const roster = computed<Roster>(() => ({
   scope: org.value?.name ?? '',
   projects: `${org.value?.name ?? ''}'s projects`,
-  roles: (Object.keys(ORG_ROLE) as Role[]).map((value) => ({ value, label: ORG_ROLE[value] })),
+  roles: ROLES.filter((r) => mayGive(r.value)),
+  rolesFor: (row) => ROLES.filter((r) => r.value === row.role || mayGive(r.value)),
   workspaceId: workspaceId.value,
   add: (email, role, options) =>
     api(
@@ -57,12 +61,18 @@ const roster = computed<Roster>(() => ({
         body: { ...person, role: person.role as Role, projects: projectsOf(options) },
       }),
     ),
-  memberProjects: async () =>
+  memberCheck: (email) =>
+    api(
+      client.GET('/api/orgs/{org_id}/member-check', {
+        params: { path: path(), query: { email } },
+      }),
+    ),
+  memberProjects: async (email) =>
     (
       await api(
         client.GET('/api/orgs/{org_id}/member-projects', {
           // The list cap, which the add's `projects` limit matches (TD-115).
-          params: { path: path(), query: { limit: 200 } },
+          params: { path: path(), query: { limit: 200, email } },
         }),
       )
     ).items,

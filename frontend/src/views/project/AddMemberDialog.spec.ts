@@ -68,6 +68,22 @@ describe('AddMemberDialog: the picker', () => {
     await expectNoA11yViolations(wrapper)
   })
 
+  it('Back asks for the email step', async () => {
+    const { wrapper, post } = await openDialog()
+    expect(wrapper.findAll('form button').map((b) => b.text())).toEqual([
+      'Add member',
+      'Back',
+      'Cancel',
+    ])
+
+    await button(wrapper, 'Back').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.emitted('back')).toHaveLength(1)
+    expect(wrapper.get('dialog').attributes('open')).toBeUndefined()
+    expect(post).not.toHaveBeenCalled()
+  })
+
   it('lists what the search finds as options, each with name and email', async () => {
     const { wrapper } = await openDialog()
     const input = await typeInPicker('add-member-person', 'ann')

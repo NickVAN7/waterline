@@ -4,7 +4,7 @@
 // brings up the replacement-owner picker, and the change is sent again with `new_owner_id`. An
 // unchanged role sends nothing, so `new_owner_id` never travels with a no-op (TD-26). A 403 tells
 // the page (`refused`), so it reloads what the user may do (UI-FRM-7).
-import { nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import { ApiError } from '@/api/client'
 
@@ -26,6 +26,16 @@ const replacing = ref('')
 const pending = ref(false)
 const status = ref('')
 const errors = useFormErrors({ role: 'Role', new_owner_id: 'New owner' })
+
+const offered = computed(
+  () => (person.value && props.roster.rolesFor?.(person.value)) || props.roster.roles,
+)
+// A reload of the user's rights may take the chosen role off the list: the select would show it
+// blank, and still send it.
+watch(offered, (roles) => {
+  if (person.value && !roles.some((r) => r.value === values.value.role))
+    values.value.role = person.value.role
+})
 
 const dialog = ref<InstanceType<typeof ModalDialog>>()
 const alertBox = ref<InstanceType<typeof FormAlert>>()
@@ -117,7 +127,7 @@ defineExpose({ open })
         ref="roleField"
         v-model="values.role"
         label="Role"
-        :options="roster.roles"
+        :options="offered"
         required
         :error="errors.fieldErrors.value.role"
         @update:model-value="errors.clearField('role')"

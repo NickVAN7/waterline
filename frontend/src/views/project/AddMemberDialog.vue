@@ -35,7 +35,7 @@ const props = defineProps<{
   /** Where focus goes on close when the opener is gone (a 403 reload hid it). */
   fallbackFocus?: () => void
 }>()
-const emit = defineEmits<{ done: [message: string]; refused: [] }>()
+const emit = defineEmits<{ done: [message: string]; refused: []; back: [] }>()
 
 const person = ref<Candidate | null>(null)
 const role = ref('')
@@ -118,6 +118,12 @@ async function submit(): Promise<void> {
   }
 }
 
+// Closed first, so the page's button has focus back when the email step opens.
+function back() {
+  dialog.value?.close()
+  emit('back')
+}
+
 const retry = retryFromSubmit(formElement, submit)
 const dismissed = () => dismissToSubmit(errors, formElement)
 
@@ -173,6 +179,7 @@ defineExpose({ open })
           :aria-describedby="blocked() ? 'add-member-blocked' : undefined"
           >Add member</Button
         >
+        <Button variant="secondary" @click="back">Back</Button>
         <Button variant="secondary" @click="dialog?.close()">Cancel</Button>
         <p v-if="blocked()" id="add-member-blocked" class="m-0 text-sm text-text-muted">
           Check the box to continue.

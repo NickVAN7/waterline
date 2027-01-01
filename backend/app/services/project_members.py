@@ -16,7 +16,7 @@ from app.authz.authorize import ensure
 from app.authz.context import AuthzContext
 from app.authz.target import project_target
 from app.core.errors import ForbiddenError, NotFoundError, ValidationFailedError
-from app.core.lists import Filter, FilterType, ListSpec, Page, fetch_page
+from app.core.lists import CustomFilter, Filter, FilterType, ListSpec, Page, fetch_page
 from app.enums import (
     ActivityField,
     AuditAction,
@@ -27,6 +27,7 @@ from app.enums import (
 from app.models.org import Organization
 from app.models.project import Project, ProjectMembership
 from app.models.user import User
+from app.repositories.project import without_member
 from app.repositories.user import UserRepository
 from app.schemas.org import MemberAdd, MemberCreate, MemberProjectAdd, MemberRead
 from app.schemas.project import (
@@ -78,6 +79,8 @@ MEMBER_PROJECTS = ListSpec(
     id_column=Project.id,  # pyright: ignore[reportArgumentType]
     sorts={"name": Project.name},  # pyright: ignore[reportArgumentType]
     default_sort=("name",),
+    # `email`: whoever is being added; the projects they're already on are left out.
+    filters=(CustomFilter("email", str, without_member),),
 )
 
 
@@ -260,8 +263,8 @@ class ProjectMemberService(ProjectService):
 
     async def member_projects(self, org: Organization, query: object) -> Page[MemberProject]:
         """An org add's projects step (Q12g, DL-379): the org's live projects. Whoever may add
-        org members (`org_member.manage`) administers every one of them, so none is filtered out
-        here; the add still authorizes each."""
+        org members (`org_member.manage`) administers every one of them, so none is hidden from
+        them; the add still authorizes each. `email` leaves out those that person is on."""
         page = await fetch_page(
             self.session,
             self.repository.live_in_org(org.id),

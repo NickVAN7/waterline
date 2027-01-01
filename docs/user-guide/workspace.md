@@ -23,6 +23,10 @@ address, and name its **First owner**.
 
 ## Manage accounts
 
+**Users** lists every account. To add someone, select **Add member**, then choose where they belong:
+the workspace's staff or an organization. For an organization, pick it from the list, then open its
+**Members** from the organization menu.
+
 Each person's row has a menu with the actions your role allows you:
 
 - **Edit details** changes their email, name, or username.

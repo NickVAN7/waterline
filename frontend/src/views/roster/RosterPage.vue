@@ -9,7 +9,7 @@
 // what the user may do has changed (UI-FRM-7). The list shows active people only; its admins get
 // "Show deactivated", kept in the URL (DL-293, DL-295), last in its filter bar with the search and
 // the role filter (DL-419). The Actions column shows only when a row has an action (TD-102).
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import { focusHeading, replacedPage, settlePage } from '@/app/routeFocus'
 import type { Crumb } from '@/components/Breadcrumbs.vue'
@@ -157,10 +157,22 @@ const roleChanger = ref<InstanceType<typeof ChangeRoleDialog>>()
 const remover = ref<InstanceType<typeof RemoveDialog>>()
 const account = ref<InstanceType<typeof AccountActions>>()
 
+// Whose role Change role was last opened for.
+let changing = ''
+
 function actionsFor(row: RosterRow): MoreAction[] {
+  // No Change role where the current role is all the user could choose.
+  const changeable = props.roster.rolesFor?.(row).some((o) => o.value !== row.role) ?? true
+  const changeRole: MoreAction = {
+    label: 'Change role',
+    run: () => {
+      changing = row.user_id
+      void roleChanger.value?.open(row)
+    },
+  }
   const roster: MoreAction[] = allows(row, props.manage)
     ? [
-        { label: 'Change role', run: () => void roleChanger.value?.open(row) },
+        ...(changeable ? [changeRole] : []),
         {
           label: props.removeLabel,
           run: () => {
@@ -202,12 +214,23 @@ function finished(message: string) {
   void page.run()
 }
 
-// A 403 in a dialog: the reload may bring the not-found or 403 page, which takes focus on a
-// visit's first page too, since an action replaced it (UI-SHL-9).
+// What the user may do has changed (a 403 in a dialog, or their own role): the page reloads what it
+// loaded itself. The reload may bring the not-found or 403 page, which takes focus on a visit's
+// first page too, since an action replaced it (UI-SHL-9).
 async function forbidden() {
   emit('refused')
   await Promise.all([page.run(), store.load().catch(() => {})])
   if (notFound.value || refused.value) await replacedPage()
+}
+
+// A change to one's own role changes what one may give, or ends the right to manage: the row's
+// menu, which had focus, then goes (UI-FRM-14).
+async function roleChanged(message: string) {
+  if (changing !== store.me?.user.id) return finished(message)
+  done.value = message
+  await forbidden()
+  await nextTick()
+  if (document.activeElement === document.body) await focusHeading()
 }
 
 const announcement = computed(() => {
@@ -351,7 +374,7 @@ const announcement = computed(() => {
       ref="roleChanger"
       :roster="roster"
       :fallback-focus="focusHeading"
-      @done="finished"
+      @done="roleChanged"
       @refused="forbidden"
     />
     <RemoveDialog
@@ -368,6 +391,6 @@ const announcement = computed(() => {
       @done="removed"
       @refused="forbidden"
     />
-    <slot name="dialogs" :done="finished" :refused="forbidden" />
+    <slot name="dialogs" :done="finished" :refused="forbidden" :add="() => adder?.open()" />
   </div>
 </template>

@@ -21,6 +21,7 @@ from app.repositories.org import OrgRepository
 from app.repositories.user import UserRepository
 from app.rules.identifiers import slug_problem
 from app.schemas.org import (
+    MemberCheck,
     MemberCreate,
     MemberRead,
     MemberRoleUpdate,
@@ -172,6 +173,15 @@ class OrgService:
         self, ctx: AuthzContext, org: Organization, query: object
     ) -> Page[MemberRead]:
         return await self._members(org).list(ctx, MEMBERS, query)
+
+    async def check_member(self, org: Organization, email: str) -> MemberCheck:
+        """The add's first step: whether the email's account is already a member, and whether
+        it's deactivated. Only a hint: the add checks both again."""
+        user = await UserRepository(self.session).get_by_email(email.strip().lower())
+        if user is None:
+            return MemberCheck(already_member=False, inactive=False)
+        membership = await OrgRepository(self.session).membership(org.id, user.id)
+        return MemberCheck(already_member=membership is not None, inactive=not user.is_active)
 
     async def add_member(
         self, ctx: AuthzContext, org: Organization, email: str, role: OrgRole

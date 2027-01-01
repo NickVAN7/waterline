@@ -449,6 +449,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orgs/{org_id}/member-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check Member
+         * @description An org add's first step: whether the account with `email` is already a member, and whether
+         *     it's deactivated; both false when there is none. For whoever may add org members.
+         */
+        get: operations["check_member_api_orgs__org_id__member_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orgs/{org_id}/members/new": {
         parameters: {
             query?: never;
@@ -881,7 +902,8 @@ export interface paths {
         /**
          * Org Member Projects
          * @description An org add's projects step (DL-379): the org's live projects, by name, with whether each
-         *     is export-controlled; for whoever may add org members.
+         *     is export-controlled; for whoever may add org members. `email` leaves out those its account is
+         *     an explicit member of.
          */
         get: operations["org_member_projects_api_orgs__org_id__member_projects_get"];
         put?: never;
@@ -2528,6 +2550,17 @@ export interface components {
             username: string;
             /** Name */
             name: string;
+        };
+        /**
+         * MemberCheck
+         * @description What the add's first step asks about an email: whether its account is already a member of
+         *     the org, and whether it's deactivated; both false when no account has it.
+         */
+        MemberCheck: {
+            /** Already Member */
+            already_member: boolean;
+            /** Inactive */
+            inactive: boolean;
         };
         /** MemberCreate */
         MemberCreate: {
@@ -5995,6 +6028,66 @@ export interface operations {
             };
         };
     };
+    check_member_api_orgs__org_id__member_check_get: {
+        parameters: {
+            query: {
+                email: string;
+            };
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberCheck"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     create_member_api_orgs__org_id__members_new_post: {
         parameters: {
             query?: never;
@@ -7506,6 +7599,7 @@ export interface operations {
                 offset?: number;
                 /** @description Comma-separated, `-` for descending: name. Default: name */
                 sort?: string | null;
+                email?: string | null;
             };
             header?: never;
             path: {

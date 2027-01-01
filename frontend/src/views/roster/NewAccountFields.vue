@@ -52,6 +52,8 @@ const { edit } = useUsernameSuggestion(
   username,
   async (value) => ((await userCheck({ name: value })) as { suggestion: string | null }).suggestion,
   usernameEdited,
+  // A suggestion answers the username's error (TD-169).
+  () => emit('edit', 'username'),
 )
 const { message: availability } = useAvailability(
   username,

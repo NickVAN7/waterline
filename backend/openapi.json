@@ -2234,6 +2234,89 @@
         }
       }
     },
+    "/api/orgs/{org_id}/member-check": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Check Member",
+        "description": "An org add's first step: whether the account with `email` is already a member, and whether\nit's deactivated; both false when there is none. For whoever may add org members.",
+        "operationId": "check_member_api_orgs__org_id__member_check_get",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Org Id"
+            }
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Email"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberCheck"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
     "/api/orgs/{org_id}/members/new": {
       "post": {
         "tags": [
@@ -4572,7 +4655,7 @@
           "project"
         ],
         "summary": "Org Member Projects",
-        "description": "An org add's projects step (DL-379): the org's live projects, by name, with whether each\nis export-controlled; for whoever may add org members.",
+        "description": "An org add's projects step (DL-379): the org's live projects, by name, with whether each\nis export-controlled; for whoever may add org members. `email` leaves out those its account is\nan explicit member of.",
         "operationId": "org_member_projects_api_orgs__org_id__member_projects_get",
         "parameters": [
           {
@@ -4626,6 +4709,22 @@
               "title": "Sort"
             },
             "description": "Comma-separated, `-` for descending: name. Default: name"
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Email"
+            }
           }
         ],
         "responses": {
@@ -13898,6 +13997,25 @@
         ],
         "title": "MemberCandidate",
         "description": "Someone the picker offers: an org member or staff member not yet on the project."
+      },
+      "MemberCheck": {
+        "properties": {
+          "already_member": {
+            "type": "boolean",
+            "title": "Already Member"
+          },
+          "inactive": {
+            "type": "boolean",
+            "title": "Inactive"
+          }
+        },
+        "type": "object",
+        "required": [
+          "already_member",
+          "inactive"
+        ],
+        "title": "MemberCheck",
+        "description": "What the add's first step asks about an email: whether its account is already a member of\nthe org, and whether it's deactivated; both false when no account has it."
       },
       "MemberCreate": {
         "properties": {

@@ -7,7 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S5-C0g (Shell and navigation) done; next: S5-C0h (Adding people).
+S5-C0h (Adding people) done; next: S5-C0i (Requirements page and filters).
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)

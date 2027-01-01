@@ -525,7 +525,10 @@ Workspace (the firm: tenant boundary)
   The username is pre-filled with a suggestion from the name (first and last word joined by a
   hyphen, e.g. `jane-doe`, made available by the server), which the admin may change (DL-66).
   The form therefore shows whether an email has an account, never which org it belongs to or
-  whose it is; invitations (v2+) would hide even that.
+  whose it is; invitations (v2+) would hide even that. An org's form also refuses, at this first
+  step, someone already in that org and a deactivated account (`member-check`, for whoever may
+  add the org's members, who would learn both from the add itself), and then offers only the
+  projects the person isn't on yet.
 - **Temporary passwords** (account creation and admin password reset): the form generates one
   that meets the policy and shows it to the admin once, to pass on; it can't be retrieved
   afterwards. The admin may replace it with their own before saving. Either way the user must

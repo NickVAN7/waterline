@@ -32,7 +32,7 @@ Project admins can add people by email:
 
 To choose from a list instead, select **Add current … member** (it names your organization by its slug). It
 offers people already in the organization and the workspace's staff: start typing a name or email
-in **Person**, choose them, and give them a **Role**.
+in **Person**, choose them, and give them a **Role**. **Back** returns to adding by email.
 
 On an export-controlled project, you're asked to confirm the person is authorized for its data.
 
