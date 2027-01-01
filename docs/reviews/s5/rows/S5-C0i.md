@@ -31,10 +31,12 @@ Read `common.md` first.
 - **R0i.4** With a requirement open in the split pane, the tree's Title column takes the spare width
   (TD-159).
 - **R0i.5** The count says how many of the requirements the collapsed tree shows (TD-161).
+- **R0i.6** Back from "Add current <org> member" keeps the email and role already given (UI-FRM-13; the
+  owner, Jan 1, 2027, answering S5-C0h's U4).
 
 ## Tasks
 
-### T0i.1 The tree's actions, columns, and count
+### T0i.1 (WTL-159) The tree's actions, columns, and count
 - **Files:** `components/RequirementsTree.vue`, `MoveToMenu.vue`,
   `views/requirement/RequirementsView.vue`, their specs; `e2e/requirements.spec.ts`.
 - **Change:**
@@ -42,11 +44,14 @@ Read `common.md` first.
     requirement…" branch and the Move menu's hint go. "`<ID>` has no requirements under it." stays,
     beside the blocked Expand.
   - When a reload, a filter, or a move ends the selection while focus is on one of the two buttons,
-    focus goes to the tree's Tab stop (UI-FRM-14), as the backlog's does. The alert's dismiss and the move
+    focus goes to the tree's Tab stop (UI-FRM-14). The alert's dismiss and the move
     picker's close fall back to `focusHeading()` when Move isn't there, as `TaskBacklog.vue` does.
   - `MoveToMenu`'s `reasonShownAt` and its null `name` lose their last user: both go, with their cases.
   - Title: its header and cells `w-full`; ID, Status, and Tasks are `w-px whitespace-nowrap`, so they
     take only what they hold.
+    "Open" under the ID and "Awaiting approval" under the status badge go on a second line (both cells
+    keep their `flex-wrap`): on one line, at 1440 px with the panel open, Title is 129 px and the tree
+    scrolls; stacked, it's 197 to 222 px, by the length of the project's key, and it doesn't. Each badge and ID stays whole.
   - Count: the tree emits `shown` (rows drawn, its collapsed branches left out) and the page says it when
     it's fewer than the matches.
 - **Visible text:** "Expand requirement", "Move"; the count: "11 requirements" when all show, "11
@@ -61,11 +66,12 @@ Read `common.md` first.
   with its reason for one with nothing under it", "focus isn't lost when the selection ends".
   `RequirementsView.spec.ts` › "the count says how many show", "just the count when all show".
   `e2e/requirements.spec.ts` › "the requirements page: the tree and its moves, in our colors" selects a row
-  before it presses either button; at 1440 px with the panel open, the Title cell is the widest,
-  and ID, Status, and Tasks are no wider than what they hold and its padding. Proves R0i.1, R0i.4, R0i.5.
+  before it presses either button; at 1440 px with the panel open, the Title cell is wider than
+  ID and Tasks (a long status, "Awaiting approval" or "Approved · modified", may be wider: badges stay whole, UI-SHL-11), the
+  tree doesn't scroll sideways, and ID, Status, and Tasks are no wider than what they hold and its padding. Proves R0i.1, R0i.4, R0i.5.
 - **Leaves alone:** moving, expanding, and their messages; the 500-row limit.
 
-### T0i.2 (O) A choice closes the popover
+### T0i.2 (O) (WTL-160) A choice closes the popover
 - **Files:** `components/FilterBar.vue`, `FilterBar.spec.ts`; `e2e/backlog.spec.ts`,
   `requirements.spec.ts`, `activity.spec.ts`, `saved-filters.spec.ts` (steps that tick two values),
   `workspace-admin.spec.ts` (~162 to 180: "stays open to choose from" becomes "closes on the choice,
@@ -99,12 +105,14 @@ Read `common.md` first.
   by name…" follows. Proves R0i.2.
 - **Leaves alone:** what is sent, the URL, and the order of values while it is open.
 
-### T0i.3 The menu's groups, and List settings
-- **Files:** `components/FilterBar.vue`, `ListSettingsMenu.vue`; `views/task/TasksView.vue`; specs.
+### T0i.3 (WTL-161) The menu's groups, and List settings
+- **Files:** `components/FilterBar.vue`, `ListSettingsMenu.vue`; `views/task/TasksView.vue`;
+  `app/theme/preset.ts`; specs.
 - **Change:**
   - `addItems`: the filters get the heading "Filters" when another group follows; every group after the
     first starts with a separator. Headings are PrimeVue's group items (not focusable), drawn
-    `text-sm font-semibold text-text`, their items indented as today's groups are.
+    `text-sm font-semibold text-text`, their items indented as today's groups are. The color is the
+    preset's `navigation.submenuLabel` (`text-muted` today, UI-TOK-12); no other menu has groups.
   - List settings (only the Tasks page has it; the Requirements page passes no `toggle`): the Tasks
     page's line becomes bar, count, page actions, then List settings at the far right. `FilterBar`
     gains `settingsTo?: string`, an element to teleport it to, as the board's `actionsTo`; without
@@ -116,7 +124,29 @@ Read `common.md` first.
   after a task is selected. Proves R0i.3.
 - **Leaves alone:** List settings' own menu and the menu's Tab and arrow behavior.
 
+### T0i.4 (WTL-162) Back keeps the email and role
+- **Files:** `views/roster/AddPersonDialog.vue`, `views/roster/RosterPage.vue`; specs:
+  `AddPersonDialog.spec.ts`, `views/project/ProjectMembersView.spec.ts`; `e2e/project-members.spec.ts`.
+- **Change:** on a project, **Add current <org> member** then **Back** opens the email step with the email
+  and the role as they were when the user left it. `RosterPage`'s `dialogs` slot passes an `add` that
+  opens the dialog keeping the two; its `header` slot's `add`, and its own Add member button, still open
+  it empty, on Member. Everything else `open()` resets is reset either way: the other account fields, the
+  confirmations, the project picks, and the errors.
+- **Visible text:** unchanged.
+- **States:** focus on the email, as Back's today. A role no longer offered since is Member (the dialog's
+  watch on the roles, S5-C0h). After Cancel in either dialog, the page's Add member opens it empty.
+- **Rules:** UI-FRM-13 "a multi-step flow keeps what the user typed"; UI-FRM-14.
+- **Tests:** `ProjectMembersView.spec.ts` › "Back opens Add a person, on its email step, empty" becomes
+  "…, with the email and role kept" (a changed behavior), and "Add member opens it empty after a Cancel"
+  (new). `e2e/project-members.spec.ts`'s Back step types an email and picks a role first, and finds both.
+  Proves R0i.6.
+- **Leaves alone:** the picker dialog (`AddMemberDialog.vue`) and its own role, which starts at Member; the
+  other two rosters, which have no second way to add.
+
 ## Docs
+
+UI guide: UI-FRM-13 (Back from the picker keeps both). Guide page: Members and roles, if its Back
+sentence needs it.
 
 UI guide: UI-TBL-10 (its "From S5-C0i" becomes the rule; the groups; List settings' place), the
 `RequirementsTree` line. Guide pages: Requirements, Backlog, and Filtering, where they say the menu stays

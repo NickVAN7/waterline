@@ -73,10 +73,11 @@ function mountTree(items: Item[] = TREE, movable = true) {
 const rows = () => [...document.querySelectorAll<HTMLElement>('tbody tr[role=row]')]
 const shown = () => rows().map((row) => row.querySelector('td')!.textContent!.trim())
 const row = (title: string) => rows().find((r) => r.textContent!.includes(title))!
+// `null` until a requirement is selected (S5-C0i).
 const expandButton = () =>
   [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
     b.textContent!.includes('Expand'),
-  )!
+  ) ?? null!
 const moveButton = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup=menu]')!
 const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
 const key = (target: HTMLElement, code: string) =>
@@ -293,6 +294,137 @@ describe('RequirementsTree', () => {
     expect(shown()).toContain('SEPA')
   })
 
+  describe('the actions of the selected requirement (S5-C0i, TD-158)', () => {
+    it('no actions until a requirement is selected', async () => {
+      mountTree()
+      await flushPromises()
+      expect(expandButton()).toBeNull()
+      expect(moveButton()).toBeNull()
+      // Nor a hint in their place.
+      expect(document.body.textContent).not.toContain('Select a requirement')
+
+      await select('Payments')
+
+      expect(expandButton().textContent!.trim()).toBe('Expand requirement')
+      expect(expandButton().getAttribute('aria-disabled')).toBeNull()
+      expect(moveButton().textContent!.trim()).toBe('Move PMT-RQ-2')
+      expect(moveButton().getAttribute('aria-disabled')).toBeNull()
+      expect(document.body.textContent).not.toContain('Select a requirement')
+      await expectNoA11yViolations(document.body)
+    })
+
+    it('Expand alone, and only once one is selected, for someone who may not move', async () => {
+      mountTree(TREE, false)
+      await flushPromises()
+      expect(expandButton()).toBeNull()
+      expect(document.body.textContent).not.toContain('Select a requirement')
+
+      await select('Payments')
+
+      expect(expandButton().textContent!.trim()).toBe('Expand requirement')
+      expect(moveButton()).toBeNull()
+    })
+
+    describe("focus isn't lost when the selection ends", () => {
+      const reload = { items: [item(1, 'Invoicing'), item(2, 'Payments'), item(3, 'Reporting')] }
+      const filter = { items: [item(2, 'Payments'), item(3, 'Reporting')], filtered: true }
+      // In the tree, on something Tab reaches too: after a selection ends, PrimeVue leaves every
+      // row at `tabindex="-1"`, so a row given focus has to be made the Tab stop again.
+      const expectOnTabStop = () => {
+        const focused = document.activeElement as HTMLElement
+        expect(document.querySelector('[role=region]')!.contains(focused)).toBe(true)
+        expect(focused.tabIndex).toBe(0)
+      }
+
+      it.each([
+        ['a reload', 'Move', moveButton, reload],
+        ['a reload', 'Expand requirement', expandButton, reload],
+        ['a filter', 'Move', moveButton, filter],
+        ['a filter', 'Expand requirement', expandButton, filter],
+      ])("%s, focus on %s: to the tree's Tab stop", async (_, __, button, props) => {
+        const wrapper = mountTree()
+        await flushPromises()
+        await select('Payments')
+        button().focus()
+        expect(document.activeElement).toBe(button())
+
+        await wrapper.setProps(props)
+        await flushPromises()
+
+        expect(moveButton()).toBeNull()
+        expect(expandButton()).toBeNull()
+        expectOnTabStop()
+      })
+
+      // The refused move's message shows while Move still has focus; the reload it asks for then
+      // takes the selection, and Move with it.
+      it("a refused move's reload: to the tree's Tab stop, the message kept", async () => {
+        vi.spyOn(client, 'POST').mockResolvedValue(NOT_SIBLING)
+        const wrapper = mountTree()
+        await flushPromises()
+        await select('Reporting')
+        await choose('Move up')
+        expect(document.activeElement).toBe(moveButton())
+
+        await wrapper.setProps(reload)
+        await flushPromises()
+
+        expect(moveButton()).toBeNull()
+        expectOnTabStop()
+        expect(document.querySelector('[role=alert]')!.textContent).toContain(STALE)
+      })
+
+      it('focus elsewhere stays where it is', async () => {
+        const wrapper = mountTree()
+        await flushPromises()
+        await select('Payments')
+        const elsewhere = document.body.appendChild(document.createElement('button'))
+        elsewhere.focus()
+
+        await wrapper.setProps(reload)
+        await flushPromises()
+
+        expect(moveButton()).toBeNull()
+        expect(document.activeElement).toBe(elsewhere)
+      })
+    })
+
+    it("dismissing a refusal once Move has gone puts focus on the page's heading (UI-FBK-13)", async () => {
+      vi.spyOn(client, 'POST').mockResolvedValue(NOT_SIBLING)
+      const heading = vi.spyOn(routeFocus, 'focusHeading').mockResolvedValue()
+      const wrapper = mountTree()
+      await flushPromises()
+      await select('Reporting')
+      await choose('Move up')
+      await wrapper.setProps({ items: [item(1, 'Invoicing'), item(3, 'Reporting')] })
+      await flushPromises()
+      heading.mockClear()
+
+      document.querySelector<HTMLButtonElement>('[aria-label="Dismiss alert"]')!.click()
+      await flushPromises()
+
+      expect(heading).toHaveBeenCalledOnce()
+    })
+
+    it("closing a move's picker once Move has gone puts focus on the page's heading (UI-FRM-14)", async () => {
+      const heading = vi.spyOn(routeFocus, 'focusHeading').mockResolvedValue()
+      const wrapper = mountTree()
+      await flushPromises()
+      await select('Payments')
+      await choose('Move to…')
+      await wrapper.setProps({ items: [item(1, 'Invoicing'), item(2, 'Payments')] })
+      await flushPromises()
+      heading.mockClear()
+
+      ;[...document.querySelectorAll<HTMLButtonElement>('dialog[open] button')]
+        .find((b) => b.textContent!.trim() === 'Cancel')!
+        .click()
+      await flushPromises()
+
+      expect(heading).toHaveBeenCalledOnce()
+    })
+  })
+
   describe('the keyboard (WAI treegrid)', () => {
     // Without the fix, TreeTable's own jump to the next row throws in jsdom (it reads
     // `event.currentTarget` after the event): Vitest fails the run on that unhandled error, not
@@ -482,24 +614,6 @@ describe('RequirementsTree', () => {
       )
     })
 
-    it('blocks the Move button, with the one hint for both buttons, until a row is selected (UI-TOK-10, S3-C0l)', async () => {
-      const post = vi.spyOn(client, 'POST')
-      mountTree()
-      await flushPromises()
-
-      moveButton().click()
-      await flushPromises()
-
-      expect(moveButton().getAttribute('aria-disabled')).toBe('true')
-      const reason = document.getElementById(moveButton().getAttribute('aria-describedby')!)
-      expect(reason!.textContent).toBe('Select a requirement to expand or move it.')
-      // One visible hint, not one per button.
-      expect(expandButton().getAttribute('aria-describedby')).toBe(reason!.id)
-      expect(document.body.textContent!.split('Select a requirement').length).toBe(2)
-      expect(menuItems()).toEqual([])
-      expect(post).not.toHaveBeenCalled()
-    })
-
     it.each([
       ['Invoicing', 'Move up (already first)'],
       ['Reporting', 'Move down (already last)'],
@@ -628,6 +742,7 @@ describe('RequirementsTree', () => {
     it('has no Move button when the user may not move requirements', async () => {
       mountTree(TREE, false)
       await flushPromises()
+      await select('Payments')
 
       expect(moveButton()).toBeNull()
     })
@@ -641,7 +756,8 @@ describe('RequirementsTree', () => {
       await flushPromises()
 
       expect(shown()).toEqual(['Invoicing', 'Payments'])
-      expect(moveButton().getAttribute('aria-disabled')).toBe('true')
+      expect(document.querySelector('tr[aria-selected=true]')).toBeNull()
+      expect(moveButton()).toBeNull()
     })
 
     it('keeps the refusal when the reloaded list arrives: it says what happened', async () => {
@@ -871,28 +987,7 @@ describe('RequirementsTree', () => {
       await flushPromises()
     }
 
-    it('is blocked, with its reason, until a requirement is selected', async () => {
-      mountTree(DEEP)
-      await flushPromises()
-
-      const button = expandButton()
-      expect(button.getAttribute('aria-disabled')).toBe('true')
-      const reason = document.getElementById(button.getAttribute('aria-describedby')!)!
-      expect(reason.textContent!.trim()).toBe('Select a requirement to expand or move it.')
-      button.click()
-      await flushPromises()
-      expect(shown()).toEqual(['Invoicing', 'Payments', 'Reporting'])
-    })
-
-    it('says only "expand" to someone who may not move requirements', async () => {
-      mountTree(DEEP, false)
-      await flushPromises()
-
-      const reason = document.getElementById(expandButton().getAttribute('aria-describedby')!)!
-      expect(reason.textContent!.trim()).toBe('Select a requirement to expand it.')
-    })
-
-    it('is blocked on a requirement with nothing under it', async () => {
+    it('Expand is blocked with its reason for one with nothing under it', async () => {
       mountTree(DEEP)
       await flushPromises()
 
@@ -1163,9 +1258,10 @@ describe('RequirementsTree', () => {
       await expectNoA11yViolations(document.body)
     })
 
-    it('has no Expand requirement nor move menu, and says why moving is off', async () => {
+    it('has no Expand requirement nor move menu, a match selected too, and says why moving is off', async () => {
       mountFiltered()
       await flushPromises()
+      await select('SEPA')
 
       expect(document.querySelector('button[aria-haspopup=menu]')).toBeNull()
       expect(
@@ -1192,6 +1288,7 @@ describe('RequirementsTree', () => {
       await flushPromises()
 
       expect(shown()).toEqual(['Invoicing', 'Payments', 'Reporting'])
+      await select('Payments')
       expect(moveButton()).not.toBeNull()
     })
 

@@ -108,11 +108,13 @@ function userCheck(query: { email: string }) {
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const BAD_EMAIL = 'Enter an email address like name@example.com.'
 
-async function open(): Promise<void> {
+// `keep`: Back from the picker, with the email and role already given (UI-FRM-13).
+async function open(keep = false): Promise<void> {
   step.value = 'email'
   // Member: every roster has it, a project's above its lowest, Viewer (S3-C0l).
-  role.value = 'member'
-  account.value = { email: '', name: '', username: '', password: '' }
+  if (!keep) role.value = 'member'
+  const email = keep ? account.value.email : ''
+  account.value = { email, name: '', username: '', password: '' }
   checkedEmail = ''
   usernameEdited.value = false
   authorized.value = false

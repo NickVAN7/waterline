@@ -3,10 +3,8 @@
 // widget, named with the item it moves ("Move PMT-RQ-7"), opening PrimeVue's Menu (UI-STY-3).
 // A move its place rules out (Move up on the first) stays listed and focusable, `aria-disabled`
 // in the disabled tokens with the reason in its label, so the keyboard reaches the reason too
-// (PrimeVue skips a `disabled` item and fades it with opacity; UI-TOK-10). With nothing to move,
-// the button is blocked, tied by `aria-describedby` to the reason its host shows beside its
-// controls (`reasonShownAt`: the tree's one hint for Expand requirement and Move, S3-C0l). A host
-// that shows Move only once something is selected (the backlog, DL-466) passes none.
+// (PrimeVue skips a `disabled` item and fades it with opacity; UI-TOK-10). Its hosts show it only
+// once something is selected (DL-466).
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import { computed, ref, useId } from 'vue'
@@ -16,10 +14,9 @@ import Button from './Button.vue'
 export type MoveAction = { label: string; run: () => void; blockedReason?: string }
 
 const props = defineProps<{
-  // The item's identity, or null with nothing selected (the text at `reasonShownAt`, if given, says why).
-  name: string | null
+  // The item's identity.
+  name: string
   actions: MoveAction[]
-  reasonShownAt?: string
   pending?: boolean
 }>()
 
@@ -29,7 +26,6 @@ const root = ref<HTMLElement>()
 const expanded = ref(false)
 defineExpose({ focus: () => root.value?.querySelector('button')?.focus() })
 
-const blocked = computed(() => props.name === null)
 const items = computed<MenuItem[]>(() =>
   props.actions.map((action) => ({
     label: action.blockedReason ? `${action.label} (${action.blockedReason})` : action.label,
@@ -41,7 +37,7 @@ const items = computed<MenuItem[]>(() =>
     },
   })),
 )
-const label = computed(() => (props.name ? `Move ${props.name}` : 'Move'))
+const label = computed(() => `Move ${props.name}`)
 // PrimeVue sets `aria-level`, which a menu item may not have (axe `aria-allowed-attr`).
 const pt = {
   item: ({ context }: { context: { item: MenuItem } }) => ({
@@ -53,10 +49,6 @@ const pt = {
     class: context.item.blocked ? 'text-disabled-text' : undefined,
   }),
 }
-
-function toggle(event: MouseEvent) {
-  if (!blocked.value) menu.value?.toggle(event)
-}
 </script>
 
 <template>
@@ -66,11 +58,9 @@ function toggle(event: MouseEvent) {
       aria-haspopup="menu"
       :aria-controls="expanded ? id : undefined"
       :aria-expanded="expanded ? 'true' : 'false'"
-      :aria-describedby="blocked ? reasonShownAt : undefined"
-      :blocked="blocked"
       :pending="pending"
       pending-label="Moving…"
-      @click="toggle"
+      @click="menu?.toggle($event)"
     >
       {{ label }}
     </Button>

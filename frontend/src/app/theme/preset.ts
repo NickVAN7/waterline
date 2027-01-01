@@ -131,7 +131,7 @@ export const overrides = {
         activeColor: token('text'),
         icon: { ...mutedIcon, activeColor: token('text-muted') },
       },
-      submenuLabel: { color: token('text-muted') },
+      submenuLabel: { color: token('text') },
       submenuIcon: { ...mutedIcon, activeColor: token('text-muted') },
     },
     highlight: {

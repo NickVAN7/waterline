@@ -447,13 +447,18 @@ const announcement = computed(() => {
             "
             :saved="loaded ? { projectId: loaded.id, list: 'tasks' } : undefined"
             :sort="onBoard ? undefined : { fields: TASK_SORTS, value: order }"
+            settings-to="#task-settings"
             @change="onFilter"
           />
           <span v-if="countText" class="pb-2 text-sm whitespace-nowrap text-text-muted">{{
             countText
           }}</span>
-          <!-- The board's Open, on the filters' line (DL-433). -->
-          <div id="task-actions" class="ml-auto" />
+          <!-- At the line's right end, wrapped or not: the board's Open or the backlog's Move (DL-433),
+               then List settings (the board has no toggle). With neither it takes no gap. -->
+          <div class="ml-auto hidden items-end gap-4 has-[button]:flex">
+            <div id="task-actions" class="empty:hidden" />
+            <div v-if="!onBoard" id="task-settings" />
+          </div>
         </div>
       </div>
       <ErrorState

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// A list's settings menu (S4-C15, UI-TBL-10): an icon button ("List settings") at the end of its
-// filters, opening PrimeVue's Menu (UI-STY-3) with the list's toggle ("Show deactivated", "Show
-// archived") as a checkbox item. The toggle widens the list, so it isn't a filter (DL-420). Choosing
-// it emits the new state and puts focus back on the button (a click closes the menu without).
+// A list's settings menu (S4-C15, UI-TBL-10): an icon button ("List settings") at the right end of
+// its filters' line, opening PrimeVue's Menu (UI-STY-3) with the list's toggle ("Show deactivated",
+// "Show archived") as a checkbox item. The toggle widens the list, so it isn't a filter (DL-420).
+// Choosing it emits the new state and puts focus back on the button (a click closes the menu without).
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import { computed, ref, useId } from 'vue'

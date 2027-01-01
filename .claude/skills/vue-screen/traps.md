@@ -210,8 +210,9 @@ overflow-y-auto`): axe's `scrollable-region-focusable` excuses only that, not Pr
   and sticky header follow UI-TBL-11 and UI-SHL-3 (`TaskBacklog`; S3-C19 review).
 - A list of checkboxes inside an open popover holds still (UI-TBL-10): re-sorting "chosen first"
   on each tick, or dropping a value the URL no longer holds, moves the focused box and focus drops
-  to `<body>`; jsdom doesn't show the blur, so the e2e ticks with Space and expects focus kept
-  (`FilterBar`; S3-C20a review, e2e `backlog.spec.ts`).
+  to `<body>`; jsdom doesn't show the blur, so an e2e ticks with Space. `FilterBar` closes on a tick
+  instead (DL-489), but only once the host has passed the value back, or a new filter's chip, where
+  focus goes, is gone (S3-C20a review; S5-C0i).
 - Where selecting opens an item (DL-432), pressing the selected item again while it's closed opens
   it: SVAR re-sends `select-card` with the same id and PrimeVue's single selection toggles it off,
   so neither may leave that press doing nothing. A handler that keeps an element in view as a

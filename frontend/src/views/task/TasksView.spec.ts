@@ -586,8 +586,11 @@ describe('TasksView: the backlog', () => {
     it("choosing one from Add filter's Sort by group puts it in the URL", async () => {
       const { router } = await mountAt(BACKLOG)
       await savedFiltersAsked()
-      const label = document.querySelector('[data-pc-section=submenulabel]')!
-      expect(label.textContent!.trim()).toBe('Sort by')
+      expect(
+        [...document.querySelectorAll('[data-pc-section=submenulabel]')].map((label) =>
+          label.textContent!.trim(),
+        ),
+      ).toEqual(['Filters', 'Sort by', 'Saved filters'])
 
       const item = document.querySelector('[role=menuitem][aria-label="Sort by Priority"]')
       expect(item).not.toBeNull()
@@ -1042,9 +1045,9 @@ describe('TasksView: the backlog', () => {
         tasks: [ok(read(2, 'Tax codes'))],
       })
       const actions = document.getElementById('task-actions')!
-      // In the filter bar's row, beside it.
+      // In the filter bar's row, beside it, in the box at its right end.
       expect(
-        actions.parentElement!.querySelector('[role=group][aria-label=Filters]'),
+        actions.parentElement!.parentElement!.querySelector('[role=group][aria-label=Filters]'),
       ).not.toBeNull()
       expect(actions.querySelectorAll('button')).toHaveLength(0)
 

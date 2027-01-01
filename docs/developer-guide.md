@@ -1167,7 +1167,8 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   `labels.ts`, as `TASK_SORTS`): the bar adds a Sort by group to Add filter and shows the sort in
   use as a chip; Clear resets it, and a saved filter keeps it (S4-C15). A widening toggle
   (`toggle`) is a checkbox item in the bar's List settings menu (`ListSettingsMenu`), at its
-  end; a list without a bar uses that menu on its own, as `OrgProjectsView.vue` does.
+  end; a page with a count or actions after the bar passes `settingsTo`, a selector for an element
+  last on that line, as `TasksView.vue` does (UI-TBL-10); a list without a bar uses that menu on its own, as `OrgProjectsView.vue` does.
 - **A success with no other visible trace** (a saved profile) shows `SuccessStatus` under the
   form's buttons, which is visible and polite.
 - **Allowed actions:** `allows(entity, 'project.create')` (`@/composables/allowedActions`)

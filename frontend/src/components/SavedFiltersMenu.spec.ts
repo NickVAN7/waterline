@@ -73,9 +73,12 @@ const menuButton = (wrapper: Bar) =>
   wrapper.findAll('button').find((b) => b.text() === 'Add filter')
 const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
 const itemTexts = () => menuItems().map((li) => li.textContent!.trim())
-// The menu's group heading and the items after it, in order.
+// The menu's last group heading ("Filters" and "Sort by" have theirs, S5-C0i) and the items after
+// it, in order.
 const savedGroup = () => {
-  const heading = document.querySelector<HTMLElement>('[data-pc-section=submenulabel]')
+  const heading = [...document.querySelectorAll<HTMLElement>('[data-pc-section=submenulabel]')].at(
+    -1,
+  )
   const after: string[] = []
   for (let li = heading?.nextElementSibling; li; li = li.nextElementSibling)
     if (li.getAttribute('role') === 'menuitem') after.push(li.textContent!.trim())

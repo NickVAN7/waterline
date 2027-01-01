@@ -36,7 +36,7 @@ Each person's row has a menu with the actions your role allows you:
 - **Access review** shows every organization and project they can reach, and why.
 
 Search a list by name, email, or username, or narrow it with **Add filter**: pick **Role**, then
-the roles to show. Lists show active people only; to include the others, open **List settings**
+a role, and select the filter again to add another. Lists show active people only; to include the others, open **List settings**
 (**⋯**) and choose **Show deactivated**. **Clear** undoes the search and the filters.
 
 | Action | Who can do this |

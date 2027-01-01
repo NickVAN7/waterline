@@ -391,6 +391,6 @@ const announcement = computed(() => {
       @done="removed"
       @refused="forbidden"
     />
-    <slot name="dialogs" :done="finished" :refused="forbidden" :add="() => adder?.open()" />
+    <slot name="dialogs" :done="finished" :refused="forbidden" :add="() => adder?.open(true)" />
   </div>
 </template>

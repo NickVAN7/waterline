@@ -797,7 +797,8 @@ render inside the full shell when signed in.
   several people adds each from the picker to a list below it, each with a Remove button named
   for the person (the approvers); a default that names no one is a radio beside it (**Me** /
   **Someone else**, the first admin).
-- **UI-FRM-13** **No redundant entry (3.3.7):** a multi-step flow keeps what the user typed. The
+- **UI-FRM-13** **No redundant entry (3.3.7):** a multi-step flow keeps what the user typed
+  (**Back** from a project's **Add current <org> member** keeps the email and role given before it). The
   **email-first** add-person flow asks for the email first and checks it (the user check, DL-66).
   If an account exists, a confirm step says only "An account already exists for <email>. Add
   them?" (never the account's name or username) and adds them on confirm; if it is already a
@@ -1104,7 +1105,8 @@ Decided in screen-inventory step 5; restated so the reviewer has one list.
 - **UI-TBL-2** A sortable column header contains a button; the `<th>` carries `aria-sort`.
   Sort, filter, and page state of an offset-paged table live in the URL through `useListQuery`
   (a cursor-paged feed: UI-TBL-9).
-- **UI-TBL-3** After a sort, filter, or page change, focus stays on the control used and a
+- **UI-TBL-3** After a sort, filter, or page change, focus stays on the control used (a choice in the filter
+  bar's popover: on its chip, UI-TBL-10) and a
   polite live region announces the result count ("12 projects"). An offset-paged table's pagination is a
   `nav aria-label="Pagination"` showing "Showing 1–50 of 132" with Previous and Next.
 - **UI-TBL-4** **Row actions.** A row with several actions has one menu button named with the
@@ -1153,16 +1155,21 @@ Decided in screen-inventory step 5; restated so the reviewer has one list.
   ticked (focus moves in, on the first value ticked or else the first; DL-442); where the value
   may be unset (a person, a reference), **None** comes first, set apart from the values by a
   divider, and ticking it unticks the others, as ticking a value unticks it (a filter may list
-  None alone: the tree's Tasks, DL-443); each change applies at once, and from S5-C0i closes the
-  popover (DL-489); past 10 values a **Find**
+  None alone: the tree's Tasks, DL-443); a choice applies at once and closes
+  the popover, focus going to the chip (DL-489): ticking or unticking, by a click, Enter or Space,
+  and a sort, though not as the arrow keys move through the sorts; another value is added from the
+  chip; past 10 values a **Find**
   field narrows the list to the chosen ones and the first 20 matches; a person filter lists Me and
   the people chosen, with **Add a person** (`PersonPicker`) for more; a date filter is a range,
-  not values: its popover holds **From** and **To** date fields, each optional and inclusive, and
-  says the days are UTC, its chip naming the range ("Date: Dec 1 – Dec 7", "Date: from Dec 1";
+  not values: its popover holds **From** and **To** date fields, each optional and inclusive, stays open as they
+  change, and says the days are UTC, its chip naming the range ("Date: Dec 1 – Dec 7", "Date: from Dec 1";
   DL-446); and a 32×32 **Remove <filter> filter** button; **Clear**, only while a search or a filter is
   set, which leaves the toggle alone (DL-420); and the list's widening toggle ("Show
   deactivated") last, as a checkbox item (`menuitemcheckbox`) in a **List settings** menu (an icon
-  button, `more`), not a chip (S4-C15). On a project list, Add filter's menu ends with a **Saved
+  button, `more`), not a chip (S4-C15), at the line's right end: after the count and the page's own
+  actions where it has them (the backlog). Add filter's groups each have a heading (**Filters**,
+  **Sort by**, **Saved filters**; **Filters** only when another group follows), a divider before each after the
+  first. On a project list, Add filter's menu ends with a **Saved
   filters** group after a separator: the list's saved filters (choosing one replaces the bar's
   setup), **Save current filters…** (a name dialog; disabled, with its reason, while nothing is
   set), and **Manage saved filters**, a link to Account settings (DL-450, S4-C15). A list with
@@ -1175,10 +1182,9 @@ Decided in screen-inventory step 5; restated so the reviewer has one list.
   other, then back to the manual order, focus staying on it (S4-C15). Everything is in the URL
   (UI-TBL-2), and the count is announced (UI-TBL-3). Focus never drops when a control goes:
   Remove moves it to Add filter, Clear to the search field (Add filter without one), and closing a chip just added with
-  no value to Add filter; a chip being edited stays until its popover closes. A list narrowed to
+  no value, or whose last value was unticked, to Add filter; a chip being edited stays until its popover closes. A list narrowed to
   nothing shows UI-FBK-8's no-results state, its **Clear filters** the bar's Clear. While a
-  chip's popover is open its values keep their order and stay listed when unticked, so the
-  focused checkbox never moves or goes; a **Find** field announces its result in a polite live
+  chip's popover is open its values keep their order, so the focused checkbox never moves; a **Find** field announces its result in a polite live
   region outside the popover, only for text typed and never after the popover closes (DL-429).
 - **UI-TBL-11** **A virtual-scrolled table** puts `aria-rowcount` on the table and
   `aria-rowindex` on each drawn row, the header row included (the header row 1), so a screen
@@ -1419,7 +1425,7 @@ Shared components live in `src/components/`; each has a spec that calls the axe 
 | `TaskBoard`, `TaskCard`, `MoveToMenu` | The SVAR Kanban wrapper, its card's content, and the non-drag "Move to…" menu of `RequirementsTree` and `TaskBacklog` (UI-SVR-4, UI-SVR-6); `TaskBoard` and any DataGrid wrapper are the only files that import `@svar-ui/*`, from S3-C18 |
 | `StatusMenu` | A "Change status" menu, the current status listed and marked (DL-395): `ItemActionsMenu`'s statuses and `ProjectHomeView`'s |
 | `ItemActionsMenu` | An item's one **Actions** menu (icon `menu`): Edit, the statuses as `StatusMenu` lists them, and ⋯'s actions, each group after a separator; the task's and the requirement's, in the panel and on the page (S4-C16, R16.8) |
-| `RequirementsTree` | The PrimeVue TreeTable wrapper for the requirement tree, with `MoveToMenu` (DL-174; UI-SVR-5, UI-SVR-6); one Tab stop for the rows, and only the focused row's ID link after it (DL-266); filtered, a flat list whose rows carry their parent path under the title, set apart by a lead-in "Under" at `--text-xs`, muted, IDs in mono, under the row's title in medium weight (DL-442, DL-443) |
+| `RequirementsTree` | The PrimeVue TreeTable wrapper for the requirement tree, with `MoveToMenu` (DL-174; UI-SVR-5, UI-SVR-6); one Tab stop for the rows, and only the focused row's ID link after it (DL-266); **Expand requirement** and Move show once a row is selected (DL-466), and the count beside them says how many rows show; Title takes the spare width, "Open" and "Awaiting approval" going under the ID and the status (S5-C0i); filtered, a flat list whose rows carry their parent path under the title, set apart by a lead-in "Under" at `--text-xs`, muted, IDs in mono, under the row's title in medium weight (DL-442, DL-443) |
 | `TaskBacklog` | The PrimeVue DataTable wrapper for the backlog, with row reorder, its virtual scroller, and `MoveToMenu` (DL-372; UI-SVR-2, UI-SVR-5, UI-SVR-6): the scroller a named scroll region, one Tab stop for the rows (the first drawn row once the focused one scrolls away), each row's place in the whole list (`aria-rowcount`, `aria-rowindex`), and the selection announced (from S3-C19) |
 | `ScheduleChart`, `ScheduleTable` (V2) | SVAR Gantt wrapper and the table that always stands beside it (§7.2, UI-SVR-9) |
 

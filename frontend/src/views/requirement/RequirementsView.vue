@@ -239,12 +239,15 @@ const announcement = computed(() => {
   return count === 1 ? '1 requirement matches' : `${count} requirements match`
 })
 
-// Beside the filters: the matches, not their context; the old number stays through a reload.
+// Beside the filters: the matches, not their context, and how many show when closed branches
+// hold the rest (TD-161); the old number stays through a reload.
+const shownRows = ref(0)
 const countText = computed(() => {
   const data = tree.data.value
   if (!data || tree.error.value) return ''
   const n = data.items.filter((item) => !item.context).length
-  return `${n.toLocaleString()}${data.truncated ? '+' : ''} ${n === 1 && !data.truncated ? 'requirement' : 'requirements'}`
+  const total = `${n.toLocaleString()}${data.truncated ? '+' : ''} ${n === 1 && !data.truncated ? 'requirement' : 'requirements'}`
+  return shownRows.value < n ? `${total}, ${shownRows.value.toLocaleString()} shown` : total
 })
 
 // What the user may do, again: the project gone (404) or its content closed to them (the
@@ -364,7 +367,7 @@ function awaitingChanged(number: number, pending: boolean) {
             countText
           }}</span>
           <!-- Expand requirement and Move, on the filters' line (DL-433). -->
-          <div id="requirement-actions" class="ml-auto" />
+          <div id="requirement-actions" class="ml-auto empty:hidden" />
         </div>
         <ErrorState
           v-if="workstreams.error.value"
@@ -440,6 +443,7 @@ function awaitingChanged(number: number, pending: boolean) {
                 actions-to="#requirement-actions"
                 @stale="tree.run"
                 @refused="reloadProject"
+                @shown="(rows: number) => (shownRows = rows)"
               />
             </template>
           </section>

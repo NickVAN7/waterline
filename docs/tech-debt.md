@@ -334,32 +334,11 @@ Entry format:
 - **Fix by:** Slice 8 (one set-based `UPDATE` per model, with one log entry per item kept)
 - **Status:** open
 
-### TD-158: The requirements toolbar stacks onto three lines in the split pane
-- **Added:** S4-C21
-- **What:** with a requirement open in the split pane, the filter bar, the match count, "Select a requirement to expand or move it.", Expand requirement and Move stack into three lines over the tree, about 140px of the 560px pane; the backlog shows its Move only once a row is selected (DL-433 placed these on the filters' line)
-- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
-- **Fix by:** S5-C0i (placed in S5-C0)
-- **Status:** open
-
-### TD-159: The split pane leaves the tree's Title column too narrow
-- **Added:** S4-C21
-- **What:** at 1440px with the panel open, the tree's titles wrap to two or three lines while Status and Tasks keep spare width (UI-SHL-11's pane sizing; a proposal, not a redesign)
-- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
-- **Fix by:** S5-C0i (placed in S5-C0)
-- **Status:** open
-
 ### TD-160: A subtask row is noisy to scan
 - **Added:** S4-C21
 - **What:** each subtask row has an "Add description" button drawn as plain text and a ⋯ button; on the full page the title sits at the left and the ID about 600px away at the right
 - **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
 - **Fix by:** S5-C0j (placed in S5-C0)
-- **Status:** open
-
-### TD-161: The tree's match count counts rows the collapsed tree doesn't show
-- **Added:** S4-C21
-- **What:** Requirements says "11 requirements" while the collapsed tree shows 6 top-level rows; it could say how many are shown
-- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
-- **Fix by:** S5-C0i (placed in S5-C0)
 - **Status:** open
 
 ### TD-162: The board cuts off its last column at 1100px without a hint
@@ -444,6 +423,15 @@ Entry format:
 - **What:** a project admin who steps down with Show deactivated on starts a second list load once the project read turns the toggle off; if that read answers before the list, the focus check in `RosterPage`'s `roleChanged` runs before the second load takes away the row's menu, and focus falls to `<body>` (UI-FRM-14)
 - **Why:** found by the UI review's second pass from the code, not reproduced; it needs that toggle and that order of answers, and the change itself is saved
 - **Fix by:** S5-C16 (the slice's manual pass checks it: stepping down on a project, the toggle on)
+- **Status:** open
+
+### TD-179: A key held down on a menu's item opens the menu again
+- **Added:** S5-C0i
+- **What:** PrimeVue's `Menu` puts focus back on its button before it runs the item chosen with Enter or Space, so the
+  key's repeats press the button and the menu opens again (Move, the ⋯ and Actions menus, the user menu). The choice
+  itself runs once. The filter bar's own buttons ignore a key's repeats (`FilterBar.vue`, `onHeldKey`)
+- **Why:** found by S5-C0i's UI review (pass 2), confirmed on Move in Chromium; older than the row, and Esc closes it
+- **Fix by:** S5-C16
 - **Status:** open
 
 ## Resolved
@@ -1101,6 +1089,19 @@ Entry format:
 ### TD-157: A row drag's drop line vanishes in forced-colors mode
 - **Added:** S4-C19
 - **Status:** resolved in S4-C21 (an unlayered `forced-colors` rule in `base.css` draws the drop point as a `CanvasText` border, as thick as the focus ring; `e2e/timeline.spec.ts` drags in forced colors and checks the border; it also resolves TD-139's drop line)
+
+### TD-158: The requirements toolbar stacks onto three lines in the split pane
+- **Added:** S4-C21
+- **Status:** resolved in S5-C0i: Expand requirement and Move show once a requirement is selected, and the hint is gone; one
+  with nothing under it still says so beside Expand, on a third line (asked of the owner in S5-C0i)
+
+### TD-159: The split pane leaves the tree's Title column too narrow
+- **Added:** S4-C21
+- **Status:** resolved in S5-C0i: Title takes the spare width; ID, Status, and Tasks take only what they hold
+
+### TD-161: The tree's match count counts rows the collapsed tree doesn't show
+- **Added:** S4-C21
+- **Status:** resolved in S5-C0i: the count says how many show ("11 requirements, 6 shown")
 
 ### TD-166: No keyboard shortcuts on the lists, and reordering takes three steps
 - **Added:** S4-C21

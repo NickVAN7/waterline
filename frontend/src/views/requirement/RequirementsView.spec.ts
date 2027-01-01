@@ -150,11 +150,15 @@ const moveButton = () =>
     (b) => !b.closest('nav') && !b.closest('[aria-label=Filters]'),
   )
 
-async function moveUp(title: string) {
+async function selectRow(title: string) {
   ;[...document.querySelectorAll<HTMLElement>('tbody tr')]
     .find((r) => r.textContent!.includes(title))!
     .click()
   await flushPromises()
+}
+
+async function moveUp(title: string) {
+  await selectRow(title)
   moveButton()!.click()
   await flushPromises()
   ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
@@ -209,8 +213,11 @@ describe('RequirementsView', () => {
         'Invoicing',
         'Payments',
       ])
-      expect(moveButton()!.textContent!.trim()).toBe('Move')
       expect(wrapper.find('[role=alert]').exists()).toBe(false)
+      // Once a requirement is selected (S5-C0i).
+      expect(moveButton()).toBeUndefined()
+      await selectRow('Payments')
+      expect(moveButton()!.textContent!.trim()).toBe('Move ERP-RQ-2')
       await expectNoA11yViolations(wrapper)
     },
   )
@@ -219,9 +226,13 @@ describe('RequirementsView', () => {
     const { wrapper } = await mountAt([MOVER])
 
     const target = wrapper.get('#requirement-actions')
-    expect(target.findAll('button').map((b) => b.text())).toEqual(
-      expect.arrayContaining(['Expand requirement', 'Move']),
-    )
+    // Nothing there, no hint either, until a requirement is selected (S5-C0i).
+    expect(target.text()).toBe('')
+    await selectRow('Payments')
+    expect(target.findAll('button').map((b) => b.text())).toEqual([
+      'Expand requirement',
+      'Move ERP-RQ-2',
+    ])
     expect(
       target.element.previousElementSibling!.previousElementSibling!.getAttribute('aria-label'),
     ).toBe('Filters')
@@ -231,6 +242,7 @@ describe('RequirementsView', () => {
     const { wrapper } = await mountAt([READER])
 
     expect(wrapper.findAll('tbody tr')).toHaveLength(2)
+    await selectRow('Payments')
     expect(moveButton()).toBeUndefined()
     expect(wrapper.findAll('button').map((b) => b.text())).toContain('Expand requirement')
   })
@@ -321,6 +333,61 @@ describe('RequirementsView', () => {
       await mountAt([READER], [ok({ items, truncated: true })])
 
       expect(count()).toBe('3+ requirements')
+    })
+
+    // RQ-3 and RQ-4 under RQ-2, closed at first (S5-C0i, TD-161).
+    const NESTED = [
+      item(1, 'Invoicing'),
+      item(2, 'Payments'),
+      { ...item(3, 'Card payments'), parent_id: id(2) },
+      { ...item(4, 'Bank transfers'), parent_id: id(2) },
+    ]
+    const announced = () =>
+      document.querySelector('main > div > p[aria-live=polite]')!.textContent!.trim()
+    const pressOn = async (title: string, code: string) => {
+      ;[...document.querySelectorAll<HTMLElement>('tbody tr')]
+        .find((r) => r.textContent!.includes(title))!
+        .dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true }))
+      await flushPromises()
+    }
+
+    it('the count says how many show', async () => {
+      await mountAt([READER], [ok({ items: NESTED, truncated: false })])
+
+      expect(count()).toBe('4 requirements, 2 shown')
+      // The matches alone are said, so a branch opened or closed says nothing new.
+      expect(announced()).toBe('4 requirements')
+      await pressOn('Payments', 'ArrowRight')
+      expect(announced()).toBe('4 requirements')
+      await pressOn('Payments', 'ArrowLeft')
+      expect(count()).toBe('4 requirements, 2 shown')
+      expect(announced()).toBe('4 requirements')
+    })
+
+    it('the count says how many show of a capped tree', async () => {
+      await mountAt([READER], [ok({ items: NESTED, truncated: true })])
+
+      expect(count()).toBe('4+ requirements, 2 shown')
+    })
+
+    it('just the count when all show', async () => {
+      await mountAt([READER], [ok({ items: NESTED, truncated: false })])
+      expect(count()).toBe('4 requirements, 2 shown')
+
+      await pressOn('Payments', 'ArrowRight')
+
+      expect(count()).toBe('4 requirements')
+    })
+
+    it('just the count of the matches when filtered, a flat list', async () => {
+      await mountAt(
+        [READER],
+        [ok({ items: [item(1, 'Invoicing'), ...NESTED.slice(2)], truncated: false })],
+        { at: '/acme/projects/ERP/requirements?status=draft' },
+      )
+
+      expect(document.querySelectorAll('tbody tr')).toHaveLength(3)
+      expect(count()).toBe('3 requirements')
     })
   })
 
@@ -1167,6 +1234,7 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
       const rowsShown = wrapper.findAll('tbody tr')
       expect(rowsShown).toHaveLength(1)
       expect(rowsShown[0]!.find('td').text()).toBe('Payments Under ERP-RQ-1 Invoicing')
+      await selectRow('Payments')
       expect(moveButton()).toBeUndefined()
       expect(document.body.textContent).toContain('Moving is off while the tree is filtered')
       expect(document.querySelector('main > div > p[aria-live=polite]')!.textContent!.trim()).toBe(
@@ -1359,10 +1427,12 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
         at: `${FILTERED}?status=draft`,
       })
 
+      await selectRow('Payments')
       await router.replace(FILTERED)
       await flushPromises()
       expect(moveButton()).toBeUndefined()
 
+      // The match selected stays selected in the whole tree (DL-443), so Move is back.
       answer(ok(TREE))
       await flushPromises()
       expect(moveButton()).toBeDefined()

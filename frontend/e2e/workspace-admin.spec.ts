@@ -203,13 +203,12 @@ test('the filter bar works by keyboard, focus never dropping (UI-TBL-10, DL-419)
   await expect(popover.getByRole('radio')).toHaveCount(0)
   await expectNoA11yViolations(page)
 
-  // A value, by keyboard: applied at once, in the address.
+  // A value, by keyboard: applied at once, in the address; the popover closes, focus on the chip
+  // (S5-C0i). Remove: on Add filter.
   await page.keyboard.press('Space')
   await expect(page).toHaveURL(/role=owner/)
-
-  // Esc: back on the chip; Remove: on Add filter.
-  await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Role: Owner' })).toBeFocused()
+  await expect(popover).toBeHidden()
   await page.getByRole('button', { name: 'Remove Role filter' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: 'Add filter' })).toBeFocused()
@@ -223,7 +222,7 @@ test('the filter bar works by keyboard, focus never dropping (UI-TBL-10, DL-419)
   await expectNoA11yViolations(page)
 })
 
-test('a filter picked from Add filter with the mouse stays open to choose from (DL-419)', async ({
+test('a filter picked from Add filter with the mouse closes on the choice, focus on the chip (DL-419, DL-489)', async ({
   page,
 }) => {
   await signIn(page, 'wendy')
@@ -238,6 +237,6 @@ test('a filter picked from Add filter with the mouse stays open to choose from (
   await popover.getByRole('checkbox', { name: 'Owner' }).click()
 
   await expect(page).toHaveURL(/role=owner/)
-  await expect(popover).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Role: Owner' })).toBeVisible()
+  await expect(popover).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Role: Owner' })).toBeFocused()
 })

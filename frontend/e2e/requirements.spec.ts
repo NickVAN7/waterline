@@ -33,6 +33,39 @@ async function createRequirement(
 
 const titles = (page: Page) => page.locator('[role=treegrid] tbody tr td:first-child')
 
+// Each column's width, and the width of the most any of its cells holds, its padding and borders
+// with it: the extent of its text and badges, whatever wraps them (a wrapper may fill the cell).
+function columns(page: Page) {
+  return page.locator('[role=treegrid]').evaluate((tree) => {
+    const held = (cell: Element) => {
+      const boxes: DOMRect[] = []
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.parentElement!.closest('.sr-only') || !node.textContent!.trim()) continue
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        boxes.push(...Array.from(range.getClientRects()))
+      }
+      const drawn = Array.from(cell.querySelectorAll('span.border, svg'))
+      boxes.push(...drawn.map((part) => part.getBoundingClientRect()))
+      const style = getComputedStyle(cell)
+      return (
+        Math.max(...boxes.map((b) => b.right)) -
+        Math.min(...boxes.map((b) => b.left)) +
+        ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
+          .map((side) => parseFloat(style[side as 'paddingLeft']))
+          .reduce((sum, side) => sum + side, 0)
+      )
+    }
+    const lines = Array.from(tree.querySelectorAll('tr'))
+    return Array.from(tree.querySelectorAll('thead th')).map((header, at) => ({
+      name: header.textContent!.trim(),
+      width: header.getBoundingClientRect().width,
+      held: Math.max(...lines.map((line) => held(line.children[at]!))),
+    }))
+  })
+}
+
 test('the requirements page: the tree and its moves, in our colors', async ({ page }, testInfo) => {
   const { user, key, name } = runFor(testInfo)
   await signIn(page, user)
@@ -51,14 +84,19 @@ test('the requirements page: the tree and its moves, in our colors', async ({ pa
   await expectNoA11yViolations(page)
   await expectOnlyTokenColors(page, '.p-treetable')
   await expectFocusNotObscured(page)
+  // Neither action until a requirement is selected, nor a hint for them (S5-C0i, TD-158).
+  const expand = page.getByRole('button', { name: 'Expand requirement' })
+  await expect(expand).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Move/ })).toHaveCount(0)
+  await expect(page.getByText('Select a requirement')).toHaveCount(0)
 
+  // The count says how many of them the closed tree shows (TD-161).
+  const count = page.locator('span').getByText(/^\d+ requirements?(, \d+ shown)?$/)
+  await expect(count).toHaveText('4 requirements, 3 shown')
   // At 1100px Add filter stays clear of the match count beside it (WCAG 1.4.10).
   const viewport = page.viewportSize()!
   await page.setViewportSize({ width: 1100, height: 800 })
-  await expectNotOverlapping(
-    page.getByRole('button', { name: 'Add filter' }),
-    page.locator('span').getByText(/^\d+ requirements?$/),
-  )
+  await expectNotOverlapping(page.getByRole('button', { name: 'Add filter' }), count)
   await page.setViewportSize(viewport)
 
   // One Tab stop for the rows, then the focused row's link, then out of the tree (DL-266).
@@ -69,6 +107,15 @@ test('the requirements page: the tree and its moves, in our colors', async ({ pa
   await expect(page.getByRole('link', { name: `${key}-RQ-${shipping.number}` })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(page.locator('.p-treetable :focus')).toHaveCount(0)
+
+  // A row selected, then Expand requirement: its branch opens, and every requirement shows.
+  await page.getByRole('row', { name: /Billing/ }).click()
+  await expand.click()
+  await expect(titles(page)).toHaveText(['Billing', 'Invoices', 'Shipping', 'Returns'])
+  await expect(count).toHaveText('4 requirements')
+  await page.getByRole('row', { name: /Billing/ }).focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(titles(page)).toHaveText(['Billing', 'Shipping', 'Returns'])
 
   // Select a row and open the move menu from the keyboard: focus goes into the menu.
   await page.getByRole('row', { name: /Shipping/ }).click()
@@ -100,6 +147,56 @@ test('the requirements page: the tree and its moves, in our colors', async ({ pa
   await expect(page.getByRole('row', { name: /Returns/ })).toHaveAttribute('aria-level', '2')
   await expect(page.getByRole('row', { name: /Returns/ })).toBeFocused()
   await expectOnlyTokenColors(page, '.p-treetable')
+
+  // At 1440 px beside the panel, Title takes the spare width (S5-C0i, TD-159): the other columns
+  // are as wide as what they hold. Shipping is shown as awaiting approval, a long status.
+  await page.route(`**/api/projects/${key}/requirements`, async (route) => {
+    const response = await route.fetch()
+    const tree = (await response.json()) as {
+      items: { number: number; awaiting_approval: boolean }[]
+    }
+    tree.items.find((item) => item.number === shipping.number)!.awaiting_approval = true
+    await route.fulfill({ response, json: tree })
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`/acme/projects/${key}/requirements?open=RQ-${returns.number}`)
+  await expect(
+    page
+      .getByRole('complementary', { name: `Requirement ${key}-RQ-${returns.number}` })
+      .getByRole('heading', { name: 'Returns' }),
+  ).toBeVisible()
+  const open = page.getByRole('row', { name: /Returns/ }).getByText('Open', { exact: true })
+  const awaiting = page.getByRole('row', { name: /Shipping/ }).getByText('Awaiting approval')
+  await expect(awaiting).toBeVisible()
+  const [title, ...others] = await columns(page)
+  const [id, status, tasks] = others
+  expect([title, id, status, tasks].map((column) => column!.name)).toEqual([
+    'Title',
+    'ID',
+    'Status',
+    'Tasks',
+  ])
+  // Wider than ID and Tasks; a long status may be wider still, its badge staying whole (UI-SHL-11).
+  expect(title!.width).toBeGreaterThan(Math.max(id!.width, tasks!.width))
+  // All of it fits: the tree doesn't scroll sideways.
+  expect(
+    await page
+      .getByRole('region', { name: 'Requirements', exact: true })
+      .evaluate((region) => region.scrollWidth - region.clientWidth),
+  ).toBeLessThanOrEqual(0)
+  expect(Math.max(...others.map((column) => column.width - column.held))).toBeLessThanOrEqual(1)
+  // "Open" goes under the ID, and "Awaiting approval" under the status.
+  const idBox = (await page
+    .getByRole('link', { name: `${key}-RQ-${returns.number}` })
+    .first()
+    .boundingBox())!
+  expect((await open.boundingBox())!.y).toBeGreaterThanOrEqual(idBox.y + idBox.height - 1)
+  const draft = (await page
+    .getByRole('row', { name: /Shipping/ })
+    .getByText('Draft', { exact: true })
+    .boundingBox())!
+  expect((await awaiting.boundingBox())!.y).toBeGreaterThanOrEqual(draft.y + draft.height - 1)
+  await expectNoA11yViolations(page)
 })
 
 // Expand requirement at the ranked view's cap (DL-159, DL-271, DL-272): one top-level requirement
@@ -156,8 +253,9 @@ test('the tree filtered: a flat list of the matches with their paths, and the CS
   await page.getByRole('menuitem', { name: 'Priority' }).click()
   const popover = page.getByRole('dialog', { name: 'Priority filter' })
   await popover.getByRole('checkbox', { name: 'Critical' }).click()
-  await page.keyboard.press('Escape')
+  // The choice closes the popover (S5-C0i).
   await expect(page.getByRole('button', { name: 'Priority: Critical' })).toBeFocused()
+  await expect(popover).toBeHidden()
 
   // Two levels down, the match alone, its parent path under its title; its ancestors no rows.
   await expect(
@@ -215,8 +313,8 @@ test('the tree filtered: a flat list of the matches with their paths, and the CS
     .getByRole('dialog', { name: 'Tasks filter' })
     .getByRole('checkbox', { name: 'None' })
     .click()
-  await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Tasks: None' })).toBeFocused()
+  await expect(page.getByRole('dialog', { name: 'Tasks filter' })).toBeHidden()
   await expect(page).toHaveURL(/tasks__is_null=true/)
   await expect(page.getByRole('row', { name: new RegExp(`^Ledger ${stamp}`) })).toBeVisible()
   await expect(page.getByText('Moving is off while the tree is filtered')).toBeVisible()

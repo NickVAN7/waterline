@@ -12,9 +12,10 @@ a tree, so a large requirement can be broken into smaller ones under it.
 ## Browse the tree
 
 Open **Requirements** in the project's sidebar. The tree starts with only the top-level
-requirements showing: open a branch with its arrow. To open everything under one requirement at
+requirements showing: open a branch with its arrow. The count above the tree says how many there
+are, and how many are showing. To open everything under one requirement at
 once, select its row and choose **Expand requirement**. A requirement with a pending approval
-request shows **Awaiting approval** beside its status, in the tree and on the requirement itself.
+request shows **Awaiting approval** with its status, in the tree and on the requirement itself.
 
 > [!TIP]
 > ++→++ opens a selected row's branch and ++←++ closes it.
@@ -22,8 +23,8 @@ request shows **Awaiting approval** beside its status, in the tree and on the re
 ## Filter and export the tree
 
 Choose **Add filter** to narrow the tree by **Status**, **Priority**, **Workstream**,
-**Reporter**, **Approval** (for example, **Awaiting approval**), or **Tasks**, ticking the values
-you want. For **Workstream**, **None** finds the requirements without one, and **Tasks: None**
+**Reporter**, **Approval** (for example, **Awaiting approval**), or **Tasks**, then the value you
+want. To add another value, select the filter beside **Add filter**. For **Workstream**, **None** finds the requirements without one, and **Tasks: None**
 finds those no task covers yet.
 
 The tree then becomes a list of the matching requirements only. Under each title, the
