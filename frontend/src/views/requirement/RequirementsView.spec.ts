@@ -61,10 +61,8 @@ const MOVER = project({
 
 /** Mounts the page at `at`; `trees`, `projects`, and `requirements` (one's read) answer the GETs
  * in turn, the last one repeating. */
-// The panel's title: after its icon buttons' row and the meta line (DL-469).
-const panelTitle = () =>
-  document.querySelector('button[aria-label="Close"]')!.parentElement!.nextElementSibling!
-    .nextElementSibling!
+// The panel's title: the heading its ID and status describe (DL-489).
+const panelTitle = () => document.querySelector('h2[aria-describedby]')!
 
 async function mountAt(
   projects: Project[],
@@ -169,8 +167,10 @@ async function moveUp(title: string) {
 }
 
 // The open requirement's Actions menu (R16.8): open it, choose an item.
-async function panelAction(label: string) {
-  document.querySelector<HTMLButtonElement>('button[aria-label="Actions"]')!.click()
+const panelAction = (label: string) => panelChoose('Actions', label)
+// Or another of its menu buttons, by name (its status button, DL-489).
+async function panelChoose(button: string, label: string) {
+  document.querySelector<HTMLButtonElement>(`button[aria-label="${button}"]`)!.click()
   await flushPromises()
   ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
     .find((li) => li.textContent!.trim() === label)!
@@ -798,6 +798,36 @@ describe('RequirementsView', () => {
       expect(panel()).not.toBeNull()
     })
 
+    // DL-489, R0j.2, R0j.5. Bug: the actions left under the title's line, in the item's own block.
+    it("has the status button, Actions, then Add task on the title's line, and none while editing", async () => {
+      await mountAt(
+        [project({ allowed_actions: [...MOVER.allowed_actions, 'task.create'] })],
+        [ok(TREE)],
+        {
+          requirements: [ok(UPDATABLE)],
+        },
+      )
+      await openFromTree(2)
+      expect(inPanel('Change status of ERP-RQ-2')).toBeDefined()
+      const line = document.createRange()
+      line.setStart(panelTitle(), 0)
+      line.setEnd(inPanel('Change status of ERP-RQ-2')!, 0)
+      const box = line.commonAncestorContainer as Element
+
+      expect(box.contains(inPanel('Close')!)).toBe(false)
+      expect(
+        [...box.querySelectorAll('button')].map(
+          (b) => b.getAttribute('aria-label') ?? b.textContent!.trim(),
+        ),
+      ).toEqual(['Change status of ERP-RQ-2', 'Actions', 'Add task'])
+      await expectNoA11yViolations(document.body)
+
+      await panelAction('Edit')
+      expect(
+        ['Change status of ERP-RQ-2', 'Actions', 'Add task'].map((name) => inPanel(name)),
+      ).toEqual([undefined, undefined, undefined])
+    })
+
     it("a change made in the panel shows in the tree's row", async () => {
       vi.spyOn(client, 'PATCH').mockResolvedValue(
         ok({ ...UPDATABLE, title: 'Card payments', status: 'in_progress', version: 2 }),
@@ -805,7 +835,7 @@ describe('RequirementsView', () => {
       await mountAt([MOVER], [ok(TREE)], { requirements: [ok(UPDATABLE)] })
       await openFromTree(2)
 
-      await panelAction('In progress')
+      await panelChoose('Change status of ERP-RQ-2', 'In progress')
 
       const row = idLink(2).closest('tr')!
       expect(row.textContent).toContain('Card payments')
@@ -856,7 +886,7 @@ describe('RequirementsView', () => {
       expect(idLink(2).closest('tr')!.textContent).toContain('Awaiting approval')
       expect(idLink(1).closest('tr')!.textContent).not.toContain('Awaiting approval')
       // And in the panel's header, beside its status (DL-386, F13).
-      const panelTop = panelTitle().previousElementSibling!
+      const panelTop = document.getElementById(panelTitle().getAttribute('aria-describedby')!)!
       expect(panelTop.textContent).toContain('Awaiting approval')
     })
 
@@ -919,7 +949,7 @@ describe('RequirementsView', () => {
       })
       await openFromTree(2)
 
-      await panelAction('In progress')
+      await panelChoose('Change status of ERP-RQ-2', 'In progress')
 
       expect(panel()).toBeNull()
       expect(wrapper.get('h1').text()).toBe("You can't open this page")

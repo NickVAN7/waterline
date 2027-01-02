@@ -417,12 +417,13 @@ defineExpose({ selectOpen })
     >
       <Column v-if="movable" row-reorder :pt="headerPt">
         <template #header><span class="sr-only">Reorder</span></template>
-        <!-- PrimeVue starts a row drag only on its data-pc-section, which a slot doesn't get. -->
+        <!-- PrimeVue starts a row drag only on its data-pc-section, which a slot doesn't get.
+             `-my-1`: taller than the cell's room, it would make the row taller than `rowHeight`. -->
         <template #rowreordericon
           ><span
             data-pc-section="reorderablerowhandle"
-            class="inline-flex size-(--control-height-sm) cursor-grab items-center justify-center text-text"
-            ><Icon name="grip-vertical" class="pointer-events-none size-5" /></span
+            class="inline-flex size-(--control-height) -my-1 cursor-grab items-center justify-center rounded-md text-text hover:bg-hover"
+            ><Icon name="grip-vertical" class="pointer-events-none size-6" /></span
         ></template>
       </Column>
       <Column :pt="columnPt(SORTS.id)">

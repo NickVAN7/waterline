@@ -21,7 +21,7 @@ import TabList from 'primevue/tablist'
 import TabPanel from 'primevue/tabpanel'
 import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
-import { computed, ref, useId } from 'vue'
+import { computed, ref, Teleport, useId } from 'vue'
 
 import { api, client } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -33,11 +33,13 @@ import DetailsGroup from '@/components/DetailsGroup.vue'
 import ItemDetails from '@/components/ItemDetails.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import ItemActionsMenu from '@/components/ItemActionsMenu.vue'
+import { ITEM_PANEL_ACTIONS } from '@/components/ItemPanel.vue'
 import ItemHistory from '@/components/ItemHistory.vue'
 import MarkdownView from '@/components/MarkdownView.vue'
 import type { RunAction } from '@/components/MoreActionsMenu.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import Skeleton from '@/components/Skeleton.vue'
+import StatusMenu from '@/components/StatusMenu.vue'
 import { allows } from '@/composables/allowedActions'
 import { tabPt, useItemDetail } from '@/composables/useItemDetail'
 import NotFoundView from '@/views/errors/NotFoundView.vue'
@@ -80,6 +82,7 @@ const {
   changing,
   changeStatus,
   actionsMenu,
+  statusMenu,
   dismiss,
   saveRestriction,
   editing,
@@ -206,30 +209,39 @@ defineExpose({
     <template v-else>
       <!-- In the panel too: the list's banner is behind it, inert. -->
       <Alert v-if="project.archived" tone="info">{{ ARCHIVED_BANNER }}</Alert>
-      <header v-if="!inPanel || !editing" class="flex flex-col gap-2">
-        <!-- The page's h1 with its actions beside it (DL-326); in the panel, whose title is the
-             task's and whose top row holds its ID and status (DL-325), the actions alone. In edit
-             mode the actions go (F17): the form's Save and Cancel are the way out. -->
+      <!-- On the page, the h1 with its actions beside it (DL-326), then its ID and status; in the
+           panel, whose header has the title, ID, and status (DL-325), the actions alone, sent to
+           the box beside the title (DL-489). In edit mode they go (F17): the form's Save and Cancel
+           are the way out. -->
+      <component
+        :is="inPanel ? Teleport : 'header'"
+        v-if="!inPanel || !editing"
+        v-bind="
+          inPanel ? { to: `#${ITEM_PANEL_ACTIONS}`, defer: true } : { class: 'flex flex-col gap-2' }
+        "
+      >
         <component
           :is="inPanel ? 'div' : PageHeader"
           v-bind="
             inPanel
-              ? { class: 'flex flex-wrap items-center gap-3' }
+              ? { class: 'contents' }
               : { title: editing ? editingTitle : task.title, crumbs, tabTitle: id }
           "
         >
+          <StatusMenu
+            v-if="!editing && allows(task, 'task.update')"
+            ref="statusMenu"
+            :name="id"
+            :status="task.status"
+            :options="statusOptions"
+            :pending="changing"
+            @change="(next) => changeStatus(next as Status)"
+          />
           <ItemActionsMenu
             v-if="!editing"
             ref="actionsMenu"
             :on-edit="allows(task, 'task.update') ? edit : undefined"
-            :statuses="
-              allows(task, 'task.update')
-                ? { status: task.status, options: statusOptions }
-                : undefined
-            "
             :more="moreActions"
-            :pending="changing"
-            @change="(next) => changeStatus(next as Status)"
           />
         </component>
         <div v-if="!inPanel" class="flex flex-wrap items-center gap-3">
@@ -238,7 +250,7 @@ defineExpose({
             ><span class="sr-only">Status: </span>{{ status.label }}</Badge
           >
         </div>
-      </header>
+      </component>
       <Alert
         v-if="failure"
         ref="failureAlert"
@@ -281,7 +293,7 @@ defineExpose({
             /></dl
         ></template>
       </EditTaskForm>
-      <!-- Labelled groups of two columns of term and value (DL-325, DL-326, DL-451). -->
+      <!-- Labelled groups, each term beside its value (DL-451, DL-491). -->
       <ItemDetails v-else>
         <template #summary>
           <div class="flex items-baseline gap-1">
@@ -296,18 +308,18 @@ defineExpose({
         </template>
         <DetailsGroup heading="Overview" list>
           <!-- A defect's impact, shown for a bug (design-doc §6). -->
-          <div v-if="task.type === 'bug'" class="flex flex-col gap-1">
-            <dt class="text-sm font-medium text-text-muted">Severity</dt>
+          <div v-if="task.type === 'bug'" class="flex gap-2">
+            <dt class="min-w-28 shrink-0 text-sm/6 font-medium text-text-muted">Severity</dt>
             <dd class="m-0">{{ task.severity ? SEVERITY[task.severity].label : 'None' }}</dd>
           </div>
-          <TaskFacts :project-key="project.key" :task="task" part="requirement" />
-          <TaskFacts :project-key="project.key" :task="task" part="restriction" />
+          <TaskFacts :project-key="project.key" :task="task" part="requirement" inline />
+          <TaskFacts :project-key="project.key" :task="task" part="restriction" inline />
         </DetailsGroup>
         <DetailsGroup heading="People" list>
-          <TaskFacts :project-key="project.key" :task="task" part="people" />
+          <TaskFacts :project-key="project.key" :task="task" part="people" inline />
         </DetailsGroup>
         <DetailsGroup heading="Planning" list>
-          <TaskFacts :project-key="project.key" :task="task" part="planning" />
+          <TaskFacts :project-key="project.key" :task="task" part="planning" inline />
         </DetailsGroup>
       </ItemDetails>
       <section
@@ -336,7 +348,7 @@ defineExpose({
           :pt="{
             content: {
               'aria-label': 'About this task',
-              class: 'flex gap-6',
+              class: 'flex flex-wrap gap-x-6',
             },
             activeBar: 'hidden',
           }"

@@ -143,8 +143,10 @@ const live = () =>
   [...document.querySelectorAll('main > div > p[aria-live=polite]')].at(-1)?.textContent?.trim()
 const BACKLOG = '/acme/projects/ERP/tasks/backlog'
 // The open task's Actions menu (R16.8): open it, choose an item.
-async function panelAction(label: string) {
-  document.querySelector<HTMLButtonElement>('button[aria-label="Actions"]')!.click()
+const panelAction = (label: string) => panelChoose('Actions', label)
+// Or another of its menu buttons, by name (its status button, DL-489).
+async function panelChoose(button: string, label: string) {
+  document.querySelector<HTMLButtonElement>(`button[aria-label="${button}"]`)!.click()
   await flushPromises()
   ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
     .find((li) => li.textContent!.trim() === label)!
@@ -1224,6 +1226,31 @@ describe('TasksView: the backlog', () => {
       await expectNoA11yViolations(wrapper)
     })
 
+    // DL-489, R0j.2, R0j.5. Bug: the actions left under the title's line, in the item's own block.
+    it("has the status button, then Actions, on the title's line, and neither while editing", async () => {
+      await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], {
+        tasks: [ok(read(2, 'Tax codes', { allowed_actions: ['task.view', 'task.update'] }))],
+      })
+      const panel = document.querySelector('dialog[open]')!
+      const named = (name: string) => panel.querySelector(`button[aria-label="${name}"]`)
+      expect(named('Change status of ERP-TA-2')).not.toBeNull()
+      const line = document.createRange()
+      line.setStart(panel.querySelector('h2')!, 0)
+      line.setEnd(named('Change status of ERP-TA-2')!, 0)
+      const box = line.commonAncestorContainer as Element
+
+      expect(box.contains(named('Close'))).toBe(false)
+      expect([...box.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual([
+        'Change status of ERP-TA-2',
+        'Actions',
+      ])
+      await expectNoA11yViolations(document.body)
+
+      await panelAction('Edit')
+      expect(named('Change status of ERP-TA-2')).toBeNull()
+      expect(named('Actions')).toBeNull()
+    })
+
     it('reloads the list after a change made in the panel, not on its first load', async () => {
       const editable = read(2, 'Tax codes', {
         allowed_actions: ['task.view', 'task.update'],
@@ -1234,7 +1261,7 @@ describe('TasksView: the backlog', () => {
       vi.spyOn(client, 'PATCH').mockResolvedValue(
         ok({ ...editable, status: 'blocked', version: 2 }),
       )
-      await panelAction('Blocked')
+      await panelChoose('Change status of ERP-TA-2', 'Blocked')
 
       expect(listQueries(get)).toHaveLength(2)
     })

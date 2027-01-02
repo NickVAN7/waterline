@@ -4,8 +4,8 @@
 // checkbox to check one off, its ⋯ menu to rename it (in place), move it (top, up, down, bottom,
 // UI-SVR-6's single-pointer way) and delete it (confirmed: a subtask is deleted for good, its
 // number not reused), and an Add field under the list that clears and keeps focus for the next.
-// Without the action, the list reads done or not by icon and words. A row's Description button
-// opens its description under it (TD-145): read, or with `subtask.manage` edited in place.
+// Without the action, the list reads done or not by icon and words. A description is read under its
+// title, and with `subtask.manage` added and edited there from ⋯ (TD-145, TD-160).
 // Subtasks aren't versioned: the last write wins. A refusal asks the host to reload what
 // the user may do (`reload`); a subtask gone since it loaded reloads the list.
 import { computed, nextTick, ref, useId, watch } from 'vue'
@@ -19,7 +19,6 @@ import ErrorState from '@/components/ErrorState.vue'
 import FormAlert from '@/components/FormAlert.vue'
 import Icon from '@/components/Icon.vue'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
-import MarkdownView from '@/components/MarkdownView.vue'
 import MoreActionsMenu, { type MoreAction } from '@/components/MoreActionsMenu.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import TextField from '@/components/TextField.vue'
@@ -29,6 +28,8 @@ import { useAnnouncer } from '@/composables/useAnnouncer'
 import { dismissToSubmit, retryFromSubmit, useFormErrors } from '@/composables/useFormErrors'
 import { useLoad } from '@/composables/useLoad'
 import { listMoves } from '@/components/listMoves'
+
+import SubtaskDescription from './SubtaskDescription.vue'
 
 type Subtask = components['schemas']['SubtaskItem']
 type Task = components['schemas']['TaskRead']
@@ -109,7 +110,6 @@ function replace(saved: Subtask) {
 // while it's there (UI-FBK-13).
 const BOX = 'input[type=checkbox]'
 const MENU = 'button[aria-haspopup=menu]'
-const DISCLOSURE = 'button[data-description]'
 let failed: { id: string; control: string } | null = null
 
 // An action from a row's box or its menu, its failure in the section's alert.
@@ -280,8 +280,7 @@ async function saveRename() {
   }
 }
 
-// A description, under its row: `shown` are the rows opened, `editing` the one row in its editor.
-const shown = ref(new Set<string>())
+// A description, under its row's title: `editing` is the one row in its editor.
 const editing = ref<Subtask | null>(null)
 const descText = ref('')
 const descForm = ref<HTMLFormElement[]>([])
@@ -294,15 +293,10 @@ const descFormEl = {
 }
 const descErrors = useFormErrors({ description: 'Description' })
 const descPending = ref(false)
-const focusDisclosure = async (id: string) => {
-  await nextTick()
-  row(id)?.querySelector<HTMLElement>(DISCLOSURE)?.focus()
-}
-const hide = (id: string) => (shown.value = new Set([...shown.value].filter((x) => x !== id)))
 const descDirty = () => !!editing.value && descText.value !== editing.value.description
 // One description editor at a time: leaving one with typed text asks first, as the panel does
 // (DL-323, the owner's call in S4-C17's review); false: the user keeps editing.
-async function leaveEdit(happens: string): Promise<boolean> {
+async function leaveEdit(next: Subtask): Promise<boolean> {
   const open = editing.value
   if (!open) return true
   // A save in flight would close the next editor when it lands, and save what was "discarded".
@@ -311,7 +305,7 @@ async function leaveEdit(happens: string): Promise<boolean> {
     descDirty() &&
     !(await confirming.value?.open({
       title: 'Discard your changes?',
-      text: `Your edits to the description of ${subtaskId(open)} aren't saved. ${happens}`,
+      text: `Your edits to the description of ${subtaskId(open)} aren't saved. Opening the editor of ${subtaskId(next)} discards them.`,
       button: 'Discard changes',
       variant: 'danger',
       dismiss: 'Keep editing',
@@ -319,36 +313,16 @@ async function leaveEdit(happens: string): Promise<boolean> {
     }))
   )
     return false
-  closeEdit(open)
+  editing.value = null
   return true
 }
 // A row gone from the list (deleted here or by someone else) takes its edit with it.
 watch(items, (now) => {
   const open = editing.value
-  if (open && !now.some((s) => s.id === open.id)) closeEdit(open)
+  if (open && !now.some((s) => s.id === open.id)) editing.value = null
 })
-async function toggleDescription(subtask: Subtask) {
-  if (shown.value.has(subtask.id)) {
-    if (editing.value?.id === subtask.id) {
-      if (!(await leaveEdit('Closing it discards them.'))) return
-      await focusDisclosure(subtask.id)
-    }
-    hide(subtask.id)
-    return
-  }
-  shown.value = new Set([...shown.value, subtask.id])
-  // Add description has nothing to read: it opens the editor, empty.
-  if (!subtask.description) await startEdit(subtask)
-}
 async function startEdit(subtask: Subtask) {
-  if (
-    editing.value &&
-    editing.value.id !== subtask.id &&
-    !(await leaveEdit(`Opening the editor of ${subtaskId(subtask)} discards them.`))
-  ) {
-    if (!subtask.description) hide(subtask.id)
-    return
-  }
+  if (editing.value?.id !== subtask.id && !(await leaveEdit(subtask))) return
   failureMessage.value = ''
   descErrors.reset()
   editing.value = subtask
@@ -356,29 +330,26 @@ async function startEdit(subtask: Subtask) {
   await nextTick()
   await descField.value[0]?.focus()
 }
-// Closed, a row with no description has nothing to show, so it closes too.
-function closeEdit(subtask: Subtask, saved = subtask) {
+async function endEdit(subtask: Subtask) {
   editing.value = null
-  if (!saved.description) hide(subtask.id)
-}
-async function endEdit(subtask: Subtask, saved = subtask) {
-  closeEdit(subtask, saved)
-  await focusDisclosure(subtask.id)
+  await nextTick()
+  focusMenu(subtask.id)
 }
 async function saveDescription() {
   const subtask = editing.value
   if (!subtask || descPending.value) return
   descPending.value = true
   try {
-    const saved = await api(
-      client.PATCH('/api/projects/{key}/tasks/{number}/subtasks/{n}', {
-        params: subtaskPath(subtask),
-        body: { description: descText.value },
-      }),
+    replace(
+      await api(
+        client.PATCH('/api/projects/{key}/tasks/{number}/subtasks/{n}', {
+          params: subtaskPath(subtask),
+          body: { description: descText.value },
+        }),
+      ),
     )
-    replace(saved)
     announce(`${subtaskId(subtask)} description saved.`)
-    await endEdit(subtask, saved)
+    await endEdit(subtask)
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
     if (error.status === 422) {
@@ -388,8 +359,8 @@ async function saveDescription() {
       else descAlert.value[0]?.focus()
       return
     }
-    if (error.status === 403 || error.status === 404) closeEdit(subtask)
-    failed = { id: subtask.id, control: DISCLOSURE }
+    if (error.status === 403 || error.status === 404) editing.value = null
+    failed = { id: subtask.id, control: MENU }
     await refused(error)
     await failure.show(
       messageFor(error.status, {
@@ -478,10 +449,16 @@ defineExpose({
 
 function actions(subtask: Subtask, at: number): MoreAction[] {
   return [
-    // One edit is open per row: no rename while its description is in the editor.
+    // One edit is open per row: no rename, nor the editor again, while it's in the editor.
     ...(editing.value?.id === subtask.id
       ? []
-      : [{ label: 'Rename', run: () => void startRename(subtask) }]),
+      : [
+          { label: 'Rename', run: () => void startRename(subtask) },
+          {
+            label: `${subtask.description ? 'Edit' : 'Add'} description`,
+            run: () => void startEdit(subtask),
+          },
+        ]),
     ...listMoves(items.value, at, (body) => move(subtask, body)),
     { label: 'Delete…', run: () => void remove(subtask), danger: true },
   ]
@@ -519,12 +496,12 @@ function actions(subtask: Subtask, at: number): MoreAction[] {
       <Skeleton :rows="3" />
     </div>
     <p v-else-if="!items.length" class="m-0 text-sm text-text-muted">No subtasks.</p>
-    <ul v-else class="m-0 flex list-none flex-col gap-1 p-0">
+    <ul v-else class="m-0 flex list-none flex-col gap-2 p-0">
       <li
         v-for="(subtask, at) in items"
         :key="subtask.id"
         :data-subtask="subtask.id"
-        class="flex flex-wrap items-center gap-x-3 gap-y-2"
+        class="flex flex-col gap-1"
       >
         <!-- Esc cancels the rename alone: uncancelled, it would close the side panel too. -->
         <form
@@ -559,65 +536,51 @@ function actions(subtask: Subtask, at: number): MoreAction[] {
             <Button variant="secondary" @click="endRename">Cancel</Button>
           </div>
         </form>
-        <template v-else-if="manages">
-          <input
-            :id="`done-${subtask.id}`"
-            type="checkbox"
-            class="size-(--target-min) shrink-0"
-            :checked="subtask.is_done"
-            :aria-describedby="`id-${subtask.id}`"
-            @change="toggle(subtask, $event)"
-          />
-          <label
-            :for="`done-${subtask.id}`"
-            :class="[
-              'min-w-0 flex-1 break-words',
-              { 'text-text-muted line-through': subtask.is_done },
-            ]"
-            >{{ subtask.title }}</label
-          >
-          <!-- Ties the box to its row: two subtasks may share a title. -->
-          <span :id="`id-${subtask.id}`" class="font-mono text-sm text-text-muted">{{
-            subtaskId(subtask)
-          }}</span>
-          <Button
-            v-if="manages || subtask.description"
-            variant="ghost"
-            data-description
-            :aria-label="`${subtask.description ? 'Description of' : 'Add description to'} ${subtaskId(subtask)}`"
-            :aria-expanded="shown.has(subtask.id) ? 'true' : 'false'"
-            :aria-controls="`subtask-${subtask.id}-description-panel`"
-            @click="toggleDescription(subtask)"
-            >{{ subtask.description ? 'Description' : 'Add description' }}</Button
-          >
-          <MoreActionsMenu :name="subtaskId(subtask)" :actions="actions(subtask, at)" />
-        </template>
-        <template v-else>
-          <Icon :name="subtask.is_done ? 'check' : 'circle'" class="shrink-0" />
+        <div v-else class="flex items-center gap-3">
+          <template v-if="manages">
+            <input
+              :id="`done-${subtask.id}`"
+              type="checkbox"
+              class="size-(--target-min) shrink-0"
+              :checked="subtask.is_done"
+              :aria-describedby="`id-${subtask.id}`"
+              @change="toggle(subtask, $event)"
+            />
+            <label
+              :for="`done-${subtask.id}`"
+              :class="[
+                'min-w-0 flex-1 break-words',
+                { 'text-text-muted line-through': subtask.is_done },
+              ]"
+              >{{ subtask.title }}</label
+            >
+          </template>
+          <template v-else>
+            <Icon :name="subtask.is_done ? 'check' : 'circle'" class="shrink-0" />
+            <span
+              :class="[
+                'min-w-0 flex-1 break-words',
+                { 'text-text-muted line-through': subtask.is_done },
+              ]"
+              ><span class="sr-only">{{ subtask.is_done ? 'Done: ' : 'Not done: ' }}</span
+              >{{ subtask.title }}</span
+            >
+          </template>
+          <!-- Ties the box to its row, shown or not: two subtasks may share a title. -->
           <span
-            :class="[
-              'min-w-0 flex-1 break-words',
-              { 'text-text-muted line-through': subtask.is_done },
-            ]"
-            ><span class="sr-only">{{ subtask.is_done ? 'Done: ' : 'Not done: ' }}</span
-            >{{ subtask.title }}</span
+            :id="`id-${subtask.id}`"
+            class="hidden font-mono text-sm text-text-muted @sm:inline"
+            >{{ subtaskId(subtask) }}</span
           >
-          <span class="font-mono text-sm text-text-muted">{{ subtaskId(subtask) }}</span>
-          <Button
-            v-if="subtask.description"
-            variant="ghost"
-            data-description
-            :aria-label="`Description of ${subtaskId(subtask)}`"
-            :aria-expanded="shown.has(subtask.id) ? 'true' : 'false'"
-            :aria-controls="`subtask-${subtask.id}-description-panel`"
-            @click="toggleDescription(subtask)"
-            >Description</Button
-          >
-        </template>
+          <MoreActionsMenu
+            v-if="manages"
+            :name="subtaskId(subtask)"
+            :actions="actions(subtask, at)"
+          />
+        </div>
         <div
-          v-if="shown.has(subtask.id) && renaming?.id !== subtask.id"
-          :id="`subtask-${subtask.id}-description-panel`"
-          class="flex basis-full flex-col gap-2 pl-8"
+          v-if="renaming?.id !== subtask.id && (subtask.description || editing?.id === subtask.id)"
+          class="pl-9"
         >
           <!-- Esc cancels the edit alone: uncancelled, it would close the side panel too. -->
           <form
@@ -649,18 +612,7 @@ function actions(subtask: Subtask, at: number): MoreAction[] {
               <Button variant="secondary" @click="endEdit(subtask)">Cancel</Button>
             </div>
           </form>
-          <template v-else>
-            <!-- Under the Subtasks h2: a # in it is an h3. -->
-            <MarkdownView :source="subtask.description" :level="2" />
-            <div v-if="manages">
-              <Button
-                variant="ghost"
-                :aria-describedby="`id-${subtask.id}`"
-                @click="startEdit(subtask)"
-                >Edit</Button
-              >
-            </div>
-          </template>
+          <SubtaskDescription v-else :source="subtask.description" :name="subtaskId(subtask)" />
         </div>
       </li>
     </ul>

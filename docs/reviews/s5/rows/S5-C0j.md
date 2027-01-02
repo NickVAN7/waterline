@@ -41,15 +41,15 @@ Read `common.md` first.
 
 ## Tasks
 
-### T0j.1 (O) The panel's header, and the status button
+### T0j.1 (O) (WTL-163) The panel's header, and the status button
 - **Files:** `components/ItemPanel.vue`, `ItemActionsMenu.vue`, `StatusMenu.vue`;
   `views/task/TaskDetail.vue`, `views/requirement/RequirementDetail.vue`,
   `composables/useItemDetail.ts`; their specs; `e2e/board.spec.ts`, `task-detail.spec.ts`,
   `requirements.spec.ts`, `approvals.spec.ts`.
 - **Change:**
   - `ItemPanel`: line 1 is the `meta` slot at the left (it wraps) and the three buttons at the
-    right, `items-start`; line 2 is the title (`min-w-44 flex-1`: at the default 560 px a
-    requirement's three buttons leave about 200 px, by estimate, so measure it first) and an empty
+    right, `items-start`; line 2 is the title (`min-w-40 flex-1`, `gap-x-3` before the box: measured at
+    the default 560 px, the line is 488 px and a requirement's three buttons 305 px) and an empty
     box with the exported id `ITEM_PANEL_ACTIONS`, `flex flex-wrap items-center gap-2`. Below that
     width the box wraps under the title.
   - In the panel each detail component teleports its actions there (`<Teleport defer>`), as the tree does
@@ -80,7 +80,7 @@ Read `common.md` first.
   at 1000 px the same in the overlay, and crossing the width keeps the actions. Proves R0j.1, R0j.2, R0j.5.
 - **Leaves alone:** the full page's `PageHeader`, which only gains the status button.
 
-### T0j.2 The tabs, the Approval hint, More details, and the handles
+### T0j.2 (WTL-164) The tabs, the Approval hint, More details, and the handles
 - **Files:** `TaskDetail.vue`, `RequirementDetail.vue`, `views/requirement/ApprovalSection.vue`,
   `components/ItemDetails.vue`, `DetailsGroup.vue`, `views/task/TaskFacts.vue`,
   `views/requirement/RequirementFacts.vue`, `components/TaskBacklog.vue`, `views/timeline/TimelineView.vue`,
@@ -89,26 +89,32 @@ Read `common.md` first.
   - Tabs: `tabPt` (`composables/useItemDetail.ts`) already draws the bar; it takes C0f's `TAB_TEXT` for
     its text, so its `font-normal` goes and every tab is `font-medium` (which still undoes Aura's 600;
     its comment says so). `tabPt` keeps its own bottom padding, bar, and line: its comment says a tab
-    pulled over the line is clipped, so the strip's classes can't be used whole. Still PrimeVue's
+    pulled over the line is clipped, so the strip's classes can't be used whole: the tabs stay `gap-6` apart. Still PrimeVue's
     `role="tab"`.
-  - Approval hint: the reason beside the blocked button becomes `text-sm text-text-muted` under the
-    buttons with a leading `info` icon (`aria-hidden`), still the button's `aria-describedby`. It renders
+  - Approval hint: the reason beside the blocked button becomes `m-0 flex items-start gap-2 text-sm
+    text-text-muted`, out of the buttons' row and directly below it (the section's own gap), with a leading
+    `info` icon at its default size (`aria-hidden`); both sentences, still the button's `aria-describedby`. It renders
     only while its cause holds (a pending request, or Rejected), as today; the sentences are unchanged.
   - More details: groups `gap-4` (were `gap-6`), a group's rows `gap-y-1.5` (were `gap-y-3`), and in
     view mode each term sits beside its value on one line, in one column (two leave about 112 px for
     a value): `TaskFacts` and `RequirementFacts` take an `inline` prop, set in view mode only, which
-    draws a pair as `flex gap-2` with the term `min-w-28 shrink-0`. The edit form keeps its spacing.
-  - Handles: `size-6` grip in a `--control-height` box, `text-text` on `hover:bg-hover`; the same in every
+    draws a pair as `flex gap-2` with the term `min-w-28 shrink-0`; `TaskDetail`'s own Severity pair too. The
+    edit form keeps its spacing: `DetailsGroup`'s new gap and one column hold only with `list`, and
+    `ItemDetails`' `gap-4` only under More details.
+  - Handles: `size-6` grip in a `--control-height` box, `rounded-md`, `text-text` (already the darkest: the larger
+    dots are the "darker") on `hover:bg-hover`; the same in every
     list with one (backlog, phases, workstreams), so they match. Subtasks and the requirement tree have
     none.
 - **Rules:** UI-TOK-9, UI-TOK-10 (a blocked action's reason stays visible), UI-TOK-6 (24 px targets).
 - **Tests:** `ApprovalSection.spec.ts` › "the hint shows while a request is pending", "none once it's
-  decided", "a rejected requirement says why, once". `ItemDetails.spec.ts` › axe with the new layout.
+  decided", "a rejected requirement says why, once". `DetailsGroup.spec.ts` (it covers `ItemDetails` too) › axe with the
+  new layout. The handle's old classes are asserted in `TaskBacklog.spec.ts` (R18.2), `TimelineView.spec.ts`, and
+  `WorkstreamsView.spec.ts`: they change.
   The detail specs' tab cases are unedited but one: `RequirementView.spec.ts` ~344 expects
   `font-medium` on the other tab too, not `font-normal`. Proves R0j.3, R0j.4, R0j.6, R0j.8.
 - **Leaves alone:** which facts each group holds; drag behavior.
 
-### T0j.3 (O) Two versions of subtasks to try
+### T0j.3 (O) (WTL-165) Two versions of subtasks to try
 - **Files:** `views/task/TaskSubtasks.vue`, and a second version beside it while the owner chooses.
 - **Version A, a checklist:** each row is the checkbox and the title alone. Its ID shows at the
   title's right, muted, only from `@sm`; ⋯ holds Rename, "Add description" or "Edit description",
@@ -127,9 +133,12 @@ Read `common.md` first.
 - **How it's tried:** the picked version is chosen by `?subtasks=b` in development builds only
   (`import.meta.env.DEV`); nothing of the switch is committed.
 
-### T0j.4 (O) The owner's pick
+### T0j.4 (O) (WTL-166) The owner's pick
 - **Stops for the owner:** both versions on one task with six subtasks, two with descriptions, one done; in
   the panel at 560 px, on the full page, and at 390 px. Recommendation: A, since TD-160 is about noise.
+- **Picked:** A, with less of a description shown at first and a smaller "Show more" with less space
+  around it: one line (`line-clamp-1`), then directly under it, no gap, an underlined `text-xs`
+  `text-text-muted` button, `min-h-(--target-min)` and no side padding. ⋯ keeps its border.
 - **Then:** the other version and the switch are deleted before the commit.
 - **Tests:** written with the version picked: `row-test-writer` first writes what both share (the existing
   `TaskSubtasks.spec.ts` cases, the description reached from ⋯ or its icon), and the version's own look

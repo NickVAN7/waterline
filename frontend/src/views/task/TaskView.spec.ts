@@ -136,6 +136,11 @@ const facts = () =>
   [...document.querySelectorAll('main dl > div')].map((d) =>
     [...d.children].map((c) => c.textContent!.replace(/\s+/g, ' ').trim()),
   )
+// A term beside its value on one line (DL-491 (6)).
+const isInline = (pair: Element) =>
+  ['flex', 'gap-2'].every((c) => pair.classList.contains(c)) &&
+  !pair.classList.contains('flex-col') &&
+  ['min-w-28', 'shrink-0'].every((c) => pair.querySelector('dt')!.classList.contains(c))
 // The details group a field or fact is in (DL-451).
 const groupOf = (selector: string) =>
   document.querySelector(selector)!.closest('section')!.querySelector('h3')!.textContent
@@ -149,8 +154,10 @@ const live = () =>
   [...document.querySelectorAll('main p[aria-live=polite]')].map((p) => p.textContent!.trim())
 const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
 const actions = () => document.querySelector<HTMLButtonElement>('main button[aria-label="Actions"]')
-async function chooseAction(label: string) {
-  actions()!.click()
+const statusButton = () =>
+  document.querySelector<HTMLButtonElement>('main button[aria-label="Change status of ERP-TA-7"]')
+async function chooseFrom(menuButton: HTMLButtonElement, label: string) {
+  menuButton.click()
   await flushPromises()
   menuItems()
     .find((li) => li.textContent!.trim() === label)!
@@ -158,7 +165,8 @@ async function chooseAction(label: string) {
     .click()
   await flushPromises()
 }
-const chooseStatus = chooseAction
+const chooseAction = (label: string) => chooseFrom(actions()!, label)
+const chooseStatus = (label: string) => chooseFrom(statusButton()!, label)
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -270,7 +278,24 @@ describe('TaskView', () => {
     expect(wrapper.findAll('h3').map((h) => h.text())).toContain('Steps')
     // A reader: no Edit, no status menu.
     expect(actions()).toBeNull()
+    expect(statusButton()).toBeNull()
     await expectNoA11yViolations(wrapper)
+  })
+
+  // R0j.6, DL-491 (6). Bug: a pair left stacked (Severity is the view's own), or the edit form
+  // losing its spacing.
+  it('puts each term in More details beside its value; the edit form keeps them stacked', async () => {
+    await mountAt([READER], [ok(EDITABLE)])
+
+    const pairs = [...document.querySelectorAll('main details dl > div')]
+    expect(pairs.map((pair) => pair.querySelector('dt')!.textContent)).toContain('Severity')
+    expect(pairs.filter((pair) => !isInline(pair)).map((pair) => pair.textContent)).toEqual([])
+    await chooseAction('Edit')
+    const kept = [...document.querySelectorAll('main form dl > div')]
+    expect(kept.map((pair) => [pair.querySelector('dt')!.textContent, isInline(pair)])).toEqual([
+      ['Restriction', false],
+      ['Reporter', false],
+    ])
   })
 
   it('marks History with the accent bar', async () => {
@@ -323,7 +348,7 @@ describe('TaskView', () => {
   })
 
   describe('the Actions menu (R16.8)', () => {
-    it('offers Edit, the statuses and the other actions in one Actions menu', async () => {
+    it('offers Edit and the other actions in one Actions menu, the statuses not among them (DL-489)', async () => {
       await mountAt(
         [READER],
         [
@@ -335,25 +360,22 @@ describe('TaskView', () => {
       )
 
       expect(document.querySelectorAll('main button[aria-label="Actions"]')).toHaveLength(1)
-      expect(document.querySelector('main button[aria-label^="Change status"]')).toBeNull()
       expect(document.querySelector('main button[aria-label^="More actions"]')).toBeNull()
       actions()!.click()
       await flushPromises()
       expect(menuItems().map((li) => li.textContent!.trim())).toEqual([
         'Edit',
-        'To do',
-        'In progress (current)',
-        'Blocked',
-        'In review',
         'Change restriction…',
       ])
     })
 
-    it('hides Actions while editing', async () => {
+    it('hides Actions and the status button while editing', async () => {
       await mountAt([READER], [ok(EDITABLE)])
+      expect(statusButton()).not.toBeNull()
       await chooseAction('Edit')
 
       expect(actions()).toBeNull()
+      expect(statusButton()).toBeNull()
     })
 
     it('focuses Actions after Edit is closed', async () => {
@@ -366,16 +388,23 @@ describe('TaskView', () => {
     })
   })
 
-  describe('the status menu (design-doc §5)', () => {
-    it('offers the statuses the server allows and its own, and moves it', async () => {
+  describe('the status menu (design-doc §5, DL-489)', () => {
+    it('status is changed from its own button', async () => {
       const patch = vi
         .spyOn(client, 'PATCH')
         .mockResolvedValue(ok({ ...EDITABLE, status: 'in_review', version: 5 }))
       const { wrapper } = await mountAt([READER], [ok(EDITABLE)])
-      actions()!.click()
+      // Before Actions, beside the title (R0j.5).
+      expect(
+        [...wrapper.get('h1').element.closest('header')!.querySelectorAll('button')]
+          .filter((b) => !b.closest('nav'))
+          .map((b) => b.getAttribute('aria-label') ?? b.textContent!.trim()),
+      ).toEqual(['Change status of ERP-TA-7', 'Actions'])
+      expect(statusButton()!.textContent!.trim()).toBe('Change status')
+      statusButton()!.click()
       await flushPromises()
+      // The statuses the server allows, and its own.
       expect(menuItems().map((li) => li.textContent!.trim())).toEqual([
-        'Edit',
         'To do',
         // Its own, marked (DL-395).
         'In progress (current)',
@@ -393,6 +422,40 @@ describe('TaskView', () => {
         body: { version: 4, status: 'in_review' },
       })
       expect(wrapper.text()).toContain('Status: In review')
+      expect(document.activeElement).toBe(statusButton())
+    })
+
+    it('is only for those who may update the task, Actions staying for what else they may do', async () => {
+      await mountAt([READER], [ok({ ...EDITABLE, allowed_actions: ['task.view', 'task.delete'] })])
+
+      expect(statusButton()).toBeNull()
+      actions()!.click()
+      await flushPromises()
+      expect(menuItems().map((li) => li.textContent!.trim())).toEqual(['Delete…'])
+    })
+
+    it('a change under way shows on the button (UI-FRM-8)', async () => {
+      vi.spyOn(client, 'PATCH').mockReturnValue(new Promise(() => {}) as never)
+      await mountAt([READER], [ok(EDITABLE)])
+
+      await chooseStatus('Blocked')
+
+      const pending = [...document.querySelectorAll('main button:not([aria-label])')].find(
+        (b) => b.textContent!.trim() === 'Changing…',
+      )!
+      expect(pending.getAttribute('aria-disabled')).toBe('true')
+      expect(actions()!.getAttribute('aria-disabled')).toBeNull()
+    })
+
+    // Bug: a form opened on the version the change is about to replace, its save a 409.
+    it("doesn't open the form while a status change is under way", async () => {
+      vi.spyOn(client, 'PATCH').mockReturnValue(new Promise(() => {}) as never)
+      const { wrapper } = await mountAt([READER], [ok(EDITABLE)])
+
+      await chooseStatus('Blocked')
+      await chooseAction('Edit')
+
+      expect(wrapper.get('h1').text()).toBe('Post the ledger')
     })
 
     it('reloads History after a move, so its entry shows (DL-439)', async () => {
@@ -441,7 +504,7 @@ describe('TaskView', () => {
     })
 
     // Bug: the dismissal unsaid, or focus left where the alert was (UI-FBK-13, DL-448).
-    it('dismissing the failure says so and returns focus to Actions', async () => {
+    it('dismissing the failure says so and returns focus to the status button', async () => {
       vi.spyOn(client, 'PATCH').mockResolvedValue(
         failed(500, { code: 'internal_error', message: '', details: {} }),
       )
@@ -452,8 +515,26 @@ describe('TaskView', () => {
       await flushPromises()
 
       expect(wrapper.find('[role=alert]').exists()).toBe(false)
-      expect(document.activeElement).toBe(actions())
+      expect(document.activeElement).toBe(statusButton())
       await vi.waitFor(() => expect(live()).toContain('Alert dismissed'))
+    })
+
+    // Bug: focus sent to the status button that went with the permission, so it's lost.
+    it('dismissing it returns focus to Actions once the status button is gone', async () => {
+      vi.spyOn(client, 'PATCH').mockResolvedValue(
+        failed(403, { code: 'forbidden', message: '', details: {} }),
+      )
+      const { wrapper } = await mountAt(
+        [READER, READER],
+        [ok(EDITABLE), ok({ ...EDITABLE, allowed_actions: ['task.view', 'task.delete'] })],
+      )
+      await chooseStatus('Blocked')
+      expect(statusButton()).toBeNull()
+
+      await wrapper.get('[role=alert] button[aria-label="Dismiss alert"]').trigger('click')
+      await flushPromises()
+
+      expect(document.activeElement).toBe(actions())
     })
 
     // Bug: focus sent to a menu that, with nothing to show, has no button, so it's lost.
@@ -466,7 +547,8 @@ describe('TaskView', () => {
         [ok(EDITABLE), ok({ ...EDITABLE, allowed_actions: ['task.view'] })],
       )
       await chooseStatus('Blocked')
-      expect(wrapper.find('button[aria-label="Actions"]').exists()).toBe(false)
+      expect(statusButton()).toBeNull()
+      expect(actions()).toBeNull()
 
       await wrapper.get('[role=alert] button[aria-label="Dismiss alert"]').trigger('click')
       await flushPromises()

@@ -55,8 +55,8 @@ New requirements start as **Draft**, at the bottom of their level.
 Select a requirement's ID in the tree to open it in a side panel. On a wide window you can keep
 working in the tree while it's open, and open other requirements from it. The icons at the top
 of the panel name themselves when you point at them: **Open full page** gives the requirement a
-page of its own, **Copy link** copies its address to share, and **Actions** (≡) holds what you
-can do with it. Its priority and
+page of its own, and **Copy link** copies its address to share. Beside the title, **Change status**
+sets where it stands, and **Actions** (≡) holds what else you can do with it. Its priority and
 who reported it are on one line at the top; **More details** opens its parent and restriction.
 
 ![A project's requirements as a tree, with one requirement open in a panel beside it showing its status, details, and description.](images/requirement-panel.webp)
@@ -74,7 +74,7 @@ description is saved as a new revision.
 
 ## Change its status or restriction
 
-Under **Actions**, the statuses set where the requirement stands, such as **In progress** or
+**Change status** sets where the requirement stands, such as **In progress** or
 **Deferred**. Its current status is marked **(current)**. It becomes **Approved** only through an
 approval, as the menu says.
 

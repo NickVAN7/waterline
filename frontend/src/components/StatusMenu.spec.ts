@@ -13,7 +13,7 @@ const OPTIONS = [
   { value: 'done', label: 'Done' },
 ]
 
-async function mountMenu(props: { note?: string; blockedBy?: string } = {}) {
+async function mountMenu(props: { note?: string; blockedBy?: string; pending?: boolean } = {}) {
   const wrapper = mount(StatusMenu, {
     props: { name: 'PMT-TA-7', status: 'in_progress', options: OPTIONS, ...props },
     global: { plugins: [PrimeVue], stubs: { transition: false } },
@@ -49,6 +49,20 @@ describe('StatusMenu', () => {
     ])
     expect(items().map((li) => li.getAttribute('aria-disabled'))).toEqual([null, 'true', null])
     await expectNoA11yViolations(document.body)
+  })
+
+  // DL-489, R0j.5. Bug: a hidden check kept in the others, which indents every label.
+  it('only the current status has the check', async () => {
+    const wrapper = await mountMenu()
+
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+
+    expect(items().map((li) => li.querySelectorAll('svg').length)).toEqual([0, 1, 0])
+    // At the row's right end: the icon comes before the label in the markup.
+    expect([...items()[1]!.querySelector('svg')!.classList]).toEqual(
+      expect.arrayContaining(['order-last', 'ml-auto']),
+    )
   })
 
   it('emits the status chosen, and nothing for the current one', async () => {
@@ -89,5 +103,13 @@ describe('StatusMenu', () => {
     expect(wrapper.get('button').attributes('aria-disabled')).toBe('true')
     expect(wrapper.get('button').attributes('aria-describedby')).toBe('board-hint')
     expect(items()).toEqual([])
+  })
+
+  // WCAG 2.5.3. Bug: the label still naming the action while the button reads "Changing…".
+  it('is named by what it shows while a change is under way', async () => {
+    const wrapper = await mountMenu({ pending: true })
+
+    expect(wrapper.get('button').text()).toBe('Changing…')
+    expect(wrapper.get('button').attributes('aria-label')).toBeUndefined()
   })
 })

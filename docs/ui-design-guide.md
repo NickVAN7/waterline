@@ -586,8 +586,8 @@ render inside the full shell when signed in.
     400, 560, and 800 on a click without a drag (WCAG 2.5.7, DL-355), and works from the keyboard
     (`role="separator"`, named, `aria-valuenow/min/max` and a value text, Left and Right
     arrows); the width is kept per viewer in `localStorage`, in try/catch, and a kept width is
-    used as it is. An item's details go to two columns by the item's own width (a container
-    query at `@sm`, 24rem), so one column at the narrowest pane, two at its default. Beside the
+    used as it is. An item's edit form goes to two columns by the item's own width (a container
+    query at `@sm`, 24rem), so one column at the narrowest pane, two at its default; its details are always one. Beside the
     pane the tree's status badges stay whole, the tree scrolling
     sideways in its own named region in the Tab order (UI-TBL-1).
   - **Address:** the list's route with the item open (e.g. `?open=TA-45`), so Back closes it and
@@ -596,17 +596,16 @@ render inside the full shell when signed in.
     S3-C23, DL-425) has no **Open full page**, and **Copy link** copies the list's address with it
     open. For requirements, the tree's ID opens it at `…/requirements?open=RQ-<n>` (DL-262); for
     tasks, the backlog's at `…/tasks/backlog?open=TA-<n>`.
-  - **Header** (from S5-C0j the three buttons share the ID and status's line, Actions the title's, and
-    status has its own button beside the title, DL-489): the item's ID (mono) and status badge, with **Awaiting approval** beside it
-    while a request is pending (DL-386); then the title, the panel's heading, a type size above
+  - **Header** (DL-489): on one line, the item's ID (mono) and status badge, with **Awaiting approval** beside it
+    while a request is pending (DL-386), and at the line's right end **Open full page**, **Copy link**, and **Close**; then the title, the panel's heading, a type size above
     its sections (`text-xl` in the panel, `text-2xl` on the page; F15, DL-396), described by the
-    ID and status so they're read as it takes focus. **Open full page**, **Copy link**, and
-    **Close** come first, one right-aligned row above the ID and the title, in reading and Tab
+    ID and status so they're read as it takes focus. The three come before the title in reading and Tab
     order, so Shift+Tab from the focused title reaches Close (icon buttons, each with an
     accessible name, and the same words in our tooltip, `v-tip`, on hover and keyboard focus,
-    UI-FRM-17; DL-469); then one **Actions** menu (icon `menu`): **Edit**, the
-    statuses as the status menu lists them, and the other actions, each group after a separator
-    (its danger items after another, the menu hidden when empty; `ItemActionsMenu`, R16.8), and
+    UI-FRM-17; DL-469). On the title's line, at its right, or under it where they don't fit: **Change status**
+    (`StatusMenu`), one **Actions** menu (icon `menu`): **Edit** and the other actions, each group after a separator
+    (its danger items after another, the menu hidden when empty; `ItemActionsMenu`, R16.8), and a requirement's
+    **Add task**. Then
     the item's fields (`ItemDetails`, under a hidden "Details" `h2`, beside Description's):
     in view mode a **summary line** (a `dl` of one-line facts, `flex flex-wrap gap-x-4 gap-y-1`:
     a task's Type, Priority, Assignee, and Phase; a requirement's Priority and Reporter; R16.2's
@@ -614,7 +613,9 @@ render inside the full shell when signed in.
     break-words`, on one line when it fits and broken when it can't, WCAG 1.4.10, owner at the
     review), then a native `<details>`,
     closed, its `<summary>` **More details** in `--color-link`, holding the labelled groups
-    (`DetailsGroup`, an `h3` each over a two-column definition list; DL-448, DL-451, DL-452):
+    (`DetailsGroup`, an `h3` each over a one-column definition list, each term beside its value, the rows
+    `gap-y-1.5` and the groups `gap-4` apart; the edit form keeps two columns and its spacing, DL-491 (6);
+    DL-448, DL-451, DL-452):
     **Overview** (a bug's Severity, a task's Requirement, and Restriction; a requirement's
     Parent and Restriction), **People** (a task's Reviewer and Reporter), and **Planning** (a
     task's Workstream, Start and Due dates, Estimate, and Time taken). The item's full page has
@@ -679,8 +680,8 @@ render inside the full shell when signed in.
   Sessions, DL-476) keeps its `<section>`, its `h2` inside the `<summary>` of a `<details>`, the
   rest after it in `mt-4 flex flex-col gap-4`.
 - **UI-SHL-16** **Page tabs** (S5-C0f): a page's tabs are links in `PageTabs`: 20 px text, the current one
-  with `aria-current="page"` and a 3 px accent bar. From S5-C0j an item's tabs take the same text
-  (`tabLook.ts`' `TAB_TEXT`) on PrimeVue's `Tabs`; the markdown editor's Write and Preview keep their own look.
+  with `aria-current="page"` and a 3 px accent bar. An item's tabs take the same text
+  (`tabLook.ts`' `TAB_TEXT`) on PrimeVue's `Tabs`, and wrap where they don't fit; the markdown editor's Write and Preview keep their own look.
 
 ---
 
@@ -835,7 +836,7 @@ render inside the full shell when signed in.
   gives each form's submit the primary tone (DL-377). A section's actions follow the same rule:
   its next step is its one primary (the Approval section's Request approval, Re-request, or an
   approver's Approve), an exceptional path is a `secondary` (outlined) button after a divider
-  (Approve by hand, DL-469), and a blocked action comes after the ones that can be taken, its reason beside it (F14).
+  (Approve by hand, DL-469), and a blocked action comes after the ones that can be taken, its reason on the line below the buttons (F14).
   A submit button is
   `type="submit"` and Enter submits; every other button is `type="button"`. Navigation is a
   link, an action is a button. Don't disable a submit button because the form is invalid: users
@@ -1292,7 +1293,7 @@ alternative.**
 - **UI-SVR-6** **The non-drag alternative is ours (UI-TBL-5, WCAG 2.5.7).** None of the three
   widgets has keyboard dragging, and Kanban's own card menu is unreachable by keyboard, so the
   alternative sits **outside** the widget and calls the store. Board: Enter or Space selects a
-  card (`select-card`); the open task's **Actions** menu (from S5-C0j its status button, DL-489) changes its status (design-doc §6: the
+  card (`select-card`); the open task's **Change status** button (DL-489) changes its status (design-doc §6: the
   alternative to a cross-column drop), and the backlog's Move menu sets its place, the board's
   order within a column being the project's one order (DL-345; S4-C18, R18.6). From 80rem
   selecting a card opens it (DL-432); below, where the panel covers the board, **Open**, shown
@@ -1425,8 +1426,8 @@ Shared components live in `src/components/`; each has a spec that calls the axe 
 | `EmptyState`, `ErrorState`, `ForbiddenView`, `NotFoundView`, `NoAccessView` | §6.1, UI-FBK-8, UI-FBK-14, UI-FBK-15 |
 | `DataTable`, `SelectionToolbar`, `Pagination` | §7 |
 | `TaskBoard`, `TaskCard`, `MoveToMenu` | The SVAR Kanban wrapper, its card's content, and the non-drag "Move to…" menu of `RequirementsTree` and `TaskBacklog` (UI-SVR-4, UI-SVR-6); `TaskBoard` and any DataGrid wrapper are the only files that import `@svar-ui/*`, from S3-C18 |
-| `StatusMenu` | A "Change status" menu, the current status listed and marked (DL-395): `ItemActionsMenu`'s statuses and `ProjectHomeView`'s |
-| `ItemActionsMenu` | An item's one **Actions** menu (icon `menu`): Edit, the statuses as `StatusMenu` lists them, and ⋯'s actions, each group after a separator; the task's and the requirement's, in the panel and on the page (S4-C16, R16.8) |
+| `StatusMenu` | A "Change status" menu, the current status listed and marked (DL-395), its check at the right end of that row only: a task's, a requirement's (DL-489), and `ProjectHomeView`'s |
+| `ItemActionsMenu` | An item's one **Actions** menu (icon `menu`): Edit and ⋯'s actions, never the statuses (`StatusMenu`, DL-489), each group after a separator; the task's and the requirement's, in the panel and on the page (S4-C16, R16.8) |
 | `RequirementsTree` | The PrimeVue TreeTable wrapper for the requirement tree, with `MoveToMenu` (DL-174; UI-SVR-5, UI-SVR-6); one Tab stop for the rows, and only the focused row's ID link after it (DL-266); **Expand requirement** and Move show once a row is selected (DL-466), Expand only with something under it (DL-494), and the count under the tree says how many rows show; Title takes 55% of the page, and beside the panel the spare width, "Open" and "Awaiting approval" going under the ID and the status (S5-C0i); filtered, a flat list whose rows carry their parent path under the title, set apart by a lead-in "Under" at `--text-xs`, muted, IDs in mono, under the row's title in medium weight (DL-442, DL-443) |
 | `TaskBacklog` | The PrimeVue DataTable wrapper for the backlog, with row reorder, its virtual scroller, and `MoveToMenu` (DL-372; UI-SVR-2, UI-SVR-5, UI-SVR-6): the scroller a named scroll region, one Tab stop for the rows (the first drawn row once the focused one scrolls away), each row's place in the whole list (`aria-rowcount`, `aria-rowindex`), and the selection announced (from S3-C19) |
 | `ScheduleChart`, `ScheduleTable` (V2) | SVAR Gantt wrapper and the table that always stands beside it (§7.2, UI-SVR-9) |

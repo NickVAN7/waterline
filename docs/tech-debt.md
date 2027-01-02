@@ -334,13 +334,6 @@ Entry format:
 - **Fix by:** Slice 8 (one set-based `UPDATE` per model, with one log entry per item kept)
 - **Status:** open
 
-### TD-160: A subtask row is noisy to scan
-- **Added:** S4-C21
-- **What:** each subtask row has an "Add description" button drawn as plain text and a ⋯ button; on the full page the title sits at the left and the ID about 600px away at the right
-- **Why:** found by S4-C21's Impeccable critique (part A) of the screens G4 changed; the owner logged it for Slice 5 rather than change a screen at the slice's end (Dec 21, 2026)
-- **Fix by:** S5-C0j (placed in S5-C0)
-- **Status:** open
-
 ### TD-162: The board cuts off its last column at 1100px without a hint
 - **Added:** S4-C21
 - **What:** at 1100px the board's Done column is cut off at the right edge, with nothing saying the board scrolls sideways (SVAR's board, UI-SVR)
@@ -432,6 +425,20 @@ Entry format:
   itself runs once. The filter bar's own buttons ignore a key's repeats (`FilterBar.vue`, `onHeldKey`)
 - **Why:** found by S5-C0i's UI review (pass 2), confirmed on Move in Chromium; older than the row, and Esc closes it
 - **Fix by:** S5-C16
+- **Status:** open
+
+### TD-180: A backlog row is a pixel taller than the scroller assumes
+- **Added:** S5-C0j
+- **What:** a row in the backlog is 49px (its 48 and the line under it), and the virtual scroller's `itemSize` is 48, so over a long list the place it scrolls to drifts by a pixel a row
+- **Why:** the same before the row, which changed the drag handle; found while measuring that the larger handle doesn't grow a row
+- **Fix by:** S5-C16 (with TD-139, which needs the same long backlog in a real browser)
+- **Status:** open
+
+### TD-181: A description that outgrows its line by text spacing alone has no Show more
+- **Added:** S5-C0j
+- **What:** a subtask's one-line description is measured when its box changes size. A reader's own wider letter or word spacing, applied after the page loads, can push a text that just fitted onto a hidden second line without changing the box, so no "Show more" appears (WCAG 1.4.12) until the panel or window is resized
+- **Why:** found by S5-C0j's UI review (pass 2), confirmed in Chromium; observing the text inside instead doesn't help, as the browser clamps its height too
+- **Fix by:** S5-C16 (the slice's manual pass applies the spacing override)
 - **Status:** open
 
 ## Resolved
@@ -1098,6 +1105,11 @@ Entry format:
 ### TD-159: The split pane leaves the tree's Title column too narrow
 - **Added:** S4-C21
 - **Status:** resolved in S5-C0i: Title takes the spare width; ID, Status, and Tasks take only what they hold
+
+### TD-160: A subtask row is noisy to scan
+- **Added:** S4-C21
+- **Status:** resolved in S5-C0j: a row is its box, title, ID, and ⋯, which adds or edits a description; a description
+  shows one line under the title, and "Show more" the rest (the owner's pick of two versions); on the full page the ID stays at the row's right end
 
 ### TD-161: The tree's match count counts rows the collapsed tree doesn't show
 - **Added:** S4-C21

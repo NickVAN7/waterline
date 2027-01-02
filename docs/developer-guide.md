@@ -1000,9 +1000,9 @@ frontend/src/
                      PersonPicker (the searchable people combobox, DL-422) and
                      RequirementPicker over it (a form's requirements, searched locally),
                      TaskBoard and TaskCard (the board, the only SVAR import, UI-SVR-4),
-                     StatusMenu (a Change status menu: Actions' statuses, project home, DL-395),
-                     ItemActionsMenu (an item's one Actions menu: Edit, the statuses, and
-                     ⋯'s actions, R16.8),
+                     StatusMenu (a Change status menu: a task's, a requirement's, project home's,
+                     DL-395, DL-489),
+                     ItemActionsMenu (an item's one Actions menu: Edit and ⋯'s actions, R16.8),
                      TaskBacklog (the backlog: DataTable with row reorder, DL-372),
                      DateField and NumberField (PrimeVue's DatePicker and InputNumber on
                      FormField, DL-438)
@@ -1236,15 +1236,15 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   split pane at 80rem and wider, DL-383, named by `label`, with the resizing separator; its
   default width leaves `main`'s list 30rem, DL-385, and a drag belongs to the pointer that
   started it, a lost capture reverting it) and `<dialog>`
-  (the overlay below), and one teleport that moves the content, its `meta` slot (ID and status)
-  and default slot (the item) under its header, between them. The list page calls
+  (the overlay below), and one teleport that moves the content, its `meta` slot (ID and status, on
+  the three buttons' line) and default slot (the item) under its header, between them. The list page calls
   `useItemPanel` in `setup` with `parse` and `format` (its `?open=RQ-7`) and `reload`, and binds
   `panel`, `detail`, `discarding`, `dismiss`, `closed`, and `deleted` in its template; it opens,
   swaps, and closes the panel from the URL (Close goes Back when the entry before is the list
   without it, else replaces). So every way out goes through its route guards, which ask **Discard
   your changes?** while the item's `dirty` is true. The item's view is shared with its full page
-  (`RequirementDetail`, with `inPanel`; its Actions menu is `ItemActionsMenu`, its fields in the forms
-  `RequirementFields`), and tells the list what it shows (`changed`), so the list updates its row
+  (`RequirementDetail`, with `inPanel`, which teleports its buttons, `StatusMenu` and `ItemActionsMenu`, to
+  the box beside the panel's title, `ITEM_PANEL_ACTIONS`; its fields in the forms `RequirementFields`), and tells the list what it shows (`changed`), so the list updates its row
   in place (`RequirementsTree`'s `update()`; the tree's data is a shallow ref) and marks the open
   row (`openNumber`). Specs set the width with `stubWidth(wide)` (`@/test/overlay`; jsdom has no
   `matchMedia`), whose `resize()` crosses the breakpoint. The `<aside>` is teleported to

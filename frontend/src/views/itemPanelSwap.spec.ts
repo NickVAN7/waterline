@@ -69,14 +69,16 @@ describe('another item swapped into the side panel', () => {
     )
     await flushPromises()
     const heading = () => document.querySelector('dialog[open] h2')!
+    // The ID and status, which describe the title (UI-SHL-11).
+    const meta = () => document.getElementById(heading().getAttribute('aria-describedby')!)!
     expect(heading().textContent!.trim()).toBe(second.title)
-    expect(heading().parentElement!.textContent).toContain('Status:')
+    expect(meta().textContent).toContain('Status:')
 
     await router.push(`/acme/projects/ERP/list?open=${prefix}-1`)
     await flushPromises()
 
     expect(heading().textContent!.trim()).toBe(`ERP-${prefix}-1`)
-    expect(heading().parentElement!.textContent).not.toContain('Status:')
+    expect(meta().textContent).not.toContain('Status:')
     wrapper.unmount()
   })
 })

@@ -313,8 +313,8 @@ const announcement = computed(() => {
                 <template #rowreordericon
                   ><span
                     data-pc-section="reorderablerowhandle"
-                    class="inline-flex size-(--control-height-sm) cursor-grab items-center justify-center text-text"
-                    ><Icon name="grip-vertical" class="pointer-events-none size-5" /></span
+                    class="inline-flex size-(--control-height) cursor-grab items-center justify-center rounded-md text-text hover:bg-hover"
+                    ><Icon name="grip-vertical" class="pointer-events-none size-6" /></span
                 ></template>
               </Column>
               <Column header="Name" :pt="headerPt">

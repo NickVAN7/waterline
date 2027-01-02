@@ -51,14 +51,17 @@ function mountChecklist(task = MANAGER, ...lists: unknown[]) {
   return { wrapper, get, reload, focusHeading }
 }
 
-// Each row's parts as they read: the title (and its done or not, without the box), then the ID.
+// Each row as it reads, whatever its layout: the title (and its done or not, without the box),
+// then the ID; its buttons' words left out.
 const rows = () =>
-  [...document.querySelectorAll('li[data-subtask]')].map((li) =>
-    [...li.children]
-      .map((part) => part.textContent!.trim())
-      .filter(Boolean)
-      .join(' '),
-  )
+  [...document.querySelectorAll('[data-subtask]')].map((row) => {
+    const copy = row.cloneNode(true) as HTMLElement
+    copy.querySelectorAll('button').forEach((button) => button.remove())
+    return copy.innerHTML
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+  })
 const count = () => document.querySelector('h2 + p')?.textContent!.trim()
 const box = (title: string) =>
   document.querySelector<HTMLInputElement>(
@@ -73,6 +76,7 @@ const menuItems = () =>
 async function choose(id: string, label: string) {
   menuButton(id).click()
   await flushPromises()
+  expect(menuItems()).toContain(label)
   const item = [...document.querySelectorAll<HTMLElement>('[role=menuitem]')].find(
     (li) => li.textContent!.trim() === label,
   )!
@@ -102,9 +106,9 @@ describe('TaskSubtasks', () => {
     await flushPromises()
 
     expect(rows()).toEqual([
-      'Draft the mapping ERP-TA-5.1 Add description',
-      'Load the vendors ERP-TA-5.2 Add description',
-      'Reconcile ERP-TA-5.4 Add description',
+      'Draft the mapping ERP-TA-5.1',
+      'Load the vendors ERP-TA-5.2',
+      'Reconcile ERP-TA-5.4',
     ])
     expect(count()).toBe('1 of 3 done')
     expect(box('Draft the mapping').checked).toBe(true)
@@ -237,7 +241,7 @@ describe('TaskSubtasks', () => {
       params: { path: { key: 'ERP', number: 5 } },
       body: { title: 'Sign off', description: '' },
     })
-    expect(rows().at(-1)).toBe('Sign off ERP-TA-5.5 Add description')
+    expect(rows().at(-1)).toBe('Sign off ERP-TA-5.5')
     expect(count()).toBe('1 of 4 done')
     expect(addField().value).toBe('')
     expect(document.activeElement).toBe(addField())
@@ -340,7 +344,7 @@ describe('TaskSubtasks', () => {
         body: { title: 'Load all vendors' },
       },
     )
-    expect(rows()[1]).toBe('Load all vendors ERP-TA-5.2 Add description')
+    expect(rows()[1]).toBe('Load all vendors ERP-TA-5.2')
     expect(document.activeElement).toBe(menuButton('ERP-TA-5.2'))
 
     await choose('ERP-TA-5.4', 'Rename')
@@ -348,29 +352,36 @@ describe('TaskSubtasks', () => {
     document.activeElement!.dispatchEvent(esc)
     await flushPromises()
     expect(esc.defaultPrevented).toBe(true)
-    expect(rows()[2]).toBe('Reconcile ERP-TA-5.4 Add description')
+    expect(rows()[2]).toBe('Reconcile ERP-TA-5.4')
     expect(document.activeElement).toBe(menuButton('ERP-TA-5.4'))
     // The cancelled rename sent nothing: still only the first one's.
     expect(patch.mock.calls).toHaveLength(1)
   })
 
-  it("keeps the first one's Move up and the last one's Move down listed with their reasons", async () => {
-    mountChecklist(MANAGER, listOf(THREE))
-    await flushPromises()
+  it.each([
+    ['', 'Add description'],
+    ['Use the vendor sheet.', 'Edit description'],
+  ])(
+    "lists a row's actions in order, the moves it can't make with their reasons (description '%s')",
+    async (description, action) => {
+      mountChecklist(MANAGER, listOf([{ ...THREE[0]!, description }, THREE[1]!]))
+      await flushPromises()
 
-    menuButton('ERP-TA-5.1').click()
-    await flushPromises()
+      menuButton('ERP-TA-5.1').click()
+      await flushPromises()
 
-    expect(menuItems()).toEqual([
-      'Rename',
-      'Move to top (already first)',
-      'Move up (already first)',
-      'Move down',
-      'Move to bottom',
-      'Delete…',
-    ])
-    await expectNoA11yViolations(document.body)
-  })
+      expect(menuItems()).toEqual([
+        'Rename',
+        action,
+        'Move to top (already first)',
+        'Move up (already first)',
+        'Move down',
+        'Move to bottom',
+        'Delete…',
+      ])
+      await expectNoA11yViolations(document.body)
+    },
+  )
 
   it('moves one down after its neighbor, the list reloaded, focus kept on its menu', async () => {
     const reordered = [THREE[0]!, THREE[2]!, THREE[1]!]
@@ -454,7 +465,12 @@ describe('TaskSubtasks', () => {
     await flushPromises()
 
     const described = box('Load the vendors').getAttribute('aria-describedby')!
-    expect(document.getElementById(described)!.textContent!.trim()).toBe('ERP-TA-5.2')
+    const id = document.getElementById(described)!
+    expect(id.textContent!.trim()).toBe('ERP-TA-5.2')
+    // Muted, and only where there's room beside the title (T0j.3).
+    expect([...id.classList]).toEqual(
+      expect.arrayContaining(['text-text-muted', 'hidden', '@sm:inline']),
+    )
   })
 
   it('refuses an empty rename at its field, sending nothing', async () => {
@@ -560,42 +576,56 @@ describe('TaskSubtasks', () => {
 
   describe('descriptions', () => {
     const WITH = [{ ...subtask(1, 'Draft the mapping'), description: 'Use the **vendor** sheet.' }]
-    const li = (n: number) =>
-      document.querySelector<HTMLElement>(`li[data-subtask="${taskId(100 + n)}"]`)!
-    const inRow = (n: number, text: string) =>
-      [...li(n).querySelectorAll<HTMLButtonElement>('button')].find(
-        (b) => b.textContent!.trim() === text,
-      )!
-    const disclosure = (n: number) =>
-      li(n).querySelector<HTMLButtonElement>('button[data-description]')!
+    const id = (n: number) => `ERP-TA-5.${n}`
+
+    const addTo = (n: number) => choose(id(n), 'Add description')
+    const edit = (n: number) => choose(id(n), 'Edit description')
+    const rowButtons = (n: number) =>
+      [...document.querySelectorAll(`[data-subtask="${taskId(100 + n)}"] button`)].map((button) =>
+        button.getAttribute('aria-label'),
+      )
+    // The control that opened the editor, where focus goes back.
+    const opener = (n: number) => menuButton(id(n))
+
+    const section = () => document.querySelector('section')!
+    const editor = () => document.querySelector<HTMLTextAreaElement>('textarea')
+    // The subtask whose description is in the editor, by the field's label.
+    const edited = () => editor()?.labels[0]!.textContent!.trim()
+    const press = async (text: string) => {
+      ;[...section().querySelectorAll('button')]
+        .find((b) => !b.closest('dialog') && b.textContent!.trim() === text)!
+        .click()
+      await flushPromises()
+    }
     const inDialog = async (text: string) => {
       const dialog = document.querySelector('dialog[open]')!
       ;[...dialog.querySelectorAll('button')].find((b) => b.textContent!.trim() === text)!.click()
       await flushPromises()
     }
     const type = async (value: string) => {
-      const area = document.querySelector<HTMLTextAreaElement>('textarea')!
-      area.value = value
-      area.dispatchEvent(new Event('input'))
+      editor()!.value = value
+      editor()!.dispatchEvent(new Event('input'))
       await flushPromises()
     }
+    const menuOf = async (n: number) => {
+      menuButton(id(n)).click()
+      await flushPromises()
+      return menuItems()
+    }
 
-    it("opens a subtask's description, read with Edit for a manager", async () => {
+    it('reads a description rendered, and edits it from its own text', async () => {
       mountChecklist(MANAGER, listOf([...WITH, subtask(2, 'Load the vendors')]))
       await flushPromises()
 
-      expect(disclosure(1).textContent!.trim()).toBe('Description')
-      expect(disclosure(1).getAttribute('aria-label')).toBe('Description of ERP-TA-5.1')
-      expect(disclosure(1).getAttribute('aria-expanded')).toBe('false')
-      expect(disclosure(2).getAttribute('aria-label')).toBe('Add description to ERP-TA-5.2')
-      disclosure(1).click()
-      await flushPromises()
+      expect(section().querySelector('strong')!.textContent).toBe('vendor')
+      // Read under its title, with no button of its own (T0j.4).
+      expect(rowButtons(1)).toEqual(['More actions for ERP-TA-5.1'])
+      await expectNoA11yViolations(document.body)
 
-      expect(disclosure(1).getAttribute('aria-expanded')).toBe('true')
-      expect(li(1).querySelector('strong')!.textContent).toBe('vendor')
-      // Several may be open: each Edit is told apart by its row's ID.
-      const described = inRow(1, 'Edit').getAttribute('aria-describedby')!
-      expect(document.getElementById(described)!.textContent).toBe('ERP-TA-5.1')
+      await edit(1)
+      expect(edited()).toBe('Description of ERP-TA-5.1')
+      expect(editor()!.value).toBe('Use the **vendor** sheet.')
+      expect(document.activeElement).toBe(editor())
       await expectNoA11yViolations(document.body)
     })
 
@@ -608,84 +638,136 @@ describe('TaskSubtasks', () => {
         .spyOn(client, 'PATCH')
         .mockResolvedValueOnce(ok({ ...THREE[1]!, description: 'Needs the new sheet.' }))
 
-      disclosure(2).click()
-      await flushPromises()
-      expect(document.activeElement).toBe(document.querySelector('textarea'))
+      await addTo(2)
+      expect(document.activeElement).toBe(editor())
       expect(dirty()).toBe(false)
       await type('Needs the new sheet.')
       expect(dirty()).toBe(true)
-      inRow(2, 'Save').click()
-      await flushPromises()
+      await press('Save')
 
       expect(patch).toHaveBeenCalledWith('/api/projects/{key}/tasks/{number}/subtasks/{n}', {
         params: { path: { key: 'ERP', number: 5, n: 2 } },
         body: { description: 'Needs the new sheet.' },
       })
-      expect(disclosure(2).textContent!.trim()).toBe('Description')
-      expect(li(2).textContent).toContain('Needs the new sheet.')
-      expect(document.activeElement).toBe(disclosure(2))
+      expect(editor()).toBeNull()
+      expect(section().textContent).toContain('Needs the new sheet.')
+      expect(document.activeElement).toBe(opener(2))
       expect(await said()).toContain('ERP-TA-5.2 description saved.')
       expect(dirty()).toBe(false)
     })
 
-    it('cancels with Cancel or Esc, sending nothing, and closes an empty one', async () => {
+    it('cancels with Cancel or Esc, sending nothing, focus back where it was opened', async () => {
       mountChecklist(MANAGER, listOf([...WITH, subtask(2, 'Load the vendors')]))
       await flushPromises()
       const patch = vi.spyOn(client, 'PATCH')
 
-      disclosure(2).click()
-      await flushPromises()
+      await addTo(2)
       await type('x')
-      inRow(2, 'Cancel').click()
-      await flushPromises()
-      expect(li(2).querySelector('textarea')).toBeNull()
-      expect(disclosure(2).getAttribute('aria-expanded')).toBe('false')
-      expect(document.activeElement).toBe(disclosure(2))
+      await press('Cancel')
+      expect(editor()).toBeNull()
+      expect(document.activeElement).toBe(opener(2))
 
-      disclosure(1).click()
-      await flushPromises()
-      inRow(1, 'Edit').click()
-      await flushPromises()
+      await edit(1)
       const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
-      document.querySelector('textarea')!.dispatchEvent(esc)
+      editor()!.dispatchEvent(esc)
       await flushPromises()
       // Cancelled here, so the side panel around it stays open.
       expect(esc.defaultPrevented).toBe(true)
-      expect(document.activeElement).toBe(disclosure(1))
-      expect(li(1).querySelector('textarea')).toBeNull()
-      expect(li(1).querySelector('strong')).toBeTruthy()
+      expect(editor()).toBeNull()
+      expect(document.activeElement).toBe(opener(1))
       expect(patch).not.toHaveBeenCalled()
     })
 
-    it('closes the row when an empty description is saved, and offers Add description', async () => {
+    it('offers Add description again once an empty one is saved', async () => {
       mountChecklist(MANAGER, listOf(WITH))
       await flushPromises()
       vi.spyOn(client, 'PATCH').mockResolvedValueOnce(ok({ ...WITH[0]!, description: '' }))
 
-      disclosure(1).click()
-      await flushPromises()
-      inRow(1, 'Edit').click()
-      await flushPromises()
+      await edit(1)
       await type('')
-      inRow(1, 'Save').click()
-      await flushPromises()
+      await press('Save')
 
-      expect(disclosure(1).textContent!.trim()).toBe('Add description')
-      expect(disclosure(1).getAttribute('aria-expanded')).toBe('false')
+      expect(editor()).toBeNull()
+      expect(section().textContent).not.toContain('vendor')
+      expect(await menuOf(1)).toContain('Add description')
     })
 
-    it('a viewer sees Description only where there is one, and no Edit', async () => {
+    it('a viewer reads a description where there is one, and can change none', async () => {
       mountChecklist(READER, listOf([...WITH, subtask(2, 'Load the vendors')]))
       await flushPromises()
 
-      expect(disclosure(1).textContent!.trim()).toBe('Description')
-      expect(li(2).querySelector('button')).toBeNull()
-      disclosure(1).click()
-      await flushPromises()
-      expect(li(1).textContent).toContain('vendor')
-      expect(inRow(1, 'Edit')).toBeUndefined()
+      expect(section().querySelector('strong')!.textContent).toBe('vendor')
+      expect(document.querySelector('[data-subtask] button')).toBeNull()
       await expectNoA11yViolations(document.body)
     })
+
+    it.each([
+      ['a manager', MANAGER, ['More actions for ERP-TA-5.1']],
+      ['a reader', READER, []],
+    ])(
+      'offers %s Show more only while a description is cut, then Show less',
+      async (_who, task, others) => {
+        // jsdom lays nothing out: each text is a line of 20 px, and as tall as `full` says.
+        let full = 60
+        let resize = () => {}
+        vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(20)
+        vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => full)
+        vi.stubGlobal(
+          'ResizeObserver',
+          class {
+            constructor(callback: () => void) {
+              resize = callback
+            }
+            observe() {
+              resize()
+            }
+            disconnect() {}
+          },
+        )
+        mountChecklist(task, listOf(WITH))
+        await flushPromises()
+
+        expect(rowButtons(1)).toEqual([...others, 'Show more of ERP-TA-5.1'])
+        const more = document.querySelector<HTMLButtonElement>('button[aria-label^="Show more"]')!
+        const text = document.getElementById(more.getAttribute('aria-controls')!)!
+        expect(more.textContent!.trim()).toBe('Show more')
+        expect(more.getAttribute('aria-expanded')).toBe('false')
+        expect([...more.classList]).toEqual(
+          expect.arrayContaining(['text-xs', 'text-text-muted', 'underline']),
+        )
+        expect(text.textContent).toContain('Use the vendor sheet.')
+        expect(text.classList).toContain('line-clamp-1')
+        await expectNoA11yViolations(document.body)
+
+        more.click()
+        await flushPromises()
+        expect(rowButtons(1)).toEqual([...others, 'Show less of ERP-TA-5.1'])
+        expect(more.textContent!.trim()).toBe('Show less')
+        expect(more.getAttribute('aria-expanded')).toBe('true')
+        expect(text.classList).not.toContain('line-clamp-1')
+
+        // Closed in a panel widened meanwhile, all of it on the line: the button keeps its focus.
+        full = 20
+        more.focus()
+        more.click()
+        await flushPromises()
+        expect(rowButtons(1)).toEqual([...others, 'Show more of ERP-TA-5.1'])
+        expect(document.activeElement).toBe(more)
+
+        // The panel's next resize.
+        resize()
+        await flushPromises()
+        expect(rowButtons(1)).toEqual(others)
+
+        // A link in it focused opens it, and it closes after, or a narrower panel would leave it open.
+        text.dispatchEvent(new Event('focusin'))
+        await flushPromises()
+        expect(text.classList).not.toContain('line-clamp-1')
+        text.dispatchEvent(new Event('focusout'))
+        await flushPromises()
+        expect(text.classList).toContain('line-clamp-1')
+      },
+    )
 
     it('shows a 422 at the editor with the text kept, then a 403 in the alert with a reload', async () => {
       const { reload, get } = mountChecklist(MANAGER, listOf(THREE), listOf(THREE))
@@ -699,25 +781,21 @@ describe('TaskSubtasks', () => {
           },
         ]),
       )
-      disclosure(2).click()
-      await flushPromises()
+      await addTo(2)
       await type('too long')
-      inRow(2, 'Save').click()
-      await flushPromises()
-      expect(li(2).textContent).toContain('Use fewer characters.')
-      expect(document.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('too long')
+      await press('Save')
+      expect(section().textContent).toContain('Use fewer characters.')
+      expect(editor()!.value).toBe('too long')
+      expect(document.activeElement).toBe(editor())
 
       patch.mockResolvedValueOnce(FORBIDDEN)
-      inRow(2, 'Save').click()
-      await flushPromises()
+      await press('Save')
       expect(reload).toHaveBeenCalled()
       expect(get).toHaveBeenCalledTimes(2)
       expect(document.querySelector('[role=alert]')!.textContent).toContain(
         "You can't change ERP-TA-5.2.",
       )
-      // Refused with no description to read, the row closes rather than show an empty view.
-      expect(li(2).querySelector('textarea')).toBeNull()
-      expect(disclosure(2).getAttribute('aria-expanded')).toBe('false')
+      expect(editor()).toBeNull()
     })
 
     it('says any other failed save in the alert, the text kept', async () => {
@@ -726,102 +804,59 @@ describe('TaskSubtasks', () => {
       vi.spyOn(client, 'PATCH').mockResolvedValueOnce(
         failed(500, { code: 'internal_error', message: '', details: {} }),
       )
-      disclosure(2).click()
-      await flushPromises()
+      await addTo(2)
       await type('x')
-      inRow(2, 'Save').click()
-      await flushPromises()
+      await press('Save')
 
       expect(document.querySelector('[role=alert]')!.textContent).toContain(
         "Couldn't save the description. Try again in a moment.",
       )
-      expect(document.querySelector('textarea')!.value).toBe('x')
+      expect(editor()!.value).toBe('x')
     })
 
     it("renders a heading in a subtask's description under the Subtasks h2", async () => {
       mountChecklist(MANAGER, listOf([{ ...subtask(1, 'Draft'), description: '# Steps' }]))
       await flushPromises()
-      disclosure(1).click()
-      await flushPromises()
 
-      expect(li(1).querySelector('h3')!.textContent).toBe('Steps')
+      expect(section().querySelector('h3')!.textContent).toBe('Steps')
     })
 
     it("asks before another row's editor drops typed text, and keeps it on Keep editing", async () => {
       const { wrapper } = mountChecklist(MANAGER, listOf(THREE))
       await flushPromises()
       const dirty = () => (wrapper.vm as unknown as { dirty: boolean }).dirty
-      disclosure(2).click()
-      await flushPromises()
+      await addTo(2)
       await type('typed for two')
 
-      disclosure(4).click()
-      await flushPromises()
+      await addTo(4)
       expect(document.querySelector('dialog[open] h2')!.textContent).toBe('Discard your changes?')
       expect(document.querySelector('dialog[open]')!.textContent).toContain(
         "Your edits to the description of ERP-TA-5.2 aren't saved. Opening the editor of ERP-TA-5.4 discards them.",
       )
       await inDialog('Keep editing')
-      expect(li(2).querySelector('textarea')!.value).toBe('typed for two')
-      expect(disclosure(4).getAttribute('aria-expanded')).toBe('false')
+      expect([edited(), editor()!.value]).toEqual(['Description of ERP-TA-5.2', 'typed for two'])
       expect(dirty()).toBe(true)
 
-      disclosure(4).click()
-      await flushPromises()
+      await addTo(4)
       await inDialog('Discard changes')
-      expect(li(2).querySelector('textarea')).toBeNull()
-      expect(disclosure(2).getAttribute('aria-expanded')).toBe('false')
-      expect(document.activeElement).toBe(li(4).querySelector('textarea'))
-      expect(dirty()).toBe(false)
-    })
-
-    it('closes an open editor with its disclosure: at once when untouched, asking first when typed in', async () => {
-      const { wrapper } = mountChecklist(MANAGER, listOf([...WITH, subtask(2, 'Load the vendors')]))
-      await flushPromises()
-      const dirty = () => (wrapper.vm as unknown as { dirty: boolean }).dirty
-
-      disclosure(2).click()
-      await flushPromises()
-      disclosure(2).click()
-      await flushPromises()
-      expect(document.querySelector('dialog[open]')).toBeNull()
-      expect(li(2).querySelector('textarea')).toBeNull()
-      expect(disclosure(2).getAttribute('aria-expanded')).toBe('false')
-
-      disclosure(1).click()
-      await flushPromises()
-      inRow(1, 'Edit').click()
-      await flushPromises()
-      await type('changed')
-      disclosure(1).click()
-      await flushPromises()
-      expect(document.querySelector('dialog[open]')!.textContent).toContain(
-        'Closing it discards them.',
-      )
-      await inDialog('Discard changes')
-      expect(li(1).querySelector('textarea')).toBeNull()
-      expect(disclosure(1).getAttribute('aria-expanded')).toBe('false')
-      expect(document.activeElement).toBe(disclosure(1))
+      expect([edited(), editor()!.value]).toEqual(['Description of ERP-TA-5.4', ''])
+      expect(document.activeElement).toBe(editor())
       expect(dirty()).toBe(false)
     })
 
     it('a 404 on save: the subtask is gone, the list reloads and the alert says so', async () => {
       const { get } = mountChecklist(MANAGER, listOf(THREE), listOf(THREE))
       await flushPromises()
-      vi.spyOn(client, 'PATCH').mockResolvedValueOnce(
-        failed(404, { code: 'not_found', message: '', details: {} }),
-      )
-      disclosure(2).click()
-      await flushPromises()
+      vi.spyOn(client, 'PATCH').mockResolvedValueOnce(NOT_FOUND)
+      await addTo(2)
       await type('x')
-      inRow(2, 'Save').click()
-      await flushPromises()
+      await press('Save')
 
       expect(get).toHaveBeenCalledTimes(2)
       expect(document.querySelector('[role=alert]')!.textContent).toContain(
         "ERP-TA-5.2 isn't there any more.",
       )
-      expect(document.querySelector('textarea')).toBeNull()
+      expect(editor()).toBeNull()
     })
 
     it('keeps the editor while its save is in flight: another row waits, asking nothing', async () => {
@@ -832,21 +867,18 @@ describe('TaskSubtasks', () => {
       vi.spyOn(client, 'PATCH').mockReturnValueOnce(
         new Promise<Patched>((resolve) => (land = resolve)),
       )
-      disclosure(2).click()
-      await flushPromises()
+      await addTo(2)
       await type('typed for two')
-      inRow(2, 'Save').click()
-      await flushPromises()
+      await press('Save')
 
-      disclosure(4).click()
-      await flushPromises()
+      await addTo(4)
       expect(document.querySelector('dialog[open]')).toBeNull()
-      expect(li(2).querySelector('textarea')!.value).toBe('typed for two')
-      expect(disclosure(4).getAttribute('aria-expanded')).toBe('false')
+      expect([edited(), editor()!.value]).toEqual(['Description of ERP-TA-5.2', 'typed for two'])
 
       land(ok({ ...THREE[1]!, description: 'typed for two' }) as Patched)
       await flushPromises()
-      expect(li(2).textContent).toContain('typed for two')
+      expect(editor()).toBeNull()
+      expect(section().textContent).toContain('typed for two')
     })
 
     it('closes the edit of a subtask deleted from its menu', async () => {
@@ -854,13 +886,13 @@ describe('TaskSubtasks', () => {
       await flushPromises()
       const dirty = () => (wrapper.vm as unknown as { dirty: boolean }).dirty
       vi.spyOn(client, 'DELETE').mockResolvedValueOnce(noContent())
-      disclosure(2).click()
-      await flushPromises()
+      await addTo(2)
       await type('typed for two')
 
       await choose('ERP-TA-5.2', 'Delete…')
       await inDialog('Delete')
 
+      expect(editor()).toBeNull()
       expect(rows()).toHaveLength(2)
       expect(dirty()).toBe(false)
     })
@@ -868,12 +900,9 @@ describe('TaskSubtasks', () => {
     it('offers no Rename while the description is in the editor', async () => {
       mountChecklist(MANAGER, listOf(THREE))
       await flushPromises()
-      disclosure(2).click()
-      await flushPromises()
-      menuButton('ERP-TA-5.2').click()
-      await flushPromises()
+      await addTo(2)
 
-      expect(menuItems()).not.toContain('Rename')
+      expect(await menuOf(2)).not.toContain('Rename')
     })
   })
 })

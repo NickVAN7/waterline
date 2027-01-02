@@ -145,6 +145,9 @@ function press(name: string) {
 const dialogOpen = () => document.querySelector('dialog[open]')
 const text = () => document.body.textContent!.replace(/\s+/g, ' ')
 const heading = () => document.querySelector('h2')!
+// The hint under the buttons (R0j.4): a line led by an icon, outside the closed dialogs.
+const hints = () =>
+  [...document.querySelectorAll('section p:has(> svg)')].filter((p) => !p.closest('dialog'))
 const alertText = () => document.querySelector('[role=alert]')!.textContent!
 const answering = (latest: Request | null) =>
   ((path: string, options?: Options) =>
@@ -292,6 +295,61 @@ describe('ApprovalSection', () => {
       expect(document.querySelector('[role=alertdialog]')).toBeNull()
     },
   )
+
+  // R0j.4. Bug: the reason as plain text beside the button, read as one more control.
+  it('the hint shows while a request is pending', async () => {
+    mountSection(requirement(), request())
+    await flushPromises()
+
+    expect(hints().map((p) => p.textContent!.trim())).toEqual([
+      'A request is pending: cancel it to request approval again.',
+    ])
+    const [hint] = hints()
+    expect([...hint!.classList]).toEqual(expect.arrayContaining(['text-sm', 'text-text-muted']))
+    expect(hint!.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true')
+    expect(button('Request approval')!.getAttribute('aria-describedby')).toBe(hint!.id)
+    await expectNoA11yViolations(document.body)
+  })
+
+  // Bug: the hint left behind once its cause is gone.
+  it("none once it's decided", async () => {
+    const r = requirement()
+    const { wrapper, get } = mountSection(r, request())
+    await flushPromises()
+    expect(hints()).toHaveLength(1)
+    get.mockImplementation(
+      answering(
+        request({
+          status: 'approved',
+          completed_at: '2026-11-04T09:00:00Z',
+          approvals: [row('u-vera', 'Vera Viewer', { decision: 'approved' })],
+          allowed_actions: [],
+        }),
+      ),
+    )
+
+    await wrapper.setProps({ requirement: { ...r, version: r.version + 1 } })
+    await flushPromises()
+
+    expect(hints()).toEqual([])
+    expect(text()).not.toContain('A request is pending')
+    expect(button('Request approval')!.hasAttribute('aria-describedby')).toBe(false)
+  })
+
+  // Bug: a sentence per blocked button, or the pending one shown beside it.
+  it('a rejected requirement says why, once', async () => {
+    mountSection(requirement({ status: 'rejected' }), request())
+    await flushPromises()
+
+    expect(hints().map((p) => p.textContent!.trim())).toEqual([
+      "A rejected requirement can't be approved: change its status first.",
+    ])
+    expect(
+      ['Request approval', 'Approve by hand'].map((name) =>
+        button(name)!.getAttribute('aria-describedby'),
+      ),
+    ).toEqual([hints()[0]!.id, hints()[0]!.id])
+  })
 
   it('keeps Cancel request on a rejected requirement with a request pending, the rest blocked', async () => {
     mountSection(requirement({ status: 'rejected' }), request({ flagged: true }))
@@ -625,15 +683,16 @@ describe('ApprovalSection', () => {
     expect(divider()).not.toBeNull()
   })
 
-  it('puts the blocked Request approval last while a request is pending, its reason beside it', async () => {
+  it('puts the blocked Request approval last while a request is pending, its reason on the line below', async () => {
     mountSection(requirement(), request())
     await flushPromises()
 
     expect(order()).toEqual(['Cancel request', 'Approve by hand', 'Request approval'])
     expect(variantOf('Cancel request')).toBe('secondary')
-    expect(button('Request approval')!.nextElementSibling!.textContent).toContain(
-      'A request is pending',
-    )
+    expect(hints()).toHaveLength(1)
+    const row = button('Request approval')!.parentElement!
+    expect(row.contains(hints()[0]!)).toBe(false)
+    expect(row.nextElementSibling).toBe(hints()[0])
   })
 
   it('makes Re-request the primary on a flagged request', async () => {

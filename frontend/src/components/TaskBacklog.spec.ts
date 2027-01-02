@@ -215,14 +215,20 @@ describe('TaskBacklog', () => {
     expect([badge.textContent, badge.querySelector('svg') !== null]).toEqual([label, true])
   })
 
-  it('draws the drag handle as a size-5 icon in a control-height square, text-text (R18.2)', async () => {
+  it('draws the drag handle as a size-6 grip in a control-height square, text-text, filled on hover (R0j.8)', async () => {
     mountBacklog()
     await flushPromises()
 
     const handle = row('PMT-TA-1').querySelector('td span.cursor-grab')!
-    expect(handle.className).toContain('size-(--control-height-sm)')
-    expect(handle.className).toContain('text-text')
-    expect(handle.querySelector('svg')!.getAttribute('class')).toContain('size-5')
+    expect([...handle.classList]).toEqual(
+      expect.arrayContaining([
+        'size-(--control-height)',
+        'rounded-md',
+        'text-text',
+        'hover:bg-hover',
+      ]),
+    )
+    expect([...handle.querySelector('svg')!.classList]).toContain('size-6')
   })
 
   it("links each ID to the task in the side panel, keeping the list's query (UI-SHL-11)", async () => {

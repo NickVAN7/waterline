@@ -43,7 +43,7 @@ filters; the backlog's own Status filter, order, and **Show done and cancelled**
 backlog.
 
 To change a task's status, drag its card to another column, or open it and choose the status
-from **Actions**. Drag a card up or down its column to change its place. If you can't make that
+from **Change status**. Drag a card up or down its column to change its place. If you can't make that
 change, for example moving someone else's task to Done, the card stays where it was and a message
 says it couldn't be moved. If the board changed since you loaded it, it reloads and asks you to
 move the task again. Selecting a card (click it, or press Enter or Space) opens it beside the
@@ -52,7 +52,8 @@ board; on a smaller screen, choose **Open** once it's selected.
 ## Read and change a task
 
 Select a task to read it beside the list, or choose **Open full page** (an icon at the top of the
-panel, like **Copy link** and the **Actions** menu, ≡) to give it a page of its own. Its type,
+panel, like **Copy link**) to give it a page of its own. **Change status** and the **Actions** menu (≡)
+are beside its title. Its type,
 priority, assignee, and phase are on one line at the top. **More details** opens the rest, in
 three groups:
 
@@ -70,7 +71,7 @@ date**, **Estimate**, **Time taken**, **Severity** (for a defect), or **Descript
 was in. Type a date, or pick it from the calendar beside it; leave a field empty to clear it. The
 assignee, the reviewer, and the reporter are people who can change the project's tasks.
 
-To move the task along, open **Actions**, which lists only the statuses you can move it to. To
+To move the task along, select **Change status**, which lists only the statuses you can move it to. To
 change who may see it as restricted, choose **Actions**, then **Change restriction…**. Members can
 raise a task's restriction; only the project's admins can lower it, and never below the project's
 own.
@@ -83,11 +84,10 @@ own.
 
 Under a task's description, **Subtasks** is its checklist, with how many are done. Type a title
 in **New subtask** and press Enter (or **Add**); the field stays ready for the next one. Tick a
-subtask's box when it's done. Its **⋯** menu renames it, moves it up or down the list, or deletes
-it, for good.
+subtask's box when it's done. Its **⋯** menu renames it, adds or edits its description, moves it
+up or down the list, or deletes it, for good.
 
-A subtask can have a description. Select **Description** on its row to read it, and **Edit** to
-change it; a subtask without one shows **Add description**.
+A subtask's description shows its first line under the title. Select **Show more** to read the rest.
 
 **History**, below the subtasks, lists who changed the task and when: its status, people,
 dates, and the rest. Changes to its title, description, type, time taken, and subtasks aren't

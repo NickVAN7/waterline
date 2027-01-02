@@ -61,6 +61,8 @@ test('the backlog: a long list moved by the menu, a task in the panel, in our co
   expect(Math.round(list.y - add.y - add.height)).toBe(12)
   expect((await count.boundingBox())!.y).toBeGreaterThanOrEqual(list.y + list.height)
   await expect(rows(page).first()).toContainText(`Task 1 ${stamp}`)
+  // The handle doesn't make its row taller than the scroller counts on: 3rem and a border (R0j.8).
+  expect((await rows(page).first().boundingBox())!.height).toBeLessThanOrEqual(49)
   // The scroller draws only what's near the view: fewer rows than tasks.
   expect(await rows(page).count()).toBeLessThan(COUNT)
   await expectNoA11yViolations(page)

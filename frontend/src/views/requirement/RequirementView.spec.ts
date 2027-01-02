@@ -141,6 +141,8 @@ const definition = (term: string) =>
 // The Actions menu (R16.8): absent when it would be empty, else its items' labels.
 const moreButton = () =>
   document.querySelector<HTMLButtonElement>('main button[aria-label="Actions"]')
+const statusButton = () =>
+  document.querySelector<HTMLButtonElement>('main button[aria-label="Change status of ERP-RQ-7"]')
 const moreItems = () => [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
 async function moreLabels(): Promise<string[]> {
   if (!moreButton()) return []
@@ -221,6 +223,25 @@ describe('RequirementView', () => {
     const more = document.querySelector('main details')!
     expect(more.querySelector('summary')!.textContent!.trim()).toBe('More details')
     expect(terms(more)).toEqual(['Parent', 'Restriction'])
+  })
+
+  // R0j.6, DL-491 (6). Bug: a pair left stacked, or the edit form losing its spacing.
+  it('puts each term in More details beside its value; the edit form keeps them stacked', async () => {
+    await mountAt([READER], [ok(withActions('requirement.update'))])
+    const look = (root: string) =>
+      [...document.querySelectorAll(`${root} dl > div`)].map((pair) => [
+        pair.querySelector('dt')!.textContent,
+        pair.classList.contains('flex-col'),
+        pair.classList.contains('gap-2') &&
+          ['min-w-28', 'shrink-0'].every((c) => pair.querySelector('dt')!.classList.contains(c)),
+      ])
+
+    expect(look('main details')).toEqual([
+      ['Parent', false, true],
+      ['Restriction', false, true],
+    ])
+    await more('Edit')
+    expect(look('main form')).toContainEqual(['Restriction', true, false])
   })
 
   it('has its trail above the h1: the org, the project, Requirements, its ancestors, then itself (DL-327, DL-328)', async () => {
@@ -341,7 +362,9 @@ describe('RequirementView', () => {
 
     expect(bars()).toEqual([true, false])
     expect(tabs()[0]!.classes()).toEqual(expect.arrayContaining(['border-accent', 'font-medium']))
-    expect(tabs()[1]!.classes()).toContain('font-normal')
+    // Every tab in the strips' text (UI-SHL-16, R0j.3): told apart by the bar, never by weight.
+    expect(tabs()[1]!.classes()).toEqual(expect.arrayContaining(['font-medium', 'text-lg']))
+    expect(tabs()[1]!.classes()).not.toContain('font-normal')
     expect(tabs()[1]!.classes()).not.toContain('border-transparent')
     await tabs()[1]!.trigger('click')
     expect(bars()).toEqual([false, true])
@@ -580,29 +603,21 @@ describe('RequirementView', () => {
   })
 
   describe('the Actions menu (R16.8)', () => {
-    it('offers Edit, the statuses and the other actions in one Actions menu', async () => {
+    it('offers Edit and the other actions in one Actions menu, the statuses not among them (DL-489)', async () => {
       await mountAt([READER], [ok(withActions('requirement.update', 'requirement.delete'))])
 
       expect(document.querySelectorAll('main button[aria-label="Actions"]')).toHaveLength(1)
-      expect(document.querySelector('main button[aria-label^="Change status"]')).toBeNull()
       expect(document.querySelector('main button[aria-label^="More actions"]')).toBeNull()
-      expect(await moreLabels()).toEqual([
-        'Edit',
-        'Draft (current)',
-        'In progress',
-        'Done',
-        'Rejected',
-        'Deferred',
-        'Approved is set by an approval.',
-        'Delete…',
-      ])
+      expect(await moreLabels()).toEqual(['Edit', 'Delete…'])
     })
 
-    it('hides Actions while editing', async () => {
+    it('hides Actions and the status button while editing', async () => {
       await mountAt([READER], [ok(withActions('requirement.update'))])
+      expect(statusButton()).not.toBeNull()
       await more('Edit')
 
       expect(moreButton()).toBeNull()
+      expect(statusButton()).toBeNull()
     })
 
     it('focuses Actions after Edit is closed', async () => {
@@ -615,8 +630,8 @@ describe('RequirementView', () => {
     })
   })
 
-  describe('the status items of the Actions menu (DL-148)', () => {
-    const menuButton = moreButton
+  describe('the status menu (DL-148, DL-489)', () => {
+    const menuButton = statusButton
     const items = moreItems
     async function choose(label: string) {
       menuButton()!.click()
@@ -641,30 +656,32 @@ describe('RequirementView', () => {
       await flushPromises()
 
       expect(items().map((li) => li.textContent!.trim())).toEqual([
-        'Edit',
         'Draft (current)',
         'In progress',
         'Done',
         'Rejected',
         'Deferred',
-        'Approved is set by an approval.',
       ])
+      // The note is under the list, which it describes (DL-395).
+      const list = document.querySelector('[role=menu]')!
+      expect(document.getElementById(list.getAttribute('aria-describedby')!)!.textContent).toBe(
+        'Approved is set by an approval.',
+      )
       // Marked three ways (DL-395): the check, "(current)", and `aria-disabled`; the rest plain.
       expect(items().map((li) => li.getAttribute('aria-disabled'))).toEqual([
-        null,
         'true',
         null,
         null,
         null,
         null,
-        'true',
       ])
-      // Each status holds the check, so the labels line up; only the current one's shows.
-      expect(
-        items()
-          .slice(1, -1)
-          .map((li) => li.querySelector('svg')!.classList.contains('invisible')),
-      ).toEqual([false, true, true, true, true])
+      expect(items().map((li) => li.querySelector('svg') !== null)).toEqual([
+        true,
+        false,
+        false,
+        false,
+        false,
+      ])
       await expectNoA11yViolations(document.body)
     })
 
@@ -675,14 +692,12 @@ describe('RequirementView', () => {
       await flushPromises()
 
       expect(items().map((li) => li.textContent!.trim())).toEqual([
-        'Edit',
         'Draft',
         'Approved (current)',
         'In progress',
         'Done',
         'Rejected',
         'Deferred',
-        'Approved is set by an approval.',
       ])
     })
 
@@ -696,16 +711,26 @@ describe('RequirementView', () => {
       expect(document.activeElement).toBe(menuButton())
     })
 
-    it('sends the status with the version read, and shows what the server answers', async () => {
+    it('status is changed from its own button', async () => {
       const patch = vi
         .spyOn(client, 'PATCH')
         .mockResolvedValue(
           ok({ ...withActions('requirement.update'), status: 'deferred', version: 2 }),
         )
-      const { wrapper } = await mountAt([READER], [ok(withActions('requirement.update'))])
+      const { wrapper } = await mountAt(
+        [project({ allowed_actions: ['project.view', 'requirement.view', 'task.create'] })],
+        [ok(withActions('requirement.update'))],
+      )
+      // Beside the title, in this order (R0j.2, R0j.5).
+      expect(
+        [...wrapper.get('h1').element.closest('header')!.querySelectorAll('button')]
+          .filter((b) => !b.closest('nav'))
+          .map((b) => b.getAttribute('aria-label') ?? b.textContent!.trim()),
+      ).toEqual(['Change status of ERP-RQ-7', 'Actions', 'Add task'])
 
       await choose('Deferred')
 
+      // With the version read.
       expect(patch).toHaveBeenCalledWith('/api/projects/{key}/requirements/{number}', {
         params: { path: { key: 'ERP', number: 7 } },
         body: { version: 1, status: 'deferred' },
@@ -731,6 +756,19 @@ describe('RequirementView', () => {
       await flushPromises()
 
       expect(historyCalls()).toHaveLength(2)
+    })
+
+    it('a change under way shows on the button (UI-FRM-8)', async () => {
+      vi.spyOn(client, 'PATCH').mockReturnValue(new Promise(() => {}) as never)
+      await mountAt([READER], [ok(withActions('requirement.update'))])
+
+      await choose('Deferred')
+
+      const pending = [...document.querySelectorAll('main button:not([aria-label])')].find(
+        (b) => b.textContent!.trim() === 'Changing…',
+      )!
+      expect(pending.getAttribute('aria-disabled')).toBe('true')
+      expect(moreButton()!.getAttribute('aria-disabled')).toBeNull()
     })
 
     it('reloads History after a restriction change, which leaves the version as it was (DL-168)', async () => {
@@ -815,7 +853,7 @@ describe('RequirementView', () => {
     })
 
     // Bug: the dismissal unsaid, or focus left where the alert was (UI-FBK-13, DL-448).
-    it('dismissing the failure says so and returns focus to Actions', async () => {
+    it('dismissing the failure says so and returns focus to the status button', async () => {
       vi.spyOn(client, 'PATCH').mockResolvedValue(
         failed(500, { code: 'internal_error', message: '', details: {} }),
       )
@@ -828,6 +866,24 @@ describe('RequirementView', () => {
       expect(wrapper.find('[role=alert]').exists()).toBe(false)
       expect(document.activeElement).toBe(menuButton())
       await vi.waitFor(() => expect(live()).toBe('Alert dismissed'))
+    })
+
+    // Bug: focus sent to the status button that went with the permission, so it's lost.
+    it('dismissing it returns focus to Actions once the status button is gone', async () => {
+      vi.spyOn(client, 'PATCH').mockResolvedValue(
+        failed(403, { code: 'forbidden', message: '', details: {} }),
+      )
+      const { wrapper } = await mountAt(
+        [READER],
+        [ok(withActions('requirement.update')), ok(withActions('requirement.delete'))],
+      )
+      await choose('Deferred')
+      expect(menuButton()).toBeNull()
+
+      await wrapper.get('[role=alert] button[aria-label="Dismiss alert"]').trigger('click')
+      await flushPromises()
+
+      expect(document.activeElement).toBe(moreButton())
     })
 
     // Bug: focus sent to a menu that, with nothing to show, has no button, so it's lost.

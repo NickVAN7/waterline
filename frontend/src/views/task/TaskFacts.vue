@@ -24,7 +24,12 @@ const props = defineProps<{
   part: 'summary' | 'people' | 'reporter' | 'planning' | 'requirement' | 'restriction'
   /** In edit mode, whether the user may change the restriction (from ⋯ More actions). */
   restrictable?: boolean
+  /** In view mode: each term beside its value (DL-491). */
+  inline?: boolean
 }>()
+
+const pair = computed(() => (props.inline ? 'flex gap-2' : 'flex flex-col gap-1'))
+const term = computed(() => (props.inline ? 'min-w-28 shrink-0 leading-6' : ''))
 
 const day = (value: string | null) => (value ? calendarDay(value) : 'None')
 const amount = (value: string | null) => (value === null ? 'None' : Number(value).toLocaleString())
@@ -79,9 +84,9 @@ const planning = computed(() => [
     </div>
   </template>
   <template v-if="part === 'people' || part === 'reporter'">
-    <div v-for="person in people" :key="person.term" class="flex flex-col gap-1">
-      <dt class="text-sm font-medium text-text-muted">{{ person.term }}</dt>
-      <dd class="m-0 flex flex-wrap items-center gap-2">
+    <div v-for="person in people" :key="person.term" :class="pair">
+      <dt class="text-sm font-medium text-text-muted" :class="term">{{ person.term }}</dt>
+      <dd class="m-0 min-w-0 break-words flex flex-wrap items-center gap-2">
         <template v-if="person.name"
           >{{ person.name }}
           <Badge v-if="person.active === false" :tone="DEACTIVATED.tone" :icon="DEACTIVATED.icon">{{
@@ -92,9 +97,9 @@ const planning = computed(() => [
       </dd>
     </div>
   </template>
-  <div v-if="part === 'requirement'" class="flex flex-col gap-1">
-    <dt class="text-sm font-medium text-text-muted">Requirement</dt>
-    <dd class="m-0">
+  <div v-if="part === 'requirement'" :class="pair">
+    <dt class="text-sm font-medium text-text-muted" :class="term">Requirement</dt>
+    <dd class="m-0 min-w-0 break-words">
       <template v-if="task.requirement"
         ><!-- One in the trash has no page to open: its ID as text. -->
         <span v-if="task.requirement.deleted" class="font-mono"
@@ -118,18 +123,14 @@ const planning = computed(() => [
       }}</Badge>
     </dd>
   </div>
-  <div
-    v-for="fact in part === 'planning' ? planning : []"
-    :key="fact.term"
-    class="flex flex-col gap-1"
-  >
-    <dt class="text-sm font-medium text-text-muted">{{ fact.term }}</dt>
-    <dd class="m-0">{{ fact.value }}</dd>
+  <div v-for="fact in part === 'planning' ? planning : []" :key="fact.term" :class="pair">
+    <dt class="text-sm font-medium text-text-muted" :class="term">{{ fact.term }}</dt>
+    <dd class="m-0 min-w-0 break-words">{{ fact.value }}</dd>
   </div>
-  <div v-if="part === 'restriction'" class="flex flex-col gap-1">
-    <dt class="text-sm font-medium text-text-muted">Restriction</dt>
+  <div v-if="part === 'restriction'" :class="pair">
+    <dt class="text-sm font-medium text-text-muted" :class="term">Restriction</dt>
     <!-- The restriction that applies, its own with the project's (DL-265). -->
-    <dd class="m-0">
+    <dd class="m-0 min-w-0 break-words">
       <RestrictionBadge
         v-if="task.effective_restriction_level || task.effective_restriction_categories.length"
         :project="{

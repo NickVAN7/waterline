@@ -27,7 +27,7 @@ import TabList from 'primevue/tablist'
 import TabPanel from 'primevue/tabpanel'
 import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
-import { computed, ref, useId, watch } from 'vue'
+import { computed, ref, Teleport, useId, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { api, client } from '@/api/client'
@@ -52,7 +52,9 @@ import CreateTaskDialog from '@/views/task/CreateTaskDialog.vue'
 import type { RunAction } from '@/components/MoreActionsMenu.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import ItemActionsMenu from '@/components/ItemActionsMenu.vue'
+import { ITEM_PANEL_ACTIONS } from '@/components/ItemPanel.vue'
 import Skeleton from '@/components/Skeleton.vue'
+import StatusMenu from '@/components/StatusMenu.vue'
 import { allows } from '@/composables/allowedActions'
 import { tabPt, useItemDetail } from '@/composables/useItemDetail'
 import NotFoundView from '@/views/errors/NotFoundView.vue'
@@ -105,6 +107,7 @@ const {
   changing,
   changeStatus,
   actionsMenu,
+  statusMenu,
   dismiss,
   saveRestriction,
   editing,
@@ -281,36 +284,40 @@ defineExpose({
     <template v-else>
       <!-- In the panel too: the list's banner is behind it, inert. -->
       <Alert v-if="project.archived" tone="info">{{ ARCHIVED_BANNER }}</Alert>
-      <!-- In the panel while editing, nothing's left in it: no empty gap above the form. -->
-      <header v-if="!inPanel || !editing" class="flex flex-col gap-2">
-        <!-- The page's h1 with its actions beside it (DL-326); in the panel, whose title is the
-             requirement's and whose top row holds its ID and status (DL-325), the actions alone. -->
-        <!-- In edit mode the actions go (F17): the form's Save and Cancel are the way out. -->
+      <!-- On the page, the h1 with its actions beside it (DL-326), then its ID and status; in the
+           panel, whose header has the title, ID, and status (DL-325), the actions alone, sent to
+           the box beside the title (DL-489). In edit mode they go (F17): the form's Save and Cancel
+           are the way out. -->
+      <component
+        :is="inPanel ? Teleport : 'header'"
+        v-if="!inPanel || !editing"
+        v-bind="
+          inPanel ? { to: `#${ITEM_PANEL_ACTIONS}`, defer: true } : { class: 'flex flex-col gap-2' }
+        "
+      >
         <component
           :is="inPanel ? 'div' : PageHeader"
-          v-if="!inPanel || !editing"
           v-bind="
             inPanel
-              ? { class: 'flex flex-wrap items-center gap-3' }
+              ? { class: 'contents' }
               : { title: editing ? editingTitle : requirement.title, crumbs, tabTitle: id }
           "
         >
+          <StatusMenu
+            v-if="!editing && allows(requirement, 'requirement.update')"
+            ref="statusMenu"
+            :name="id"
+            :status="requirement.status"
+            :options="statusOptions"
+            note="Approved is set by an approval."
+            :pending="changing"
+            @change="(status) => changeStatus(status as Status)"
+          />
           <ItemActionsMenu
             v-if="!editing"
             ref="actionsMenu"
             :on-edit="allows(requirement, 'requirement.update') ? edit : undefined"
-            :statuses="
-              allows(requirement, 'requirement.update')
-                ? {
-                    status: requirement.status,
-                    options: statusOptions,
-                    note: 'Approved is set by an approval.',
-                  }
-                : undefined
-            "
             :more="moreActions"
-            :pending="changing"
-            @change="(status) => changeStatus(status as Status)"
           />
           <!-- A task for this requirement (DL-434): created, it opens in the backlog. -->
           <Button
@@ -329,7 +336,7 @@ defineExpose({
             AWAITING_APPROVAL.label
           }}</Badge>
         </div>
-      </header>
+      </component>
       <Alert
         v-if="failure"
         ref="failureAlert"
@@ -375,7 +382,7 @@ defineExpose({
           </dl>
         </template>
       </EditRequirementForm>
-      <!-- Labelled groups of two columns of term and value (DL-325, DL-326, DL-451); no Planning,
+      <!-- Labelled groups, each term beside its value (DL-451, DL-491); no Planning,
            a requirement having none of its facts. -->
       <ItemDetails v-else>
         <template #summary>
@@ -396,6 +403,7 @@ defineExpose({
             :requirement="requirement"
             :ancestor-link="ancestorLink"
             part="classification"
+            inline
           />
         </DetailsGroup>
       </ItemDetails>
@@ -443,7 +451,7 @@ defineExpose({
           :pt="{
             content: {
               'aria-label': 'About this requirement',
-              class: 'flex gap-6',
+              class: 'flex flex-wrap gap-x-6',
             },
             activeBar: 'hidden',
           }"

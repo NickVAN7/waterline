@@ -10,7 +10,7 @@
 // Re-request, or an approver's decision) is its one primary button; Approve by hand is an outlined
 // (`secondary`) action after a divider (DL-469), its confirmation in the danger tone, naming the approvers it bypasses,
 // while a request is pending; a blocked Request approval comes after what can be done, its reason
-// beside it (F14, DL-377). A 403 waits for the host's reload of what
+// below the buttons (F14, DL-377). A 403 waits for the host's reload of what
 // the user may do (`reloadPage`) and reloads the request's own; a 409 waits for the requirement's
 // (`reloadRequirement`); only then does it look where focus is (UI-FRM-7). A named approver whose
 // row is pending decides in the decide panel (S2-C20a, DL-284); a decision that ends the request
@@ -29,6 +29,7 @@ import {
 import Alert from '@/components/Alert.vue'
 import Badge from '@/components/Badge.vue'
 import Button from '@/components/Button.vue'
+import Icon from '@/components/Icon.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import Skeleton from '@/components/Skeleton.vue'
@@ -100,7 +101,7 @@ const canCancel = computed(() => allows(request.value, 'approval_request.cancel'
 const canApprove = computed(() => allows(props.requirement, 'requirement.approve_manually'))
 const canDecide = computed(() => allows(request.value, 'approval.decide'))
 // A rejected requirement takes no new approval until its status changes (design-doc §6.2): the
-// server refuses it, so Request approval and Approve by hand show blocked, the reason beside them.
+// server refuses it, so Request approval and Approve by hand show blocked, the reason below them.
 const rejected = computed(() => props.requirement.status === 'rejected')
 // Request approval as the next step, or blocked by a pending request or the rejected status.
 const showRequest = computed(
@@ -503,7 +504,7 @@ const dismiss = () =>
           >Approve by hand</Button
         >
       </template>
-      <!-- Blocked: after what can be done, with its reason beside it (S3-C0o's critique, 4). -->
+      <!-- Blocked: after what can be done (S3-C0o's critique, 4), its reason below. -->
       <Button
         v-if="requestBlocked"
         ref="blockedButton"
@@ -512,13 +513,19 @@ const dismiss = () =>
         :aria-describedby="blockedId"
         >{{ reopens ? 'Re-open approval' : 'Request approval' }}</Button
       >
-      <p v-if="rejected && (requestBlocked || approveBlocked)" :id="blockedId" class="m-0 text-sm">
-        A rejected requirement can't be approved: change its status first.
-      </p>
-      <p v-else-if="requestBlocked" :id="blockedId" class="m-0 text-sm">
-        A request is pending: cancel it to request approval again.
-      </p>
     </div>
+    <p
+      v-if="requestBlocked || (rejected && approveBlocked)"
+      :id="blockedId"
+      class="m-0 flex items-start gap-2 text-sm text-text-muted"
+    >
+      <Icon name="info" />
+      {{
+        rejected
+          ? "A rejected requirement can't be approved: change its status first."
+          : 'A request is pending: cancel it to request approval again.'
+      }}
+    </p>
     <RequestApprovalDialog
       ref="dialog"
       :project-key="projectKey"

@@ -17,7 +17,12 @@ const props = defineProps<{
   requirement: components['schemas']['RequirementRead']
   ancestorLink: (number: number) => RouteLocationRaw
   part: 'classification' | 'people' | 'summary'
+  /** In view mode: each term beside its value (DL-491). */
+  inline?: boolean
 }>()
+
+const pair = computed(() => (props.inline ? 'flex gap-2' : 'flex flex-col gap-1'))
+const term = computed(() => (props.inline ? 'min-w-28 shrink-0 leading-6' : ''))
 
 const parent = computed(() => props.requirement.ancestors.at(-1))
 </script>
@@ -36,9 +41,9 @@ const parent = computed(() => props.requirement.ancestors.at(-1))
       >
     </dd>
   </div>
-  <div v-else-if="part === 'people'" class="flex flex-col gap-1">
-    <dt class="text-sm font-medium text-text-muted">Reporter</dt>
-    <dd class="m-0 flex flex-wrap items-center gap-2">
+  <div v-else-if="part === 'people'" :class="pair">
+    <dt class="text-sm font-medium text-text-muted" :class="term">Reporter</dt>
+    <dd class="m-0 min-w-0 break-words flex flex-wrap items-center gap-2">
       {{ requirement.reporter_name }}
       <Badge
         v-if="!requirement.reporter_is_active"
@@ -49,20 +54,20 @@ const parent = computed(() => props.requirement.ancestors.at(-1))
     </dd>
   </div>
   <template v-else>
-    <div class="flex flex-col gap-1">
-      <dt class="text-sm font-medium text-text-muted">Parent</dt>
-      <dd v-if="parent" class="m-0">
+    <div :class="pair">
+      <dt class="text-sm font-medium text-text-muted" :class="term">Parent</dt>
+      <dd v-if="parent" class="m-0 min-w-0 break-words">
         <RouterLink :to="ancestorLink(parent.number)" class="font-mono"
           >{{ projectKey }}-RQ-{{ parent.number }}</RouterLink
         >
         {{ parent.title }}
       </dd>
-      <dd v-else class="m-0">None</dd>
+      <dd v-else class="m-0 min-w-0 break-words">None</dd>
     </div>
-    <div class="flex flex-col gap-1">
-      <dt class="text-sm font-medium text-text-muted">Restriction</dt>
+    <div :class="pair">
+      <dt class="text-sm font-medium text-text-muted" :class="term">Restriction</dt>
       <!-- The restriction that applies, its own with the project's (DL-265). -->
-      <dd class="m-0">
+      <dd class="m-0 min-w-0 break-words">
         <RestrictionBadge
           v-if="
             requirement.effective_restriction_level ||

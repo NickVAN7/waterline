@@ -112,6 +112,22 @@ describe('ItemPanel below 80rem', () => {
     expect(follows(document.querySelector('dialog span')!, heading())).toBe(true)
   })
 
+  // DL-489, R0j.1. Bug: the buttons on a line of their own above the ID, or read before it.
+  it('the ID and the three buttons share a line, before the title', async () => {
+    await mountPanel()
+
+    const id = document.querySelector('dialog span')!
+    const follows = (a: Node, b: Node) =>
+      !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(follows(id, button('Open full page'))).toBe(true)
+    expect(follows(button('Close'), heading())).toBe(true)
+    const both = document.createRange()
+    both.setStart(id, 0)
+    both.setEnd(button('Close'), 0)
+    // The box that holds them both holds no title: it's their line.
+    expect(both.commonAncestorContainer.contains(heading())).toBe(false)
+  })
+
   // The ID and status come before the focused title. Bug: a screen reader opening the panel
   // never hears the status (S3-C0p critique, P1).
   it('describes its title by the ID and status, read as it takes focus', async () => {

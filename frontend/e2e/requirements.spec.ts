@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
 import { expectFocusNotObscured, expectNoA11yViolations } from './support/a11y'
 import { signIn } from './support/demo'
+import { expectPanelHeader } from './support/panel'
 import { expectOnlyTokenColors } from './support/theme'
 
 // Each theme run works in its own project, as one of its members, so neither sees the other's
@@ -532,8 +533,15 @@ test('creating a requirement: the editor and its Preview, its full page, then ed
   await expect(revisions.getByText("The description didn't change.")).toBeVisible()
   await expectOnlyTokenColors(page, '[role=tabpanel]')
   await expectNoA11yViolations(page)
-  // At 320 px the compare reflows: no sideways scroll (WCAG 1.4.10, UI-MD-3).
+  // At 320 px the compare reflows: no sideways scroll (WCAG 1.4.10, UI-MD-3); the tabs wrap inside
+  // the page (their list clips, so the page's width doesn't tell).
   await page.setViewportSize({ width: 320, height: size.height })
+  expect(
+    await page
+      .getByRole('tablist', { name: 'About this requirement' })
+      .getByRole('tab')
+      .evaluateAll((tabs) => tabs.map((t) => t.getBoundingClientRect().right <= innerWidth)),
+  ).toEqual([true, true, true])
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
   ).toBeLessThanOrEqual(0)
@@ -684,7 +692,10 @@ test("a requirement's side panel: a stored payload doesn't run, and its status c
   await expectOnlyTokenColors(page, 'aside')
 
   // A change in the panel, from the keyboard; the row beside it follows.
-  const change = panel.getByRole('button', { name: 'Actions', exact: true })
+  const change = panel.getByRole('button', {
+    name: `Change status of ${key}-RQ-${created.number}`,
+    exact: true,
+  })
   await change.focus()
   await page.keyboard.press('Enter')
   await expect(panel.getByRole('menu')).toBeFocused()
@@ -713,7 +724,9 @@ test("a requirement's side panel: a stored payload doesn't run, and its status c
   await expect(change).toBeFocused()
   await page.keyboard.press('Enter')
   await panel.getByRole('menu').getByRole('menuitem', { name: 'Deferred' }).click()
-  await expect(panel.getByText('Status: Deferred')).toBeVisible()
+  await expect(panel.getByRole('menu')).toHaveCount(0)
+  // The badge, not the live region announcing the same words for a moment.
+  await expect(panel.locator('span', { hasText: 'Status: Deferred' })).toBeVisible()
   await expect(change).toBeFocused()
   await expect(openRow).toContainText('Deferred')
   // History, open below the description, shows the change, read back from the server (DL-147).
@@ -724,8 +737,8 @@ test("a requirement's side panel: a stored payload doesn't run, and its status c
   await expectNoA11yViolations(page)
   await expectOnlyTokenColors(page, 'aside')
 
-  // ⋯ More actions from the keyboard (DL-325): its menu under its button, in our colors.
-  const more = change
+  // Actions from the keyboard (DL-325): its menu under its button, in our colors.
+  const more = panel.getByRole('button', { name: 'Actions', exact: true })
   await more.focus()
   await page.keyboard.press('Enter')
   const moreMenu = page.getByRole('menu', { name: 'Actions' })
@@ -735,7 +748,9 @@ test("a requirement's side panel: a stored payload doesn't run, and its status c
   expect(Math.abs(moreOpened.y - (moreBox.y + moreBox.height))).toBeLessThan(12)
   await expectNoA11yViolations(page)
   await expectOnlyTokenColors(page, '[role=menu]')
-  // Esc in a dialog opened from the panel closes that dialog alone (UI-SHL-11), focus back on ⋯.
+  // The statuses have their own button (DL-489).
+  await expect(moreMenu.getByRole('menuitem', { name: /\(current\)$/ })).toHaveCount(0)
+  // Esc in a dialog opened from the panel closes that dialog alone (UI-SHL-11), focus back on Actions.
   await moreMenu.getByRole('menuitem', { name: 'Change restriction…' }).click()
   const restriction = page.getByRole('dialog', {
     name: `Restriction of ${key}-RQ-${created.number}`,
@@ -874,13 +889,17 @@ test("a requirement's page: a stored payload doesn't run, and its status changes
   await page.emulateMedia({ forcedColors: 'none' })
 
   // The status menu from the keyboard: focus goes into the menu, then back to its button.
-  const changeOnPage = page.getByRole('button', { name: 'Actions', exact: true })
+  const changeOnPage = page.getByRole('button', {
+    name: `Change status of ${key}-RQ-${created.number}`,
+    exact: true,
+  })
   await changeOnPage.focus()
   await page.keyboard.press('Enter')
   const menu = page.getByRole('menu')
   await expect(menu).toBeFocused()
   await expectNoA11yViolations(page)
   await menu.getByRole('menuitem', { name: 'In progress' }).click()
+  await expect(menu).toHaveCount(0)
   // The badge, not the live region announcing the same words for a moment.
   await expect(page.locator('span', { hasText: 'Status: In progress' })).toBeVisible()
   await expect(changeOnPage).toBeFocused()
@@ -894,6 +913,42 @@ test("a requirement's page: a stored payload doesn't run, and its status changes
   await expectOnlyTokenColors(page, '[role=tablist]')
   await expectOnlyTokenColors(page, '[role=tabpanel]')
   await expectNoA11yViolations(page)
+})
+
+// DL-489, R0j.1, R0j.2, in Globex's INV, whose requirements no tree test counts (DL-87): the
+// three actions at the panel's default width, then in the overlay.
+test("the panel's title shares its line with Change status, Actions and Add task, across 80rem", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await signIn(page, 'ivan')
+  const title = `Stock ${testInfo.project.name} ${Date.now()}`
+  const { number } = await createRequirement(page, 'INV', title)
+  const id = `INV-RQ-${number}`
+  await page.goto(`/globex/projects/INV/requirements?open=RQ-${number}`)
+  const header = { id, title, actions: [`Change status of ${id}`, 'Actions', 'Add task'] }
+
+  const pane = page.getByRole('complementary', { name: `Requirement ${id}` })
+  await expect(page.getByRole('separator', { name: 'Resize the panel' })).toHaveAttribute(
+    'aria-valuenow',
+    '560',
+  )
+  await expectPanelHeader(pane, header)
+  await expectNoA11yViolations(page)
+
+  // Crossing the width keeps the actions, and they work.
+  await page.setViewportSize({ width: 1000, height: 800 })
+  const overlay = page.getByRole('dialog', { name: title })
+  await expectPanelHeader(overlay, header)
+  await expectNoA11yViolations(page)
+  const change = overlay.getByRole('button', { name: `Change status of ${id}`, exact: true })
+  await change.click()
+  await page.getByRole('menuitem', { name: 'In progress' }).click()
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(change).toBeFocused()
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expectPanelHeader(pane, header)
 })
 
 test("a fast drag of the panel's edge beside a link resizes it", async ({ page }, testInfo) => {

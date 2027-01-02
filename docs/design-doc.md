@@ -1338,7 +1338,7 @@ requirement approval.
 - **Non-drag alternatives:** every draggable list offers "Move to top" / "Move to bottom",
   "Move up" / "Move down", and "Move after…" (place the item after one the user picks) menu
   actions, so every drag has a single-pointer alternative (WCAG 2.5.7, §1) and keyboard users
-  and long lists are served. On the board, the open task's status (in its Actions menu; from S5-C0j its own button, DL-489) is the
+  and long lists are served. On the board, the open task's status (its **Change status** button, DL-489) is the
   alternative to a cross-column drop, and the backlog's Move menu to a drop within a column, the
   two sharing one order (DL-345; S4-C18).
 

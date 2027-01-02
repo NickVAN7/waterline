@@ -61,6 +61,30 @@ describe('ItemDetails and DetailsGroup (DL-451)', () => {
     wrapper.unmount()
   })
 
+  // R0j.6, DL-491 (6). Bug: the facts still in two columns, too narrow for a value beside its
+  // term; or the edit form's fields, which keep two, drawn close too.
+  it('draws the facts in one column of close rows, the form as it was', async () => {
+    const wrapper = mount(
+      {
+        components: { ItemDetails, DetailsGroup },
+        template: `<main><ItemDetails><template #summary>${FACT}</template><DetailsGroup heading="Overview" list>${FACT}</DetailsGroup></ItemDetails><form><DetailsGroup heading="People"><input aria-label="Assignee" /></DetailsGroup></form></main>`,
+      },
+      { attachTo: document.body },
+    )
+
+    const facts = wrapper.get('details dl').classes()
+    expect(facts).toContain('gap-y-1.5')
+    expect(facts).not.toContain('@sm:grid-cols-2')
+    const groups = wrapper.get('details > div').classes()
+    expect(groups).toContain('gap-4')
+    expect(groups).not.toContain('gap-6')
+    expect(wrapper.get('form h3 + div').classes()).toEqual(
+      expect.arrayContaining(['gap-y-3', '@sm:grid-cols-2']),
+    )
+    await expectNoA11yViolations(wrapper)
+    wrapper.unmount()
+  })
+
   // Bug: a form's fields inside a `dl`, which may hold only term and value groups.
   it("holds a form's fields in a div, not a dl, without `list`", () => {
     const wrapper = mount(DetailsGroup, {
