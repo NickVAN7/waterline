@@ -129,8 +129,7 @@ underlying commands instead of running them, and stops at the first failing step
 | `wl audit` | Supply-chain gates (needs the network): `uv audit` on `uv.lock` and `backend/uv.lock`, `npm audit` on `frontend/package-lock.json` (both include dev dependencies), and gitleaks over the whole git history. Fails on any known vulnerability not in `audit-allowlist.toml`, or any secret. See "Supply-chain audit" below |
 | `wl lint` | Backend: ruff check, ruff format --check, pyright, import-linter. Frontend: ESLint, Prettier --check, vue-tsc. CLI and `.claude/hooks/`: ruff check, ruff format --check, pyright |
 | `wl review-copy <dir> [--with-env]` | A throwaway copy of the repository as it is about to be committed: a clone, the uncommitted changes (`git diff HEAD --binary`) applied, and the untracked, non-ignored files; `.env` only with `--with-env`, which also gives the copy a test database of its own (`WATERLINE_TEST_DATABASE=waterline_test_<8 hex>`, DL-392). The reviewers' sabotage copy and `fresh-clone-verifier`'s copy (DL-29). Never changes the repository |
-| `wl spec-freeze <paths>… \| --clear` | Freezes spec tests against edits during their checkpoint (the `checkpoint` skill runs it); `--clear` empties the list before the commit (DL-459) |
-| `wl tokens <since> [--json]` | The tokens this repository's Claude Code sessions used since an ISO date or datetime (UTC without an offset): the main session, then each subagent type, then the total. Read from the transcripts in `~/.claude/projects/`; a review record's "Cost" line |
+| `wl tokens <since>` | The tokens this repository's Claude Code sessions used since an ISO date or datetime (UTC without an offset): the main session, then each subagent type, then the total. Read from the transcripts in `~/.claude/projects/`; a review record's "Cost" line |
 | `wl discard-copy <dir>` | Drops a `--with-env` copy's test databases (its own and its workers') and deletes the copy (DL-392); refuses any other directory |
 | `wl test` | All tests with coverage gates |
 | `wl fmt` | ruff format and safe ruff fixes (backend, CLI, and `.claude/hooks/`); Prettier and safe ESLint fixes |
@@ -527,7 +526,10 @@ against it). Design-doc §5 has the rules; the build plan's "Authorization (§5)
 - **Endpoints on one entity** take `authorized(loader, action, module=...)`
   (`app/routers/deps.py`): `loader` is a dependency returning `(entity, target)` or None; the
   endpoint gets the entity only once the check passes (404 for missing or unseen, then the
-  module, then 403). `hide_denial=True` makes every denial a 404 (the access review).
+  module, then 403). `hide_denial=True` makes every denial a 404 (the access review). A
+  requirement's and a task's loaders call `load` and `load_deleted` (the trash) of their services'
+  shared base, `ItemService` (`app/services/item.py`), which also locks an item's row
+  (`_lock_live`).
 - **Lists** scope their query: `project_scope(ctx)` / `org_scope(ctx)` give the `Scope`, and
   `scope_clause(scope, id_column, workspace_column, org_column)` (`app/repositories/base.py`)
   the `WHERE`. A list of content across projects (My work's approvals, tasks, and reviews) takes
@@ -812,9 +814,11 @@ with the list's own action and loader, registered **before** the list's `…/{nu
 query model plus `columns=`, a `StrEnum` of the columns in their default order in `app/enums.py`.
 The service reads the rows through the same private method as the list (so its filters, scoping,
 and cap can't drift), builds a `CsvExport` (file name `{KEY}-<list>-{date}.csv`, headers, each
-row's values in `selected(query.columns, list(MyColumn))` order, `truncated`), and the router
+row's values in `selected(query.columns, list(MyColumn))` order, `truncated`, and `restriction`,
+which is `export_restriction(project, rows)` of the rows in the file, DL-488), and the router
 returns `csv_response(export)`: UTF-8 with a BOM, CRLF, every value cell through `cell()`
-(formula escaping), `Waterline-Truncated: true` when capped. Values read as on screen: labels
+(formula escaping), `Waterline-Truncated: true` when capped, and the restriction in the file name
+and `Waterline-Restriction`. Values read as on screen: labels
 from `app/core/labels.py` (a new enum member needs its label there, which
 `tests/unit/core/test_csv.py` checks, and the same words as the frontend's `labels.ts`), people
 by name, items by display ID, an empty cell for nothing.
@@ -926,8 +930,6 @@ a procrastinate connection; only the worker does.
   commits or rolls back with the data, and the worker isn't woken until the commit.
 - Arguments are IDs and plain values, never ORM objects. Jobs must be idempotent (every queue
   retries).
-- For "at most one pending job" pass a `queueing_lock`; the function returns `None` when a job
-  with that lock is already queued, and the caller's transaction stays usable.
 - Never call procrastinate's `defer_async()` directly: without the caller's connection it uses
   a separate transaction, and a failed request leaves an orphan job behind.
 
@@ -982,7 +984,7 @@ frontend/src/
                      layouts (AppLayout is the shell), shell/ (OrgMenu, UserMenu,
                      ProjectSelector, ProjectPages, LinkPopover, SidebarLink), labels.ts
                      (display labels),
-                     routeFocus.ts,
+                     routeFocus.ts, tip.ts (`v-tip`, an icon button's tooltip),
                      session.ts; unhandledErrors.ts (a component's error or a rejection nobody
                      caught: logged, and UnhandledAlert.vue's
                      alert); guards/auth.ts; styles/ (main.css, tokens.css, base.css);
@@ -991,24 +993,26 @@ frontend/src/
   components/        shared UI components: Button, Alert, FormAlert, FormField, TextField,
                      SelectField, PasswordField, PasswordRequirements, TemporaryPasswordField,
                      TemporaryPasswordNotice, Badge, EmptyState, ErrorState, Skeleton,
-                     Pagination, SuccessStatus, PageHeader, ModalDialog, ItemPanel,
-                     ConfirmDialog, GroupError, RowActions, MoreActionsMenu, Icon,
+                     Pagination, SuccessStatus, PageHeader, PageTabs (a page's tabs; their look in
+                     `tabLook.ts`, UI-SHL-16), ModalDialog, ItemPanel,
+                     ConfirmDialog, GroupError, MoreActionsMenu, Icon,
                      NameSlugSettings, FilterBar (a list's search, filters, and toggle,
                      UI-TBL-10),
                      CursorFeed (a cursor-paged feed with "Show more", UI-TBL-9),
                      PersonPicker (the searchable people combobox, DL-422) and
                      RequirementPicker over it (a form's requirements, searched locally),
                      TaskBoard and TaskCard (the board, the only SVAR import, UI-SVR-4),
-                     StatusMenu (a Change status menu: Actions' statuses, project home, DL-395),
-                     ItemActionsMenu (an item's one Actions menu: Edit, the statuses, and
-                     ⋯'s actions, R16.8),
+                     StatusMenu (a Change status menu: a task's, a requirement's, project home's,
+                     DL-395, DL-489),
+                     ItemActionsMenu (an item's one Actions menu: Edit and ⋯'s actions, R16.8),
                      TaskBacklog (the backlog: DataTable with row reorder, DL-372),
                      DateField and NumberField (PrimeVue's DatePicker and InputNumber on
                      FormField, DL-438)
-  composables/       shared logic: useFormErrors, useActionFailure, useAnnouncer, useLoad, useListQuery,
-                     usePasswordPolicy, useAvailability, useRouteOrg, useSettingsSave,
+  composables/       shared logic: useFormErrors, useActionFailure, useAnnouncer, useCopy,
+                     useLoad, useListQuery, usePasswordPolicy, useAvailability, useRouteOrg, useSettingsSave,
                      useSignOut, useTheme, usePeopleList,
                      useSplitWidth (the item panel's 80rem split width, DL-383),
+                     useItemPanel (a list page's open item: its URL, unsaved edits, delete),
                      useUsernameSuggestion, useWorkspace,
                      temporaryPassword,
                      allowedActions (`allows()`)
@@ -1165,7 +1169,8 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   `labels.ts`, as `TASK_SORTS`): the bar adds a Sort by group to Add filter and shows the sort in
   use as a chip; Clear resets it, and a saved filter keeps it (S4-C15). A widening toggle
   (`toggle`) is a checkbox item in the bar's List settings menu (`ListSettingsMenu`), at its
-  end; a list without a bar uses that menu on its own, as `OrgProjectsView.vue` does.
+  end; a page with a count or actions after the bar passes `settingsTo`, a selector for an element
+  last on that line, as `TasksView.vue` does (UI-TBL-10); a list without a bar uses that menu on its own, as `OrgProjectsView.vue` does.
 - **A success with no other visible trace** (a saved profile) shows `SuccessStatus` under the
   form's buttons, which is visible and polite.
 - **Allowed actions:** `allows(entity, 'project.create')` (`@/composables/allowedActions`)
@@ -1214,7 +1219,7 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   element marked `data-autofocus` (a confirmation's Cancel) or the first field (its title with
   `startOnTitle`, for a first field that opens a list on focus, DL-378), and closing
   returns focus to whatever had it, or to `fallbackFocus` when that's gone (a removed row).
-  `RowActions` puts focus back on its own button before an action runs, so a dialog it opens
+  `MoreActionsMenu` puts focus back on its own button before an action runs, so a dialog it opens
   returns there. Specs call `stubDialog()` (`@/test/overlay`): jsdom has no `showModal()`. A
   confirmation whose action moves focus itself (a navigation) passes `navigates`, so it doesn't
   return focus to its opener a task later (`ConfirmDialog`). A form
@@ -1233,16 +1238,15 @@ anything else, the not-found page. Every top-level segment is on the reserved-sl
   split pane at 80rem and wider, DL-383, named by `label`, with the resizing separator; its
   default width leaves `main`'s list 30rem, DL-385, and a drag belongs to the pointer that
   started it, a lost capture reverting it) and `<dialog>`
-  (the overlay below), and one teleport that moves the content, its `meta` slot (ID and status)
-  and default slot (the item) under its header, between them. The list page owns it from its URL
-  (`?open=RQ-7`): it calls `open()` when the query names an item, `swapped()` when it names
-  another, and `close()` when it goes. Close and Esc only emit `dismiss`, and the page changes
-  the URL (Back when the entry before is the list without it, else a replace); `closed` comes
-  once it has closed. So every way out goes through the page's `onBeforeRouteUpdate` and
-  `onBeforeRouteLeave`, which ask **Discard your changes?** (`ConfirmDialog` with `navigates`)
-  while the item's `dirty` is true. The item's view is shared with its full page
-  (`RequirementDetail`, with `inPanel`; its Actions menu is `ItemActionsMenu`, its fields in the forms
-  `RequirementFields`), and tells the list what it shows (`changed`), so the list updates its row
+  (the overlay below), and one teleport that moves the content, its `meta` slot (ID and status, on
+  the three buttons' line) and default slot (the item) under its header, between them. The list page calls
+  `useItemPanel` in `setup` with `parse` and `format` (its `?open=RQ-7`) and `reload`, and binds
+  `panel`, `detail`, `discarding`, `dismiss`, `closed`, and `deleted` in its template; it opens,
+  swaps, and closes the panel from the URL (Close goes Back when the entry before is the list
+  without it, else replaces). So every way out goes through its route guards, which ask **Discard
+  your changes?** while the item's `dirty` is true. The item's view is shared with its full page
+  (`RequirementDetail`, with `inPanel`, which teleports its buttons, `StatusMenu` and `ItemActionsMenu`, to
+  the box beside the panel's title, `ITEM_PANEL_ACTIONS`; its fields in the forms `RequirementFields`), and tells the list what it shows (`changed`), so the list updates its row
   in place (`RequirementsTree`'s `update()`; the tree's data is a shallow ref) and marks the open
   row (`openNumber`). Specs set the width with `stubWidth(wide)` (`@/test/overlay`; jsdom has no
   `matchMedia`), whose `resize()` crosses the breakpoint. The `<aside>` is teleported to
@@ -1606,16 +1610,12 @@ its one full list (DL-317); the root `CLAUDE.md` keeps only the rules for when t
     is yours to edit (DL-30), or git's own files:
     anything in `.git/`, `~/.gitconfig`, or `.config/git/` (DL-31).
   - **Protected paths** (`protect_files.py`): the lockfiles, `.env` files (not
-    `.env.example`), `.claude/settings.json`, `.claude/hooks/` and `.claude/spec-freeze.txt`
+    `.env.example`), `.claude/settings.json` and `.claude/hooks/`
     can't be edited by the file tools. Defends against an accidental edit by Claude's file tools;
     a `Bash` write is out of scope (the git guard's model, DL-391).
   - **Owner override** (DL-465): start the session with `WATERLINE_GUARDRAIL_EDIT=1` to let the
-    file tools edit `.claude/settings.json` and `.claude/hooks/`; the lockfiles, `.env` files and
-    the freeze list stay blocked.
-  - **Spec-test freeze** (`.claude/spec-freeze.txt`, `wl spec-freeze`): the files listed can't be
-    edited by the file tools. Defends against an accidental edit to a spec test during its
-    checkpoint; `wl spec-freeze --clear` by an agent is out of scope (the review record's hashes
-    catch the edit).
+    file tools edit `.claude/settings.json` and `.claude/hooks/`; the lockfiles and `.env` files stay
+    blocked.
   - **Permissions** (`.claude/settings.json` `permissions`, DL-480): `uv run wl` runs without
     asking, except `wl down -v`/`--volumes`, `wl own restore` and `wl own admin`, which wipe or
     overwrite data and ask. The read-only `docker` commands (`ps`, `compose ls|ps|logs|config`)

@@ -53,9 +53,9 @@ test('Activity: a change listed, filtered by item and date range, its ID opening
   await page.keyboard.press('Tab')
   await expect(items.getByRole('checkbox', { name: 'Task' })).toBeFocused()
   await page.keyboard.press('Space')
-  await expect(page.getByRole('button', { name: 'Item: Task' })).toBeVisible()
-  await page.keyboard.press('Escape')
+  // The choice closes the popover, focus on the chip (S5-C0i).
   await expect(page.getByRole('button', { name: 'Item: Task' })).toBeFocused()
+  await expect(items).toBeHidden()
   await expect(page).toHaveURL(/entity_type=task/)
 
   // Date: From today, To today (UTC), both inclusive: today's task is listed.

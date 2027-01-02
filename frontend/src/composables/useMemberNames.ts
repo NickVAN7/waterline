@@ -8,7 +8,7 @@
 import { ref, watch } from 'vue'
 
 import { api, ApiError, client } from '@/api/client'
-import { PERSON_PAGE, remaining } from '@/components/PersonPicker.vue'
+import { personSearch } from '@/components/PersonPicker.vue'
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -47,17 +47,11 @@ export function useMemberNames(projectKey: () => string, ids: () => string[]) {
   )
 
   /** The people a person filter's picker offers: the project members (`project.view`). */
-  async function search(q: string, offset: number) {
-    const page = await api(
-      client.GET('/api/projects/{key}/members', {
-        params: {
-          path: { key: projectKey() },
-          query: { limit: PERSON_PAGE, offset, ...(q ? { q } : {}) },
-        },
-      }),
-    )
-    return { items: page.items, more: remaining(page, offset) }
-  }
+  const search = personSearch((query) =>
+    api(
+      client.GET('/api/projects/{key}/members', { params: { path: { key: projectKey() }, query } }),
+    ),
+  )
 
   return { names, looking, search }
 }

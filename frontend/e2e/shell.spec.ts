@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { expectFocusNotObscured, expectNoA11yViolations } from './support/a11y'
 import { signIn } from './support/demo'
@@ -29,6 +29,32 @@ test('My work lists the projects the user can open, in the shell', async ({ page
   await expect(page.getByRole('navigation', { name: 'Project' })).toHaveCount(0)
   await expectNoA11yViolations(page)
   await expectFocusNotObscured(page)
+
+  // The whole row opens the project (R0f.6): clicked over its status, where only the row is.
+  const acme = page.getByRole('region', { name: 'Acme Manufacturing' })
+  const row = acme.getByRole('listitem')
+  const [box, status] = [
+    (await row.boundingBox())!,
+    (await row.getByText('Planning', { exact: true }).boundingBox())!,
+  ]
+  await row.click({
+    position: {
+      x: status.x + status.width / 2 - box.x,
+      y: status.y + status.height / 2 - box.y,
+    },
+  })
+  await expect(page).toHaveURL('/acme/projects/PORTAL')
+  await page.goBack()
+  await expect(page).toHaveURL('/')
+
+  // The star is above the link: the page stays. Pressed twice, casey's favorites end as they were.
+  const star = acme.getByRole('button', { name: 'Favorite Customer Portal' })
+  await expect(star).toHaveAttribute('aria-pressed', 'false')
+  await star.click()
+  await expect(star).toHaveAttribute('aria-pressed', 'true')
+  await star.click()
+  await expect(star).toHaveAttribute('aria-pressed', 'false')
+  await expect(page).toHaveURL('/')
 })
 
 // S3-C0f: My work's sections in order; an archived project is left out, its org's list one link
@@ -106,7 +132,9 @@ test('the org menu and project selector work from the keyboard', async ({ page }
   await switcher.focus()
   await page.keyboard.press('Enter')
   const orgs = page.getByRole('dialog', { name: 'Organizations' })
-  await expect(orgs.getByRole('link', { name: 'Acme Manufacturing' })).toBeFocused()
+  const org = orgs.getByRole('link', { name: 'Acme Manufacturing' })
+  await expect(org).toBeFocused()
+  await expectRingWhole(org)
   await page.keyboard.press('Escape')
   await expect(orgs).toHaveCount(0)
   await expect(switcher).toBeFocused()
@@ -116,10 +144,40 @@ test('the org menu and project selector work from the keyboard', async ({ page }
   await page.keyboard.press('Enter')
   const projects = page.getByRole('dialog', { name: 'Projects' })
   // Focus lands on the first project once the list has loaded, not on All projects.
-  await expect(projects.getByRole('link', { name: /Customer Portal/ })).toBeFocused()
+  const project = projects.getByRole('link', { name: /Customer Portal/ })
+  await expect(project).toBeFocused()
+  await expectRingWhole(project)
   await page.keyboard.press('Escape')
   await expect(selector).toBeFocused()
 })
+
+/** A focused popover row's ring, drawn outside its box, lies inside the box that scrolls the rows,
+ * which would clip it (R0g.1). */
+async function expectRingWhole(row: Locator): Promise<void> {
+  // Measured once the popover's opening animation has finished: it scales in.
+  await row
+    .page()
+    .waitForFunction(() =>
+      document.getAnimations().every((animation) => animation.playState !== 'running'),
+    )
+  await expect(row).toHaveCSS('outline-style', 'solid')
+  const scroller = row.locator('xpath=ancestor::*[@aria-busy][1]')
+  await expect(scroller).toHaveCSS('overflow-y', 'auto')
+  const ring = await row.evaluate((element) => {
+    const { outlineWidth, outlineOffset } = getComputedStyle(element)
+    return parseFloat(outlineWidth) + parseFloat(outlineOffset)
+  })
+  expect(ring).toBeGreaterThan(0)
+  const [inner, outer] = [(await row.boundingBox())!, (await scroller.boundingBox())!]
+  const room = {
+    left: inner.x - outer.x,
+    top: inner.y - outer.y,
+    right: outer.x + outer.width - (inner.x + inner.width),
+    bottom: outer.y + outer.height - (inner.y + inner.height),
+  }
+  // Half a pixel for the browser's rounding.
+  expect(Math.min(...Object.values(room)), JSON.stringify(room)).toBeGreaterThan(ring - 0.5)
+}
 
 // TD-137: past eight projects the selector's Filter searches on the server ("Showing 50 of 312"),
 // from the keyboard, in a real browser. The demo has no org that big, so its answer is grown from
@@ -157,6 +215,12 @@ test('the project selector past eight projects: Filter searches the server, by k
   await expect(rest.getByRole('link')).toHaveCount(49)
   await expect(projects).toContainText('Showing 50 of 312. Filter to find the rest.')
   await expectNoA11yViolations(page)
+  // Past the fold, each row Tab scrolls to shows its whole ring too (S5-C0g's UI review).
+  for (let row = 0; row < 10; row++) {
+    await page.keyboard.press('Tab')
+    await expect(rest.getByRole('link').nth(row)).toBeFocused()
+    await expectRingWhole(rest.getByRole('link').nth(row))
+  }
 
   await projects.getByRole('button', { name: 'Filter projects' }).focus()
   await page.keyboard.press('Enter')
@@ -259,11 +323,8 @@ test('the user menu opens Documentation, whose pages and sections open from the 
   )
   await expectNoA11yViolations(page)
 
-  // On the landing every group is closed (S4-C20): open one by its name, by keyboard.
-  await expect(sidebar.getByRole('link', { name: 'Requirements' })).toBeHidden()
-  const group = sidebar.locator('summary', { hasText: 'Using Waterline' })
-  await group.focus()
-  await page.keyboard.press('Enter')
+  // Every group starts open (R0g.5, DL-489): its pages are one click away.
+  await expect(sidebar.getByRole('link', { name: 'Requirements' })).toBeVisible()
   await sidebar.getByRole('link', { name: 'Requirements' }).click()
   await expect(page).toHaveURL('/docs/requirements')
   await expect(page.getByRole('heading', { level: 1, name: 'Requirements' })).toBeFocused()
@@ -384,19 +445,49 @@ test("a settings page's sections are divided, the first one not", async ({ page 
 
 test('account settings save the profile, and change password is its own page', async ({ page }) => {
   await signIn(page, 'casey')
+  await page.goto('/acme/projects/PORTAL')
+  const selector = page.getByRole('button', { name: /Project:/ })
+  const projectNav = page.getByRole('navigation', { name: 'Project' })
+  await expect(selector).toHaveText(/Customer Portal/)
+  await expect(projectNav).toBeVisible()
   await page.getByRole('button', { name: /Account menu/ }).click()
   await page.getByRole('menuitem', { name: 'Account settings' }).click()
 
   await expect(page.getByRole('menu')).toHaveCount(0)
   await expect(page).toHaveURL('/account')
   await expect(page.getByRole('heading', { level: 1, name: 'Account settings' })).toBeFocused()
-  const save = page.getByRole('button', { name: 'Save profile' })
+  // Account belongs to no project: its pages leave the sidebar (R0g.4, UI-SHL-6).
+  await expect(selector).toHaveText(/Choose a project/)
+  await expect(projectNav).toHaveCount(0)
+  // The email, to read and copy, not to change (R0f.5): focus reaches it.
+  const email = page.getByRole('textbox', { name: 'Email', exact: true })
+  await expect(email).toHaveValue('casey@harbor.example')
+  await expect(email).not.toBeEditable()
+  await email.click()
+  await expect(email).toBeFocused()
+
+  // Save's reason: not on the page at rest, always its description, and in the tooltip on keyboard
+  // focus and on hover (R0f.2, DL-486).
+  const save = page.getByRole('button', { name: 'Save profile', exact: true })
+  const reason = page.getByRole('tooltip')
   await expect(save).toHaveAttribute('aria-disabled', 'true')
-  await expect(page.getByText('No changes to save')).toBeVisible()
+  await expect(save).toHaveAccessibleDescription('No changes to save')
+  await expect(page.getByText('No changes to save')).toBeHidden()
+  await page.getByRole('textbox', { name: 'Username', exact: true }).focus()
+  await page.keyboard.press('Tab')
+  await expect(save).toBeFocused()
+  await expect(reason).toHaveText('No changes to save')
+  await expectNoA11yViolations(page)
+  await page.keyboard.press('Shift+Tab')
+  await expect(reason).toBeHidden()
+  await save.hover()
+  await expect(reason).toHaveText('No changes to save')
   // A space at the end of the name, which the server trims, so the shared demo account stays as
   // other tests expect it.
   const name = page.getByRole('textbox', { name: 'Name', exact: true })
   await name.fill((await name.inputValue()) + ' ')
+  await expect(save).toHaveAccessibleDescription('')
+  await expect(reason).toBeHidden()
   await save.click()
   await expect(page.getByText('Profile saved.')).toBeVisible()
   await expectNoA11yViolations(page)

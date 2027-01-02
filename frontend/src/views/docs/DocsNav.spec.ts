@@ -54,38 +54,30 @@ describe('DocsNav', () => {
     expect(wrapper.findAll('[aria-current="page"]').map((a) => a.text())).toEqual(['Trash'])
   })
 
-  it("opens the current page's group only", async () => {
+  const open = (wrapper: Awaited<ReturnType<typeof mountAt>>['wrapper']) =>
+    wrapper.findAll('details').map((d) => (d.element as HTMLDetailsElement).open)
+
+  // R0g.5, DL-489. Bug: only the current page's group open.
+  it('every group starts open', async () => {
     const { wrapper } = await mountAt('/docs/tasks')
 
-    const open = wrapper.findAll('details').map((d) => (d.element as HTMLDetailsElement).open)
-    expect(open).toEqual([false, true, false, false])
+    expect(open(wrapper)).toEqual([true, true, true, true])
   })
 
-  it("moving to another page opens that page's group only, even one the reader closed", async () => {
+  it('a closed group opens again on another page', async () => {
     const { wrapper, router } = await mountAt('/docs/tasks')
-    const open = () => wrapper.findAll('details').map((d) => (d.element as HTMLDetailsElement).open)
     wrapper.findAll('summary')[1]!.element.click()
     await flushPromises()
-    expect(open()).toEqual([false, false, false, false])
+    expect(open(wrapper)).toEqual([true, false, true, true])
 
-    await router.push('/docs/requirements')
+    // A section of the same page isn't another page: it stays closed.
+    await router.push('/docs/tasks#the-board')
     await flushPromises()
-    expect(open()).toEqual([false, true, false, false])
+    expect(open(wrapper)).toEqual([true, false, true, true])
 
     await router.push('/docs/workspace')
     await flushPromises()
-    expect(open()).toEqual([false, false, true, false])
-  })
-
-  it('a closed group opens on click', async () => {
-    const { wrapper } = await mountAt('/docs')
-    const first = wrapper.get('details')
-    expect((first.element as HTMLDetailsElement).open).toBe(false)
-
-    first.element.querySelector('summary')!.click()
-    await flushPromises()
-
-    expect((first.element as HTMLDetailsElement).open).toBe(true)
+    expect(open(wrapper)).toEqual([true, true, true, true])
   })
 
   it('has no accessibility violations', async () => {

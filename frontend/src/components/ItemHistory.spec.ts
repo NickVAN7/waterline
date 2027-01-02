@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { SEVERITY } from '@/app/labels'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { ANNOUNCE_DELAY_MS } from '@/composables/useAnnouncer'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, ok } from '@/test/api'
 
@@ -302,14 +302,9 @@ describe('ItemHistory', () => {
     expect(lines()).toEqual(['Ben Ortiz approved revision 3'])
   })
 
-  it("words a restriction change's levels and categories, none as the project's level", async () => {
+  it("words a restriction level's change, none as the project's level", async () => {
     mountHistory(
       feed([
-        entry('2', {
-          field_changed: 'restriction_categories',
-          old_value: '',
-          new_value: 'financial,pii',
-        }),
         entry('1', {
           field_changed: 'restriction_level',
           old_value: null,
@@ -320,10 +315,26 @@ describe('ItemHistory', () => {
     await flushPromises()
 
     expect(lines()).toEqual([
-      'Ben Ortiz changed the restriction categories from none to Financial, Personal data (PII)',
       "Ben Ortiz changed the restriction level from the project's level to Confidential",
     ])
   })
+
+  // R0k.1, DL-485: no entry names a category. Export control is the project's only, so no item's
+  // entry has it.
+  it.each([
+    ['', 'financial,pii'],
+    ['proprietary', ''],
+  ])(
+    "a hidden category's change says only that the restriction changed ('%s' to '%s')",
+    async (old_value, new_value) => {
+      mountHistory(
+        feed([entry('1', { field_changed: 'restriction_categories', old_value, new_value })]),
+      )
+      await flushPromises()
+
+      expect(lines()).toEqual(['Ben Ortiz changed the restriction'])
+    },
+  )
 
   it('shows more with "Show more", focused on the first new entry and announced (UI-TBL-9)', async () => {
     const { get } = mountHistory(

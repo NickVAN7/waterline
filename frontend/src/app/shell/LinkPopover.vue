@@ -9,12 +9,12 @@
 // ("12 projects.", "No projects match.") in a polite region outside the list's `aria-busy`, which a
 // screen reader holds back while it's set (DL-424).
 import Popover from 'primevue/popover'
-import { computed, h, nextTick, onBeforeUnmount, ref, watch, type FunctionalComponent } from 'vue'
+import { computed, h, nextTick, ref, useSlots, watch, type FunctionalComponent } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 
 import { SEARCH_DELAY_MS } from '@/components/FilterBar.vue'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
-import Icon from '@/components/Icon.vue'
+import { useAnnouncer } from '@/composables/useAnnouncer'
+import Icon, { type IconName } from '@/components/Icon.vue'
 
 export type PopoverLink = { id: string; label: string; detail?: string; to: RouteLocationRaw }
 
@@ -23,7 +23,7 @@ const props = defineProps<{
   name: string
   links: PopoverLink[]
   /** `links` in headed groups, shown while no filter is typed; an empty group isn't shown. */
-  groups?: { label: string; links: PopoverLink[] }[]
+  groups?: { label: string; icon?: IconName; links: PopoverLink[] }[]
   currentId?: string
   /** The links are loading (the list is `aria-busy`). */
   busy?: boolean
@@ -70,26 +70,37 @@ const grouped = computed(() => {
   return !filter.value.trim() && groups?.length ? groups : undefined
 })
 
-// The one link row, for the flat list and the groups.
-const LinkRow: FunctionalComponent<{ link: PopoverLink }> = ({ link }) =>
-  h('li', [
+const slots = useSlots()
+
+// The one link row, for the flat list and the groups. The current one is marked as the sidebar
+// marks a page (UI-TOK-9), and has the `under-current` slot below it.
+const LinkRow: FunctionalComponent<{ link: PopoverLink }> = ({ link }) => {
+  const current = link.id === props.currentId
+  const close = () => popover.value?.hide()
+  return h('li', [
     h(
       RouterLink,
       {
         to: link.to,
-        'aria-current': link.id === props.currentId ? 'true' : undefined,
-        class:
-          'flex min-h-(--control-height) flex-col justify-center rounded-md px-2 text-text no-underline hover:bg-hover',
-        onClick: () => popover.value?.hide(),
+        'aria-current': current ? 'true' : undefined,
+        class: [
+          'flex min-h-(--control-height) flex-col justify-center rounded-md pr-2 text-text no-underline',
+          current
+            ? 'ml-px border-l-3 border-accent bg-selected pl-2 font-semibold'
+            : 'pl-3 hover:bg-hover',
+        ],
+        onClick: close,
       },
       () => [
-        h('span', { class: link.id === props.currentId ? 'font-semibold' : '' }, link.label),
+        h('span', link.label),
         // So the name and detail aren't read as one word.
         ' ',
         link.detail ? h('span', { class: 'font-mono text-sm text-text-muted' }, link.detail) : null,
       ],
     ),
+    current ? slots['under-current']?.({ close }) : null,
   ])
+}
 
 const more = computed(() =>
   props.total !== undefined && props.total > props.links.length ? props.total : 0,
@@ -108,9 +119,7 @@ watch(filter, (term) => {
   }, SEARCH_DELAY_MS)
 })
 
-const announcement = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
-// Cleared and set again, so the same count after another search is announced too.
+const { said: announcement, announce } = useAnnouncer()
 watch(
   () => props.busy,
   (busy) => {
@@ -119,17 +128,14 @@ watch(
     // No total: the search failed, which its caller's alert says.
     if (props.total === undefined) return
     const count = props.total
-    announcement.value = ''
-    clearTimeout(announcing)
-    announcing = setTimeout(() => {
-      const plural = props.name.toLowerCase()
-      announcement.value = count
+    const plural = props.name.toLowerCase()
+    announce(
+      count
         ? `${count} ${count === 1 ? (props.singular ?? plural) : plural}.`
-        : `No ${plural} match.`
-    }, ANNOUNCE_DELAY_MS)
+        : `No ${plural} match.`,
+    )
   },
 )
-onBeforeUnmount(() => clearTimeout(announcing))
 
 function toggle(event: Event) {
   if (!expanded.value) emit('open')
@@ -232,26 +238,31 @@ function onHide() {
         <button
           v-else
           type="button"
-          class="inline-flex min-h-(--control-height) items-center gap-2 self-start rounded-md px-2 text-text-muted hover:bg-hover hover:text-text"
+          class="inline-flex min-h-(--control-height) items-center gap-2 self-start rounded-md pr-2 pl-3 text-text-muted hover:bg-hover hover:text-text"
           @click="startFilter"
         >
           <Icon name="search" />Filter {{ name.toLowerCase() }}
         </button>
       </template>
       <p v-if="search" class="sr-only" aria-live="polite">{{ announcement }}</p>
+      <!-- The padding, and the scroll padding once it scrolls, keep a row's focus ring unclipped. -->
       <div
         v-if="grouped"
         :aria-busy="busy ? 'true' : 'false'"
-        class="flex max-h-80 flex-col overflow-y-auto"
+        class="-mx-1 flex max-h-80 scroll-p-1 flex-col overflow-y-auto p-1"
       >
         <div
           v-for="(group, i) in grouped"
           :key="group.label"
           role="group"
           :aria-labelledby="`${popoverId}-g${i}`"
+          :class="i > 0 && 'mt-2 border-t border-border-subtle pt-2'"
         >
-          <p :id="`${popoverId}-g${i}`" class="m-0 px-2 text-sm text-text-muted">
-            {{ group.label }}
+          <p
+            :id="`${popoverId}-g${i}`"
+            class="m-0 flex items-center gap-2 pr-2 pl-3 text-sm font-semibold text-text"
+          >
+            <Icon v-if="group.icon" :name="group.icon" filled />{{ group.label }}
           </p>
           <ul class="m-0 flex list-none flex-col p-0">
             <LinkRow v-for="link in group.links" :key="link.id" :link="link" />
@@ -261,14 +272,18 @@ function onHide() {
       <ul
         v-else
         :aria-busy="busy ? 'true' : 'false'"
-        class="m-0 flex max-h-80 list-none flex-col overflow-y-auto p-0"
+        class="-mx-1 my-0 flex max-h-80 scroll-p-1 list-none flex-col overflow-y-auto p-1"
       >
         <LinkRow v-for="link in shown" :key="link.id" :link="link" />
-        <li v-if="!shown.length" class="px-2 py-1 text-text-muted">
+        <li v-if="!shown.length" class="py-1 pr-2 pl-3 text-text-muted">
           <slot name="empty">No {{ name.toLowerCase() }} match.</slot>
         </li>
       </ul>
-      <p v-if="more && !busy" :id="`${popoverId}-more`" class="m-0 px-2 text-sm text-text-muted">
+      <p
+        v-if="more && !busy"
+        :id="`${popoverId}-more`"
+        class="m-0 pr-2 pl-3 text-sm text-text-muted"
+      >
         Showing {{ links.length }} of {{ more }}. Filter to find the rest.
       </p>
       <slot name="footer" :close="() => popover?.hide()" />

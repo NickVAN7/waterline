@@ -3,7 +3,7 @@ API"; DL-76, DL-78)."""
 
 import dataclasses
 import uuid
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -42,7 +42,7 @@ from app.repositories.project import STATUS_ORDER, ProjectRepository
 from app.repositories.user import UserRepository
 from app.rules.identifiers import normalize_project_key, project_key_problem
 from app.rules.modules import ALL_MODULES, is_available, recommended_modules, seed_modules
-from app.rules.restriction import Restriction, change, levels_below, needed_rights
+from app.rules.restriction import Restriction, change, levels_below, needed_rights, strictest
 from app.rules.task_types import task_types
 from app.schemas.phase import PhaseItem
 from app.schemas.project import (
@@ -193,11 +193,18 @@ def export_control_confirmation(
     return details
 
 
-def _restriction(project: Project) -> Restriction:
+def _restriction(stored: Any) -> Restriction:
+    """A project's or a content item's own restriction, its categories stored as strings."""
     return Restriction(
-        project.restriction_level,
-        frozenset(RestrictionCategory(c) for c in project.restriction_categories),
+        stored.restriction_level,
+        frozenset(RestrictionCategory(c) for c in stored.restriction_categories),
     )
+
+
+def export_restriction(project: Project, rows: Iterable[Any]) -> Restriction:
+    """What marks an export of the project's content items (DL-488): the strictest restriction
+    among the project and the exported rows."""
+    return strictest(_restriction(project), map(_restriction, rows))
 
 
 def _stored(categories: frozenset[RestrictionCategory]) -> list[str]:

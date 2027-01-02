@@ -8,7 +8,7 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { installRouteFocus } from '@/app/routeFocus'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { ANNOUNCE_DELAY_MS } from '@/composables/useAnnouncer'
 import { useCurrentUserStore } from '@/stores/currentUser'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, ok, validationFailed } from '@/test/api'
@@ -591,13 +591,15 @@ describe('WorkstreamsView', () => {
       await mountAt([MANAGER], [list([FINANCE, DATA])])
 
       expect(document.querySelector('thead th')!.textContent!.trim()).toBe('Reorder')
-      // Ours, not PrimeVue's default (which has the same attribute): the grip in its square.
+      // Ours, not PrimeVue's default (which has the same attribute): the grip in its square, as the
+      // backlog's (R0j.8).
       const handles = [...document.querySelectorAll('tbody [data-pc-section=reorderablerowhandle]')]
-      expect(handles.map((h) => h.className.includes('size-(--control-height-sm)'))).toEqual([
+      const look = ['size-(--control-height)', 'rounded-md', 'text-text', 'hover:bg-hover']
+      expect(handles.map((h) => look.filter((c) => h.classList.contains(c)))).toEqual([look, look])
+      expect(handles.map((h) => h.querySelector('svg')?.classList.contains('size-6'))).toEqual([
         true,
         true,
       ])
-      expect(handles.every((h) => h.querySelector('svg'))).toBe(true)
     })
 
     it('a drop moves the workstream after its new neighbor, says so, and leaves focus where it was', async () => {

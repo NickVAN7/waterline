@@ -13,11 +13,13 @@
 // (UI-FRM-15). A confirmation step starts on Back (DL-117), and each step's text is read with the
 // control that gets focus (DL-118). A 403, or a refusal for a project's changed export control,
 // tells the page (`refused`), so it reloads what the user may do (UI-FRM-7, DL-116).
-// On an org (S3-C0m, Q12g, DL-379): the last step (confirm or create) also offers the org's
-// projects (`AlsoAddToProjects`), optional, sent with the add, all or nothing; their picks are the
-// dialog's, kept across steps, each export-controlled one confirmed, its box cleared when the
-// person changes. A refusal that says the list is out of date (a 403, a 404, export control
-// changed) loads it again.
+// On an org, an account that is already a member, or is deactivated, is refused under Email
+// (`memberCheck`). The last step (confirm or create) also offers the org's projects the person isn't
+// on (S3-C0m, Q12g, DL-379; `AlsoAddToProjects`), loaded for the email once it's checked, optional,
+// sent with the add, all or nothing; their picks are the dialog's, kept across steps, but only those
+// the step shows are sent. Each export-controlled one is confirmed, its box cleared when the person
+// changes. A refusal that says the list is out of date (a 403, a 404, export control changed) loads
+// it again.
 import { computed, nextTick, ref, watch } from 'vue'
 
 import { api, ApiError, client } from '@/api/client'
@@ -53,10 +55,17 @@ const authorized = ref(false)
 // The server's reason the account needs adding to the org too (`outside_org`).
 const joining = ref('')
 const picks = ref<Record<string, ProjectPick>>({})
-const projectList = useLoad(() => props.roster.memberProjects!())
+// The email the project list is for; '' until one has been checked.
+let projectsEmail = ''
+const projectList = useLoad(() => props.roster.memberProjects!(projectsEmail))
+// The picks the step shows: none while another email's list loads, or after a load that failed, so no
+// one is added to a project that wasn't on the screen.
+const shownPicks = computed(() =>
+  projectList.data.value && !projectList.error.value ? picks.value : {},
+)
 // A chosen export-controlled project not confirmed yet blocks the add, as the project's own box.
 const projectUnconfirmed = computed(() =>
-  Object.values(picks.value).some((pick) => pick.exportControlled && !pick.confirmed),
+  Object.values(shownPicks.value).some((pick) => pick.exportControlled && !pick.confirmed),
 )
 const blocked = computed(
   () => (!!props.roster.exportControlled && !authorized.value) || projectUnconfirmed.value,
@@ -99,11 +108,13 @@ function userCheck(query: { email: string }) {
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const BAD_EMAIL = 'Enter an email address like name@example.com.'
 
-async function open(): Promise<void> {
+// `keep`: Back from the picker, with the email and role already given (UI-FRM-13).
+async function open(keep = false): Promise<void> {
   step.value = 'email'
   // Member: every roster has it, a project's above its lowest, Viewer (S3-C0l).
-  role.value = 'member'
-  account.value = { email: '', name: '', username: '', password: '' }
+  if (!keep) role.value = 'member'
+  const email = keep ? account.value.email : ''
+  account.value = { email, name: '', username: '', password: '' }
   checkedEmail = ''
   usernameEdited.value = false
   authorized.value = false
@@ -114,7 +125,7 @@ async function open(): Promise<void> {
   picks.value = {}
   projectNote.value = ''
   projectsRetried.value = false
-  if (props.roster.memberProjects) void projectList.run()
+  projectsEmail = ''
   await dialog.value?.open()
 }
 
@@ -128,9 +139,21 @@ function clearConfirmations() {
   )
 }
 
+// The list for a checked email. Another email's list isn't shown while this one loads.
+function loadProjects(email: string) {
+  if (!props.roster.memberProjects) return
+  if (email !== projectsEmail) {
+    projectsEmail = email
+    projectList.data.value = undefined
+    projectList.error.value = undefined
+    projectsRetried.value = false
+  }
+  void projectList.run()
+}
+
 // The list again after a refusal that may mean it's out of date (the watch below reconciles).
 async function reloadProjects() {
-  if (props.roster.memberProjects) await projectList.run()
+  if (projectsEmail) await projectList.run()
 }
 
 // Whenever the list loads, the picks follow it: one no longer listed goes, one whose export
@@ -160,6 +183,17 @@ watch(projectList.data, (list) => {
   projectNote.value = said.join(' ')
 })
 
+// What a screen reader hears of the list: it loads once focus has moved past it. A failed Try again
+// is an alert of its own.
+const projectsStatus = computed(() => {
+  if (!props.roster.memberProjects || !['confirm', 'create'].includes(step.value)) return ''
+  if (projectList.error.value)
+    return projectsRetried.value ? '' : "Couldn't load the organization's projects."
+  const count = projectList.data.value?.length
+  if (count === undefined) return 'Loading the projects…'
+  return count === 1 ? '1 project to choose from.' : `${count} projects to choose from.`
+})
+
 // Try again on the step: a failure is a new alert; a load puts focus in the list, as its button goes.
 const projectsRetried = ref(false)
 const projectsStep = ref<InstanceType<typeof AlsoAddToProjects>>()
@@ -167,6 +201,15 @@ async function retryProjects() {
   projectsRetried.value = true
   if (await projectList.run()) await projectsStep.value?.focusFirst()
 }
+
+// A reload of the user's rights may take the chosen role off the list: the select would show it
+// blank, and still send it.
+watch(
+  () => props.roster.roles,
+  (roles) => {
+    if (!roles.some((r) => r.value === role.value)) role.value = 'member'
+  },
+)
 
 async function focus(target: NewAccountField | 'role' | 'alert') {
   await nextTick()
@@ -209,6 +252,13 @@ async function run(work: () => Promise<void>, saying: string): Promise<void> {
   }
 }
 
+// Why the existing account can't be added, in the add's own words and order (`services/roster.py`).
+async function refusal(email: string): Promise<string | undefined> {
+  const check = await props.roster.memberCheck?.(email)
+  if (check?.already_member) return 'This person is already a member.'
+  if (check?.inactive) return 'This account is deactivated.'
+}
+
 async function checkEmail(): Promise<void> {
   const empty = emailErrors.requireFilled({ email: account.value.email, role: role.value })
   if (empty) return focus(empty)
@@ -217,7 +267,10 @@ async function checkEmail(): Promise<void> {
   await run(async () => {
     const email = account.value.email
     const { exists } = (await userCheck({ email })) as { exists: boolean }
+    const refused = exists ? await refusal(email) : undefined
+    if (refused) return focus(emailErrors.invalidate('email', refused))
     if (!exists) checkedEmail = email
+    loadProjects(email)
     step.value = exists ? 'confirm' : 'create'
     await nextTick()
     if (exists) focusBack()
@@ -228,16 +281,17 @@ async function checkEmail(): Promise<void> {
 function options() {
   // From the project as it is now: a reload may have taken the export control, and the box, away.
   const exportControlConfirmed = !!props.roster.exportControlled && authorized.value
-  return { joinOrg: step.value === 'join', exportControlConfirmed, projects: picks.value }
+  return { joinOrg: step.value === 'join', exportControlConfirmed, projects: shownPicks.value }
 }
 
 async function addExisting(): Promise<void> {
   // Retry calls this directly, past the blocked button (UI-FRM-15).
   if (blocked.value) return
   await run(async () => {
-    await props.roster.add(account.value.email, role.value, options())
+    const sent = options()
+    await props.roster.add(account.value.email, role.value, sent)
     dialog.value?.close()
-    emit('done', `${account.value.email} added to ${props.roster.scope}${alsoTo()}.`)
+    emit('done', `${account.value.email} added to ${props.roster.scope}${alsoTo(sent.projects)}.`)
   }, 'Adding…')
 }
 
@@ -252,7 +306,11 @@ async function create(): Promise<void> {
     if (account.value.email !== checkedEmail) {
       const email = account.value.email
       const { exists } = (await userCheck({ email })) as { exists: boolean }
+      const refused = exists ? await refusal(email) : undefined
+      if (refused) return focus(createErrors.invalidate('email', refused))
       if (exists) {
+        // Without an account the list is the same one, every project, so the picks stay.
+        loadProjects(email)
         // The confirmation was for the account being created; this is another person (§3.1).
         clearConfirmations()
         step.value = 'confirm'
@@ -261,17 +319,20 @@ async function create(): Promise<void> {
       }
       checkedEmail = email
     }
-    await props.roster.create({ ...account.value, role: role.value }, options())
+    const sent = options()
+    await props.roster.create({ ...account.value, role: role.value }, sent)
+    createdAlsoTo.value = alsoTo(sent.projects)
     step.value = 'created'
-    emit('done', `${account.value.name} added to ${props.roster.scope}${alsoTo()}.`)
+    emit('done', `${account.value.name} added to ${props.roster.scope}${createdAlsoTo.value}.`)
     await nextTick()
     ;(doneButton.value?.$el as HTMLElement | undefined)?.focus()
   }, 'Creating the account…')
 }
 
-// " and 2 projects", for the done message, when the last step chose any.
-function alsoTo() {
-  const count = Object.keys(picks.value).length
+// " and 2 projects", for the done message, when any were sent.
+const createdAlsoTo = ref('')
+function alsoTo(sent: Record<string, ProjectPick>) {
+  const count = Object.keys(sent).length
   return count === 0 ? '' : count === 1 ? ' and 1 project' : ` and ${count} projects`
 }
 
@@ -505,7 +566,7 @@ defineExpose({ open })
     </form>
     <template v-else>
       <p id="add-created-what" class="m-0">
-        {{ account.name }} is added to {{ roster.scope }}{{ alsoTo() }}.
+        {{ account.name }} is added to {{ roster.scope }}{{ createdAlsoTo }}.
       </p>
       <TemporaryPasswordNotice :password="account.password" warning-id="add-created-warning" />
       <div>
@@ -518,5 +579,6 @@ defineExpose({ open })
       </div>
     </template>
     <p class="sr-only" aria-live="polite">{{ errors.announcement.value || status }}</p>
+    <p class="sr-only" aria-live="polite">{{ projectsStatus }}</p>
   </ModalDialog>
 </template>

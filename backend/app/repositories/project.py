@@ -69,6 +69,17 @@ class HomeFacts:
     pending_approvals: int
 
 
+def without_member(statement: Select[Project], email: str) -> Select[Project]:
+    """The projects where the account with this email has no explicit membership; all of them when
+    no account has it."""
+    on_project = exists().where(
+        ProjectMembership.project_id == Project.id,
+        ProjectMembership.user_id == User.id,
+        User.email == email.strip().lower(),
+    )
+    return statement.where(~on_project)
+
+
 class ProjectRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session

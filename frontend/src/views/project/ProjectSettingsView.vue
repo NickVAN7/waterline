@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // A project's settings (`/{org_slug}/projects/{key}/settings`; build plan, "Web screens"; design-doc
 // §1.1, §3.1), each part shown only when `allowed_actions` allows it:
-// - details and modules (`project.update`): name, description, type, status, the lead (the
-//   project's active members, and a deactivated current lead marked, DL-296; no lead flagged), and the modules
-//   once one has shipped (DL-402), with a warning when a recommended module, or one holding data, is turned off;
-// - restriction (`project.raise_restriction`): the level and the categories, without export
-//   control (DL-133), which a project made export-controlled through the API keeps;
+// - details and modules (`project.update`): name, description, type, status, the lead (a
+//   search of the project's active members; a deactivated lead stays until replaced, which the
+//   help says, DL-296; no lead flagged), and the modules once one has shipped (DL-402), with a
+//   warning when a recommended module, or one holding data, is turned off;
+// - restriction (`project.raise_restriction`): the level; the stored categories are sent back
+//   unchanged (DL-485);
 // - archive and unarchive (`project.archive`, `project.unarchive`), archiving confirmed first.
 // Loading, the not-found page, and the redirect are `useProjectPage`'s; the saves'
 // handling is `useSettingsSave`'s.
@@ -13,7 +14,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 
 import { api, ApiError, client } from '@/api/client'
 import type { components } from '@/api/schema'
-import { DEACTIVATED, MODULE, NO_LEAD, PROJECT_STATUS, PROJECT_TYPE } from '@/app/labels'
+import { MODULE, PROJECT_STATUS, PROJECT_TYPE } from '@/app/labels'
 import { focusHeading, syncTitle } from '@/app/routeFocus'
 import Alert from '@/components/Alert.vue'
 import Button from '@/components/Button.vue'
@@ -21,19 +22,20 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import FormAlert from '@/components/FormAlert.vue'
 import FormField from '@/components/FormField.vue'
 import Icon from '@/components/Icon.vue'
+import PersonPicker, { type Person } from '@/components/PersonPicker.vue'
 import SelectField from '@/components/SelectField.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import TextField from '@/components/TextField.vue'
 import { allows } from '@/composables/allowedActions'
 import { messageFor, useActionFailure } from '@/composables/useActionFailure'
 import { dismissToSubmit, retryFromSubmit, useFormErrors } from '@/composables/useFormErrors'
+import { useMemberNames } from '@/composables/useMemberNames'
 import { useSettingsSave } from '@/composables/useSettingsSave'
 import { useCurrentOrgStore } from '@/stores/currentOrg'
 import type { Project } from '@/stores/currentOrg'
 import ForbiddenView from '@/views/errors/ForbiddenView.vue'
 import NotFoundView from '@/views/errors/NotFoundView.vue'
 
-import { allMembers } from './members'
 import ModuleFields from './ModuleFields.vue'
 import { offersModules, recommendedFor } from './modules'
 import ProjectHeader from './ProjectHeader.vue'
@@ -47,8 +49,6 @@ type ProjectType = components['schemas']['ProjectType']
 type ProjectStatus = components['schemas']['ProjectStatus']
 type ProjectModule = components['schemas']['ProjectModule']
 type Level = components['schemas']['RestrictionLevel']
-type Category = components['schemas']['RestrictionCategory']
-type Member = components['schemas']['ProjectMemberRead']
 
 const {
   key,
@@ -67,9 +67,10 @@ const values = ref({
   lead_id: '',
   enabled_modules: [] as ProjectModule[],
 })
-const restriction = ref({ level: '' as Level | '', categories: [] as Category[] })
+const restriction = ref({ level: '' as Level | '' })
 const guidance = ref<components['schemas']['ModuleGuidance'] | null>(null)
-const members = ref<Member[]>([])
+// The Lead picker's person; the form holds only the id, which `useSettingsSave` compares.
+const lead = ref<Person | null>(null)
 
 const detailsErrors = useFormErrors({
   name: 'Name',
@@ -79,7 +80,7 @@ const detailsErrors = useFormErrors({
   lead_id: 'Lead',
   enabled_modules: 'Modules',
 })
-const restrictionErrors = useFormErrors({ level: 'Restriction', categories: 'Categories' })
+const restrictionErrors = useFormErrors({ level: 'Restriction' })
 const EXPORT_CONTROL_CHANGED =
   "This project's export control changed since you opened it. It has been read again: save again."
 const archiveErrors = useFormErrors({})
@@ -114,21 +115,22 @@ const detailsSaved = ref({ ...values.value, enabled_modules: [] as ProjectModule
 function fillDetails(data: Project) {
   detailsBase = data
   values.value = detailsValues(data)
+  lead.value = data.lead_id
+    ? { user_id: data.lead_id, name: data.lead_name ?? '', email: '' }
+    : null
   detailsSaved.value = detailsValues(data)
 }
 // What's saved, for Save restriction blocked until it differs (UI-TOK-10), as Details'.
 const restrictionSaved = ref({ ...restriction.value })
 function fillRestriction(data: Project) {
-  restriction.value = {
-    level: data.restriction_level ?? '',
-    categories: [...data.restriction_categories],
-  }
-  restrictionSaved.value = { ...restriction.value, categories: [...restriction.value.categories] }
+  restriction.value = { level: data.restriction_level ?? '' }
+  restrictionSaved.value = { ...restriction.value }
 }
 
 // The page's own loads (the first, and Try again's) fill both forms. A reload after an action (a
 // 403, archiving) keeps what was typed in each, as a save keeps the other form's (UI-FRM-7).
-const background = ref(false)
+// Counted, not true or false: a second refused search can reload before the first has answered.
+const background = ref(0)
 watch(
   () => project.loading.value,
   (loading) => {
@@ -138,29 +140,17 @@ watch(
     fillRestriction(data)
   },
 )
-// The picker's members and module guidance, once the details can be edited (an unarchive may
-// make them so).
+// The module guidance, once the details can be edited (an unarchive may make them so).
 watch(
   () => allows(project.data.value, 'project.update'),
   async (editable) => {
-    if (!editable) return
-    const key = project.data.value!.key
-    await Promise.all([
-      guidance.value
-        ? null
-        : api(client.GET('/api/module-guidance'))
-            .then((g) => (guidance.value = g))
-            // No guidance: the modules aren't offered, and the saved ones are kept.
-            .catch((error: unknown) => {
-              if (!(error instanceof ApiError)) throw error
-            }),
-      allMembers(key)
-        .then((m) => (members.value = m))
-        // The picker then offers the current lead and "No lead" only.
-        .catch((error: unknown) => {
-          if (!(error instanceof ApiError)) throw error
-        }),
-    ])
+    if (!editable || guidance.value) return
+    try {
+      guidance.value = await api(client.GET('/api/module-guidance'))
+    } catch (error) {
+      // No guidance: the modules aren't offered, and the saved ones are kept.
+      if (!(error instanceof ApiError)) throw error
+    }
   },
 )
 
@@ -168,37 +158,42 @@ watch(
  * actions are gone, or the project), it settles as a navigation does: title, and focus on the new
  * `h1` (UI-SHL-9), since the alert that held focus went with the form. */
 async function reload(): Promise<void> {
-  background.value = true
+  background.value += 1
   try {
     await reloadPage(() => !project.error.value && hasSettings(project.data.value))
   } finally {
-    background.value = false
+    background.value -= 1
   }
 }
 
-const leadOptions = computed(() => {
-  const current = loaded.value
-  // The member list holds active people only (DL-293). A deactivated lead stays the lead until
-  // replaced (design-doc §1.1), so they're added from the project's read, marked (DL-296).
-  const people = members.value.map((m) => ({
-    value: m.user_id,
-    label: `${m.name} (${m.email})`,
-  }))
-  if (current?.lead_id && !people.some((p) => p.value === current.lead_id))
-    people.push({
-      value: current.lead_id,
-      label: `${current.lead_name ?? ''}${current.lead_is_active === false ? ` · ${DEACTIVATED.label}` : ''}`,
-    })
-  return [{ value: '', label: NO_LEAD.label }, ...people]
-})
+const { search: searchMembers } = useMemberNames(
+  () => key.toUpperCase(),
+  () => [],
+)
+function leadChosen(person: Person | null) {
+  values.value.lead_id = person?.user_id ?? ''
+  details.edited('lead_id')
+}
+// What the user may do changed: the project is read again, as after a failed save (UI-FRM-7). Focus
+// left on `<body>` by the form going moves to the `h1`, as a dismissed alert's does.
+async function leadSearchFailed(error: ApiError) {
+  if (error.status !== 403) return
+  await reload()
+  await nextTick()
+  if (!allows(project.data.value, 'project.update') && document.activeElement === document.body)
+    await focusHeading()
+}
 
+const leadPicker = ref<InstanceType<typeof PersonPicker>>()
 const leadHelp = computed(() => {
   const current = loaded.value
-  if (!values.value.lead_id)
+  // While a name is typed over the lead, no one is chosen, but the lead is still the saved one.
+  const id = values.value.lead_id || (leadPicker.value?.hasText() ? current?.lead_id : null)
+  if (!id)
     return 'This project has no lead. Name one of its members, so people know who to ask about it.'
-  if (values.value.lead_id === current?.lead_id && current.lead_is_active === false)
+  if (id === current?.lead_id && current.lead_is_active === false)
     return `${current.lead_name ?? 'The lead'} is deactivated. Name an active member to replace them.`
-  return 'Who to ask about the project. It gives no extra permissions.'
+  return 'Who to ask about the project. It gives no extra permissions. Empty for no lead.'
 })
 
 function moduleWarning(module: ProjectModule): string {
@@ -325,14 +320,6 @@ async function saveRestriction(): Promise<void> {
   const current = loaded.value
   if (!current || restrict.pending.value) return
   const next = restriction.value
-  // The UI never adds or removes export control (DL-133): it comes from the project as last read,
-  // never from the form, so a reload after a refusal doesn't bring a stale one back.
-  const categories: Category[] = [
-    ...next.categories.filter((c) => c !== 'export_controlled'),
-    ...(current.restriction_categories.includes('export_controlled')
-      ? (['export_controlled'] as const)
-      : []),
-  ]
   await restrict.save({}, async () => {
     const data = await api(
       client.PUT('/api/projects/{key}/restriction', {
@@ -341,7 +328,9 @@ async function saveRestriction(): Promise<void> {
         // the server refuses it where no confirmation is needed (`confirmation_not_needed`).
         body: {
           level: next.level || null,
-          categories,
+          // The form doesn't hold the categories: they're the project's as last read, so a
+          // reload after a refusal doesn't send stale ones (DL-133, DL-485).
+          categories: current.restriction_categories,
         } as components['schemas']['RestrictionUpdate'],
       }),
     ).catch((error: unknown) => {
@@ -567,15 +556,17 @@ const dismissArchiveAlert = () => dismissToSubmit(archiveErrors, archiveForm)
                 :error="detailsErrors.fieldErrors.value.status"
                 @update:model-value="details.edited('status')"
               />
-              <SelectField
+              <PersonPicker
                 id="project-settings-lead-id"
-                v-model="values.lead_id"
+                ref="leadPicker"
+                v-model="lead"
                 label="Lead"
                 wide
-                :options="leadOptions"
                 :help="leadHelp"
                 :error="detailsErrors.fieldErrors.value.lead_id"
-                @update:model-value="details.edited('lead_id')"
+                :search="searchMembers"
+                @failed="leadSearchFailed"
+                @update:model-value="leadChosen"
               />
               <details
                 v-if="guidance && offersModules(guidance)"
@@ -612,14 +603,8 @@ const dismissArchiveAlert = () => dismissToSubmit(archiveErrors, archiveForm)
                   type="submit"
                   :pending="details.pending.value"
                   :blocked="details.unchanged.value"
-                  :aria-describedby="details.unchanged.value ? 'details-unchanged' : undefined"
+                  :reason="details.unchanged.value ? 'No changes to save' : undefined"
                   >Save settings</Button
-                >
-                <span
-                  v-if="details.unchanged.value"
-                  id="details-unchanged"
-                  class="text-sm text-text-muted"
-                  >No changes to save</span
                 >
               </div>
               <SuccessStatus :message="details.done.value" />
@@ -688,8 +673,8 @@ const dismissArchiveAlert = () => dismissToSubmit(archiveErrors, archiveForm)
                 Restriction
               </h2>
               <p v-if="raiseOnly" class="m-0 text-text-muted">
-                You can raise this project's restriction. Lowering its level or removing a category
-                needs one of its explicit project admins.
+                You can raise this project's restriction. Lowering its level needs one of its
+                explicit project admins.
               </p>
             </div>
             <form
@@ -709,12 +694,9 @@ const dismissArchiveAlert = () => dismissToSubmit(archiveErrors, archiveForm)
               />
               <RestrictionFields
                 v-model:level="restriction.level"
-                v-model:categories="restriction.categories"
                 prefix="project-settings"
                 :level-error="restrictionErrors.fieldErrors.value.level"
-                :categories-error="restrictionErrors.fieldErrors.value.categories"
                 @edit-level="restrict.edited('level')"
-                @edit-categories="restrict.edited('categories')"
               />
               <div class="flex flex-wrap items-center gap-3">
                 <!-- Primary: one per form (UI-FRM-15), and blocked until changed, as Save settings. -->
@@ -722,14 +704,8 @@ const dismissArchiveAlert = () => dismissToSubmit(archiveErrors, archiveForm)
                   type="submit"
                   :pending="restrict.pending.value"
                   :blocked="restrict.unchanged.value"
-                  :aria-describedby="restrict.unchanged.value ? 'restriction-unchanged' : undefined"
+                  :reason="restrict.unchanged.value ? 'No changes to save' : undefined"
                   >Save restriction</Button
-                >
-                <span
-                  v-if="restrict.unchanged.value"
-                  id="restriction-unchanged"
-                  class="text-sm text-text-muted"
-                  >No changes to save</span
                 >
               </div>
               <SuccessStatus :message="restrict.done.value" />

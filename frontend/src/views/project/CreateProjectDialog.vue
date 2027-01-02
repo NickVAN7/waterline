@@ -3,7 +3,7 @@
 // name, a key checked live (UI-FRM-9), the type, a description, the modules once one has shipped
 // (the type's recommendations and each module's note, from module guidance; DL-402), a first admin when the org's
 // entry in `/me` allows naming one (Me, or Someone else searched in the `PersonPicker`, DL-422:
-// the org's active members and the workspace's active staff, DL-152), and the restriction, without export control (DL-133). Created, the dialog opens the
+// the org's active members and the workspace's active staff, DL-152), and the restriction's level. Created, the dialog opens the
 // project.
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -15,12 +15,7 @@ import Button from '@/components/Button.vue'
 import FormAlert from '@/components/FormAlert.vue'
 import FormField from '@/components/FormField.vue'
 import ModalDialog from '@/components/ModalDialog.vue'
-import PersonPicker, {
-  PERSON_PAGE,
-  remaining,
-  type Person,
-  type PersonPage,
-} from '@/components/PersonPicker.vue'
+import PersonPicker, { personSearch, type Person } from '@/components/PersonPicker.vue'
 import SelectField from '@/components/SelectField.vue'
 import TextField from '@/components/TextField.vue'
 import { allows } from '@/composables/allowedActions'
@@ -54,7 +49,6 @@ const values = ref({
 })
 const modules = ref<ProjectModule[]>([])
 const modulesEdited = ref(false)
-const categories = ref<Category[]>([])
 const guidance = ref<Guidance | null>(null)
 const firstAdmin = ref<'me' | 'other'>('me')
 const adminPerson = ref<Person | null>(null)
@@ -69,7 +63,6 @@ const errors = useFormErrors({
   // The field's own label: the error is the picker's, under First admin's Someone else.
   first_admin_id: 'Person',
   restriction_level: 'Restriction',
-  restriction_categories: 'Categories',
 })
 
 const dialog = ref<InstanceType<typeof ModalDialog>>()
@@ -117,7 +110,6 @@ async function open(): Promise<void> {
     level: '',
   }
   modulesEdited.value = false
-  categories.value = []
   firstAdmin.value = 'me'
   adminPerson.value = null
   errors.reset()
@@ -137,20 +129,15 @@ async function loadGuidance() {
 }
 
 // The org's active members and the workspace's active staff (DL-152), less the creator, who is Me.
-async function searchPeople(q: string, offset: number): Promise<PersonPage> {
-  const candidates = await api(
-    client.GET('/api/orgs/{org_id}/first-admin-candidates', {
-      params: {
-        path: { org_id: props.org.id },
-        query: { limit: PERSON_PAGE, offset, ...(q ? { q } : {}) },
-      },
-    }),
-  )
-  return {
-    items: candidates.items.filter((m) => m.user_id !== store.me?.user.id),
-    more: remaining(candidates, offset),
-  }
-}
+const searchPeople = personSearch(
+  (query) =>
+    api(
+      client.GET('/api/orgs/{org_id}/first-admin-candidates', {
+        params: { path: { org_id: props.org.id }, query },
+      }),
+    ),
+  (people) => people.filter((m) => m.user_id !== store.me?.user.id),
+)
 
 // What the user may do changed: `/me`'s org actions follow (UI-FRM-7).
 function searchFailed(error: ApiError) {
@@ -197,7 +184,7 @@ async function submit(): Promise<void> {
           ...(guidance.value ? { enabled_modules: modules.value } : {}),
           ...(other ? { first_admin_id: values.value.first_admin_id } : {}),
           restriction_level: values.value.level || null,
-          restriction_categories: categories.value,
+          restriction_categories: [] as Category[],
         } as components['schemas']['ProjectCreate'],
       }),
     )
@@ -351,12 +338,9 @@ defineExpose({ open })
       </fieldset>
       <RestrictionFields
         v-model:level="values.level"
-        v-model:categories="categories"
         prefix="create-project"
         :level-error="errors.fieldErrors.value.restriction_level"
-        :categories-error="errors.fieldErrors.value.restriction_categories"
         @edit-level="errors.clearField('restriction_level')"
-        @edit-categories="errors.clearField('restriction_categories')"
       />
       <div class="flex flex-wrap items-center gap-3">
         <Button type="submit" :pending="pending" pending-label="Creating…">Create project</Button>

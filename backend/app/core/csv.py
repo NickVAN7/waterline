@@ -4,19 +4,22 @@ its cells formula-escaped, UTF-8 with a BOM so a spreadsheet reads accented name
 import csv
 import io
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 from fastapi import Response
 from pydantic import BaseModel, Field, create_model
 
 from app.core.lists import ListSpec
+from app.enums import RestrictionCategory
+from app.rules.restriction import Restriction
 
 # Defends against formula injection: a cell a spreadsheet would run as a formula (S3-plan's risk
 # table: `=`, `+`, `-`, `@`, tab, CR). Out of scope: what a cell says, and spreadsheets that
 # evaluate a quoted cell anyway.
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 TRUNCATED_HEADER = "Waterline-Truncated"
+RESTRICTION_HEADER = "Waterline-Restriction"
 
 
 def cell(value: str) -> str:
@@ -27,12 +30,14 @@ def cell(value: str) -> str:
 @dataclass(frozen=True)
 class CsvExport:
     """A list's export: the file name, the chosen columns' headers, the rows' values (in the
-    same order), and whether the list's cap cut it short."""
+    same order), whether the list's cap cut it short, and the strictest restriction among the
+    project and the rows (DL-488)."""
 
     filename: str
     header: Sequence[str]
     rows: Sequence[Sequence[str]]
     truncated: bool
+    restriction: Restriction = field(default_factory=Restriction)
 
 
 def selected[C: StrEnum](columns: Sequence[C] | None, every: Sequence[C]) -> list[C]:
@@ -50,14 +55,33 @@ def export_query(spec: ListSpec, columns: type[StrEnum]) -> type[BaseModel]:
     )
 
 
+def _mark(restriction: Restriction) -> tuple[str, str]:
+    """The file name's ending and the header's value (DL-488), both from enum values only, so
+    nothing a user typed reaches a header. Categories but `export_controlled` are in the header
+    alone."""
+    level, categories = restriction.level, restriction.categories
+    ending = f"-{level}" if level else ""
+    if RestrictionCategory.EXPORT_CONTROLLED in categories:
+        ending += "-export-controlled"
+    parts = [f"level={level}"] if level else []
+    if categories:
+        parts.append(f"categories={','.join(sorted(categories))}")
+    return ending, "; ".join(parts)
+
+
 def csv_response(export: CsvExport) -> Response:
     """The export as a download: `text/csv`, every value cell escaped, `Content-Disposition` with
-    its file name, and `Waterline-Truncated: true` when the cap cut it short."""
+    its file name, `Waterline-Truncated: true` when the cap cut it short, and, with anything
+    restricted, the name's ending and `Waterline-Restriction` (never a line in the file, DL-488)."""
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\r\n")
     writer.writerow(export.header)
     writer.writerows([cell(value) for value in row] for row in export.rows)
-    headers = {"Content-Disposition": f'attachment; filename="{export.filename}"'}
+    ending, mark = _mark(export.restriction)
+    filename = f"{export.filename.removesuffix('.csv')}{ending}.csv"
+    headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
+    if mark:
+        headers[RESTRICTION_HEADER] = mark
     if export.truncated:
         headers[TRUNCATED_HEADER] = "true"
     return Response("﻿" + buffer.getvalue(), media_type="text/csv; charset=utf-8", headers=headers)

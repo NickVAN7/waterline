@@ -1,11 +1,8 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
-import {
-  expectFocusNotObscured,
-  expectNoA11yViolations,
-  expectNotOverlapping,
-} from './support/a11y'
+import { expectFocusNotObscured, expectNoA11yViolations } from './support/a11y'
 import { signIn } from './support/demo'
+import { expectPanelHeader } from './support/panel'
 import { expectOnlyTokenColors } from './support/theme'
 
 // Each theme run works in its own project, as one of its members, so neither sees the other's
@@ -33,6 +30,39 @@ async function createRequirement(
 
 const titles = (page: Page) => page.locator('[role=treegrid] tbody tr td:first-child')
 
+// Each column's width, and the width of the most any of its cells holds, its padding and borders
+// with it: the extent of its text and badges, whatever wraps them (a wrapper may fill the cell).
+function columns(page: Page) {
+  return page.locator('[role=treegrid]').evaluate((tree) => {
+    const held = (cell: Element) => {
+      const boxes: DOMRect[] = []
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.parentElement!.closest('.sr-only') || !node.textContent!.trim()) continue
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        boxes.push(...Array.from(range.getClientRects()))
+      }
+      const drawn = Array.from(cell.querySelectorAll('span.border, svg'))
+      boxes.push(...drawn.map((part) => part.getBoundingClientRect()))
+      const style = getComputedStyle(cell)
+      return (
+        Math.max(...boxes.map((b) => b.right)) -
+        Math.min(...boxes.map((b) => b.left)) +
+        ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
+          .map((side) => parseFloat(style[side as 'paddingLeft']))
+          .reduce((sum, side) => sum + side, 0)
+      )
+    }
+    const lines = Array.from(tree.querySelectorAll('tr'))
+    return Array.from(tree.querySelectorAll('thead th')).map((header, at) => ({
+      name: header.textContent!.trim(),
+      width: header.getBoundingClientRect().width,
+      held: Math.max(...lines.map((line) => held(line.children[at]!))),
+    }))
+  })
+}
+
 test('the requirements page: the tree and its moves, in our colors', async ({ page }, testInfo) => {
   const { user, key, name } = runFor(testInfo)
   await signIn(page, user)
@@ -51,15 +81,25 @@ test('the requirements page: the tree and its moves, in our colors', async ({ pa
   await expectNoA11yViolations(page)
   await expectOnlyTokenColors(page, '.p-treetable')
   await expectFocusNotObscured(page)
+  // Neither action until a requirement is selected, nor a hint for them (S5-C0i, TD-158).
+  const expand = page.getByRole('button', { name: 'Expand requirement' })
+  await expect(expand).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Move/ })).toHaveCount(0)
+  await expect(page.getByText('Select a requirement')).toHaveCount(0)
 
-  // At 1100px Add filter stays clear of the match count beside it (WCAG 1.4.10).
-  const viewport = page.viewportSize()!
-  await page.setViewportSize({ width: 1100, height: 800 })
-  await expectNotOverlapping(
-    page.getByRole('button', { name: 'Add filter' }),
-    page.locator('span').getByText(/^\d+ requirements?$/),
-  )
-  await page.setViewportSize(viewport)
+  // The count says how many of them the closed tree shows (TD-161).
+  const count = page.locator('span').getByText(/^\d+ requirements?(, \d+ shown)?$/)
+  await expect(count).toHaveText('4 requirements, 3 shown')
+  // With the whole page, Title takes about half and the others share the rest, not pushed to the
+  // far right; the table starts 12px under the filters, the count under the table.
+  const [wide, ...rest] = await columns(page)
+  const total = [wide!, ...rest].reduce((sum, column) => sum + column.width, 0)
+  expect(wide!.width / total).toBeLessThan(0.6)
+  expect(Math.min(...rest.map((column) => column.width / total))).toBeGreaterThan(0.12)
+  const table = (await page.locator('.p-treetable').boundingBox())!
+  const add = (await page.getByRole('button', { name: 'Add filter' }).boundingBox())!
+  expect(Math.round(table.y - add.y - add.height)).toBe(12)
+  expect((await count.boundingBox())!.y).toBeGreaterThan(table.y + table.height)
 
   // One Tab stop for the rows, then the focused row's link, then out of the tree (DL-266).
   await page.getByRole('row', { name: /Billing/ }).focus()
@@ -69,6 +109,15 @@ test('the requirements page: the tree and its moves, in our colors', async ({ pa
   await expect(page.getByRole('link', { name: `${key}-RQ-${shipping.number}` })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(page.locator('.p-treetable :focus')).toHaveCount(0)
+
+  // A row selected, then Expand requirement: its branch opens, and every requirement shows.
+  await page.getByRole('row', { name: /Billing/ }).click()
+  await expand.click()
+  await expect(titles(page)).toHaveText(['Billing', 'Invoices', 'Shipping', 'Returns'])
+  await expect(count).toHaveText('4 requirements')
+  await page.getByRole('row', { name: /Billing/ }).focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(titles(page)).toHaveText(['Billing', 'Shipping', 'Returns'])
 
   // Select a row and open the move menu from the keyboard: focus goes into the menu.
   await page.getByRole('row', { name: /Shipping/ }).click()
@@ -100,6 +149,56 @@ test('the requirements page: the tree and its moves, in our colors', async ({ pa
   await expect(page.getByRole('row', { name: /Returns/ })).toHaveAttribute('aria-level', '2')
   await expect(page.getByRole('row', { name: /Returns/ })).toBeFocused()
   await expectOnlyTokenColors(page, '.p-treetable')
+
+  // At 1440 px beside the panel, Title takes the spare width (S5-C0i, TD-159): the other columns
+  // are as wide as what they hold. Shipping is shown as awaiting approval, a long status.
+  await page.route(`**/api/projects/${key}/requirements`, async (route) => {
+    const response = await route.fetch()
+    const tree = (await response.json()) as {
+      items: { number: number; awaiting_approval: boolean }[]
+    }
+    tree.items.find((item) => item.number === shipping.number)!.awaiting_approval = true
+    await route.fulfill({ response, json: tree })
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`/acme/projects/${key}/requirements?open=RQ-${returns.number}`)
+  await expect(
+    page
+      .getByRole('complementary', { name: `Requirement ${key}-RQ-${returns.number}` })
+      .getByRole('heading', { name: 'Returns' }),
+  ).toBeVisible()
+  const open = page.getByRole('row', { name: /Returns/ }).getByText('Open', { exact: true })
+  const awaiting = page.getByRole('row', { name: /Shipping/ }).getByText('Awaiting approval')
+  await expect(awaiting).toBeVisible()
+  const [title, ...others] = await columns(page)
+  const [id, status, tasks] = others
+  expect([title, id, status, tasks].map((column) => column!.name)).toEqual([
+    'Title',
+    'ID',
+    'Status',
+    'Tasks',
+  ])
+  // Wider than ID and Tasks; a long status may be wider still, its badge staying whole (UI-SHL-11).
+  expect(title!.width).toBeGreaterThan(Math.max(id!.width, tasks!.width))
+  // All of it fits: the tree doesn't scroll sideways.
+  expect(
+    await page
+      .getByRole('region', { name: 'Requirements', exact: true })
+      .evaluate((region) => region.scrollWidth - region.clientWidth),
+  ).toBeLessThanOrEqual(0)
+  expect(Math.max(...others.map((column) => column.width - column.held))).toBeLessThanOrEqual(1)
+  // "Open" goes under the ID, and "Awaiting approval" under the status.
+  const idBox = (await page
+    .getByRole('link', { name: `${key}-RQ-${returns.number}` })
+    .first()
+    .boundingBox())!
+  expect((await open.boundingBox())!.y).toBeGreaterThanOrEqual(idBox.y + idBox.height - 1)
+  const draft = (await page
+    .getByRole('row', { name: /Shipping/ })
+    .getByText('Draft', { exact: true })
+    .boundingBox())!
+  expect((await awaiting.boundingBox())!.y).toBeGreaterThanOrEqual(draft.y + draft.height - 1)
+  await expectNoA11yViolations(page)
 })
 
 // Expand requirement at the ranked view's cap (DL-159, DL-271, DL-272): one top-level requirement
@@ -156,8 +255,9 @@ test('the tree filtered: a flat list of the matches with their paths, and the CS
   await page.getByRole('menuitem', { name: 'Priority' }).click()
   const popover = page.getByRole('dialog', { name: 'Priority filter' })
   await popover.getByRole('checkbox', { name: 'Critical' }).click()
-  await page.keyboard.press('Escape')
+  // The choice closes the popover (S5-C0i).
   await expect(page.getByRole('button', { name: 'Priority: Critical' })).toBeFocused()
+  await expect(popover).toBeHidden()
 
   // Two levels down, the match alone, its parent path under its title; its ancestors no rows.
   await expect(
@@ -215,8 +315,8 @@ test('the tree filtered: a flat list of the matches with their paths, and the CS
     .getByRole('dialog', { name: 'Tasks filter' })
     .getByRole('checkbox', { name: 'None' })
     .click()
-  await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Tasks: None' })).toBeFocused()
+  await expect(page.getByRole('dialog', { name: 'Tasks filter' })).toBeHidden()
   await expect(page).toHaveURL(/tasks__is_null=true/)
   await expect(page.getByRole('row', { name: new RegExp(`^Ledger ${stamp}`) })).toBeVisible()
   await expect(page.getByText('Moving is off while the tree is filtered')).toBeVisible()
@@ -433,8 +533,15 @@ test('creating a requirement: the editor and its Preview, its full page, then ed
   await expect(revisions.getByText("The description didn't change.")).toBeVisible()
   await expectOnlyTokenColors(page, '[role=tabpanel]')
   await expectNoA11yViolations(page)
-  // At 320 px the compare reflows: no sideways scroll (WCAG 1.4.10, UI-MD-3).
+  // At 320 px the compare reflows: no sideways scroll (WCAG 1.4.10, UI-MD-3); the tabs wrap inside
+  // the page (their list clips, so the page's width doesn't tell).
   await page.setViewportSize({ width: 320, height: size.height })
+  expect(
+    await page
+      .getByRole('tablist', { name: 'About this requirement' })
+      .getByRole('tab')
+      .evaluateAll((tabs) => tabs.map((t) => t.getBoundingClientRect().right <= innerWidth)),
+  ).toEqual([true, true, true])
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
   ).toBeLessThanOrEqual(0)
@@ -562,7 +669,7 @@ test("a requirement's side panel: a stored payload doesn't run, and its status c
       .getByText('Draft', { exact: true })
       .evaluate((el) => getComputedStyle(el).whiteSpace),
   ).toBe('nowrap')
-  // Only the tree's: any other badge wraps, or a long one (a restriction with every category)
+  // Only the tree's: any other badge wraps, or a long one ("No restriction level · Export-controlled")
   // would push a 320px page sideways.
   expect(
     await panel
@@ -585,7 +692,10 @@ test("a requirement's side panel: a stored payload doesn't run, and its status c
   await expectOnlyTokenColors(page, 'aside')
 
   // A change in the panel, from the keyboard; the row beside it follows.
-  const change = panel.getByRole('button', { name: 'Actions', exact: true })
+  const change = panel.getByRole('button', {
+    name: `Change status of ${key}-RQ-${created.number}`,
+    exact: true,
+  })
   await change.focus()
   await page.keyboard.press('Enter')
   await expect(panel.getByRole('menu')).toBeFocused()
@@ -614,7 +724,9 @@ test("a requirement's side panel: a stored payload doesn't run, and its status c
   await expect(change).toBeFocused()
   await page.keyboard.press('Enter')
   await panel.getByRole('menu').getByRole('menuitem', { name: 'Deferred' }).click()
-  await expect(panel.getByText('Status: Deferred')).toBeVisible()
+  await expect(panel.getByRole('menu')).toHaveCount(0)
+  // The badge, not the live region announcing the same words for a moment.
+  await expect(panel.locator('span', { hasText: 'Status: Deferred' })).toBeVisible()
   await expect(change).toBeFocused()
   await expect(openRow).toContainText('Deferred')
   // History, open below the description, shows the change, read back from the server (DL-147).
@@ -625,8 +737,8 @@ test("a requirement's side panel: a stored payload doesn't run, and its status c
   await expectNoA11yViolations(page)
   await expectOnlyTokenColors(page, 'aside')
 
-  // ⋯ More actions from the keyboard (DL-325): its menu under its button, in our colors.
-  const more = change
+  // Actions from the keyboard (DL-325): its menu under its button, in our colors.
+  const more = panel.getByRole('button', { name: 'Actions', exact: true })
   await more.focus()
   await page.keyboard.press('Enter')
   const moreMenu = page.getByRole('menu', { name: 'Actions' })
@@ -636,7 +748,9 @@ test("a requirement's side panel: a stored payload doesn't run, and its status c
   expect(Math.abs(moreOpened.y - (moreBox.y + moreBox.height))).toBeLessThan(12)
   await expectNoA11yViolations(page)
   await expectOnlyTokenColors(page, '[role=menu]')
-  // Esc in a dialog opened from the panel closes that dialog alone (UI-SHL-11), focus back on ⋯.
+  // The statuses have their own button (DL-489).
+  await expect(moreMenu.getByRole('menuitem', { name: /\(current\)$/ })).toHaveCount(0)
+  // Esc in a dialog opened from the panel closes that dialog alone (UI-SHL-11), focus back on Actions.
   await moreMenu.getByRole('menuitem', { name: 'Change restriction…' }).click()
   const restriction = page.getByRole('dialog', {
     name: `Restriction of ${key}-RQ-${created.number}`,
@@ -775,13 +889,17 @@ test("a requirement's page: a stored payload doesn't run, and its status changes
   await page.emulateMedia({ forcedColors: 'none' })
 
   // The status menu from the keyboard: focus goes into the menu, then back to its button.
-  const changeOnPage = page.getByRole('button', { name: 'Actions', exact: true })
+  const changeOnPage = page.getByRole('button', {
+    name: `Change status of ${key}-RQ-${created.number}`,
+    exact: true,
+  })
   await changeOnPage.focus()
   await page.keyboard.press('Enter')
   const menu = page.getByRole('menu')
   await expect(menu).toBeFocused()
   await expectNoA11yViolations(page)
   await menu.getByRole('menuitem', { name: 'In progress' }).click()
+  await expect(menu).toHaveCount(0)
   // The badge, not the live region announcing the same words for a moment.
   await expect(page.locator('span', { hasText: 'Status: In progress' })).toBeVisible()
   await expect(changeOnPage).toBeFocused()
@@ -795,6 +913,42 @@ test("a requirement's page: a stored payload doesn't run, and its status changes
   await expectOnlyTokenColors(page, '[role=tablist]')
   await expectOnlyTokenColors(page, '[role=tabpanel]')
   await expectNoA11yViolations(page)
+})
+
+// DL-489, R0j.1, R0j.2, in Globex's INV, whose requirements no tree test counts (DL-87): the
+// three actions at the panel's default width, then in the overlay.
+test("the panel's title shares its line with Change status, Actions and Add task, across 80rem", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await signIn(page, 'ivan')
+  const title = `Stock ${testInfo.project.name} ${Date.now()}`
+  const { number } = await createRequirement(page, 'INV', title)
+  const id = `INV-RQ-${number}`
+  await page.goto(`/globex/projects/INV/requirements?open=RQ-${number}`)
+  const header = { id, title, actions: [`Change status of ${id}`, 'Actions', 'Add task'] }
+
+  const pane = page.getByRole('complementary', { name: `Requirement ${id}` })
+  await expect(page.getByRole('separator', { name: 'Resize the panel' })).toHaveAttribute(
+    'aria-valuenow',
+    '560',
+  )
+  await expectPanelHeader(pane, header)
+  await expectNoA11yViolations(page)
+
+  // Crossing the width keeps the actions, and they work.
+  await page.setViewportSize({ width: 1000, height: 800 })
+  const overlay = page.getByRole('dialog', { name: title })
+  await expectPanelHeader(overlay, header)
+  await expectNoA11yViolations(page)
+  const change = overlay.getByRole('button', { name: `Change status of ${id}`, exact: true })
+  await change.click()
+  await page.getByRole('menuitem', { name: 'In progress' }).click()
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(change).toBeFocused()
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expectPanelHeader(pane, header)
 })
 
 test("a fast drag of the panel's edge beside a link resizes it", async ({ page }, testInfo) => {

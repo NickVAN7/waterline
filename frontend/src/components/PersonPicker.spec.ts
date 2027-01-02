@@ -3,11 +3,16 @@ import PrimeVue from 'primevue/config'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/api/client'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { ANNOUNCE_DELAY_MS } from '@/composables/useAnnouncer'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { choosePerson } from '@/test/picker'
 
-import PersonPicker, { remaining, type Person, type PersonPage } from './PersonPicker.vue'
+import PersonPicker, {
+  personSearch,
+  remaining,
+  type Person,
+  type PersonPage,
+} from './PersonPicker.vue'
 
 const ANN: Person = { user_id: 'u-ann', name: 'Ann Lee', email: 'ann@acme.example' }
 const BO: Person = { user_id: 'u-bo', name: 'Bo Diaz', email: 'bo@acme.example' }
@@ -154,6 +159,68 @@ describe('PersonPicker (DL-422)', () => {
 
     await type(wrapper, 'an')
     expect(wrapper.props('modelValue')).toBeNull()
+  })
+
+  // S5-C0b's UI review. Bug: a name typed over the choice and left saved no one (an e2e covers Enter).
+  it('puts the choice back when the text left behind names no one', async () => {
+    const wrapper = mountPicker(vi.fn().mockResolvedValue(page([])), ANN)
+    await flushPromises()
+    const input = wrapper.get<HTMLInputElement>('#who')
+
+    await type(wrapper, '')
+    await type(wrapper, 'zz')
+    expect(wrapper.props('modelValue')).toBeNull()
+    await input.trigger('change')
+    await flushPromises()
+
+    expect(wrapper.props('modelValue')).toEqual(ANN)
+    expect(input.element.value).toBe('Ann Lee (ann@acme.example)')
+  })
+
+  // UI review, pass 2. Bug: a screen reader user last heard "zz", and the field changed back unsaid.
+  it('says the choice it puts back', async () => {
+    const wrapper = mountPicker(vi.fn().mockResolvedValue(page([])), ANN)
+    await flushPromises()
+    await type(wrapper, 'zz')
+    vi.useFakeTimers()
+
+    await wrapper.get('#who').trigger('change')
+    await vi.advanceTimersByTimeAsync(ANNOUNCE_DELAY_MS)
+
+    expect(wrapper.get('p.sr-only[aria-live=polite]').text()).toBe('Person is still Ann Lee.')
+  })
+
+  // UI review, pass 2. Bug: PrimeVue closed the list on Enter, and Down couldn't open it again.
+  it('keeps its list open on Enter with nobody highlighted, Down then reaching the first', async () => {
+    const wrapper = mountPicker(vi.fn().mockResolvedValue(page([ANN])))
+    await type(wrapper, 'ann')
+    const input = wrapper.get('#who')
+
+    await input.trigger('keydown', { code: 'Enter', key: 'Enter' })
+    // PrimeVue hides its list a task later.
+    await new Promise((resolve) => setTimeout(resolve))
+    await flushPromises()
+    expect(input.attributes('aria-expanded')).toBe('true')
+    await input.trigger('keydown', { code: 'ArrowDown', key: 'ArrowDown' })
+    await input.trigger('keydown', { code: 'Enter', key: 'Enter' })
+    await flushPromises()
+
+    expect(wrapper.props('modelValue')).toEqual(ANN)
+  })
+
+  it('stays empty once emptied and left, whatever is typed and left after', async () => {
+    const wrapper = mountPicker(vi.fn().mockResolvedValue(page([])), ANN)
+    await flushPromises()
+    const input = wrapper.get<HTMLInputElement>('#who')
+
+    for (const text of ['', 'zz']) {
+      await type(wrapper, text)
+      await input.trigger('change')
+      await flushPromises()
+
+      expect(wrapper.props('modelValue')).toBeNull()
+      expect(input.element.value).toBe('')
+    }
   })
 
   it('empties the field when the caller clears the model (an approver added to the list)', async () => {
@@ -487,5 +554,20 @@ describe('PersonPicker (DL-422)', () => {
     ])('a total of %i from offset %i with %i people leaves %i', (total, offset, count, left) => {
       expect(remaining({ items: Array.from({ length: count }), total }, offset)).toBe(left)
     })
+  })
+
+  // Bug: an empty `q` sent (the API refuses it), or `more` counting only the people kept.
+  it('personSearch leaves an empty q out and counts the rest', async () => {
+    const fetch = vi.fn().mockResolvedValue({ items: [ANN, BO], total: 45 })
+    const search = personSearch(fetch, (people: Person[]) =>
+      people.filter((person) => person.user_id !== 'u-ann'),
+    )
+
+    // 45 in all, less the 20 before this page and the 2 the server returned in it.
+    expect(await search('', 20)).toEqual({ items: [BO], more: 23 })
+    expect(fetch).toHaveBeenLastCalledWith({ limit: 20, offset: 20 })
+
+    await search('bo', 0)
+    expect(fetch).toHaveBeenLastCalledWith({ limit: 20, offset: 0, q: 'bo' })
   })
 })

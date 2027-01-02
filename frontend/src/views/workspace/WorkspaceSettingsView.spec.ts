@@ -57,16 +57,21 @@ describe('WorkspaceSettingsView', () => {
       '/workspace/settings',
       UPDATE,
     )
-    const save = () => wrapper.findAll('button').find((b) => b.text() === 'Save settings')!
+    // Its hidden reason, while blocked, follows the label in its text.
+    const save = () => wrapper.findAll('button').find((b) => b.text().startsWith('Save settings'))!
+    const reason = () => document.getElementById(save().attributes('aria-describedby') ?? '')
+    const said = () => wrapper.text().split('No changes to save').length - 1
     const blocked = () => save().attributes('aria-disabled') === 'true'
 
     expect(blocked()).toBe(true)
-    expect(wrapper.get('#name-slug-unchanged').text()).toBe('No changes to save')
-    expect(save().attributes('aria-describedby')).toBe('name-slug-unchanged')
+    // Its description, in the tooltip only: not on the page at rest (R0f.2, DL-486).
+    expect(reason()?.textContent).toBe('No changes to save')
+    expect(reason()!.hidden).toBe(true)
+    expect(said()).toBe(1)
 
     await wrapper.get('#workspace-name').setValue('Harbor Co')
     expect(blocked()).toBe(false)
-    expect(wrapper.find('#name-slug-unchanged').exists()).toBe(false)
+    expect(said()).toBe(0)
     expect(save().attributes('aria-describedby')).toBeUndefined()
 
     await wrapper.get('#workspace-name').setValue('Harbor Consulting')

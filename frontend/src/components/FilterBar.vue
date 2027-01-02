@@ -20,8 +20,9 @@ export function isDay(text: string) {
 // declared filters, a chip per filter in use (its button opens a popover of its values; a named
 // remove button), Clear while a search or a filter is set, and the list's
 // toggle last, in its List settings menu ("Show deactivated"; not a chip, since it widens the list;
-// Clear leaves it alone, DL-420; S4-C15). One type size throughout, the form fields' (`--text-base`). It holds no state of its
-// own beyond the typing and a filter just added: the URL does (`useListQuery`), so the host passes the
+// at the right end of the bar, or of the host's line through `settingsTo`; Clear leaves it alone,
+// DL-420; S4-C15). One type size throughout, the form fields' (`--text-base`). It holds no state of
+// its own beyond the typing and a filter just added: the URL does (`useListQuery`), so the host passes the
 // current values and applies the `change` it emits (`query.filtered`). A filter has no operator:
 // it is any of the values ticked (`name`, DL-442). One whose value may be unset (a person, a
 // reference) lists None first (`name__is_null`), never ticked with a value, since the API's
@@ -34,13 +35,14 @@ export function isDay(text: string) {
 // bar shows is what it saves, and applying one replaces it. A list with display sorts (`sort`, the
 // backlog's) has a Sort by group before them, and the sort in use as a chip: its popover picks the
 // field and the direction, its remove button goes back to Manual; Clear resets it too (S4-C15).
+// Choosing a value, or a sort, applies it and closes the popover (DL-489); a date's two fields don't.
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import Popover from 'primevue/popover'
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
 import { calendarDay, type SortField } from '@/app/labels'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { ANNOUNCE_DELAY_MS, useAnnouncer } from '@/composables/useAnnouncer'
 
 import DateField from './DateField.vue'
 import Icon from './Icon.vue'
@@ -80,6 +82,8 @@ const props = defineProps<{
   saved?: SavedFilterTarget
   /** The list's display sorts and the one in use (`sort`, '' for Manual), S4-C15. */
   sort?: { fields: SortField[]; value: string }
+  /** Where List settings goes instead of the bar's own right end: the host's line. */
+  settingsTo?: string
 }>()
 // `cleared`: Clear (or the list's Clear filters) ran, for a host that acts on it (the tree, DL-443).
 const emit = defineEmits<{ change: [changes: FilterChanges]; cleared: [] }>()
@@ -156,8 +160,8 @@ function cleared(filter: EnumFilter): FilterChanges {
 // A filter picked from Add filter is a chip before it has a value; it goes if none is chosen.
 const added = ref('')
 const editing = ref<EnumFilter>()
-// A chip being edited stays while its popover is open, even with its last value unticked: it goes
-// on close, as a filter just added does (focus then moves to Add filter).
+// A chip being edited stays until its popover has closed, even with its last value unticked: it goes
+// then, as a filter just added does (focus moves to Add filter).
 const chips = computed(() =>
   filters.value.filter((f) => inUse(f) || f.name === added.value || f.name === editing.value?.name),
 )
@@ -186,12 +190,7 @@ function chipText(filter: EnumFilter) {
 
 const savedMenu = ref<InstanceType<typeof SavedFiltersMenu>>()
 const addItems = computed<MenuItem[]>(() => {
-  const groups: MenuItem[][] = [
-    addable.value.map((filter) => ({
-      label: filter.label,
-      command: () => void startFilter(filter),
-    })),
-  ]
+  const groups: MenuItem[][] = []
   if (props.sort)
     groups.push([
       {
@@ -216,9 +215,14 @@ const addItems = computed<MenuItem[]>(() => {
       },
     ])
   if (savedMenu.value?.group) groups.push([savedMenu.value.group])
-  return groups
-    .filter((group) => group.length)
-    .flatMap((group, index) => (index ? [{ separator: true }, ...group] : group))
+  const filterItems: MenuItem[] = addable.value.map((filter) => ({
+    label: filter.label,
+    command: () => void startFilter(filter),
+  }))
+  // The filters get a heading only where another group follows.
+  if (filterItems.length)
+    groups.unshift(groups.length ? [{ label: 'Filters', items: filterItems }] : filterItems)
+  return groups.flatMap((group, index) => (index ? [{ separator: true }, ...group] : group))
 })
 
 // --- The sort (S4-C15) ------------------------------------------------------------------------
@@ -261,13 +265,50 @@ async function startFilter(filter: EnumFilter) {
 
 const popoverId = `${id}-filter`
 
+// A choice closes the popover once the host has passed it back: closed at once, `onHide` would drop
+// a filter just added before the URL has its value, and its chip with it, where focus goes.
+let choosing = false
+watch(
+  [values, () => props.sort?.value],
+  () => {
+    if (choosing) popover.value?.hide()
+  },
+  { flush: 'post' },
+)
+// An arrow key moves through the sorts, choosing each: it applies them, and doesn't close.
+let arrowDown = false
+function chooseSort(value: string) {
+  choosing = !arrowDown
+  setSort(value)
+}
+// Enter and Space choose as the key goes down: a native box ignores Enter, and Space on a radio
+// already chosen changes nothing, so neither would close the popover.
+function onKeydown(event: KeyboardEvent) {
+  arrowDown = event.key.startsWith('Arrow')
+  const input = event.target as HTMLInputElement
+  if (!['checkbox', 'radio'].includes(input.type) || ![' ', 'Enter'].includes(event.key)) return
+  event.preventDefault()
+  if (event.repeat) return
+  if (input.type === 'radio' && input.checked) popover.value?.hide()
+  else input.click()
+}
+
+// A key held down goes on repeating once its choice has closed the popover, on the chip or Add
+// filter, where focus went: it mustn't press that too. Typing in the search field is left alone.
+function onHeldKey(event: KeyboardEvent) {
+  const onButton = event.target instanceof HTMLButtonElement
+  if (event.repeat && onButton && [' ', 'Enter'].includes(event.key)) event.preventDefault()
+}
+
 function openSort(event: Event) {
+  choosing = arrowDown = false
   editing.value = undefined
   sortOpen.value = true
   popover.value?.show(event, chipButtons.value.sort!)
 }
 
 function open(filter: EnumFilter, event?: Event) {
+  choosing = arrowDown = false
   sortOpen.value = false
   found.value = ''
   editing.value = filter
@@ -292,6 +333,7 @@ function apply(filter: EnumFilter, list: string[]) {
 function onValue(filter: EnumFilter, value: string, event: Event) {
   const checked = (event.target as HTMLInputElement).checked
   const list = chosen(filter).filter((v) => v !== value)
+  choosing = true
   apply(filter, checked ? [...list, value] : list)
 }
 
@@ -299,6 +341,7 @@ function onNone(filter: EnumFilter, event: Event) {
   const checked = (event.target as HTMLInputElement).checked
   const unticked = checked ? chosen(filter).map((v) => labelOf(filter, v)) : []
   if (unticked.length) say(`${unticked.join(', ')} unticked.`)
+  choosing = true
   emit('change', { ...cleared(filter), [`${filter.name}__is_null`]: checked ? 'true' : '' })
 }
 
@@ -408,13 +451,14 @@ const listing = computed(() => {
 
 // What the popover says: the find field's result once typing settles (UI-TBL-3's count, for the
 // popover's list), and the boxes a tick unticked.
-const said = ref('')
+const { said, announce, quiet } = useAnnouncer()
+// The find field's own timer: it waits for the typing too, and counts when it fires.
 let saying: ReturnType<typeof setTimeout> | undefined
 watch(found, () => {
   if (!editing.value || !isLong(live(editing.value))) return
   pin(editing.value)
   clearTimeout(saying)
-  said.value = ''
+  quiet()
   // Only for text typed: emptied (by the user, or by opening a filter) the full list is back.
   if (!found.value.trim()) return
   saying = setTimeout(() => {
@@ -426,22 +470,20 @@ watch(found, () => {
   }, SEARCH_DELAY_MS + ANNOUNCE_DELAY_MS)
 })
 onBeforeUnmount(() => clearTimeout(saying))
-// Set after a pause, so the same words again are said again (UI-FRM-6).
 function say(text: string) {
   clearTimeout(saying)
-  said.value = ''
-  saying = setTimeout(() => (said.value = text), ANNOUNCE_DELAY_MS)
+  announce(text)
 }
 
 const person = ref<Person | null>(null)
 function onPerson(filter: EnumFilter, next: Person | null) {
   if (!next) return
   picked.value[next.user_id] = next.name
-  const list = chosen(filter)
-  if (!list.includes(next.user_id)) apply(filter, [...list, next.user_id])
-  if (!pinned.value.some((o) => o.value === next.user_id))
-    pinned.value = [...pinned.value, { value: next.user_id, label: next.name }]
   person.value = null
+  const list = chosen(filter)
+  if (list.includes(next.user_id)) return popover.value?.hide()
+  choosing = true
+  apply(filter, [...list, next.user_id])
 }
 
 async function onShow() {
@@ -458,6 +500,7 @@ async function onShow() {
 }
 
 async function onHide() {
+  choosing = false
   if (sortOpen.value) {
     sortOpen.value = false
     const active = document.activeElement
@@ -469,7 +512,8 @@ async function onHide() {
   }
   const filter = editing.value
   editing.value = undefined
-  // A find result typed just before closing isn't said after the popover has gone.
+  // A find result typed just before closing isn't said after the popover has gone; what a tick
+  // unticked is.
   clearTimeout(saying)
   // A day refused as the popover closes (Esc, before the field took it) is said, not dropped.
   if (filter?.date && Object.values(typing).some((text) => text.trim() && !isDay(text.trim())))
@@ -632,11 +676,18 @@ const menuPt = {
   itemContent: ({ context }: { context: { item: MenuItem } }) => ({
     class: context.item.blocked ? 'text-disabled-text' : undefined,
   }),
+  // A group's heading; its color is the preset's.
+  submenuLabel: { class: 'text-sm font-semibold' },
 }
 </script>
 
 <template>
-  <div role="group" aria-label="Filters" class="flex flex-wrap items-center gap-2">
+  <div
+    role="group"
+    aria-label="Filters"
+    class="flex flex-wrap items-center gap-2"
+    @keydown="onHeldKey"
+  >
     <div v-if="searchLabel" class="flex items-center gap-2">
       <label :for="`${id}-search`" class="font-medium">{{ searchLabel }}</label>
       <input
@@ -736,9 +787,12 @@ const menuPt = {
     >
       Clear
     </button>
-    <div v-if="toggle" class="ml-auto flex">
-      <ListSettingsMenu :label="toggle.label" :checked="toggle.checked" @change="onToggle" />
-    </div>
+    <Teleport v-if="toggle" :to="settingsTo" :disabled="!settingsTo" defer>
+      <!-- On the host's line its keys don't reach the bar. -->
+      <div class="ml-auto flex" @keydown="onHeldKey">
+        <ListSettingsMenu :label="toggle.label" :checked="toggle.checked" @change="onToggle" />
+      </div>
+    </Teleport>
     <SavedFiltersMenu
       v-if="saved"
       ref="savedMenu"
@@ -758,7 +812,12 @@ const menuPt = {
       @show="onShow"
       @hide="onHide"
     >
-      <div v-if="sortOpen && sorted" class="flex w-64 max-w-full flex-col gap-3">
+      <div
+        v-if="sortOpen && sorted"
+        class="flex w-64 max-w-full flex-col gap-3"
+        @keydown="onKeydown"
+        @keyup="arrowDown = false"
+      >
         <fieldset class="m-0 flex flex-col gap-1 border-0 p-0">
           <legend class="mb-1 font-medium">Sort by</legend>
           <label v-for="field in sort!.fields" :key="field.label" class="flex items-center gap-2">
@@ -767,7 +826,7 @@ const menuPt = {
               :name="`${id}-sort-field`"
               class="size-(--target-min) shrink-0"
               :checked="field === sorted.field"
-              @change="setSort(field.directions[0].value)"
+              @change="chooseSort(field.directions[0].value)"
             />
             <span>{{ field.label }}</span>
           </label>
@@ -784,7 +843,7 @@ const menuPt = {
               :name="`${id}-sort-direction`"
               class="size-(--target-min) shrink-0"
               :checked="index === sorted.direction"
-              @change="setSort(direction.value)"
+              @change="chooseSort(direction.value)"
             />
             <span>{{ direction.label[0]!.toUpperCase() + direction.label.slice(1) }}</span>
           </label>
@@ -813,7 +872,7 @@ const menuPt = {
           />
         </fieldset>
       </div>
-      <div v-else-if="editing" class="flex w-64 max-w-full flex-col gap-3">
+      <div v-else-if="editing" class="flex w-64 max-w-full flex-col gap-3" @keydown="onKeydown">
         <fieldset class="m-0 flex flex-col gap-1 border-0 p-0">
           <legend class="mb-1 font-medium">{{ editing.label }}</legend>
           <div v-if="isLong(live(editing))" class="mb-2 flex flex-col gap-1">

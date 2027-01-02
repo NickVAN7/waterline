@@ -4,9 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { client } from '@/api/client'
 import { applyStoredTheme, THEME_KEY } from '@/composables/useTheme'
+import { useCurrentOrgStore } from '@/stores/currentOrg'
 import { useCurrentUserStore } from '@/stores/currentUser'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, ok, PASSWORD_POLICY, validationFailed } from '@/test/api'
+import { project } from '@/test/projects'
 import { testRouter } from '@/test/router'
 import { listPage } from '@/test/workspace'
 
@@ -38,7 +40,8 @@ async function saveProfile(
 }
 
 const saveButton = (wrapper: Awaited<ReturnType<typeof mountView>>) =>
-  wrapper.findAll('button').find((b) => b.text() === 'Save profile')!
+  // Its hidden reason, while blocked, follows the label in its text.
+  wrapper.findAll('button').find((b) => b.text().startsWith('Save profile'))!
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -51,6 +54,19 @@ afterEach(() => {
 })
 
 describe('AccountView', () => {
+  // R0g.4, UI-SHL-6: as My work does.
+  it('no project stays selected', async () => {
+    const nav = useCurrentOrgStore()
+    useCurrentUserStore().me = me()
+    await flushPromises() // a new user clears the selection by itself: only the view may, below
+    nav.select(project())
+    expect(nav.project?.key).toBe('ERP')
+
+    await mountView()
+
+    expect(nav.project).toBeNull()
+  })
+
   it('shows the profile, filled in, the theme choice, and a link to change the password', async () => {
     const wrapper = await mountView()
 
@@ -67,7 +83,9 @@ describe('AccountView', () => {
     ])
     expect((wrapper.get('#name').element as HTMLInputElement).value).toBe('Casey Cole')
     expect((wrapper.get('#username').element as HTMLInputElement).value).toBe('casey')
-    expect(wrapper.text()).toContain('casey@harbor.example')
+    expect((wrapper.get('#profile-email').element as HTMLInputElement).value).toBe(
+      'casey@harbor.example',
+    )
     expect(wrapper.find('#email').exists()).toBe(false)
     // Change password is its own page (DL-137), so Save profile is the one primary action.
     expect(wrapper.find('#new_password').exists()).toBe(false)
@@ -147,17 +165,21 @@ describe('AccountView', () => {
       .mockResolvedValueOnce(ok({ ...me().user, name: 'Casey Cole' }))
     const wrapper = await mountView()
     const blocked = () => saveButton(wrapper).attributes('aria-disabled') === 'true'
-    const reason = () => wrapper.find('#profile-unchanged')
+    const reason = () =>
+      document.getElementById(saveButton(wrapper).attributes('aria-describedby') ?? '')
+    const said = () => wrapper.text().split('No changes to save').length - 1
 
     expect(blocked()).toBe(true)
-    expect(reason().text()).toBe('No changes to save')
-    expect(saveButton(wrapper).attributes('aria-describedby')).toBe('profile-unchanged')
+    // Its description, in the tooltip only: not on the page at rest (R0f.2, DL-486).
+    expect(reason()?.textContent).toBe('No changes to save')
+    expect(reason()!.hidden).toBe(true)
+    expect(said()).toBe(1)
     await saveButton(wrapper).trigger('click')
     expect(patch).not.toHaveBeenCalled()
 
     await wrapper.get('#name').setValue('Casey C')
     expect(blocked()).toBe(false)
-    expect(reason().exists()).toBe(false)
+    expect(said()).toBe(0)
     expect(saveButton(wrapper).attributes('aria-describedby')).toBeUndefined()
 
     await wrapper.get('#name').setValue('Casey Cole')
@@ -170,8 +192,51 @@ describe('AccountView', () => {
     await flushPromises()
     expect(patch).toHaveBeenCalledOnce()
     expect(blocked()).toBe(true)
-    expect(reason().text()).toBe('No changes to save')
+    expect(reason()?.textContent).toBe('No changes to save')
     expect((wrapper.get('#name').element as HTMLInputElement).value).toBe('Casey Cole')
+  })
+
+  // R0f.5. Bugs: `disabled`, so it can't be read or copied by keyboard; the old line left beside it.
+  it('the email is a read-only field with who to ask', async () => {
+    const wrapper = await mountView()
+    const email = wrapper.get<HTMLInputElement>('#profile-email')
+
+    expect(wrapper.get('label[for=profile-email]').text()).toBe('Email')
+    expect(email.element.value).toBe('casey@harbor.example')
+    expect(email.element.readOnly).toBe(true)
+    expect(email.element.disabled).toBe(false)
+    expect(email.attributes('autocomplete')).toBeUndefined()
+    expect(email.attributes('aria-describedby')).toBe('profile-email-help')
+    expect(wrapper.get('#profile-email-help').text()).toBe(
+      'To change your email, ask an administrator.',
+    )
+    // Under the required line, directly above Name.
+    expect(
+      wrapper
+        .findAll('form')[0]!
+        .findAll('p, input')
+        .slice(0, 4)
+        .map((el) => el.attributes('id') ?? el.text()),
+    ).toEqual(['* Required field', 'profile-email-help', 'profile-email', 'name'])
+    // Nowhere else on the page (a field's value isn't text).
+    expect(wrapper.text()).not.toContain('casey@harbor.example')
+    // It's no change to save.
+    expect(saveButton(wrapper).attributes('aria-disabled')).toBe('true')
+    await expectNoA11yViolations(wrapper)
+  })
+
+  it('saving sends no email', async () => {
+    const patch = vi
+      .spyOn(client, 'PATCH')
+      .mockResolvedValue(ok({ ...me().user, name: 'Casey C', username: 'cc' }))
+    const wrapper = await mountView()
+    expect(wrapper.find('#profile-email').exists()).toBe(true)
+
+    await saveProfile(wrapper, 'Casey C', 'cc')
+
+    expect(patch).toHaveBeenCalledExactlyOnceWith('/api/me', {
+      body: { name: 'Casey C', username: 'cc' },
+    })
   })
 
   it("sends only the field changed, so an admin's change to the other stands (TD-56)", async () => {

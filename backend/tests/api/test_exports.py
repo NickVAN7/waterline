@@ -5,6 +5,7 @@ project key and the date."""
 
 import csv
 import io
+from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -19,6 +20,7 @@ from app.enums import (
     ProjectRole,
     RequirementStatus,
     RestrictionCategory,
+    RestrictionLevel,
     Severity,
     TaskStatus,
     TaskType,
@@ -346,6 +348,177 @@ async def test_a_capped_requirement_export_says_so(
 
     assert table(response) == [["ID"], ["PMT-RQ-1"]]
     assert response.headers["waterline-truncated"] == "true"
+
+
+# --- The mark (S5-C0k, DL-488; design-doc §3.1) --------------------------------------------------
+
+type Make = Callable[..., Awaitable[Any]]
+# Both lists: the address, the file name's noun, and what makes a row of it.
+EACH_LIST = pytest.mark.parametrize(
+    ("url", "noun", "make"),
+    [(TASKS, "tasks", task), (REQUIREMENTS, "requirements", rq)],
+    ids=["tasks", "requirements"],
+)
+MARK = "waterline-restriction"
+
+
+def file_name(response: Response) -> str:
+    before, name, after = response.headers["content-disposition"].split('"')
+    assert (before, after) == ("attachment; filename=", "")
+    return name
+
+
+@EACH_LIST
+async def test_a_confidential_row_marks_the_name_and_the_header(
+    client: AsyncClient, t: Tenancy, viewer: User, url: str, noun: str, make: Make
+) -> None:
+    """The strictest row's level, on a project with none. Bug: the project's restriction alone
+    used, so an item stricter than its project leaves unmarked."""
+    await make(t, 1, restriction_level=RestrictionLevel.INTERNAL)
+    await make(t, 2, restriction_level=RestrictionLevel.CONFIDENTIAL)
+    await make(t, 3)
+
+    response = await client.get(url)
+
+    today = datetime.now(UTC).date().isoformat()
+    assert response.headers.get(MARK) == "level=confidential"
+    assert file_name(response) == f"PMT-{noun}-{today}-confidential.csv"
+
+
+@EACH_LIST
+async def test_a_category_alone_is_in_the_header_not_the_name(
+    client: AsyncClient, t: Tenancy, viewer: User, url: str, noun: str, make: Make
+) -> None:
+    """DL-488. Bug: a category in the name, or an empty `level=` in the header."""
+    await make(t, 1, restriction_categories=[RestrictionCategory.PII])
+
+    response = await client.get(url)
+
+    today = datetime.now(UTC).date().isoformat()
+    assert response.headers.get(MARK) == "categories=pii"
+    assert file_name(response) == f"PMT-{noun}-{today}.csv"
+
+
+@EACH_LIST
+async def test_export_controlled_is_in_the_name_and_the_header(
+    client: AsyncClient,
+    session: AsyncSession,
+    t: Tenancy,
+    viewer: User,
+    url: str,
+    noun: str,
+    make: Make,
+) -> None:
+    """The level, then `export-controlled`, in the name; the project's and the rows' categories
+    together, by value, in the header. Bug: a set's own order, or only one row's categories."""
+    t.project.restriction_categories = [RestrictionCategory.EXPORT_CONTROLLED]
+    await session.flush()
+    await make(
+        t, 1, restriction_categories=[RestrictionCategory.PROPRIETARY, RestrictionCategory.PII]
+    )
+    await make(
+        t,
+        2,
+        restriction_level=RestrictionLevel.CONFIDENTIAL,
+        restriction_categories=[RestrictionCategory.FINANCIAL],
+    )
+
+    response = await client.get(url)
+
+    today = datetime.now(UTC).date().isoformat()
+    assert response.headers.get(MARK) == (
+        "level=confidential; categories=export_controlled,financial,pii,proprietary"
+    )
+    assert file_name(response) == f"PMT-{noun}-{today}-confidential-export-controlled.csv"
+
+
+@EACH_LIST
+async def test_an_export_controlled_projects_empty_export_is_marked_without_a_level(
+    client: AsyncClient,
+    session: AsyncSession,
+    t: Tenancy,
+    viewer: User,
+    url: str,
+    noun: str,
+    make: Make,
+) -> None:
+    """The project counts beside the rows. Bug: only the rows looked at, the category named only
+    when there is a level, or an empty level's extra dash."""
+    t.project.restriction_categories = [RestrictionCategory.EXPORT_CONTROLLED]
+    await session.flush()
+
+    response = await client.get(url)
+
+    today = datetime.now(UTC).date().isoformat()
+    assert response.headers.get(MARK) == "categories=export_controlled"
+    assert file_name(response) == f"PMT-{noun}-{today}-export-controlled.csv"
+
+
+async def test_a_filtered_out_task_doesnt_count(
+    client: AsyncClient, t: Tenancy, viewer: User
+) -> None:
+    """Only the file's rows mark it. Bug: the whole project's tasks looked at."""
+    await task(t, 1, status=TaskStatus.TODO, restriction_level=RestrictionLevel.CONFIDENTIAL)
+    await task(t, 2, status=TaskStatus.DONE)
+
+    whole = await client.get(TASKS, params={"columns": "id"})
+    filtered = await client.get(TASKS, params={"columns": "id", "status": "done"})
+
+    today = datetime.now(UTC).date().isoformat()
+    assert whole.headers.get(MARK) == "level=confidential"
+    assert table(filtered) == [["ID"], ["PMT-TA-2"]]
+    assert MARK not in filtered.headers
+    assert file_name(filtered) == f"PMT-tasks-{today}.csv"
+
+
+async def test_a_filtered_out_requirement_doesnt_count_even_as_the_parent_of_a_match(
+    client: AsyncClient, t: Tenancy, viewer: User
+) -> None:
+    """The parent is the tree's context, not a row of the file (DL-351). Bug: the tree's rows
+    looked at, not the export's."""
+    root = await rq(
+        t,
+        1,
+        status=RequirementStatus.DRAFT,
+        restriction_level=RestrictionLevel.CONFIDENTIAL,
+    )
+    await rq(t, 2, parent_requirement_id=root.id, status=RequirementStatus.DEFERRED)
+
+    whole = await client.get(REQUIREMENTS, params={"columns": "id"})
+    filtered = await client.get(REQUIREMENTS, params={"columns": "id", "status": "deferred"})
+
+    today = datetime.now(UTC).date().isoformat()
+    assert whole.headers.get(MARK) == "level=confidential"
+    assert table(filtered) == [["ID"], ["PMT-RQ-2"]]
+    assert MARK not in filtered.headers
+    assert file_name(filtered) == f"PMT-requirements-{today}.csv"
+
+
+@EACH_LIST
+async def test_nothing_restricted_keeps_todays_name_and_adds_no_header(
+    client: AsyncClient, t: Tenancy, viewer: User, url: str, noun: str, make: Make
+) -> None:
+    """R0k.3. Bug: an unrestricted export marked, e.g. `-none`, or an empty header sent."""
+    await make(t, 1, restriction_level=None, restriction_categories=[])
+
+    response = await client.get(url)
+
+    today = datetime.now(UTC).date().isoformat()
+    assert MARK not in response.headers
+    assert file_name(response) == f"PMT-{noun}-{today}.csv"
+
+
+@EACH_LIST
+async def test_a_marked_file_has_no_added_line(
+    client: AsyncClient, t: Tenancy, viewer: User, url: str, noun: str, make: Make
+) -> None:
+    """DL-488: a line would break a spreadsheet import. Bug: the mark written into the file."""
+    await make(t, 1, title="Payroll", restriction_level=RestrictionLevel.CONFIDENTIAL)
+
+    response = await client.get(url, params={"columns": "title"})
+
+    assert response.headers.get(MARK) == "level=confidential"
+    assert table(response) == [["Title"], ["Payroll"]]
 
 
 # --- Who may export (the lists' actions and scoping) --------------------------------------------

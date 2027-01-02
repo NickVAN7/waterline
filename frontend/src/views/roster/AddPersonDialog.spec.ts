@@ -67,6 +67,18 @@ describe('AddPersonDialog: email first (UI-FRM-13, DL-66)', () => {
     expect(wrapper.get<HTMLSelectElement>('#add-role').element.value).toBe('member')
   })
 
+  // A native select would show it blank, and still send it.
+  it('goes back to Member when the chosen role is no longer offered', async () => {
+    const { wrapper, roster } = await openDialog()
+    await wrapper.get('#add-role').setValue('admin')
+
+    await wrapper.setProps({
+      roster: { ...roster, roles: [{ value: 'member', label: 'Member' }] },
+    })
+
+    expect(wrapper.get<HTMLSelectElement>('#add-role').element.value).toBe('member')
+  })
+
   it('asks for the email and role first, role defaulting to Member', async () => {
     const { wrapper } = await openDialog()
 
@@ -248,6 +260,30 @@ describe('AddPersonDialog: email first (UI-FRM-13, DL-66)', () => {
     await wrapper.get('#add-name').setValue('Jane Q Doe')
     await vi.advanceTimersByTimeAsync(AVAILABILITY_DELAY_MS)
     expect(wrapper.get<HTMLInputElement>('#add-username').element.value).toBe('jdoe')
+  })
+
+  it("a quick submit's 'This is required.' goes when the suggestion arrives (TD-169)", async () => {
+    userCheck(false, 'jane-doe')
+    const { wrapper, roster } = await openDialog()
+    await continueWith(wrapper, 'new@acme.example')
+    vi.useFakeTimers()
+    const username = () => wrapper.get<HTMLInputElement>('#add-username').element.value
+    await wrapper.get('#add-password').setValue('fake-fake-fake-01')
+    await wrapper.get('#add-name').setValue('Jane Doe')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('#add-username-error').text()).toBe('This is required.')
+
+    await vi.advanceTimersByTimeAsync(AVAILABILITY_DELAY_MS)
+
+    expect(username()).toBe('jane-doe')
+    expect(wrapper.find('#add-username-error').exists()).toBe(false)
+    expect(roster.create).not.toHaveBeenCalled()
+    // The suggestion isn't the admin's own username: the next name is followed too.
+    userCheck(false, 'jane-q-doe')
+    await wrapper.get('#add-name').setValue('Jane Q Doe')
+    await vi.advanceTimersByTimeAsync(AVAILABILITY_DELAY_MS)
+    expect(username()).toBe('jane-q-doe')
   })
 
   it('asks for no suggestion once the dialog is gone', async () => {
@@ -670,6 +706,89 @@ describe('AddPersonDialog on a project (DL-78, design-doc §3.1)', () => {
   })
 })
 
+describe('AddPersonDialog on an org: the member check, at the first step (S5-C0h)', () => {
+  const answering = (already_member: boolean, inactive: boolean) => ({
+    memberCheck: vi.fn().mockResolvedValue({ already_member, inactive }),
+  })
+
+  // Deactivated too: the add's own first refusal is the membership's.
+  it.each([false, true])(
+    'a member is refused under Email, at the first step (deactivated too: %s)',
+    async (inactive) => {
+      userCheck(true)
+      const onOrg = answering(true, inactive)
+      const { wrapper, roster } = await openDialog(onOrg)
+
+      await continueWith(wrapper, 'ann@acme.example')
+
+      expect(onOrg.memberCheck).toHaveBeenCalledWith('ann@acme.example')
+      expect(wrapper.get('#add-email-error').text()).toBe('This person is already a member.')
+      expect(document.activeElement?.id).toBe('add-email')
+      expect(button(wrapper, 'Continue')).toBeTruthy()
+      expect(roster.add).not.toHaveBeenCalled()
+      await expectNoA11yViolations(wrapper)
+    },
+  )
+
+  it('a deactivated account too', async () => {
+    userCheck(true)
+    const { wrapper } = await openDialog(answering(false, true))
+
+    await continueWith(wrapper, 'dee@acme.example')
+
+    expect(wrapper.get('#add-email-error').text()).toBe('This account is deactivated.')
+    expect(document.activeElement?.id).toBe('add-email')
+    expect(button(wrapper, 'Continue')).toBeTruthy()
+  })
+
+  it("a check that fails is the step's alert, and Retry asks again", async () => {
+    userCheck(true)
+    const memberCheck = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(503, { code: 'network_error', message: '', details: {} }))
+      .mockResolvedValue({ already_member: false, inactive: false })
+    const { wrapper } = await openDialog({ memberCheck })
+
+    await continueWith(wrapper, 'ann@acme.example')
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+    expect(wrapper.find('#add-email').exists()).toBe(true)
+    await button(wrapper, 'Retry').trigger('click')
+    await flushPromises()
+    expect(memberCheck).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('An account already exists for ann@acme.example. Add them?')
+  })
+
+  it('an email changed on step 2 is checked for membership too', async () => {
+    const get = userCheck(false)
+    const onOrg = answering(true, false)
+    const { wrapper, roster } = await openDialog(onOrg)
+    await continueWith(wrapper, 'nwe@acme.example')
+    get.mockImplementation(((path: string, init: { params: { query?: Record<string, string> } }) =>
+      Promise.resolve(
+        ok(
+          'email' in (init?.params?.query ?? {})
+            ? { email: 'ann@acme.example', exists: true }
+            : { available: true, problem: null, suggestion: null },
+        ),
+      )) as never)
+    await wrapper.get('#add-email').setValue('ann@acme.example')
+    await wrapper.get('#add-name').setValue('Ann Lee')
+    await wrapper.get('#add-username').setValue('ann')
+    await wrapper.get('#add-password').setValue('fake-fake-fake-01')
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(onOrg.memberCheck).toHaveBeenCalledWith('ann@acme.example')
+    expect(roster.create).not.toHaveBeenCalled()
+    // Under step 2's own Email, the step staying.
+    expect(button(wrapper, 'Create account')).toBeTruthy()
+    expect(wrapper.get('#add-email-error').text()).toBe('This person is already a member.')
+    expect(document.activeElement?.id).toBe('add-email')
+  })
+})
+
 describe("AddPersonDialog: an org's projects on the last step (Q12g, DL-379)", () => {
   const PAY = { id: 'p-pay', key: 'PAY', name: 'Payments', export_controlled: false }
   const SEC = { id: 'p-sec', key: 'SEC', name: 'Secure', export_controlled: true }
@@ -777,21 +896,334 @@ describe("AddPersonDialog: an org's projects on the last step (Q12g, DL-379)", (
     expect((confirm().element as HTMLInputElement).checked).toBe(false)
   })
 
-  it('loads the projects again each time it opens', async () => {
+  it.each([true, false])(
+    'asks for the projects of the person typed, once Continue is pressed (an account exists: %s)',
+    async (exists) => {
+      userCheck(exists)
+      const memberProjects = vi.fn().mockResolvedValue([PAY])
+      const { wrapper } = await openDialog(onOrg(memberProjects))
+      expect(memberProjects).not.toHaveBeenCalled()
+
+      await continueWith(wrapper, 'ann@acme.example')
+
+      expect(memberProjects.mock.calls).toEqual([['ann@acme.example']])
+      expect(wrapper.findAll('fieldset li').map((li) => li.text())).toEqual(['Payments PAY'])
+    },
+  )
+
+  it("another email asks again, never showing the last one's, and drops a pick not offered to them", async () => {
+    userCheck(true)
+    let answer!: (projects: (typeof PAY)[]) => void
+    const memberProjects = vi
+      .fn()
+      .mockResolvedValueOnce([PAY, SEC])
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const { wrapper, roster } = await openDialog(onOrg(memberProjects))
+    await continueWith(wrapper, 'ann@acme.example')
+    await projectBox(wrapper, 'Payments').setValue(true)
+
+    await button(wrapper, 'Back').trigger('click')
+    await continueWith(wrapper, 'bob@acme.example')
+    expect(memberProjects.mock.calls).toEqual([['ann@acme.example'], ['bob@acme.example']])
+    expect(wrapper.findAll('fieldset li')).toHaveLength(0)
+    answer([SEC])
+    await flushPromises()
+
+    expect(wrapper.findAll('fieldset li').map((li) => li.text())).toEqual(['Secure SEC'])
+    expect(wrapper.text()).toContain(
+      'Payments is no longer offered, so it was removed from your choices.',
+    )
+    await button(wrapper, 'Add member').trigger('click')
+    await flushPromises()
+    expect(roster.add).toHaveBeenCalledWith(
+      'bob@acme.example',
+      'member',
+      expect.objectContaining({ projects: {} }),
+    )
+  })
+
+  it("an email changed on step 2 to someone's account asks for their projects", async () => {
+    const get = userCheck(false)
+    const memberProjects = vi.fn().mockResolvedValueOnce([PAY, SEC]).mockResolvedValue([SEC])
+    const { wrapper } = await openDialog(onOrg(memberProjects))
+    await continueWith(wrapper, 'nwe@acme.example')
+    get.mockImplementation(((path: string, init: { params: { query?: Record<string, string> } }) =>
+      Promise.resolve(
+        ok(
+          'email' in (init?.params?.query ?? {})
+            ? { email: 'ann@acme.example', exists: true }
+            : { available: true, problem: null, suggestion: null },
+        ),
+      )) as never)
+    await wrapper.get('#add-email').setValue('ann@acme.example')
+    await wrapper.get('#add-name').setValue('Ann Lee')
+    await wrapper.get('#add-username').setValue('ann')
+    await wrapper.get('#add-password').setValue('fake-fake-fake-01')
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('An account already exists for ann@acme.example. Add them?')
+    expect(memberProjects).toHaveBeenLastCalledWith('ann@acme.example')
+    expect(wrapper.findAll('fieldset li').map((li) => li.text())).toEqual(['Secure SEC'])
+  })
+
+  const failure = () => new ApiError(500, { code: 'internal_error', message: 'Boom', details: {} })
+
+  // Picked for the last email, Secure never confirmed: nobody has seen them chosen for this one.
+  it.each([
+    ['loading', () => new Promise(() => {})],
+    ['failed', () => Promise.reject(failure())],
+  ])(
+    "picks the step doesn't show aren't sent: the next email's list %s",
+    async (_state, nextList) => {
+      userCheck(true)
+      const memberProjects = vi
+        .fn()
+        .mockResolvedValueOnce([PAY, SEC])
+        .mockImplementationOnce(nextList)
+      const { wrapper, roster } = await openDialog(onOrg(memberProjects))
+      await continueWith(wrapper, 'ann@acme.example')
+      await projectBox(wrapper, 'Payments').setValue(true)
+      await projectBox(wrapper, 'Secure').setValue(true)
+      await button(wrapper, 'Back').trigger('click')
+      await continueWith(wrapper, 'bob@acme.example')
+      expect(wrapper.findAll('fieldset li')).toHaveLength(0)
+
+      expect(button(wrapper, 'Add member').attributes('aria-disabled')).toBeUndefined()
+      await button(wrapper, 'Add member').trigger('click')
+      await flushPromises()
+
+      expect(roster.add).toHaveBeenCalledWith('bob@acme.example', 'member', {
+        joinOrg: false,
+        exportControlConfirmed: false,
+        projects: {},
+      })
+      expect(wrapper.emitted('done')).toEqual([
+        ["bob@acme.example added to the workspace's staff."],
+      ])
+    },
+  )
+
+  it("picks the step doesn't show aren't sent: a new account, its list arriving afterwards", async () => {
+    userCheck(false)
+    let answer!: (projects: (typeof PAY)[]) => void
+    const memberProjects = vi
+      .fn()
+      .mockResolvedValueOnce([PAY, SEC])
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const { wrapper, roster } = await openDialog(onOrg(memberProjects))
+    await continueWith(wrapper, 'ann@acme.example')
+    await projectBox(wrapper, 'Payments').setValue(true)
+    await projectBox(wrapper, 'Secure').setValue(true)
+    await button(wrapper, 'Back').trigger('click')
+    await continueWith(wrapper, 'bob@acme.example')
+    await wrapper.get('#add-name').setValue('Bob Ray')
+    await wrapper.get('#add-username').setValue('bob')
+    await wrapper.get('#add-password').setValue('fake-fake-fake-01')
+
+    expect(button(wrapper, 'Create account').attributes('aria-disabled')).toBeUndefined()
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(roster.create).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'bob@acme.example' }),
+      { joinOrg: false, exportControlConfirmed: false, projects: {} },
+    )
+    expect(wrapper.emitted('done')).toEqual([["Bob Ray added to the workspace's staff."]])
+    // The last step goes on saying what was done, not what the late list brings back.
+    answer([PAY, SEC])
+    await flushPromises()
+    expect(wrapper.get('#add-created-what').text()).toBe(
+      "Bob Ray is added to the workspace's staff.",
+    )
+  })
+
+  // The reload after a refusal is for the same email: the old list stays loaded behind its failure.
+  it.each([
+    ['403', () => new ApiError(403, { code: 'forbidden', message: '', details: {} })],
+    ['404', () => new ApiError(404, { code: 'not_found', message: 'Not found.', details: {} })],
+    [
+      'changed export control',
+      () =>
+        invalid({
+          // The server's loc holds the entry's index, a number (`fakeRoster` types it as strings).
+          loc: ['body', 'projects', 0 as unknown as string, 'export_control_confirmed'],
+          message: 'Confirm that the people involved are authorized for export-controlled data.',
+          type: 'confirmation_required',
+        }),
+    ],
+  ])(
+    "picks the step doesn't show aren't sent: the reload after a refusal (%s) failed",
+    async (_refusal, refusal) => {
+      userCheck(true)
+      const memberProjects = vi
+        .fn()
+        .mockResolvedValueOnce([PAY, SEC])
+        .mockRejectedValueOnce(failure())
+      const { wrapper, roster } = await openDialog(onOrg(memberProjects))
+      roster.add.mockRejectedValueOnce(refusal())
+      await continueWith(wrapper, 'ann@acme.example')
+      await projectBox(wrapper, 'Payments').setValue(true)
+      await button(wrapper, 'Add member').trigger('click')
+      await flushPromises()
+      expect(memberProjects.mock.calls).toEqual([['ann@acme.example'], ['ann@acme.example']])
+      expect(wrapper.text()).toContain("Couldn't load the organization's projects.")
+      expect(wrapper.findAll('fieldset li')).toHaveLength(0)
+
+      await button(wrapper, 'Add member').trigger('click')
+      await flushPromises()
+
+      expect(roster.add).toHaveBeenLastCalledWith('ann@acme.example', 'member', {
+        joinOrg: false,
+        exportControlConfirmed: false,
+        projects: {},
+      })
+      expect(wrapper.emitted('done')).toEqual([
+        ["ann@acme.example added to the workspace's staff."],
+      ])
+    },
+  )
+
+  it("picks a failed reload hides don't block the button, and come back with the list", async () => {
+    userCheck(true)
+    const memberProjects = vi
+      .fn()
+      .mockResolvedValueOnce([PAY, SEC])
+      .mockRejectedValueOnce(failure())
+      .mockResolvedValue([PAY, SEC])
+    const { wrapper, roster } = await openDialog(onOrg(memberProjects))
+    await continueWith(wrapper, 'ann@acme.example')
+    await projectBox(wrapper, 'Payments').setValue(true)
+    await projectBox(wrapper, 'Secure').setValue(true)
+    // The same email's list, asked for again, fails, with Secure never confirmed.
+    await button(wrapper, 'Back').trigger('click')
+    await continueWith(wrapper, 'ann@acme.example')
+    expect(wrapper.findAll('fieldset li')).toHaveLength(0)
+
+    expect(button(wrapper, 'Add member').attributes('aria-disabled')).toBeUndefined()
+    await button(wrapper, 'Try again').trigger('click')
+    await flushPromises()
+
+    expect((projectBox(wrapper, 'Payments').element as HTMLInputElement).checked).toBe(true)
+    expect((projectBox(wrapper, 'Secure').element as HTMLInputElement).checked).toBe(true)
+    expect(button(wrapper, 'Add member').attributes('aria-disabled')).toBe('true')
+    await wrapper
+      .findAll('input[type=checkbox]')
+      .find((i) => i.element.closest('label')!.textContent!.includes("Secure's export-controlled"))!
+      .setValue(true)
+    await button(wrapper, 'Add member').trigger('click')
+    await flushPromises()
+    expect(roster.add).toHaveBeenCalledWith('ann@acme.example', 'member', {
+      joinOrg: false,
+      exportControlConfirmed: false,
+      projects: {
+        'p-pay': { name: 'Payments', role: 'member', exportControlled: false, confirmed: false },
+        'p-sec': { name: 'Secure', role: 'member', exportControlled: true, confirmed: true },
+      },
+    })
+    expect(wrapper.emitted('done')).toEqual([
+      ["ann@acme.example added to the workspace's staff and 2 projects."],
+    ])
+  })
+
+  it("a new person's email corrected on step 2 keeps the picks", async () => {
+    userCheck(false)
+    const memberProjects = vi.fn().mockResolvedValue([PAY, SEC])
+    const { wrapper, roster } = await openDialog(onOrg(memberProjects))
+    await continueWith(wrapper, 'nwe@acme.example')
+    await projectBox(wrapper, 'Payments').setValue(true)
+    await wrapper.get('#add-email').setValue('new@acme.example')
+    await wrapper.get('#add-name').setValue('Jane Doe')
+    await wrapper.get('#add-username').setValue('jane-doe')
+    await wrapper.get('#add-password').setValue('fake-fake-fake-01')
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(roster.create).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'new@acme.example' }),
+      {
+        joinOrg: false,
+        exportControlConfirmed: false,
+        projects: {
+          'p-pay': { name: 'Payments', role: 'member', exportControlled: false, confirmed: false },
+        },
+      },
+    )
+    expect(wrapper.emitted('done')).toEqual([
+      ["Jane Doe added to the workspace's staff and 1 project."],
+    ])
+    // With no account the list is the same one: not asked for again.
+    expect(memberProjects.mock.calls).toEqual([['nwe@acme.example']])
+  })
+
+  // The list loads once focus has moved past it: a screen reader hears it only here (WCAG 4.1.3).
+  it('says the projects are loading, then how many there are, or that they failed', async () => {
+    userCheck(true)
+    let answer!: (projects: (typeof PAY)[]) => void
+    const memberProjects = vi
+      .fn()
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      .mockResolvedValueOnce([PAY])
+      .mockRejectedValueOnce(
+        new ApiError(500, { code: 'internal_error', message: 'Boom', details: {} }),
+      )
+    const { wrapper } = await openDialog(onOrg(memberProjects))
+    const said = () =>
+      wrapper
+        .findAll('dialog [aria-live=polite]')
+        .filter((region) => !region.element.closest('[aria-busy]'))
+        .map((region) => region.text())
+        .filter(Boolean)
+    const another = async (email: string) => {
+      await button(wrapper, 'Back').trigger('click')
+      expect(said()).toEqual([])
+      await continueWith(wrapper, email)
+    }
+
+    await continueWith(wrapper, 'ann@acme.example')
+    expect(said()).toEqual(['Loading the projects…'])
+    answer([PAY, SEC])
+    await flushPromises()
+    expect(said()).toEqual(['2 projects to choose from.'])
+    await another('bob@acme.example')
+    expect(said()).toEqual(['1 project to choose from.'])
+    await another('cy@acme.example')
+    expect(said()).toEqual(["Couldn't load the organization's projects."])
+  })
+
+  it('says a dropped pick outside the busy region, where a screen reader would hold it back', async () => {
+    userCheck(true)
+    const memberProjects = vi.fn().mockResolvedValueOnce([PAY, SEC]).mockResolvedValue([SEC])
+    const { wrapper } = await openDialog(onOrg(memberProjects))
+    await continueWith(wrapper, 'ann@acme.example')
+    await projectBox(wrapper, 'Payments').setValue(true)
+    await button(wrapper, 'Back').trigger('click')
+    await continueWith(wrapper, 'bob@acme.example')
+
+    const note = wrapper
+      .findAll('[aria-live=polite]')
+      .find((region) => region.text().includes('Payments is no longer offered'))!
+    expect(note.element.closest('[aria-busy]')).toBeNull()
+  })
+
+  it('asks for the projects again each time it opens and goes on', async () => {
     userCheck(true)
     const memberProjects = vi.fn().mockResolvedValue([PAY])
     const { wrapper } = await openDialog(onOrg(memberProjects))
+    await continueWith(wrapper, 'ann@acme.example')
 
     await wrapper.vm.open()
     await flushPromises()
+    expect(memberProjects).toHaveBeenCalledTimes(1)
+    await continueWith(wrapper, 'ann@acme.example')
 
     expect(memberProjects).toHaveBeenCalledTimes(2)
   })
 
   it('puts focus on the first project after a Try again loads them, and a failed one is an alert', async () => {
     userCheck(true)
-    const failure = () =>
-      new ApiError(500, { code: 'internal_error', message: 'Boom', details: {} })
     const memberProjects = vi
       .fn()
       .mockRejectedValueOnce(failure())
@@ -799,7 +1231,7 @@ describe("AddPersonDialog: an org's projects on the last step (Q12g, DL-379)", (
       .mockResolvedValue([PAY])
     const { wrapper } = await openDialog(onOrg(memberProjects))
     await continueWith(wrapper, 'ann@acme.example')
-    // The first failure came with the dialog, not an action: not an alert.
+    // The first failure came with Continue, not a Try again: not an alert.
     expect(wrapper.find('fieldset [role=alert]').exists()).toBe(false)
 
     const before = wrapper.get('fieldset p.text-tone-danger-fg').element

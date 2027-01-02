@@ -64,6 +64,11 @@ export type Roster = {
   /** An export-controlled project: every add confirms the person is authorized (design-doc §3.1). */
   exportControlled?: boolean
   roles: RoleOption[]
+  /**
+   * Change role's options for a row: its current role and those the user may give; none for a
+   * project's roster, which offers `roles`.
+   */
+  rolesFor?: (row: RosterPerson & { role: string }) => RoleOption[]
   /** The workspace whose user check the add-person form uses (DL-66). */
   workspaceId: string
   add: (email: string, role: string, options: AddOptions) => Promise<unknown>
@@ -76,9 +81,14 @@ export type Roster = {
    */
   searchPeople?: (q: string, offset: number) => Promise<{ items: RosterPerson[]; more: number }>
   /**
-   * The org's projects for the add's last step, and the project roles to offer there (DL-379);
-   * none for the workspace's and a project's rosters.
+   * Whether the email's account is already a member or is deactivated, asked at the add's first step
+   * once the account is found; none for the workspace's and a project's rosters.
    */
-  memberProjects?: () => Promise<MemberProject[]>
+  memberCheck?: (email: string) => Promise<components['schemas']['MemberCheck']>
+  /**
+   * The org's projects the person with this email isn't on, for the add's last step, and the project
+   * roles to offer there (DL-379); none for the workspace's and a project's rosters.
+   */
+  memberProjects?: (email: string) => Promise<MemberProject[]>
   projectRoles?: RoleOption[]
 }

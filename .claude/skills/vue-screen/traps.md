@@ -24,8 +24,8 @@ themselves are `docs/ui-design-guide.md`'s, by ID.
   `aria-hidden` when the landmark or its control already says it: never a caption and a
   matching `aria-label`, read twice (UI-SHL-5; S3-C0j review).
 - A style added to a shared component (`Badge`'s no-wrap) is checked against that component's
-  longest real content at 320 px and at the split pane's narrowest (a restriction badge with
-  every category), or goes only where it's needed (the tree's status cell; S3-C0n trial).
+  longest real content at 320 px and at the split pane's narrowest (the badge "No
+  restriction level · Export-controlled"), or goes only where it's needed (the tree's status cell; S3-C0n trial).
 - Text a user entered (a person's or a phase's name) is never `whitespace-nowrap` without a way
   to break (`min-w-0 break-words`): a fact that can't shrink scrolls the 400 px pane and the
   320 px overlay sideways (S4-C16a review).
@@ -119,6 +119,8 @@ themselves are `docs/ui-design-guide.md`'s, by ID.
 - A value a form keeps but doesn't render (project settings' `export_controlled`, DL-133) is sent
   from the latest server data on every save, never from the form: a reload that keeps what was
   typed would bring a stale one back, and no control could remove it (S2-C0d review).
+- A select whose options follow `allowed_actions` resets a chosen value no longer offered: a native
+  select shows it blank, and the form still sends it (S5-C0h review).
 - A dialog's search or lookup that fails says so at its own field, not in the form's alert, whose
   Retry and dismiss belong to the submit (UI-FRM-7; S1-C16b review).
 - A PrimeVue list that can scroll (an `AutoComplete` opened on focus) scrolls its listbox, the
@@ -208,8 +210,9 @@ overflow-y-auto`): axe's `scrollable-region-focusable` excuses only that, not Pr
   and sticky header follow UI-TBL-11 and UI-SHL-3 (`TaskBacklog`; S3-C19 review).
 - A list of checkboxes inside an open popover holds still (UI-TBL-10): re-sorting "chosen first"
   on each tick, or dropping a value the URL no longer holds, moves the focused box and focus drops
-  to `<body>`; jsdom doesn't show the blur, so the e2e ticks with Space and expects focus kept
-  (`FilterBar`; S3-C20a review, e2e `backlog.spec.ts`).
+  to `<body>`; jsdom doesn't show the blur, so an e2e ticks with Space. `FilterBar` closes on a tick
+  instead (DL-489), but only once the host has passed the value back, or a new filter's chip, where
+  focus goes, is gone (S3-C20a review; S5-C0i).
 - Where selecting opens an item (DL-432), pressing the selected item again while it's closed opens
   it: SVAR re-sends `select-card` with the same id and PrimeVue's single selection toggles it off,
   so neither may leave that press doing nothing. A handler that keeps an element in view as a

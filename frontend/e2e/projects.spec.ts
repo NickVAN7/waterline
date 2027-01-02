@@ -68,14 +68,18 @@ test('a project is created from the project selector, and opens', async ({ page 
   await expect(dialog).toBeVisible()
   await dialog.getByRole('radio', { name: /^Me / }).check()
   await dialog.getByRole('radio', { name: /^Confidential/ }).check()
-  await dialog.getByRole('checkbox', { name: 'Financial' }).check()
+  // The restriction is its level alone (R0k.1, DL-485).
+  await expect(dialog.getByRole('group', { name: 'Restriction', exact: true })).toBeVisible()
+  await expect(dialog.getByRole('group', { name: 'Categories' })).toHaveCount(0)
   await expectNoA11yViolations(page)
   await dialog.getByRole('button', { name: 'Create project' }).click()
 
   await expect(page).toHaveURL(`/acme/projects/${key}`)
   await expect(page.getByRole('heading', { level: 1, name: `Pilot ${key}` })).toBeFocused()
   await expect(page.getByText('Lead: Olivia Ortiz')).toBeVisible()
-  await expect(page.locator('main header').getByText('Confidential · Financial')).toBeVisible()
+  await expect(
+    page.locator('main header').getByText('Restriction: Confidential', { exact: true }),
+  ).toBeVisible()
   await expectNoA11yViolations(page)
   await expectFocusNotObscured(page)
 
@@ -92,12 +96,36 @@ test('a project is created from the project selector, and opens', async ({ page 
   // The status menu in the header (Q12f): the badge follows.
   await page.getByRole('button', { name: `Change status of Pilot ${key}` }).click()
   await page.getByRole('menuitem', { name: 'On hold' }).click()
+  // The menu first: fading out, its item has the badge's text too.
+  await expect(page.getByRole('menu')).toHaveCount(0)
   await expect(page.locator('main header').getByText('On hold')).toBeVisible()
 
   // Hidden on the home, shown again from Settings.
   await getStarted.getByRole('button', { name: 'Hide checklist' }).click()
   await expect(getStarted).toBeHidden()
   await page.goto(`/acme/projects/${key}/settings`)
+  await expect(page.getByRole('group', { name: 'Restriction', exact: true })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Categories' })).toHaveCount(0)
+
+  // The lead is searched for (S5-C0b): cleared and saved, then its one member picked by keyboard.
+  const header = page.locator('main header')
+  const lead = page.getByRole('combobox', { name: 'Lead', exact: true })
+  const save = page.getByRole('button', { name: 'Save settings' })
+  await expect(lead).toHaveValue('Olivia Ortiz')
+  await lead.fill('')
+  await save.click()
+  await expect(page.getByText('Settings saved.')).toBeVisible()
+  await expect(header.getByText('No lead')).toBeVisible()
+  await lead.pressSequentially('olivia')
+  await expect(page.getByRole('option', { name: /^Olivia Ortiz/ })).toBeVisible()
+  await expectNoA11yViolations(page)
+  await lead.press('ArrowDown')
+  await lead.press('Enter')
+  await expect(lead).toHaveValue(/^Olivia Ortiz \(.+\)$/)
+  await save.click()
+  await expect(page.getByText('Settings saved.')).toBeVisible()
+  await expect(header.getByText('Lead: Olivia Ortiz')).toBeVisible()
+
   await page.getByRole('button', { name: 'Show Get started' }).click()
   await expect(page.getByText("Get started is shown on the project's home again.")).toBeVisible()
   await expectNoA11yViolations(page)

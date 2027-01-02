@@ -7,9 +7,9 @@ import { stubResizeObserver } from '@/test/overlay'
 
 import MoveToMenu, { type MoveAction } from './MoveToMenu.vue'
 
-async function mountMenu(name: string | null, actions: MoveAction[]) {
+async function mountMenu(name: string, actions: MoveAction[]) {
   const wrapper = mount(MoveToMenu, {
-    props: { name, actions, reasonShownAt: 'tree-hint' },
+    props: { name, actions },
     global: { plugins: [PrimeVue], stubs: { transition: false } },
     attachTo: document.body,
   })
@@ -62,17 +62,5 @@ describe('MoveToMenu', () => {
 
     expect(down).not.toHaveBeenCalled()
     expect(up).toHaveBeenCalledOnce()
-  })
-
-  it("with nothing to move, is blocked, tied to its host's reason", async () => {
-    const wrapper = await mountMenu(null, [{ label: 'Move up', run: vi.fn() }])
-
-    await wrapper.get('button').trigger('click')
-    await flushPromises()
-
-    const button = wrapper.get('button')
-    expect(button.attributes('aria-disabled')).toBe('true')
-    expect(button.attributes('aria-describedby')).toBe('tree-hint')
-    expect(items()).toEqual([])
   })
 })

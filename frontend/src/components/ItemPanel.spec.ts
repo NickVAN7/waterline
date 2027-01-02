@@ -1,7 +1,7 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { ANNOUNCE_DELAY_MS } from '@/composables/useAnnouncer'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { stubDialog, stubWidth } from '@/test/overlay'
 import { testRouter } from '@/test/router'
@@ -50,6 +50,11 @@ const region = () => document.querySelector<HTMLElement>('aside')!
 const separator = () => document.querySelector<HTMLElement>('[role=separator]')!
 const press = (element: HTMLElement, key: string) =>
   element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+// jsdom only guesses at `:focus-visible` from the events before it: here, the keyboard's.
+const focusByKeyboard = (element: HTMLElement) => {
+  vi.spyOn(element, 'matches').mockImplementation((selector) => selector === ':focus-visible')
+  element.focus()
+}
 
 beforeEach(() => {
   stubDialog()
@@ -61,19 +66,21 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
+// A tooltip still showing would take the next test's Esc.
+enableAutoUnmount(afterEach)
 
 describe('ItemPanel below 80rem', () => {
-  // TD-107. Bug: the icon buttons named on hover only (`title`), bare icons to a keyboard user.
+  // TD-107, R0e.3. Bugs: the icon buttons named on hover only (`title`), bare icons to a keyboard
+  // user; a native `title` left, a second tooltip beside ours.
   it.each(['Open full page', 'Copy link', 'Close'])(
     'shows %s as a tooltip on keyboard focus too',
     async (name) => {
       await mountPanel({ wide: true })
 
-      button(name).dispatchEvent(new FocusEvent('focus'))
-      // It shows on the next tick (its `showDelay`, 0).
-      await new Promise((resolve) => setTimeout(resolve))
+      focusByKeyboard(button(name))
 
-      expect(document.querySelector('[role=tooltip]')?.textContent).toBe(name)
+      expect(document.querySelector('[role=tooltip]:not([hidden])')?.textContent).toBe(name)
+      expect(button(name).hasAttribute('title')).toBe(false)
     },
   )
 
@@ -88,8 +95,6 @@ describe('ItemPanel below 80rem', () => {
     expect(dialog.textContent).toContain('ERP-RQ-7')
     expect(dialog.textContent).toContain('The requirement')
     expect(button('Open full page').getAttribute('href')).toBe('/acme/projects/ERP/requirements/7')
-    expect(button('Copy link').getAttribute('title')).toBe('Copy link')
-    expect(button('Close').getAttribute('title')).toBe('Close')
     expect(document.activeElement).toBe(heading())
     await expectNoA11yViolations(wrapper)
   })
@@ -105,6 +110,22 @@ describe('ItemPanel below 80rem', () => {
     expect(follows(button(names[0]!), button(names[1]!))).toBe(true)
     expect(follows(button(names[1]!), button(names[2]!))).toBe(true)
     expect(follows(document.querySelector('dialog span')!, heading())).toBe(true)
+  })
+
+  // DL-489, R0j.1. Bug: the buttons on a line of their own above the ID, or read before it.
+  it('the ID and the three buttons share a line, before the title', async () => {
+    await mountPanel()
+
+    const id = document.querySelector('dialog span')!
+    const follows = (a: Node, b: Node) =>
+      !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(follows(id, button('Open full page'))).toBe(true)
+    expect(follows(button('Close'), heading())).toBe(true)
+    const both = document.createRange()
+    both.setStart(id, 0)
+    both.setEnd(button('Close'), 0)
+    // The box that holds them both holds no title: it's their line.
+    expect(both.commonAncestorContainer.contains(heading())).toBe(false)
   })
 
   // The ID and status come before the focused title. Bug: a screen reader opening the panel

@@ -5,7 +5,7 @@ import { ApiError } from '@/api/client'
 import type Alert from '@/components/Alert.vue'
 
 import { messageFor, useActionFailure } from './useActionFailure'
-import { ANNOUNCE_DELAY_MS } from './useFormErrors'
+import { ANNOUNCE_DELAY_MS } from './useAnnouncer'
 
 type AlertRef = InstanceType<typeof Alert>
 

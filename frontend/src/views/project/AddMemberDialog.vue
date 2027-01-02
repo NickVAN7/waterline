@@ -15,11 +15,7 @@ import type { components } from '@/api/schema'
 import Button from '@/components/Button.vue'
 import FormAlert from '@/components/FormAlert.vue'
 import ModalDialog from '@/components/ModalDialog.vue'
-import PersonPicker, {
-  PERSON_PAGE,
-  remaining,
-  type PersonPage,
-} from '@/components/PersonPicker.vue'
+import PersonPicker, { personSearch } from '@/components/PersonPicker.vue'
 import SelectField from '@/components/SelectField.vue'
 import {
   dismissToSubmit,
@@ -39,7 +35,7 @@ const props = defineProps<{
   /** Where focus goes on close when the opener is gone (a 403 reload hid it). */
   fallbackFocus?: () => void
 }>()
-const emit = defineEmits<{ done: [message: string]; refused: [] }>()
+const emit = defineEmits<{ done: [message: string]; refused: []; back: [] }>()
 
 const person = ref<Candidate | null>(null)
 const role = ref('')
@@ -63,17 +59,13 @@ async function open(): Promise<void> {
   await dialog.value?.open()
 }
 
-async function search(q: string, offset: number): Promise<PersonPage> {
-  const page = await api(
+const search = personSearch((query) =>
+  api(
     client.GET('/api/projects/{key}/member-candidates', {
-      params: {
-        path: { key: props.projectKey },
-        query: { limit: PERSON_PAGE, offset, ...(q ? { q } : {}) },
-      },
+      params: { path: { key: props.projectKey }, query },
     }),
-  )
-  return { items: page.items, more: remaining(page, offset) }
-}
+  ),
+)
 
 function searchFailed(error: ApiError) {
   if (error.status === 403) emit('refused')
@@ -124,6 +116,12 @@ async function submit(): Promise<void> {
   } finally {
     pending.value = false
   }
+}
+
+// Closed first, so the page's button has focus back when the email step opens.
+function back() {
+  dialog.value?.close()
+  emit('back')
 }
 
 const retry = retryFromSubmit(formElement, submit)
@@ -181,6 +179,7 @@ defineExpose({ open })
           :aria-describedby="blocked() ? 'add-member-blocked' : undefined"
           >Add member</Button
         >
+        <Button variant="secondary" @click="back">Back</Button>
         <Button variant="secondary" @click="dialog?.close()">Cancel</Button>
         <p v-if="blocked()" id="add-member-blocked" class="m-0 text-sm text-text-muted">
           Check the box to continue.

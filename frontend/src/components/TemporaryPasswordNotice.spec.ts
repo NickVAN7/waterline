@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { ANNOUNCE_DELAY_MS } from '@/composables/useAnnouncer'
 import { expectNoA11yViolations } from '@/test/a11y'
 
 import TemporaryPasswordNotice from './TemporaryPasswordNotice.vue'

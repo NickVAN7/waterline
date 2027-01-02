@@ -97,6 +97,13 @@ function dismissAlert() {
       <span aria-hidden="true" class="font-bold text-danger">*</span> Required field
     </p>
     <TextField
+      id="profile-email"
+      label="Email"
+      readonly
+      :model-value="store.me?.user.email ?? ''"
+      help="To change your email, ask an administrator."
+    />
+    <TextField
       id="name"
       ref="nameField"
       v-model="values.name"
@@ -116,22 +123,14 @@ function dismissAlert() {
       :error="errors.fieldErrors.value.username"
       @update:model-value="edited('username')"
     />
-    <dl class="m-0 flex flex-col gap-1">
-      <dt class="font-medium">Email</dt>
-      <dd class="m-0">{{ store.me?.user.email }}</dd>
-      <dd class="m-0 text-sm text-text-muted">To change your email, ask an administrator.</dd>
-    </dl>
     <div class="flex flex-wrap items-center gap-3">
       <Button
         ref="submitButton"
         type="submit"
         :pending="pending"
         :blocked="unchanged"
-        :aria-describedby="unchanged ? 'profile-unchanged' : undefined"
+        :reason="unchanged ? 'No changes to save' : undefined"
         >Save profile</Button
-      >
-      <span v-if="unchanged" id="profile-unchanged" class="text-sm text-text-muted"
-        >No changes to save</span
       >
     </div>
     <SuccessStatus :message="done" />

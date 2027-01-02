@@ -23,6 +23,13 @@ async function createTasks(page: Page, stamp: string) {
 
 const rows = (page: Page) => page.locator('tbody tr[data-task-row]')
 
+// How far List settings' right edge is from the table's, in px (S5-C0i).
+async function settingsToTable(page: Page) {
+  const button = (await page.getByRole('button', { name: 'List settings' }).boundingBox())!
+  const table = (await page.locator('[data-pc-name=datatable]').boundingBox())!
+  return Math.abs(button.x + button.width - (table.x + table.width))
+}
+
 test('the backlog: a long list moved by the menu, a task in the panel, in our colors', async ({
   page,
 }, testInfo) => {
@@ -45,12 +52,23 @@ test('the backlog: a long list moved by the menu, a task in the panel, in our co
   await page.getByRole('searchbox', { name: 'Search tasks' }).fill(stamp)
   await expect(page.locator('p[aria-live="polite"]', { hasText: `${COUNT} tasks` })).toBeAttached()
   // The match count, shown too (R15.5), not only said.
-  await expect(page.locator('span', { hasText: new RegExp(`^${COUNT} tasks$`) })).toBeVisible()
+  const count = page.locator('span', { hasText: new RegExp(`^${COUNT} tasks$`) })
+  await expect(count).toBeVisible()
+  // Under the list, in view without scrolling the page; the list starts 12px under the filters.
+  await expect(count).toBeInViewport({ ratio: 1 })
+  const list = (await page.locator('[data-pc-name=datatable]').boundingBox())!
+  const add = (await page.getByRole('button', { name: 'Add filter' }).boundingBox())!
+  expect(Math.round(list.y - add.y - add.height)).toBe(12)
+  expect((await count.boundingBox())!.y).toBeGreaterThanOrEqual(list.y + list.height)
   await expect(rows(page).first()).toContainText(`Task 1 ${stamp}`)
+  // The handle doesn't make its row taller than the scroller counts on: 3rem and a border (R0j.8).
+  expect((await rows(page).first().boundingBox())!.height).toBeLessThanOrEqual(49)
   // The scroller draws only what's near the view: fewer rows than tasks.
   expect(await rows(page).count()).toBeLessThan(COUNT)
   await expectNoA11yViolations(page)
   await expectOnlyTokenColors(page, '[data-pc-name=datatable]')
+  // List settings ends the filters' line, over the table's right edge.
+  await expect.poll(() => settingsToTable(page)).toBeLessThanOrEqual(1)
 
   // Move to bottom, from the keyboard: the moved row, not drawn before, is scrolled to and has
   // focus (TD-138), its place in the whole list read out.
@@ -64,7 +82,10 @@ test('the backlog: a long list moved by the menu, a task in the panel, in our co
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(first).toHaveAttribute('aria-selected', 'true')
   await expect(first).toBeFocused()
+  // A task selected, Move comes before List settings, which stays at the right edge.
   const move = page.getByRole('button', { name: /^Move ERP-TA-/ })
+  await expect(move).toBeVisible()
+  await expect.poll(() => settingsToTable(page)).toBeLessThanOrEqual(1)
   await move.focus()
   await page.keyboard.press('Enter')
   await page.getByRole('menuitem', { name: 'Move to bottom' }).click()
@@ -126,6 +147,26 @@ test('the backlog: a long list moved by the menu, a task in the panel, in our co
   await expect(idColumn).toHaveAttribute('aria-sort', 'descending')
   await expect(idColumn.getByRole('button')).toBeFocused()
   await expectNoA11yViolations(page)
+  // In the chip's popover, an arrow key moves to the next sort and applies it, still open; Enter on
+  // the sort chosen closes it, focus on the chip.
+  const sortPopover = page.getByRole('dialog', { name: 'Sort' })
+  await page.getByRole('button', { name: 'Sort: ID, highest first' }).click()
+  await expect(sortPopover.getByRole('radio', { name: 'ID' })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  const nextSort = page.getByRole('button', { name: 'Sort: Last updated, newest first' })
+  await expect(nextSort).toBeVisible()
+  await expect(sortPopover.getByRole('radio', { name: 'Last updated' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(sortPopover).toBeHidden()
+  await expect(nextSort).toBeFocused()
+  // Beside the panel the filters' line wraps, with no Move on it while sorted: List settings is
+  // still over the table's right edge.
+  await rows(page).first().getByRole('link').click()
+  await expect(page.getByRole('button', { name: 'Close' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Move/ })).toHaveCount(0)
+  await expect.poll(() => settingsToTable(page)).toBeLessThanOrEqual(1)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Close' })).toHaveCount(0)
 
   // Export CSV holds what the list shows.
   const href = await page.getByRole('link', { name: 'Export CSV' }).getAttribute('href')
@@ -168,15 +209,21 @@ test('the backlog filtered by a person picked in the filter, then by None (DL-42
   await expect(popover.getByRole('checkbox', { name: 'None' })).toBeFocused()
   await expect(popover.getByRole('radio')).toHaveCount(0)
 
-  // A person chosen by mouse from the picker's list, inside the popover: the popover stays.
+  // A person chosen by mouse from the picker's list: applied, and the popover closes, focus on the
+  // chip (S5-C0i).
   const picker = popover.getByRole('combobox', { name: 'Add a person' })
   await picker.click()
   await picker.pressSequentially('liam')
   await page.getByRole('option', { name: /^Liam Lewis/ }).click()
-  await expect(page.getByRole('button', { name: 'Assignee: Liam Lewis' })).toBeVisible()
-  await expect(popover.getByRole('checkbox', { name: 'Liam Lewis' })).toBeChecked()
+  const chip = page.getByRole('button', { name: 'Assignee: Liam Lewis' })
+  await expect(chip).toBeFocused()
+  await expect(popover).toBeHidden()
   await expect(page.locator('p[aria-live="polite"]', { hasText: /^1 task$/ })).toBeAttached()
   await expect(rows(page)).toHaveText([new RegExp(`Mine ${stamp}`)])
+
+  // The chip opens it again, the person ticked.
+  await chip.click()
+  await expect(popover.getByRole('checkbox', { name: 'Liam Lewis' })).toBeChecked()
   await expectNoA11yViolations(page)
 
   // Esc in the picker's open list closes the list, not the popover: one layer at a time.
@@ -190,32 +237,31 @@ test('the backlog filtered by a person picked in the filter, then by None (DL-42
   await expect(picker).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(popover).toBeHidden()
-  const chip = page.getByRole('button', { name: 'Assignee: Liam Lewis' })
   await expect(chip).toBeFocused()
-  await chip.click()
 
-  // Unticked, the person stays listed, focus on their box (UI-TBL-10).
-  const box = popover.getByRole('checkbox', { name: 'Liam Lewis' })
-  await box.focus()
+  // None, with Enter, which a native box ignores: it unticks the person, the unassigned task is the
+  // one left; the popover closes and the same key doesn't open it again. The URL keeps it.
+  await chip.click()
+  await popover.getByRole('checkbox', { name: 'None' }).focus()
+  await page.keyboard.press('Enter')
+  const noneChip = page.getByRole('button', { name: 'Assignee: None' })
+  await expect(noneChip).toBeFocused()
+  await expect(rows(page)).toHaveText([new RegExp(`Nobody's ${stamp}`)])
+  await expect(popover).toBeHidden()
+  await expect(noneChip).toHaveAttribute('aria-expanded', 'false')
+  await page.reload()
+  await expect(noneChip).toBeVisible()
+  await expect(rows(page)).toHaveText([new RegExp(`Nobody's ${stamp}`)])
+
+  // The last value unticked with Space: the chip goes, focus on Add filter, its menu left closed.
+  await noneChip.click()
+  await expect(popover.getByRole('checkbox', { name: 'None' })).toBeFocused()
   await page.keyboard.press('Space')
   await expect(page.locator('p[aria-live="polite"]', { hasText: /^2 tasks$/ })).toBeAttached()
-  await expect(box).not.toBeChecked()
-  await expect(box).toBeFocused()
-  await page.keyboard.press('Space')
-  await expect(page.locator('p[aria-live="polite"]', { hasText: /^1 task$/ })).toBeAttached()
-
-  // None: it unticks the person, the unassigned task is the one left; the URL keeps it.
-  const none = popover.getByRole('checkbox', { name: 'None' })
-  await none.focus()
-  await page.keyboard.press('Space')
-  await expect(rows(page)).toHaveText([new RegExp(`Nobody's ${stamp}`)])
-  await expect(popover.getByRole('checkbox', { name: 'Liam Lewis' })).not.toBeChecked()
-  await expect(none).toBeFocused()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Assignee: None' })).toBeFocused()
-  await page.reload()
-  await expect(page.getByRole('button', { name: 'Assignee: None' })).toBeVisible()
-  await expect(rows(page)).toHaveText([new RegExp(`Nobody's ${stamp}`)])
+  await expect(page.getByRole('button', { name: 'Add filter' })).toBeFocused()
+  await expect(popover).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Remove Assignee filter' })).toHaveCount(0)
+  await expect(page.getByRole('menu')).toHaveCount(0)
 })
 
 test('a long Workstream filter: found by name, ticked without losing focus (DL-428)', async ({
@@ -252,9 +298,11 @@ test('a long Workstream filter: found by name, ticked without losing focus (DL-4
   const twelfth = popover.getByRole('checkbox', { name: new RegExp(`Stream 12 ${stamp}$`) })
   await twelfth.focus()
   await page.keyboard.press('Space')
-  await expect(
-    page.getByRole('button', { name: new RegExp(`^Workstream: Stream 12`) }),
-  ).toBeVisible()
+  // The choice closes the popover, focus on its chip (S5-C0i), which opens it again.
+  const chip = page.getByRole('button', { name: new RegExp(`^Workstream: Stream 12`) })
+  await expect(chip).toBeFocused()
+  await expect(popover).toBeHidden()
+  await chip.click()
   await expect(twelfth).toBeChecked()
   await expect(twelfth).toBeFocused()
   await find.fill('nothing like it')

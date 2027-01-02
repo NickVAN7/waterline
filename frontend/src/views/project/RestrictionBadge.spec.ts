@@ -21,20 +21,29 @@ describe('RestrictionBadge', () => {
   ] as const)(
     'shows a %s project in the %s tone, by its text',
     async (level, label, tone, path) => {
-      const wrapper = badge(level, ['financial', 'pii'])
+      // The categories that restrict nothing aren't shown (R0k.1, DL-485).
+      const wrapper = badge(level, ['financial', 'proprietary', 'pii'])
 
-      expect(wrapper.text()).toBe(`Restriction: ${label} · Financial, Personal data (PII)`)
+      expect(wrapper.text()).toBe(`Restriction: ${label}`)
       expect(wrapper.get('span').classes()).toContain(`text-tone-${tone}-fg`)
       expect(wrapper.find(`path[d="${path}"]`).exists()).toBe(true)
       await expectNoA11yViolations(wrapper)
     },
   )
 
-  it('reads categories without a level as No restriction level, in the Internal tone', () => {
-    const wrapper = badge(null, ['proprietary'])
+  // R0k.1, DL-485. Bug: a badge reading "No restriction level" alone, for what nobody can see.
+  it('no badge for hidden categories alone', () => {
+    expect(badge(null, ['financial', 'proprietary', 'pii']).html()).toBe('<!--v-if-->')
+  })
 
-    expect(wrapper.text()).toBe('Restriction: No restriction level · Proprietary')
-    expect(wrapper.get('span').classes()).toContain('text-tone-info-fg')
+  it('export control still shows', () => {
+    expect(badge('confidential', ['financial', 'export_controlled']).text()).toBe(
+      'Restriction: Confidential · Export-controlled',
+    )
+    // Without a level, in Internal's tone, as every rule treats it.
+    const unleveled = badge(null, ['export_controlled', 'pii'])
+    expect(unleveled.text()).toBe('Restriction: No restriction level · Export-controlled')
+    expect(unleveled.get('span').classes()).toContain('text-tone-info-fg')
   })
 
   it('shows nothing for a project with no level and no categories', () => {

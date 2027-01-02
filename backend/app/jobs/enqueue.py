@@ -9,7 +9,6 @@ and plain values (convention 2), plus the ID of the request that enqueued the jo
 from typing import Any, cast
 
 import psycopg
-from procrastinate.exceptions import AlreadyEnqueued
 from procrastinate.types import JSONValue
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,34 +24,12 @@ async def _driver_connection(session: AsyncSession) -> psycopg.AsyncConnection[A
     return cast(psycopg.AsyncConnection[Any], raw.driver_connection)
 
 
-async def _defer(
-    session: AsyncSession,
-    task_name: str,
-    *,
-    queueing_lock: str | None = None,
-    **task_kwargs: JSONValue,
-) -> int | None:
-    """Defer `task_name` in the session's transaction; return the job ID.
-
-    With a `queueing_lock`, at most one job holding that lock can wait in the queue. The defer
-    then runs in a savepoint, so a conflict doesn't abort the caller's transaction, and returns
-    None ("already queued").
-    """
+async def _defer(session: AsyncSession, task_name: str, **task_kwargs: JSONValue) -> int:
+    """Defer `task_name` in the session's transaction; return the job ID."""
     task_kwargs["request_id"] = request_id.get()
-    if queueing_lock is None:
-        deferrer = jobs_app.configure_task(task_name, connection=await _driver_connection(session))
-        return await deferrer.defer_async(**task_kwargs)
-    try:
-        async with session.begin_nested():
-            deferrer = jobs_app.configure_task(
-                task_name, queueing_lock=queueing_lock, connection=await _driver_connection(session)
-            )
-            return await deferrer.defer_async(**task_kwargs)
-    except AlreadyEnqueued:
-        return None
+    deferrer = jobs_app.configure_task(task_name, connection=await _driver_connection(session))
+    return await deferrer.defer_async(**task_kwargs)
 
 
-async def enqueue_ping(
-    session: AsyncSession, message: str, *, queueing_lock: str | None = None
-) -> int | None:
-    return await _defer(session, task_names.PING, queueing_lock=queueing_lock, message=message)
+async def enqueue_ping(session: AsyncSession, message: str) -> int:
+    return await _defer(session, task_names.PING, message=message)

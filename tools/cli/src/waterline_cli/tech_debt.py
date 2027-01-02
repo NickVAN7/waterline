@@ -5,8 +5,9 @@
 import re
 
 TECH_DEBT = "docs/tech-debt.md"
-_FIX_BY = re.compile(r"^- \*\*Fix by:\*\*(.*?)(?=^- \*\*|\Z)", re.M | re.S)
-_OPEN = re.compile(r"^- \*\*Status:\*\* open\b", re.M)
+_FIELD = re.compile(
+    r"^- \*\*(?P<name>[^*:]+):\*\*(?P<value>.*?)(?=^- \*\*|\Z)", re.MULTILINE | re.DOTALL
+)
 
 
 def overdue(text: str, checkpoint: str) -> list[str]:
@@ -16,7 +17,8 @@ def overdue(text: str, checkpoint: str) -> list[str]:
     leading = re.compile(rf"\s*{re.escape(checkpoint)}(?![\w-])")
     found: list[str] = []
     for entry in text.split("\n### TD-")[1:]:
-        fix_by = _FIX_BY.search(entry)
-        if _OPEN.search(entry) and fix_by and leading.match(fix_by[1]):
+        fields = {field["name"]: field["value"] for field in _FIELD.finditer(entry)}
+        is_open = re.match(r" open\b", fields.get("Status", ""))
+        if is_open and leading.match(fields.get("Fix by", "")):
             found.append(f"TD-{entry.split(':', 1)[0]}")
     return found

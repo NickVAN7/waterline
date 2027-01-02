@@ -20,7 +20,7 @@ const headingId = useId()
         >
           More details
         </summary>
-        <div class="mt-4 flex flex-col gap-6"><slot /></div>
+        <div class="mt-4 flex flex-col gap-4"><slot /></div>
       </details>
     </template>
     <slot v-else />

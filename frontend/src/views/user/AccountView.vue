@@ -12,10 +12,14 @@ import { settlePage } from '@/app/routeFocus'
 
 import PageHeader from '@/components/PageHeader.vue'
 import { type ThemeChoice, useTheme } from '@/composables/useTheme'
+import { useCurrentOrgStore } from '@/stores/currentOrg'
 
 import ProfileForm from './ProfileForm.vue'
 import SavedFiltersSection from './SavedFiltersSection.vue'
 import SessionsSection from './SessionsSection.vue'
+
+// Account belongs to no project, so none stays selected (UI-SHL-6); the org stays.
+useCurrentOrgStore().clearProject()
 
 const route = useRoute()
 onMounted(() =>

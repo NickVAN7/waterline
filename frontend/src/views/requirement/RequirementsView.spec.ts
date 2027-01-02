@@ -61,10 +61,8 @@ const MOVER = project({
 
 /** Mounts the page at `at`; `trees`, `projects`, and `requirements` (one's read) answer the GETs
  * in turn, the last one repeating. */
-// The panel's title: after its icon buttons' row and the meta line (DL-469).
-const panelTitle = () =>
-  document.querySelector('button[aria-label="Close"]')!.parentElement!.nextElementSibling!
-    .nextElementSibling!
+// The panel's title: the heading its ID and status describe (DL-489).
+const panelTitle = () => document.querySelector('h2[aria-describedby]')!
 
 async function mountAt(
   projects: Project[],
@@ -150,11 +148,15 @@ const moveButton = () =>
     (b) => !b.closest('nav') && !b.closest('[aria-label=Filters]'),
   )
 
-async function moveUp(title: string) {
+async function selectRow(title: string) {
   ;[...document.querySelectorAll<HTMLElement>('tbody tr')]
     .find((r) => r.textContent!.includes(title))!
     .click()
   await flushPromises()
+}
+
+async function moveUp(title: string) {
+  await selectRow(title)
   moveButton()!.click()
   await flushPromises()
   ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
@@ -165,8 +167,10 @@ async function moveUp(title: string) {
 }
 
 // The open requirement's Actions menu (R16.8): open it, choose an item.
-async function panelAction(label: string) {
-  document.querySelector<HTMLButtonElement>('button[aria-label="Actions"]')!.click()
+const panelAction = (label: string) => panelChoose('Actions', label)
+// Or another of its menu buttons, by name (its status button, DL-489).
+async function panelChoose(button: string, label: string) {
+  document.querySelector<HTMLButtonElement>(`button[aria-label="${button}"]`)!.click()
   await flushPromises()
   ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
     .find((li) => li.textContent!.trim() === label)!
@@ -209,28 +213,40 @@ describe('RequirementsView', () => {
         'Invoicing',
         'Payments',
       ])
-      expect(moveButton()!.textContent!.trim()).toBe('Move')
       expect(wrapper.find('[role=alert]').exists()).toBe(false)
+      // Once a requirement is selected (S5-C0i).
+      expect(moveButton()).toBeUndefined()
+      await selectRow('Payments')
+      expect(moveButton()!.textContent!.trim()).toBe('Move ERP-RQ-2')
       await expectNoA11yViolations(wrapper)
     },
   )
 
+  // Payments has one under it: Expand requirement shows only then (DL-494).
+  const BRANCH = {
+    items: [...TREE.items, { ...item(3, 'Card payments'), parent_id: id(2) }],
+    truncated: false,
+  }
+
   it('puts Expand requirement and Move on the filter line (R15.2)', async () => {
-    const { wrapper } = await mountAt([MOVER])
+    const { wrapper } = await mountAt([MOVER], [ok(BRANCH)])
 
     const target = wrapper.get('#requirement-actions')
-    expect(target.findAll('button').map((b) => b.text())).toEqual(
-      expect.arrayContaining(['Expand requirement', 'Move']),
-    )
-    expect(
-      target.element.previousElementSibling!.previousElementSibling!.getAttribute('aria-label'),
-    ).toBe('Filters')
+    // Nothing there, no hint either, until a requirement is selected (S5-C0i).
+    expect(target.text()).toBe('')
+    await selectRow('Payments')
+    expect(target.findAll('button').map((b) => b.text())).toEqual([
+      'Expand requirement',
+      'Move ERP-RQ-2',
+    ])
+    expect(target.element.previousElementSibling!.getAttribute('aria-label')).toBe('Filters')
   })
 
   it('has no move menu for someone who may only read, but still Expand requirement', async () => {
-    const { wrapper } = await mountAt([READER])
+    const { wrapper } = await mountAt([READER], [ok(BRANCH)])
 
     expect(wrapper.findAll('tbody tr')).toHaveLength(2)
+    await selectRow('Payments')
     expect(moveButton()).toBeUndefined()
     expect(wrapper.findAll('button').map((b) => b.text())).toContain('Expand requirement')
   })
@@ -286,13 +302,18 @@ describe('RequirementsView', () => {
     const count = () =>
       document.querySelector('span.whitespace-nowrap.text-text-muted')?.textContent?.trim()
 
-    it("shows '2 requirements' beside the bar once loaded, a context row not counted", async () => {
+    it("shows '2 requirements' under the tree once loaded, a context row not counted", async () => {
       await mountAt(
         [READER],
         [ok({ items: [...TREE.items, { ...item(3, 'Tax'), context: true }], truncated: false })],
       )
 
       expect(count()).toBe('2 requirements')
+      const shown = document.querySelector('span.whitespace-nowrap.text-text-muted')!
+      expect(
+        document.querySelector('table')!.compareDocumentPosition(shown) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
     })
 
     it("shows '1 requirement' for one", async () => {
@@ -301,10 +322,11 @@ describe('RequirementsView', () => {
       expect(count()).toBe('1 requirement')
     })
 
-    it("shows '0 requirements' for an empty list", async () => {
+    it('shows no count for an empty list, which says so itself', async () => {
       await mountAt([READER], [ok({ items: [], truncated: false })])
 
-      expect(count()).toBe('0 requirements')
+      expect(document.querySelector('h3')!.textContent).toBe('No requirements yet')
+      expect(count()).toBeUndefined()
     })
 
     it('shows no count while loading or on error', async () => {
@@ -321,6 +343,61 @@ describe('RequirementsView', () => {
       await mountAt([READER], [ok({ items, truncated: true })])
 
       expect(count()).toBe('3+ requirements')
+    })
+
+    // RQ-3 and RQ-4 under RQ-2, closed at first (S5-C0i, TD-161).
+    const NESTED = [
+      item(1, 'Invoicing'),
+      item(2, 'Payments'),
+      { ...item(3, 'Card payments'), parent_id: id(2) },
+      { ...item(4, 'Bank transfers'), parent_id: id(2) },
+    ]
+    const announced = () =>
+      document.querySelector('main > div > p[aria-live=polite]')!.textContent!.trim()
+    const pressOn = async (title: string, code: string) => {
+      ;[...document.querySelectorAll<HTMLElement>('tbody tr')]
+        .find((r) => r.textContent!.includes(title))!
+        .dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true }))
+      await flushPromises()
+    }
+
+    it('the count says how many show', async () => {
+      await mountAt([READER], [ok({ items: NESTED, truncated: false })])
+
+      expect(count()).toBe('4 requirements, 2 shown')
+      // The matches alone are said, so a branch opened or closed says nothing new.
+      expect(announced()).toBe('4 requirements')
+      await pressOn('Payments', 'ArrowRight')
+      expect(announced()).toBe('4 requirements')
+      await pressOn('Payments', 'ArrowLeft')
+      expect(count()).toBe('4 requirements, 2 shown')
+      expect(announced()).toBe('4 requirements')
+    })
+
+    it('the count says how many show of a capped tree', async () => {
+      await mountAt([READER], [ok({ items: NESTED, truncated: true })])
+
+      expect(count()).toBe('4+ requirements, 2 shown')
+    })
+
+    it('just the count when all show', async () => {
+      await mountAt([READER], [ok({ items: NESTED, truncated: false })])
+      expect(count()).toBe('4 requirements, 2 shown')
+
+      await pressOn('Payments', 'ArrowRight')
+
+      expect(count()).toBe('4 requirements')
+    })
+
+    it('just the count of the matches when filtered, a flat list', async () => {
+      await mountAt(
+        [READER],
+        [ok({ items: [item(1, 'Invoicing'), ...NESTED.slice(2)], truncated: false })],
+        { at: '/acme/projects/ERP/requirements?status=draft' },
+      )
+
+      expect(document.querySelectorAll('tbody tr')).toHaveLength(3)
+      expect(count()).toBe('3 requirements')
     })
   })
 
@@ -721,6 +798,36 @@ describe('RequirementsView', () => {
       expect(panel()).not.toBeNull()
     })
 
+    // DL-489, R0j.2, R0j.5. Bug: the actions left under the title's line, in the item's own block.
+    it("has the status button, Actions, then Add task on the title's line, and none while editing", async () => {
+      await mountAt(
+        [project({ allowed_actions: [...MOVER.allowed_actions, 'task.create'] })],
+        [ok(TREE)],
+        {
+          requirements: [ok(UPDATABLE)],
+        },
+      )
+      await openFromTree(2)
+      expect(inPanel('Change status of ERP-RQ-2')).toBeDefined()
+      const line = document.createRange()
+      line.setStart(panelTitle(), 0)
+      line.setEnd(inPanel('Change status of ERP-RQ-2')!, 0)
+      const box = line.commonAncestorContainer as Element
+
+      expect(box.contains(inPanel('Close')!)).toBe(false)
+      expect(
+        [...box.querySelectorAll('button')].map(
+          (b) => b.getAttribute('aria-label') ?? b.textContent!.trim(),
+        ),
+      ).toEqual(['Change status of ERP-RQ-2', 'Actions', 'Add task'])
+      await expectNoA11yViolations(document.body)
+
+      await panelAction('Edit')
+      expect(
+        ['Change status of ERP-RQ-2', 'Actions', 'Add task'].map((name) => inPanel(name)),
+      ).toEqual([undefined, undefined, undefined])
+    })
+
     it("a change made in the panel shows in the tree's row", async () => {
       vi.spyOn(client, 'PATCH').mockResolvedValue(
         ok({ ...UPDATABLE, title: 'Card payments', status: 'in_progress', version: 2 }),
@@ -728,7 +835,7 @@ describe('RequirementsView', () => {
       await mountAt([MOVER], [ok(TREE)], { requirements: [ok(UPDATABLE)] })
       await openFromTree(2)
 
-      await panelAction('In progress')
+      await panelChoose('Change status of ERP-RQ-2', 'In progress')
 
       const row = idLink(2).closest('tr')!
       expect(row.textContent).toContain('Card payments')
@@ -779,7 +886,7 @@ describe('RequirementsView', () => {
       expect(idLink(2).closest('tr')!.textContent).toContain('Awaiting approval')
       expect(idLink(1).closest('tr')!.textContent).not.toContain('Awaiting approval')
       // And in the panel's header, beside its status (DL-386, F13).
-      const panelTop = panelTitle().previousElementSibling!
+      const panelTop = document.getElementById(panelTitle().getAttribute('aria-describedby')!)!
       expect(panelTop.textContent).toContain('Awaiting approval')
     })
 
@@ -842,7 +949,7 @@ describe('RequirementsView', () => {
       })
       await openFromTree(2)
 
-      await panelAction('In progress')
+      await panelChoose('Change status of ERP-RQ-2', 'In progress')
 
       expect(panel()).toBeNull()
       expect(wrapper.get('h1').text()).toBe("You can't open this page")
@@ -1167,6 +1274,7 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
       const rowsShown = wrapper.findAll('tbody tr')
       expect(rowsShown).toHaveLength(1)
       expect(rowsShown[0]!.find('td').text()).toBe('Payments Under ERP-RQ-1 Invoicing')
+      await selectRow('Payments')
       expect(moveButton()).toBeUndefined()
       expect(document.body.textContent).toContain('Moving is off while the tree is filtered')
       expect(document.querySelector('main > div > p[aria-live=polite]')!.textContent!.trim()).toBe(
@@ -1359,10 +1467,12 @@ describe('RequirementsView: the split pane, swapping, and unsaved edits (DL-321 
         at: `${FILTERED}?status=draft`,
       })
 
+      await selectRow('Payments')
       await router.replace(FILTERED)
       await flushPromises()
       expect(moveButton()).toBeUndefined()
 
+      // The match selected stays selected in the whole tree (DL-443), so Move is back.
       answer(ok(TREE))
       await flushPromises()
       expect(moveButton()).toBeDefined()

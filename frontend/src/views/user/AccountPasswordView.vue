@@ -2,7 +2,11 @@
 // Change password (`/account/password`; design-doc §4, DL-137): its own page, reached from account
 // settings, its trail leading back (DL-327). The forced change is `ChangePasswordView`, on the auth card.
 import PageHeader from '@/components/PageHeader.vue'
+import { useCurrentOrgStore } from '@/stores/currentOrg'
 import ChangePasswordForm from '@/views/auth/ChangePasswordForm.vue'
+
+// Account belongs to no project, so none stays selected (UI-SHL-6); the org stays.
+useCurrentOrgStore().clearProject()
 </script>
 
 <template>

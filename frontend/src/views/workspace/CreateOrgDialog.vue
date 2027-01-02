@@ -12,12 +12,7 @@ import { api, ApiError, client } from '@/api/client'
 import Button from '@/components/Button.vue'
 import FormAlert from '@/components/FormAlert.vue'
 import ModalDialog from '@/components/ModalDialog.vue'
-import PersonPicker, {
-  PERSON_PAGE,
-  remaining,
-  type Person,
-  type PersonPage,
-} from '@/components/PersonPicker.vue'
+import PersonPicker, { personSearch, type Person } from '@/components/PersonPicker.vue'
 import TemporaryPasswordNotice from '@/components/TemporaryPasswordNotice.vue'
 import TextField from '@/components/TextField.vue'
 import { useAvailability } from '@/composables/useAvailability'
@@ -88,20 +83,15 @@ async function open(): Promise<void> {
 }
 
 // The workspace's active users (deactivated ones aren't listed without `include_deactivated`).
-async function searchUsers(q: string, offset: number): Promise<PersonPage> {
-  const users = await api(
-    client.GET('/api/workspaces/{workspace_id}/users', {
-      params: {
-        path: path(),
-        query: { limit: PERSON_PAGE, offset, sort: 'name', ...(q ? { q } : {}) },
-      },
-    }),
-  )
-  return {
-    items: users.items.map((u) => ({ user_id: u.id, name: u.name, email: u.email })),
-    more: remaining(users, offset),
-  }
-}
+const searchUsers = personSearch(
+  (query) =>
+    api(
+      client.GET('/api/workspaces/{workspace_id}/users', {
+        params: { path: path(), query: { ...query, sort: 'name' } },
+      }),
+    ),
+  (users) => users.map((u) => ({ user_id: u.id, name: u.name, email: u.email })),
+)
 
 // What the user may do changed: `/me`'s workspace actions follow (UI-FRM-7).
 function searchFailed(error: ApiError) {

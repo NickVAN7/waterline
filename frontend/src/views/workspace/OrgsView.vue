@@ -79,7 +79,7 @@ const announcement = computed(() => {
         >Create organization</Button
       >
     </PageHeader>
-    <SuccessStatus :message="done" />
+    <SuccessStatus :message="done" class="not-empty:-mb-3 empty:-mb-6" />
     <section
       aria-labelledby="orgs-heading"
       :aria-busy="page.loading.value ? 'true' : 'false'"

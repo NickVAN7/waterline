@@ -14,7 +14,8 @@ import Skeleton from '@/components/Skeleton.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import TextField from '@/components/TextField.vue'
 import { useAvailability } from '@/composables/useAvailability'
-import { ANNOUNCE_DELAY_MS, retryFromSubmit, useFormErrors } from '@/composables/useFormErrors'
+import { ANNOUNCE_DELAY_MS } from '@/composables/useAnnouncer'
+import { retryFromSubmit, useFormErrors } from '@/composables/useFormErrors'
 import type { useLoad } from '@/composables/useLoad'
 import { useSettingsSave } from '@/composables/useSettingsSave'
 
@@ -165,11 +166,8 @@ const retry = retryFromSubmit(formElement, submit)
           type="submit"
           :pending="pending"
           :blocked="unchanged"
-          :aria-describedby="unchanged ? 'name-slug-unchanged' : undefined"
+          :reason="unchanged ? 'No changes to save' : undefined"
           >Save settings</Button
-        >
-        <span v-if="unchanged" id="name-slug-unchanged" class="text-sm text-text-muted"
-          >No changes to save</span
         >
       </div>
       <SuccessStatus :message="done" />

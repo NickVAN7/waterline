@@ -75,7 +75,7 @@ const pt = {
     <Button
       variant="secondary"
       aria-haspopup="menu"
-      :aria-label="blockedBy ? undefined : `Change status of ${name}`"
+      :aria-label="blockedBy || pending ? undefined : `Change status of ${name}`"
       :aria-describedby="blockedBy"
       :blocked="Boolean(blockedBy)"
       :aria-controls="expanded ? id : undefined"
@@ -99,9 +99,9 @@ const pt = {
       @show="expanded = true"
       @hide="expanded = false"
     >
-      <!-- Every item holds the icon, hidden but the current one's, so the labels line up. -->
+      <!-- The current one's only, at the row's end, so no label is indented for it. -->
       <template #itemicon="{ item }">
-        <Icon name="check" :class="item.current ? undefined : 'invisible'" />
+        <Icon v-if="item.current" name="check" class="order-last ml-auto" />
       </template>
       <template v-if="note" #end>
         <p :id="noteId" class="m-0 max-w-60 px-3 py-2 text-sm text-text-muted">{{ note }}</p>

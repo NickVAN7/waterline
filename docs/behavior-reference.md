@@ -29,8 +29,8 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
   to be able to change a setting (without that, Settings opens on Members), and Activity and Trash
   need you to read the project's content. Trash also opens from the Requirements page's header,
   filtered to requirements, and from a deleted task's message, filtered to tasks.
-- My work belongs to no project, so opening it leaves the project you were in; the organization
-  stays.
+- My work and Account's pages belong to no project, so opening one leaves the project you were in;
+  the organization stays.
 - An address with an organization's old slug, or a lowercase project key, goes to the project's
   own address. Something you can't see looks exactly like something that doesn't exist.
 
@@ -78,6 +78,14 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
   What applies to an item is the stricter of its own level and its project's, with both sets of
   categories, so an item on a Confidential project is Confidential without a restriction of its
   own; an item's None means "same as the project".
+- No screen shows the categories Financial, Proprietary, and Personal data (PII), since they
+  restrict nothing. They're set only through the API; saving a restriction on a screen keeps them
+  (but one added since the page was opened is lost, TD-182), and a change to them reads "changed
+  the restriction" in History and Activity.
+- An exported CSV's file name ends with the strictest level among the project and the rows in it
+  (`-confidential`), then `-export-controlled` on such a project. On a project with no
+  restriction, filtering the restricted rows out leaves it unmarked. The file itself has no added
+  line, which would break a spreadsheet import.
 - Members may raise an item's restriction; only the project's admins may lower it. None and
   Internal count as the same level, so a member may switch between them. It's never below the
   project's own.
@@ -117,8 +125,8 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
   the next load.
 - **Edits and versions.** A changed title or description is saved as a new revision, with its
   change note; a priority change alone isn't. Someone else's save in between refuses yours, and
-  reloading drops what you typed, so copy it first. While you edit, the Actions menu and the
-  Approval section wait. Status can be set to anything but Approved, which only an approval sets.
+  reloading drops what you typed, so copy it first. While you edit, Change status, Actions,
+  and the Approval section wait. Status can be set to anything but Approved, which only an approval sets.
 - **Reporter.** A project admin can change a requirement's or task's reporter in Edit. The
   picker offers the people who may change the project's tasks: the same people who may create
   requirements there (one rule), and the save refuses anyone else. A reporter change alone
@@ -140,7 +148,7 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
 - **Approve by hand** records a sign-off made outside Waterline, with you as the approver, and
   cancels any pending request.
 - A **Rejected** requirement takes no new approval until its status changes: Request approval
-  and Approve by hand show blocked, the reason beside them; a request pending when it was
+  and Approve by hand show blocked, the reason below them; a request pending when it was
   rejected can still be decided or cancelled, but not re-requested (R16.7).
 - Cancelling a request, or archiving the project, ends it: decisions already made stay on
   record. After a rejection or a re-request, the next request starts from the same approvers,
@@ -261,6 +269,8 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
 - **Adding a person** goes email first: an existing account is confirmed (you see only its
   email), otherwise a new account gets a temporary password, shown once, which they change at
   first sign-in. An organization add can join chosen projects in the same step: all or nothing.
+  It lists only projects they aren't on: someone removed from the organization may have kept some.
+  The Users page adds no one itself, since an account always starts in the staff or an organization.
 - An organization's slug change moves its pages to the new address; links to its own pages with
   the old slug stop working, while links to its projects still reach the project.
 - A user's organization count of projects includes archived ones; an organization's project

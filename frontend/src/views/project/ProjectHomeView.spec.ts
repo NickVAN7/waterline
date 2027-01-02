@@ -96,7 +96,7 @@ describe('ProjectHomeView', () => {
     expect(wrapper.get('header').text()).toContain('Deactivated')
   })
 
-  it('shows the restriction badge in the header, level and categories as text (UI-FBK-6, DL-137)', async () => {
+  it('shows the restriction badge in the header, its level as text without the hidden categories (UI-FBK-6, DL-485)', async () => {
     vi.spyOn(client, 'GET').mockResolvedValue(
       ok(
         project({
@@ -108,7 +108,8 @@ describe('ProjectHomeView', () => {
 
     const { wrapper } = await mountAt('/acme/projects/ERP')
 
-    expect(wrapper.get('header').text()).toContain('Confidential · Financial, Personal data (PII)')
+    expect(wrapper.get('header').text()).toContain('Restriction: Confidential')
+    expect(wrapper.get('header').text()).not.toMatch(/Financial|Personal data/)
     await expectNoA11yViolations(wrapper)
   })
 

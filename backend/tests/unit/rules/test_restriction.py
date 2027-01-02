@@ -4,6 +4,8 @@ export control"; DL-82; DL-134; testing-strategy, "Effective restriction"):
 - `effective(item, project)`: the stricter of the item's and the project's levels, plus the union
   of their categories. Levels rank None (null) → Internal → Confidential, and None is treated
   like Internal for every rule.
+- `strictest(project, items)`: the strictest effective restriction among the project and the
+  exported rows, which marks a CSV export (§3.1, "What the labels control"; DL-488).
 - `change(old, new)`: a higher level or an added category raises; a lower level or a removed
   category lowers; a change can do both, or neither. None ranks as Internal for these rules
   (DL-82), so a change between them is neither.
@@ -18,7 +20,14 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from app.enums import RestrictionCategory, RestrictionLevel
-from app.rules.restriction import Change, Restriction, change, effective, needed_rights
+from app.rules.restriction import (
+    Change,
+    Restriction,
+    change,
+    effective,
+    needed_rights,
+    strictest,
+)
 
 INTERNAL = RestrictionLevel.INTERNAL
 CONFIDENTIAL = RestrictionLevel.CONFIDENTIAL
@@ -147,6 +156,92 @@ def test_effective_is_exactly_the_stricter_level_with_exactly_the_union(
 
     assert result.level == max(item.level, project.level, key=STRICTNESS.__getitem__)
     assert result.categories == item.categories | project.categories
+
+
+# --- strictest(project, items) ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "project",
+    [
+        c(None),
+        c(INTERNAL),
+        c(CONFIDENTIAL),
+        c(None, EXPORT_CONTROLLED),
+        c(CONFIDENTIAL, PII, FINANCIAL),
+    ],
+)
+def test_strictest_is_the_projects_alone_with_no_items(project: Restriction) -> None:
+    """DL-488: the project counts itself, so an export with no rows carries its restriction."""
+    assert strictest(project, []) == project
+
+
+@pytest.mark.parametrize(
+    ("project_level", "item_levels", "expected"),
+    [
+        # The strictest item wins, wherever it is among the rows.
+        (None, [CONFIDENTIAL, INTERNAL, None], CONFIDENTIAL),
+        (None, [INTERNAL, CONFIDENTIAL, None], CONFIDENTIAL),
+        (None, [None, INTERNAL, CONFIDENTIAL], CONFIDENTIAL),
+        (INTERNAL, [INTERNAL, CONFIDENTIAL], CONFIDENTIAL),
+        # No item is Confidential: neither is the result.
+        (INTERNAL, [INTERNAL, INTERNAL], INTERNAL),
+        # §3.1: "None with Internal is Internal", from either side.
+        (None, [None, INTERNAL, None], INTERNAL),
+        (INTERNAL, [None, None], INTERNAL),
+        # The project is stricter than every item.
+        (CONFIDENTIAL, [None, INTERNAL], CONFIDENTIAL),
+    ],
+)
+def test_the_strictest_level_among_the_project_and_the_items_wins(
+    project_level: RestrictionLevel | None,
+    item_levels: list[RestrictionLevel | None],
+    expected: RestrictionLevel | None,
+) -> None:
+    """DL-488: "the strictest effective restriction among the project and the exported rows"."""
+    assert strictest(c(project_level), [c(level) for level in item_levels]).level == expected
+
+
+@pytest.mark.parametrize(
+    ("project", "items", "expected"),
+    [
+        (c(None), [c(None, PII), c(None, FINANCIAL)], frozenset({PII, FINANCIAL})),
+        (c(None, EXPORT_CONTROLLED), [c(None), c(None)], frozenset({EXPORT_CONTROLLED})),
+        (
+            c(None, EXPORT_CONTROLLED),
+            [c(None, PII), c(None), c(None, PII, PROPRIETARY)],
+            frozenset({EXPORT_CONTROLLED, PII, PROPRIETARY}),
+        ),
+    ],
+)
+def test_the_strictest_categories_are_the_union_of_the_projects_and_every_items(
+    project: Restriction, items: list[Restriction], expected: frozenset[RestrictionCategory]
+) -> None:
+    """DL-488: the header carries "every category"; §3.1: "the union of their categories"."""
+    assert strictest(project, items).categories == expected
+
+
+def test_strictest_takes_the_level_and_the_categories_from_different_items() -> None:
+    """§3.1: the level and the categories are independent, so a less strict item's category
+    stays beside another's level."""
+    assert strictest(c(None), [c(CONFIDENTIAL), c(INTERNAL, PII)]) == c(CONFIDENTIAL, PII)
+
+
+def test_strictest_of_none_and_none_is_none() -> None:
+    """R0k.3: with nothing restricted there is nothing to mark."""
+    assert strictest(c(None), [c(None), c(None)]) == c(None)
+
+
+@given(project=restrictions, items=st.lists(restrictions))
+def test_strictest_is_exactly_the_highest_level_with_exactly_every_category(
+    project: Restriction, items: list[Restriction]
+) -> None:
+    """DL-488, for any rows, read once (`items` is any iterable, so an iterator too)."""
+    result = strictest(project, iter(items))
+
+    everything = [project, *items]
+    assert result.level == max((r.level for r in everything), key=STRICTNESS.__getitem__)
+    assert result.categories == frozenset().union(*(r.categories for r in everything))
 
 
 # --- change(old, new) ---------------------------------------------------------------------------

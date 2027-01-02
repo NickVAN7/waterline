@@ -1,3 +1,8 @@
+<script lang="ts">
+/** The id of the box beside the panel's title, where the item in it teleports its actions. */
+export const ITEM_PANEL_ACTIONS = 'item-panel-actions'
+</script>
+
 <script setup lang="ts">
 // An item opened from a list (UI-SHL-11; DL-262, DL-321 to DL-325): at 80rem and wider (DL-383) a
 // split pane beside the list, which stays usable, a complementary region named by `label`
@@ -6,10 +11,10 @@
 // stepped by a click without a drag, or moved by the arrow keys, DL-355); below 80rem a modal
 // overlay (a `showModal()` dialog: the page inert, focus
 // kept in it). The content is one teleport that moves between the two, so crossing the width
-// keeps what it holds (an open edit included). Its header: the item's ID and status (`meta`), then
-// the title, the panel's heading, which takes focus when it opens or swaps to another item, with
-// Open full page, Copy link, and Close as icon buttons after it on its row (DL-387); the item
-// itself follows (`default`). An item with no page yet (a task until S3-C23, DL-425) has no Open
+// keeps what it holds (an open edit included). Its header (DL-489): the item's ID and status (`meta`)
+// with Open full page, Copy link, and Close as icon buttons at its line's end; then the title, the
+// panel's heading, which takes focus when it opens or swaps to another item, with the item's own
+// actions beside it; the item itself follows (`default`). An item with no page yet has no Open
 // full page, and Copy link copies the list's address, which opens the panel.
 // The list's URL holds the open item (`?open=RQ-7`): Close and Esc ask the page to take it away
 // (`dismiss`), so the page can first ask about unsaved edits (DL-323), and Back works the same;
@@ -17,11 +22,11 @@
 // `fallbackFocus`. Esc that something inside has cancelled (an edit form, a menu) doesn't close
 // it. Shared by every item that opens this way (requirements; tasks in Slice 3).
 import { useSplitWidth } from '@/composables/useSplitWidth'
-import Tooltip from 'primevue/tooltip'
-import { inject, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { inject, nextTick, ref, useId, watch } from 'vue'
 import { type RouteLocationRaw, useRouter } from 'vue-router'
 
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { vTip } from '@/app/tip'
+import { useCopy } from '@/composables/useCopy'
 
 import Icon from './Icon.vue'
 
@@ -165,8 +170,7 @@ async function open({ takeFocus = true } = {}): Promise<void> {
 async function swapped({ takeFocus = true } = {}): Promise<void> {
   rememberOpener()
   // The last item's "Link copied." isn't this one's.
-  clearTimeout(announcing)
-  said.value = ''
+  quiet()
   await nextTick()
   if (takeFocus || !wide.value) heading.value?.focus()
 }
@@ -225,36 +229,22 @@ function escape(event: KeyboardEvent) {
   emit('dismiss')
 }
 
-const said = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
-onBeforeUnmount(() => clearTimeout(announcing))
-
-// What happened, through the live region: never a false success (as TemporaryPasswordNotice).
-async function copy(): Promise<void> {
-  said.value = ''
-  clearTimeout(announcing)
-  let text = props.fullPage
-    ? "Couldn't copy the link. Open the full page and copy its address."
-    : "Couldn't copy the link. Copy the page's address instead."
-  try {
-    await navigator.clipboard.writeText(
-      props.fullPage
-        ? new URL(router.resolve(props.fullPage).href, window.location.origin).href
-        : window.location.href,
-    )
-    text = 'Link copied.'
-  } catch {
-    // Blocked or unavailable: `text` says so.
-  }
-  announcing = setTimeout(() => (said.value = text), ANNOUNCE_DELAY_MS)
-}
+const { said, copy, quiet } = useCopy()
+const copyLink = () =>
+  props.fullPage
+    ? copy(new URL(router.resolve(props.fullPage).href, window.location.origin).href, {
+        done: 'Link copied.',
+        failed: "Couldn't copy the link. Open the full page and copy its address.",
+      })
+    : copy(window.location.href, {
+        done: 'Link copied.',
+        failed: "Couldn't copy the link. Copy the page's address instead.",
+      })
 
 const iconButton =
   'inline-flex size-(--control-height-sm) items-center justify-center rounded-md text-text hover:bg-hover'
 
 defineExpose({ open, close, swapped, focusTitle: () => heading.value?.focus() })
-// Its name on keyboard focus too (TD-107, owner's pick at S4-C16a): `title` stays for hover.
-const vTooltip = Tooltip
 </script>
 
 <template>
@@ -305,50 +295,55 @@ const vTooltip = Tooltip
   </dialog>
   <Teleport defer :to="`#${wide ? wideId : narrowId}`">
     <div v-if="isOpen" ref="content" class="flex flex-col gap-4 p-6">
-      <!-- The icon buttons first, then the meta line and the title, in reading and Tab order:
-           Shift+Tab from the focused title reaches Close (DL-469). -->
-      <div class="flex justify-end gap-1">
-        <RouterLink
-          v-if="fullPage"
-          v-tooltip.focus="'Open full page'"
-          :to="fullPage"
-          aria-label="Open full page"
-          title="Open full page"
-          :class="iconButton"
-          ><Icon name="external"
-        /></RouterLink>
-        <button
-          v-tooltip.focus="'Copy link'"
-          type="button"
-          aria-label="Copy link"
-          title="Copy link"
-          :class="iconButton"
-          @click="copy"
-        >
-          <Icon name="link" />
-        </button>
-        <button
-          v-tooltip.focus="'Close'"
-          type="button"
-          aria-label="Close"
-          title="Close"
-          :class="iconButton"
-          @click="emit('dismiss')"
-        >
-          <Icon name="x" />
-        </button>
+      <!-- The ID and status with the icon buttons, then the title with the item's own actions (the
+           item teleports them into the box), in reading and Tab order: Shift+Tab from the focused
+           title reaches Close (DL-469). -->
+      <div class="flex items-start justify-between gap-3">
+        <!-- Read with the title as it takes focus (its description): it comes before it. -->
+        <div :id="metaId" class="flex min-w-0 flex-wrap items-center gap-3">
+          <slot name="meta" />
+        </div>
+        <div class="flex shrink-0 gap-1">
+          <RouterLink
+            v-if="fullPage"
+            v-tip="'Open full page'"
+            :to="fullPage"
+            aria-label="Open full page"
+            :class="iconButton"
+            ><Icon name="external"
+          /></RouterLink>
+          <button
+            v-tip="'Copy link'"
+            type="button"
+            aria-label="Copy link"
+            :class="iconButton"
+            @click="copyLink"
+          >
+            <Icon name="link" />
+          </button>
+          <button
+            v-tip="'Close'"
+            type="button"
+            aria-label="Close"
+            :class="iconButton"
+            @click="emit('dismiss')"
+          >
+            <Icon name="x" />
+          </button>
+        </div>
       </div>
-      <!-- Read with the title as it takes focus (its description): it comes before it. -->
-      <div :id="metaId" class="flex flex-wrap items-center gap-3"><slot name="meta" /></div>
-      <h2
-        :id="titleId"
-        ref="heading"
-        tabindex="-1"
-        :aria-describedby="metaId"
-        class="m-0 min-w-0 text-xl leading-tight font-semibold break-words focus-visible:decoration-focus focus-visible:decoration-2 focus-visible:underline focus-visible:underline-offset-4 focus-visible:outline-none"
-      >
-        {{ title }}
-      </h2>
+      <div class="flex flex-wrap items-start gap-x-3 gap-y-2">
+        <h2
+          :id="titleId"
+          ref="heading"
+          tabindex="-1"
+          :aria-describedby="metaId"
+          class="m-0 min-w-40 flex-1 text-xl leading-tight font-semibold break-words focus-visible:decoration-focus focus-visible:decoration-2 focus-visible:underline focus-visible:underline-offset-4 focus-visible:outline-none"
+        >
+          {{ title }}
+        </h2>
+        <div :id="ITEM_PANEL_ACTIONS" class="flex flex-wrap items-center gap-2" />
+      </div>
       <!-- Visually hidden while empty, so it takes no space (F18), but always there: a live region
            that appears with its words isn't read. -->
       <p class="m-0 text-sm" :class="{ 'sr-only': !said }" aria-live="polite">{{ said }}</p>

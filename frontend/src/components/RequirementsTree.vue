@@ -12,14 +12,14 @@
 // A requirement's ID opens it in the panel over the list as it is: the address keeps its filters.
 import Column from 'primevue/column'
 import TreeTable from 'primevue/treetable'
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import { ApiError, NETWORK_ERROR, api, client } from '@/api/client'
 import type { components } from '@/api/schema'
 import { AWAITING_APPROVAL, requirementStatusBadge } from '@/app/labels'
 import { focusHeading } from '@/app/routeFocus'
 import { useActionFailure } from '@/composables/useActionFailure'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 
 import Alert from './Alert.vue'
 import Badge from './Badge.vue'
@@ -45,7 +45,8 @@ const props = defineProps<{
 }>()
 // The move menu, unless the tree is filtered.
 const canMove = computed(() => props.movable && !props.filtered)
-const emit = defineEmits<{ stale: []; refused: [] }>()
+// `shown`: how many rows are drawn, those in closed branches left out (TD-161).
+const emit = defineEmits<{ stale: []; refused: []; shown: [rows: number] }>()
 
 const displayId = (item: Item) => `${props.projectKey}-RQ-${item.number}`
 const describe = (item: Item) => `${displayId(item)} ${item.title}`
@@ -171,6 +172,15 @@ defineExpose({ update, clearing: () => (focusOnClear = true) })
 const selected = computed(() => {
   const key = Object.keys(selectionKeys.value)[0]
   return key ? locate(nodes.value, key) : null
+})
+
+// A selection ended by a reload, a filter, or a move takes Expand requirement and Move with it:
+// focus on one of them goes to the tree (UI-FRM-14). Runs before they leave the DOM.
+const actionsGroup = ref<HTMLElement>()
+watch(selected, async (now) => {
+  if (now || !actionsGroup.value?.contains(document.activeElement)) return
+  await nextTick()
+  root.value?.querySelector<HTMLElement>('[role=region]')?.focus()
 })
 
 // A 404, 409, or 422 means the tree on screen is out of date (the requirement, its neighbor, or
@@ -379,7 +389,9 @@ watch(
   },
 )
 
-const dismiss = () => dismissAlert(() => (canMove.value ? moveMenu.value?.focus() : focusHeading()))
+// Back to Move, or to the page's heading once it's gone.
+const focusMove = () => (moveMenu.value ? moveMenu.value.focus() : void focusHeading())
+const dismiss = () => dismissAlert(focusMove)
 
 // Expand requirement (DL-271, DL-272): the selected requirement's first level at once, as its
 // arrow opens it, then its deeper branches level by level in tree order, a batch per frame, until
@@ -388,27 +400,15 @@ const dismiss = () => dismissAlert(() => (canMove.value ? moveMenu.value?.focus(
 const EXPAND_BATCH = 25
 const EXPAND_LIMIT = 500
 const expanding = ref(false)
-const expandNote = ref('')
-const expandReasonId = useId()
-let announcing: ReturnType<typeof setTimeout> | undefined
-function clearNote() {
-  clearTimeout(announcing)
-  expandNote.value = ''
-}
-onBeforeUnmount(() => clearTimeout(announcing))
+const { said: expandNote, announce, quiet: clearNote } = useAnnouncer()
 // The note is about the requirement selected: another selection, or a reload (which clears the
 // selection), makes it stale.
 watch(selectionKeys, clearNote)
 
-const expandBlocked = computed(() => {
-  // With nothing selected, the one hint for both buttons (the Move menu's reason too).
-  if (!selected.value) {
-    return canMove.value
-      ? 'Select a requirement to expand or move it.'
-      : 'Select a requirement to expand it.'
-  }
-  const node = selected.value[0][selected.value[1]]!
-  return node.children.length ? '' : `${displayId(node.data)} has no requirements under it.`
+// Left out, not blocked, for one with nothing under it: its row has no arrow either.
+const expandable = computed(() => {
+  const [siblings, index] = selected.value ?? [[], 0]
+  return Boolean(siblings[index]?.children.length)
 })
 
 // The rows shown under a node, given which branches are open.
@@ -416,6 +416,12 @@ function shownUnder(node: Node, open: Record<string, boolean>): number {
   if (!open[node.key]) return 0
   return node.children.reduce((sum, child) => sum + 1 + shownUnder(child, open), 0)
 }
+
+watch(
+  () => nodes.value.reduce((sum, node) => sum + 1 + shownUnder(node, expandedKeys.value), 0),
+  (rows) => emit('shown', rows),
+  { immediate: true },
+)
 
 // The branches to open below `node`, and whether the limit left any closed. Rows already open
 // count toward the limit (DL-272).
@@ -448,8 +454,8 @@ async function expandRequirement() {
     expandedKeys.value = { ...expandedKeys.value, ...open(branches.slice(at, at + EXPAND_BATCH)) }
   }
   expanding.value = false
-  // Set after a pause, so the same note again is announced again (UI-FBK-2); not if another
-  // selection, or a reload, came while it ran: the note would be about a row no longer selected.
+  // Not if another selection, or a reload, came while it ran: the note would be about a row no
+  // longer selected.
   if (selected.value?.[0][selected.value[1]] !== node) return
   const id = displayId(node.data)
   const count = shownUnder(node, expandedKeys.value)
@@ -459,7 +465,7 @@ async function expandRequirement() {
     : count === 1
       ? `Opened 1 row under ${id}.`
       : `Opened all ${count} rows under ${id}.`
-  announcing = setTimeout(() => (expandNote.value = text), ANNOUNCE_DELAY_MS)
+  announce(text)
 }
 
 // Right on a closed row only opens it (WAI treegrid): TreeTable also moves focus to the next row.
@@ -495,13 +501,25 @@ const rowPt = {
     ],
   }),
 }
-const headerPt = { headerCell: { scope: 'col' } }
+// Beside the panel, Title takes the spare width and the other columns only what they hold (TD-159);
+// with the whole page, 55% and 15% each, so the others aren't pushed to the far right. Switched in
+// CSS: a changed `pt` redraws every row, and focus is lost as the panel closes.
+const TITLE = 'w-11/20 group-data-[beside]/tree:w-full'
+const NARROW = 'w-3/20 whitespace-nowrap group-data-[beside]/tree:w-px'
+const titlePt = { headerCell: { scope: 'col', class: TITLE }, bodyCell: { class: TITLE } }
+const headerPt = { headerCell: { scope: 'col', class: NARROW }, bodyCell: { class: NARROW } }
 </script>
 
 <template>
-  <div ref="root" class="flex flex-col gap-3">
-    <!-- Right-aligned over the table, with one hint for both buttons before them (S3-C0l). -->
-    <div class="flex flex-wrap items-center justify-end gap-3">
+  <div ref="root" class="group/tree flex flex-col gap-3" :data-beside="openNumber ? '' : undefined">
+    <!-- Right-aligned over the table; Expand and Move only once a requirement is selected. With
+         nothing to show it cancels its own gap. -->
+    <div
+      :class="[
+        'flex flex-wrap items-center justify-end gap-3',
+        expandNote || (movable && filtered) ? '' : '-mb-3',
+      ]"
+    >
       <p v-if="movable && filtered" class="m-0 text-sm text-text-muted" role="status">
         Moving is off while the tree is filtered: clear the filters to move requirements.
       </p>
@@ -509,32 +527,22 @@ const headerPt = { headerCell: { scope: 'col' } }
       <p class="m-0 text-sm" aria-live="polite">{{ expandNote }}</p>
       <p class="sr-only" aria-live="polite">{{ said }}</p>
       <!-- Deferred: the page's target renders in the same pass as the tree. -->
-      <Teleport v-if="!filtered || canMove" :to="actionsTo" :disabled="!actionsTo" defer>
-        <!-- Together, so a narrow tree wraps the hint first; they part only below their own width
-             (320px, UI-SHL-7). -->
-        <div class="flex flex-wrap items-center justify-end gap-3">
-          <span
-            v-if="expandBlocked && !filtered"
-            :id="expandReasonId"
-            class="text-sm text-text-muted"
-            >{{ expandBlocked }}</span
-          >
+      <Teleport v-if="selected && !filtered" :to="actionsTo" :disabled="!actionsTo" defer>
+        <!-- Together: they part only below their own width (320px, UI-SHL-7). -->
+        <div ref="actionsGroup" class="flex flex-wrap items-center justify-end gap-3">
           <Button
-            v-if="!filtered"
+            v-if="expandable"
             variant="secondary"
             :pending="expanding"
             pending-label="Expanding…"
-            :blocked="Boolean(expandBlocked)"
-            :aria-describedby="expandBlocked ? expandReasonId : undefined"
             @click="expandRequirement"
             >Expand requirement</Button
           >
           <MoveToMenu
             v-if="canMove"
             ref="moveMenu"
-            :name="selected ? displayId(selected[0][selected[1]]!.data) : null"
+            :name="displayId(selected[0][selected[1]]!.data)"
             :actions="actions"
-            :reason-shown-at="expandReasonId"
             :pending="pending"
           />
         </div>
@@ -552,7 +560,7 @@ const headerPt = { headerCell: { scope: 'col' } }
     >
     <MovePickerDialog
       ref="picker"
-      :fallback-focus="() => moveMenu?.focus()"
+      :fallback-focus="focusMove"
       @chosen="(value: string) => picked(value)"
     />
     <TreeTable
@@ -564,7 +572,7 @@ const headerPt = { headerCell: { scope: 'col' } }
       @keydown.capture="onKeydown"
       @focusin="onFocusin"
     >
-      <Column field="title" header="Title" expander :pt="{ ...columnPt, ...headerPt }">
+      <Column field="title" header="Title" expander :pt="{ ...columnPt, ...titlePt }">
         <template #body="{ node }">
           <span v-memo="[node.data.title, node.data.number === openNumber, node.path]"
             ><span
@@ -616,7 +624,7 @@ const headerPt = { headerCell: { scope: 'col' } }
       </Column>
       <Column header="Status" :pt="headerPt">
         <template #body="{ node }">
-          <!-- The status badge (DL-148, DL-252), and "Awaiting approval" beside it while a request
+          <!-- The status badge (DL-148, DL-252), and "Awaiting approval" under it while a request
                is pending (Q12b), memoized as the ID cell is. Each badge stays whole, never broken
                over lines beside the pane: the tree scrolls instead. Only here: a badge elsewhere
                (a long restriction) has to wrap to fit 320px. -->

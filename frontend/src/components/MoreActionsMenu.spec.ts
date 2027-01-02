@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { expectNoA11yViolations } from '@/test/a11y'
 import { stubResizeObserver } from '@/test/overlay'
+import { testRouter } from '@/test/router'
 
 import MoreActionsMenu, { type MoreAction } from './MoreActionsMenu.vue'
 
@@ -21,6 +22,12 @@ async function open(wrapper: ReturnType<typeof mountMenu>) {
 }
 const menu = () => document.querySelector<HTMLElement>('[role=menu]')!
 const items = () => [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
+const tooltip = () => document.querySelector('[role=tooltip]:not([hidden])')
+// jsdom only guesses at `:focus-visible` from the events before it: here, the keyboard's.
+const focusByKeyboard = (element: HTMLElement) => {
+  vi.spyOn(element, 'matches').mockImplementation((selector) => selector === ':focus-visible')
+  element.focus()
+}
 const separators = () => document.querySelectorAll('[role=separator]').length
 
 beforeEach(stubResizeObserver)
@@ -30,24 +37,24 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 describe('MoreActionsMenu', () => {
-  // TD-107. Bug: the name shown on hover only (`title`), so a sighted keyboard user sees a bare icon.
+  // TD-107, R0e.3. Bugs: the name shown on hover only (`title`), so a sighted keyboard user sees a
+  // bare icon; a native `title` left, a second tooltip beside ours.
   it('shows its name as a tooltip on keyboard focus too', async () => {
     const wrapper = mountMenu([{ label: 'Change restriction…', run: vi.fn() }])
     await flushPromises()
 
-    await wrapper.get('button').trigger('focus')
-    // It shows on the next tick (its `showDelay`, 0).
-    await new Promise((resolve) => setTimeout(resolve))
+    const button = wrapper.get('button')
+    focusByKeyboard(button.element)
 
-    expect(document.querySelector('[role=tooltip]')?.textContent).toBe('More actions')
+    expect(tooltip()?.textContent).toBe('More actions')
+    expect(button.attributes('title')).toBeUndefined()
   })
 
-  it('is one icon button named with the item, its tooltip saying what it is (DL-325)', async () => {
+  it('is one icon button named with the item (DL-325)', async () => {
     const wrapper = mountMenu([{ label: 'Change restriction…', run: vi.fn() }])
 
     const button = wrapper.get('button')
     expect(button.attributes('aria-label')).toBe('More actions for ERP-RQ-7')
-    expect(button.attributes('title')).toBe('More actions')
     expect(button.attributes('aria-haspopup')).toBe('menu')
     await open(wrapper)
     expect(button.attributes('aria-expanded')).toBe('true')
@@ -139,5 +146,96 @@ describe('MoreActionsMenu', () => {
     menu().dispatchEvent(esc)
 
     expect(esc.defaultPrevented).toBe(true)
+  })
+
+  // A people table's row (Roster, Users): what `RowActions` was, before the two were one (S5-C0b).
+  describe('on a row (`row`)', () => {
+    async function mountRow(actions: MoreAction[]) {
+      const router = await testRouter('/')
+      const wrapper = mount(MoreActionsMenu, {
+        props: { name: 'Jane Doe', actions, row: true },
+        global: { plugins: [router, PrimeVue], stubs: { transition: false } },
+        attachTo: document.body,
+      })
+      await flushPromises()
+      return { wrapper, router }
+    }
+
+    // TD-107, R0e.3. Bugs: the name shown on hover only (`title`), so a sighted keyboard user sees a
+    // bare icon; a native `title` left, a second tooltip beside ours.
+    it('shows its name as a tooltip on keyboard focus too', async () => {
+      const { wrapper } = await mountRow([{ label: 'Change role', run: vi.fn() }])
+      await flushPromises()
+
+      const button = wrapper.get('button')
+      focusByKeyboard(button.element)
+
+      expect(tooltip()?.textContent).toBe('Actions')
+      expect(button.attributes('title')).toBeUndefined()
+    })
+
+    it("is one menu button named with the row's identity (UI-TBL-4)", async () => {
+      const { wrapper } = await mountRow([{ label: 'Change role', run: vi.fn() }])
+
+      const button = wrapper.get('button')
+      expect(button.attributes('aria-label')).toBe('Actions for Jane Doe')
+      expect(button.attributes('aria-haspopup')).toBe('menu')
+      await open(wrapper)
+      expect(button.attributes('aria-expanded')).toBe('true')
+      expect(items().map((li) => li.textContent?.trim())).toEqual(['Change role'])
+      await expectNoA11yViolations(document.body)
+    })
+
+    // R0b.1. Bug: the merge giving Roster and Users the other menu's size or border.
+    it('keeps its small size and borderless look', async () => {
+      const { wrapper } = await mountRow([{ label: 'Change role', run: vi.fn() }])
+
+      const button = wrapper.get('button')
+      expect(button.classes()).toContain('size-(--control-height-sm)')
+      expect(button.classes()).not.toContain('border')
+    })
+
+    it('runs the chosen action', async () => {
+      const run = vi.fn()
+      const { wrapper } = await mountRow([{ label: 'Deactivate', run }])
+      await open(wrapper)
+
+      items()[0]!.querySelector<HTMLElement>('[data-pc-section=itemcontent]')!.click()
+      await flushPromises()
+
+      expect(run).toHaveBeenCalledOnce()
+    })
+
+    it('puts focus back on its button before the action runs, for a dialog to return it to', async () => {
+      let focused: Element | null = null
+      const { wrapper } = await mountRow([
+        { label: 'Change role', run: () => (focused = document.activeElement) },
+      ])
+      await open(wrapper)
+
+      items()[0]!.querySelector<HTMLElement>('[data-pc-section=itemcontent]')!.click()
+      await flushPromises()
+
+      expect(focused).toBe(wrapper.get('button').element)
+    })
+
+    it('makes a page to go to a link (UI-FRM-15)', async () => {
+      const { wrapper, router } = await mountRow([
+        { label: 'Access review', to: { name: 'user-access', params: { userId: 'u1' } } },
+      ])
+      await open(wrapper)
+
+      const link = items()[0]!.querySelector('a')!
+      expect(link.getAttribute('href')).toBe('/workspace/users/u1/access')
+      link.click()
+      await flushPromises()
+      expect(router.currentRoute.value.name).toBe('user-access')
+    })
+
+    it('renders nothing for a row with no actions', async () => {
+      const { wrapper } = await mountRow([])
+
+      expect(wrapper.find('button').exists()).toBe(false)
+    })
   })
 })

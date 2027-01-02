@@ -24,10 +24,11 @@ defineEmits<{ toggle: [project: MyProject, index: number] }>()
     <li
       v-for="(project, index) in projects"
       :key="project.id"
-      class="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1 hover:bg-hover"
+      class="relative isolate flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1 hover:bg-hover"
     >
       <FavoriteStar
         v-if="allows(project, 'project.favorite')"
+        class="relative z-(--z-header)"
         :data-star="`${list}:${project.id}`"
         :name="project.name"
         :favorite="project.is_favorite"
@@ -42,7 +43,7 @@ defineEmits<{ toggle: [project: MyProject, index: number] }>()
           name: 'project-home',
           params: { orgSlug: project.organization_slug, key: project.key },
         }"
-        class="text-base font-semibold"
+        class="text-base font-semibold after:absolute after:inset-0"
         >{{ project.name }}</RouterLink
       >
       <span v-if="withOrg" class="text-sm text-text-muted"

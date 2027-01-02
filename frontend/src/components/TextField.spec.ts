@@ -55,6 +55,32 @@ describe('TextField', () => {
     expect(input.attributes('aria-describedby')).toBeUndefined()
   })
 
+  // R0f.5, UI-TOK-3. Bugs: `disabled`, which takes no focus, so it can't be copied; the usual
+  // classes kept beside the grey ones, the stylesheet's order deciding which show.
+  it('read-only, takes focus and is grey with muted text', async () => {
+    const wrapper = field({ readonly: true, modelValue: 'casey@harbor.example' })
+    const input = wrapper.get('input')
+
+    expect(input.attributes('readonly')).toBeDefined()
+    expect(input.attributes('disabled')).toBeUndefined()
+    expect(input.classes()).toEqual(
+      expect.arrayContaining(['border', 'border-border', 'bg-disabled-bg', 'text-text-muted']),
+    )
+    expect(input.classes()).not.toContain('bg-bg')
+    expect(input.classes()).not.toContain('text-text')
+    input.element.focus()
+    expect(document.activeElement).toBe(input.element)
+    await expectNoA11yViolations(wrapper)
+
+    // Without it, as before.
+    await wrapper.setProps({ readonly: false })
+    expect(input.attributes('readonly')).toBeUndefined()
+    expect(input.classes()).toEqual(
+      expect.arrayContaining(['border', 'border-border', 'bg-bg', 'text-text']),
+    )
+    expect(input.classes()).not.toContain('bg-disabled-bg')
+  })
+
   it('takes focus when asked', () => {
     const wrapper = field()
 

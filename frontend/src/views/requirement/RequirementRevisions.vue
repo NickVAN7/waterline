@@ -7,7 +7,7 @@
 // starts hidden; "Compare revisions" opens and closes it. The older one is always From.
 // Revision numbers run 1, 2, 3… with no gaps (design-doc §6.1), so every number up to the
 // newest is a choice, loaded or not.
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 
 import { api, client } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -16,7 +16,7 @@ import Badge from '@/components/Badge.vue'
 import Button from '@/components/Button.vue'
 import CursorFeed from '@/components/CursorFeed.vue'
 import SelectField from '@/components/SelectField.vue'
-import { ANNOUNCE_DELAY_MS } from '@/composables/useFormErrors'
+import { useAnnouncer } from '@/composables/useAnnouncer'
 
 import RevisionCompare from './RevisionCompare.vue'
 
@@ -52,24 +52,18 @@ function loaded(feed: Feed) {
 
 // The older one is always From: picking a newer From than To swaps them, and says so: the
 // control in hand changed under the user too (`swapping` skips the swap's own echo).
-const swapped = ref('')
-let announcing: ReturnType<typeof setTimeout> | undefined
-onBeforeUnmount(() => clearTimeout(announcing))
+const { said: swapped, announce, quiet } = useAnnouncer()
 let swapping = false
 watch([from, to], ([older, newer]) => {
   if (swapping) {
     swapping = false
     return
   }
-  clearTimeout(announcing)
-  swapped.value = ''
+  quiet()
   if (Number(older) > Number(newer)) {
     swapping = true
     ;[from.value, to.value] = [newer, older]
-    announcing = setTimeout(
-      () => (swapped.value = `Swapped: From is revision ${newer}, To is revision ${older}.`),
-      ANNOUNCE_DELAY_MS,
-    )
+    announce(`Swapped: From is revision ${newer}, To is revision ${older}.`)
   }
 })
 

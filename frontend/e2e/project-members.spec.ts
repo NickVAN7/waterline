@@ -69,18 +69,34 @@ test("a project's members are added by email and from the picker, changed, remov
   await remover.getByRole('button', { name: 'Remove person' }).click()
   await expect(row).toHaveCount(0)
 
-  // Back from the picker: they're still one of the org's members.
+  // Back from the picker: they're still one of the org's members. An email and a role given first
+  // are kept (S5-C0i, UI-FRM-13).
   await addMember.click()
+  await adder.getByRole('textbox', { name: 'Email', exact: true }).fill(`${run}@kept.example`)
+  await adder.getByRole('combobox', { name: 'Role' }).selectOption('viewer')
   await page.getByRole('dialog').getByRole('button', { name: 'Add current acme member' }).click()
   const picker = page.getByRole('dialog', { name: 'Add member' })
   const person = picker.getByRole('combobox', { name: 'Person' })
   // It starts on its title, the picker's list closed until the user moves to it (S3-C0l).
   await expect(picker.getByRole('heading', { name: 'Add member' })).toBeFocused()
+  // Back goes to the email step, and from there the picker opens again.
+  await picker.getByRole('button', { name: 'Back' }).click()
+  const email = adder.getByRole('textbox', { name: 'Email', exact: true })
+  await expect(email).toBeFocused()
+  await expect(email).toHaveValue(`${run}@kept.example`)
+  await expect(adder.getByRole('combobox', { name: 'Role' })).toHaveValue('viewer')
+  await expectNoA11yViolations(page)
+  await adder.getByRole('button', { name: 'Add current acme member' }).click()
+  await expect(picker.getByRole('heading', { name: 'Add member' })).toBeFocused()
+  await expect(person).toBeVisible()
   // Cancel returns to the page's Add member, which opened the email dialog first.
   await picker.getByRole('button', { name: 'Cancel' }).click()
   await expect(picker).toBeHidden()
   await expect(addMember).toBeFocused()
+  // And the page's Add member opens it empty.
   await addMember.click()
+  await expect(email).toHaveValue('')
+  await expect(adder.getByRole('combobox', { name: 'Role' })).toHaveValue('member')
   await page.getByRole('dialog').getByRole('button', { name: 'Add current acme member' }).click()
   await expect(picker.getByRole('listbox')).toHaveCount(0)
   await page.keyboard.press('Tab')

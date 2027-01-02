@@ -1,5 +1,5 @@
-import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { expectNoA11yViolations } from '@/test/a11y'
 
@@ -8,6 +8,30 @@ import Button from './Button.vue'
 afterEach(() => {
   document.body.innerHTML = ''
 })
+enableAutoUnmount(afterEach)
+
+const REASON = 'No changes to save'
+function mountSave(props: { blocked?: boolean; reason?: string }) {
+  const wrapper = mount(Button, {
+    props,
+    slots: { default: 'Save profile' },
+    attachTo: document.body,
+  })
+  const button = wrapper.get('button')
+  return {
+    wrapper,
+    button,
+    /** What `aria-describedby` points at. */
+    described: () => document.getElementById(button.attributes('aria-describedby') ?? ''),
+    // jsdom only guesses at `:focus-visible`: focus as from the keyboard (`tip.spec.ts`).
+    focusByKeyboard: () => {
+      vi.spyOn(button.element, 'matches').mockImplementation((s) => s === ':focus-visible')
+      button.element.focus()
+    },
+  }
+}
+/** What the tooltip says, or null while none shows. */
+const tooltip = () => document.querySelector('[role=tooltip]:not([hidden])')?.textContent ?? null
 
 describe('Button', () => {
   it('is a plain button that emits clicks', async () => {
@@ -100,5 +124,57 @@ describe('Button', () => {
       expect.arrayContaining(['bg-disabled-bg', 'text-disabled-text', 'border-disabled-border']),
     )
     expect(button.classes()).not.toContain('bg-accent')
+  })
+
+  // R0f.2, DL-486. Bugs: the reason only for a mouse, in the button's name, or on the page at rest.
+  it("a blocked button's reason is its description, and shows on focus", async () => {
+    const { wrapper, button, described, focusByKeyboard } = mountSave({
+      blocked: true,
+      reason: REASON,
+    })
+
+    expect(described()?.textContent).toBe(REASON)
+    // `hidden` keeps it off the page and out of the name; inside, `Button` keeps its one root.
+    expect(described()!.hidden).toBe(true)
+    expect(button.element.contains(described())).toBe(true)
+    expect(tooltip()).toBeNull()
+    await expectNoA11yViolations(wrapper)
+
+    focusByKeyboard()
+
+    expect(tooltip()).toBe(REASON)
+  })
+
+  // Bug: a changed form's Save still says there is nothing to save.
+  it('a reason says nothing once the button is not blocked, a tooltip that shows going too', async () => {
+    const { wrapper, button, focusByKeyboard } = mountSave({ blocked: true, reason: REASON })
+    focusByKeyboard()
+    expect(tooltip()).toBe(REASON)
+
+    await wrapper.setProps({ blocked: false })
+
+    expect(tooltip()).toBeNull()
+    expect(button.attributes('aria-describedby')).toBeUndefined()
+    expect(button.text()).toBe('Save profile')
+    button.element.blur()
+    button.element.focus()
+    expect(tooltip()).toBeNull()
+  })
+
+  // Project settings has two. Bug: one fixed id, so both point at the first.
+  it('two blocked buttons each point at their own reason', () => {
+    const wrapper = mount(
+      {
+        components: { Button },
+        template: `<Button blocked reason="No changes to save">Save settings</Button>
+          <Button blocked reason="Choose a level first">Save restriction</Button>`,
+      },
+      { attachTo: document.body },
+    )
+
+    const reasons = wrapper
+      .findAll('button')
+      .map((b) => document.getElementById(b.attributes('aria-describedby') ?? '')?.textContent)
+    expect(reasons).toEqual(['No changes to save', 'Choose a level first'])
   })
 })

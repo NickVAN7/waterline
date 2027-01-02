@@ -91,7 +91,7 @@ describe('OrgMenu', () => {
       ['Members', '/acme/members'],
       ['Settings', '/acme/settings'],
     ])
-    // Named for the org, so the links read as its own after the list of orgs.
+    // Named for the org, so the links read as its own.
     expect(
       document.querySelector('[role=dialog] ul[aria-label="Acme Manufacturing administration"]')
         ?.textContent,
@@ -99,7 +99,52 @@ describe('OrgMenu', () => {
     await expectNoA11yViolations(document.body)
   })
 
-  it("offers no admin pages to someone who can't manage the org", async () => {
+  // R0g.2. Every org here may be managed, so only being the current one decides. Bugs: the links
+  // after the whole list, or under every org; left behind when a filter hides their org.
+  it("the current organization's pages are listed under it, and no other's", async () => {
+    const wrapper = await mountMenu(
+      Array.from({ length: 9 }, (_, i) => ({
+        ...org(i + 1),
+        allowed_actions: ['org_member.manage' as const],
+      })),
+    )
+    useCurrentOrgStore().enter('org-2')
+    await flushPromises()
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+
+    const dialog = document.querySelector('[role=dialog]')!
+    const row = dialog.querySelector('a[aria-current=true]')!.closest('li')!
+    expect(row.querySelector('a')!.textContent?.trim()).toBe('Org 2')
+    const pages = row.querySelector('ul[aria-label="Org 2 administration"]')
+    expect(
+      [...(pages?.querySelectorAll('a') ?? [])].map((a) => [
+        a.textContent?.trim(),
+        a.getAttribute('href'),
+        a.classList.contains('pl-8'),
+      ]),
+    ).toEqual([
+      ['Overview', '/org-2/overview', true],
+      ['Members', '/org-2/members', true],
+      ['Settings', '/org-2/settings', true],
+    ])
+    expect(dialog.querySelectorAll('ul[aria-label$=administration]')).toHaveLength(1)
+    await expectNoA11yViolations(document.body)
+
+    const show = [...dialog.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Filter organizations',
+    )!
+    show.click()
+    await flushPromises()
+    const filter = dialog.querySelector('input')!
+    filter.value = 'org 9'
+    filter.dispatchEvent(new Event('input'))
+    await flushPromises()
+
+    expect([...dialog.querySelectorAll('a')].map((a) => a.textContent?.trim())).toEqual(['Org 9'])
+  })
+
+  it('none without the right to manage members', async () => {
     const wrapper = await mountMenu([org(1), org(2)])
     await flushPromises()
     await wrapper.get('button').trigger('click')
@@ -107,6 +152,8 @@ describe('OrgMenu', () => {
 
     const links = [...document.querySelectorAll('[role=dialog] a')]
     expect(links.map((a) => a.textContent?.trim())).toEqual(['Org 1', 'Org 2'])
+    // Nor an empty list, which a screen reader would still name.
+    expect(document.querySelector('[role=dialog] ul[aria-label$=administration]')).toBeNull()
   })
 
   it('past eight orgs, a Filter button shows a filter field and moves focus to it', async () => {

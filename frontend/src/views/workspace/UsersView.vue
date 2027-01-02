@@ -3,11 +3,13 @@
 // membership in the workspace and every account with none, each with whether they're active and,
 // read-only, whether they're a system admin (granted only through the CLI, design-doc §4), and the
 // account actions their row's `allowed_actions` allow. Accounts are created through the staff and
-// org flows, never here (DL-75). Active accounts only; the staff's admins get "Show
-// deactivated", kept in the URL (DL-293 to DL-295), last in the filter bar after its search
-// (DL-419); the list declares no other filter. The Actions column shows only when a row has an
-// action (TD-102).
-import { computed, ref, watch } from 'vue'
+// org flows, never here (DL-75): the header's "Add member" menu leads to those pages. Active
+// accounts only; the staff's admins get "Show deactivated", kept in the URL (DL-293 to DL-295),
+// last in the filter bar after its search (DL-419); the list declares no other filter. The Actions
+// column shows only when a row has an action (TD-102).
+import Menu from 'primevue/menu'
+import type { MenuItem } from 'primevue/menuitem'
+import { computed, ref, useId, watch } from 'vue'
 
 import { api, client } from '@/api/client'
 import { WORKSPACE_CRUMB } from '@/app/crumbs'
@@ -17,9 +19,10 @@ import Button from '@/components/Button.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import FilterBar, { type FilterChanges } from '@/components/FilterBar.vue'
+import Icon from '@/components/Icon.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import Pagination from '@/components/Pagination.vue'
-import RowActions from '@/components/RowActions.vue'
+import MoreActionsMenu from '@/components/MoreActionsMenu.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import SuccessStatus from '@/components/SuccessStatus.vue'
 import { allows } from '@/composables/allowedActions'
@@ -44,6 +47,16 @@ const bar = ref<InstanceType<typeof FilterBar>>()
 function onFilter(changes: FilterChanges) {
   void router.replace(list.filtered(changes))
 }
+// Whoever sees Users may open both pages, so both links are always there.
+const addItems: MenuItem[] = [
+  { label: "To the workspace's staff", route: { name: 'workspace-staff' } },
+  { label: 'To an organization', route: { name: 'workspace-orgs' } },
+]
+const addMenu = ref<InstanceType<typeof Menu>>()
+const addMenuId = useId()
+const addExpanded = ref(false)
+// PrimeVue sets `aria-level`, which a menu item may not have (axe `aria-allowed-attr`).
+const addPt = { item: { 'aria-level': undefined } }
 const done = ref('')
 const account = ref<InstanceType<typeof AccountActions>>()
 
@@ -139,8 +152,33 @@ const announcement = computed(() => {
     :who-to-ask="WHO_TO_ASK"
   />
   <div v-else class="flex flex-col gap-6">
-    <PageHeader title="Users" :crumbs="[WORKSPACE_CRUMB, { label: 'Users' }]" />
-    <SuccessStatus :message="done" />
+    <PageHeader title="Users" :crumbs="[WORKSPACE_CRUMB, { label: 'Users' }]">
+      <Button
+        variant="secondary"
+        aria-haspopup="menu"
+        :aria-controls="addExpanded ? addMenuId : undefined"
+        :aria-expanded="addExpanded ? 'true' : 'false'"
+        @click="addMenu?.toggle($event)"
+        >Add member<Icon name="chevron-down"
+      /></Button>
+      <Menu
+        :id="addMenuId"
+        ref="addMenu"
+        :model="addItems"
+        popup
+        aria-label="Add member"
+        :pt="addPt"
+        @show="addExpanded = true"
+        @hide="addExpanded = false"
+      >
+        <template #item="{ item, props: itemProps }">
+          <RouterLink v-slot="{ href, navigate }" :to="item.route" custom>
+            <a :href="href" v-bind="itemProps.action" @click="navigate">{{ item.label }}</a>
+          </RouterLink>
+        </template>
+      </Menu>
+    </PageHeader>
+    <SuccessStatus :message="done" class="not-empty:-mb-3 empty:-mb-6" />
     <FilterBar
       ref="bar"
       search-label="Search users"
@@ -242,7 +280,7 @@ const announcement = computed(() => {
                   {{ user.is_active ? ACTIVE : DEACTIVATED.label }}
                 </td>
                 <td v-if="withActions" class="p-2 text-right">
-                  <RowActions :name="user.name" :actions="actionsFor(user)" />
+                  <MoreActionsMenu row :name="user.name" :actions="actionsFor(user)" />
                 </td>
               </tr>
             </tbody>

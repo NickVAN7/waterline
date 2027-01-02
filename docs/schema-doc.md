@@ -332,6 +332,7 @@ erDiagram
     date start_date
     date end_date
     varchar status
+    timestamptz completed_at
   }
   MILESTONE {
     uuid id PK
@@ -823,7 +824,8 @@ for board and backlog views. For My work (design-doc §11): `ix_task_assignee_id
 `(assignee_id, status)` (tasks assigned to the user) and `ix_task_reviewer_id_status` on
 `(reviewer_id, status)` (tasks in review with the user as reviewer). `ix_task_requirement_id` (a
 requirement's tasks: its page, its coverage counts, the delete's linked-tasks choice) and
-`ix_task_phase_id` (a phase's hard delete only while unreferenced) (DL-407).
+`ix_task_phase_id` (a phase's hard delete only while unreferenced) (DL-407). From Slice 5,
+`ix_task_sprint_id` and `ix_task_milestone_id` (their filters, progress, and deletes).
 `CHECK (restriction_categories <@ ARRAY['financial', 'proprietary', 'pii'])`.
 
 ### `subtask`
@@ -849,13 +851,16 @@ Part of the `sprints` module.
 |---|---|---|
 | id | UUID (PK) | |
 | project_id | UUID (FK → project) | |
-| name | varchar | |
-| goal | text, nullable | |
-| start_date / end_date | date | |
+| name | varchar | at most 100 characters, as a phase's (DL-143) |
+| goal | text, nullable | plain text; at most 2,000 characters (DL-143) |
+| start_date / end_date | date | NOT NULL |
 | status | enum: planned / active / completed | |
+| completed_at | timestamptz, nullable | set when the sprint is completed: the same transaction time as its unfinished tasks' `sprint_id` log entries, which is how the summary finds what rolled over (DL-487) |
 | created_at / updated_at | timestamptz | |
 
-Partial unique index: `UNIQUE(project_id) WHERE status = 'active'`.
+Partial unique index: `UNIQUE(project_id) WHERE status = 'active'`. `UNIQUE(project_id, name)` (a 422
+`taken` on `name`); `CHECK (end_date >= start_date)` (`ck_sprint_dates`, a 422 `before_start` on
+`end_date`).
 
 ### `milestone`
 | Field | Type | Notes |
@@ -871,7 +876,8 @@ Partial unique index: `UNIQUE(project_id) WHERE status = 'active'`.
 | status | enum: planned / in_progress / approved / released / cancelled | `approved`: gates only (service check), set when the gate's approval request completes or by a project admin (design-doc §6.2) |
 | created_at / updated_at | timestamptz | |
 
-Hard delete only while unreferenced (service-layer check); for a gate, any approval request
+`UNIQUE(project_id, name)` (a 422 `taken` on `name`; DL-490). Hard delete only while unreferenced
+(service-layer check); for a gate, any approval request
 (pending or past) counts as a reference. Date and status changes are logged.
 
 ### `task_dependency`

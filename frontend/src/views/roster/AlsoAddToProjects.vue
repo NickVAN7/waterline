@@ -6,7 +6,8 @@
 // changes. A failed load says so here, with Try again, not in the form's alert (UI-FRM-7): a
 // failed Try again is a new alert (`failures`, `retried`), and one that loads puts focus on the
 // first project, since its button goes (`focusFirst`). `note` says what a reload changed in the
-// picks (one dropped, or now export-controlled), in a polite region always there.
+// picks (one dropped, or now export-controlled), in a polite region always there, outside the busy
+// one, where a screen reader would hold it back.
 import { nextTick, ref } from 'vue'
 
 import Button from '@/components/Button.vue'
@@ -56,11 +57,7 @@ function update(id: string, change: Partial<ProjectPick>) {
 </script>
 
 <template>
-  <fieldset
-    ref="root"
-    :aria-busy="loading && !projects ? 'true' : 'false'"
-    class="m-0 flex flex-col gap-2 border-0 p-0"
-  >
+  <fieldset ref="root" class="m-0 flex flex-col gap-2 border-0 p-0">
     <legend class="mb-2 font-medium">Add to projects</legend>
     <div v-if="failed" class="flex flex-wrap items-center gap-3">
       <p
@@ -74,7 +71,7 @@ function update(id: string, change: Partial<ProjectPick>) {
         >Try again</Button
       >
     </div>
-    <Skeleton v-else-if="!projects" :rows="2" />
+    <div v-else-if="!projects" :aria-busy="loading ? 'true' : 'false'"><Skeleton :rows="2" /></div>
     <p
       v-else-if="!projects.length"
       data-no-projects

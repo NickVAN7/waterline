@@ -100,7 +100,7 @@ showing the real endpoint or service denies the forbidden case.
 
 ## 4. Prove each test can fail
 
-- A frozen spec test (`.claude/spec-freeze.txt`) is changed only with the owner's approval; ask.
+- A spec test is changed only with the owner's approval; ask.
 - **`rules/` and `authz/`: test first, by `spec-test-writer`.** The implementing session never
   writes these tests, except a real endpoint's denial test the docs don't yet specify (below;
   DL-32). Write interface stubs first (signatures and types, each returning one fixed
@@ -108,8 +108,7 @@ showing the real endpoint or service denies the forbidden case.
   the design-doc sections and tables to cover, the stub paths, the built modules it may read, and
   the test files it may create or extend. It writes the tests from the docs without reading any app
   code beyond the stubs and the built modules you list, and proves each fails against the stub's
-  answer or its opposite. Then `uv run wl spec-freeze <its files>` (DL-459), and implement until
-  green. Its output (behavior table, files with their
+  answer or its opposite. Then implement until green. Its output (behavior table, files with their
   `git hash-object`) goes in the review record's "Spec tests" section. If the implementation can't
   pass a spec test, stop and ask the owner whether the doc or the test is wrong; list any change
   they approve in the record. For `authz/`, the agent also writes the integration and API tests and

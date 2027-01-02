@@ -18,7 +18,6 @@ import {
   PRIORITY,
   PROJECT_STATUS,
   REQUIREMENT_STATUS,
-  RESTRICTION_CATEGORY,
   RESTRICTION_LEVEL,
   SEVERITY,
   TASK_STATUS,
@@ -60,13 +59,6 @@ function value(entry: Entry, which: 'old' | 'new'): Part {
       return raw
         ? RESTRICTION_LEVEL[raw as keyof typeof RESTRICTION_LEVEL].label
         : "the project's level"
-    case 'restriction_categories':
-      return raw
-        ? raw
-            .split(',')
-            .map((c) => RESTRICTION_CATEGORY[c as keyof typeof RESTRICTION_CATEGORY])
-            .join(', ')
-        : 'none'
     case 'parent_requirement_id':
     case 'requirement_id':
       if (!raw) return entry.field_changed === 'requirement_id' ? 'none' : 'the top level'
@@ -121,5 +113,7 @@ export function entrySentence(entry: Entry): Part[] {
   }
   const field = entry.field_changed && HISTORY_FIELD[entry.field_changed]
   if (entry.action !== 'updated' || !field) return ['made a change']
+  // An item's categories, which no screen shows (DL-485).
+  if (entry.field_changed === 'restriction_categories') return ['changed the restriction']
   return [`changed the ${field} from`, value(entry, 'old'), 'to', value(entry, 'new')]
 }

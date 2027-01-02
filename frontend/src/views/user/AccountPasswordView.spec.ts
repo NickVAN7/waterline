@@ -3,9 +3,11 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { client } from '@/api/client'
+import { useCurrentOrgStore } from '@/stores/currentOrg'
 import { useCurrentUserStore } from '@/stores/currentUser'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { me, ok, PASSWORD_POLICY } from '@/test/api'
+import { project } from '@/test/projects'
 import { testRouter } from '@/test/router'
 
 import AccountPasswordView from './AccountPasswordView.vue'
@@ -41,5 +43,23 @@ describe('AccountPasswordView', () => {
     expect(trail.get('a[href="/account"]').text()).toBe('Account settings')
     expect(trail.get('[aria-current=page]').text()).toBe('Change password')
     await expectNoA11yViolations(wrapper)
+  })
+
+  // R0g.4, UI-SHL-6: as My work does.
+  it('no project stays selected', async () => {
+    vi.spyOn(client, 'GET').mockResolvedValue(ok(PASSWORD_POLICY))
+    const nav = useCurrentOrgStore()
+    useCurrentUserStore().me = me()
+    await flushPromises() // a new user clears the selection by itself: only the view may, below
+    nav.select(project())
+    expect(nav.project?.key).toBe('ERP')
+
+    mount(AccountPasswordView, {
+      global: { plugins: [await testRouter('/account/password')] },
+      attachTo: document.body,
+    })
+    await flushPromises()
+
+    expect(nav.project).toBeNull()
   })
 })

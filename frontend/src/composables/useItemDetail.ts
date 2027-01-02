@@ -2,8 +2,8 @@
  * What a task's and a requirement's detail views share (R16.10, S4-C16a), on the page and in the
  * side panel: loading the item and settling the page on it (UI-SHL-9), a Try again that focuses
  * the host's heading (UI-FBK-15), the action failure's alert and the announcer (UI-FRM-6,
- * UI-FRM-7), the status change from the Actions menu, edit mode's open, close, save, refusal and
- * gone (F17), focus back on Actions or the heading, a restriction's save, and the bottom tabs'
+ * UI-FRM-7), the status change, edit mode's open, close, save, refusal and gone (F17), focus back
+ * on the status button, Actions, or the heading, a restriction's save, and the bottom tabs'
  * bar. Each view keeps what differs: its statuses, its menu's more actions, its messages' words.
  */
 import { computed, nextTick, ref, watch, type Ref } from 'vue'
@@ -12,18 +12,22 @@ import { ApiError } from '@/api/client'
 import type { components } from '@/api/schema'
 import { replacedPage, settlePage, syncTitle } from '@/app/routeFocus'
 import type ItemActionsMenu from '@/components/ItemActionsMenu.vue'
+import type StatusMenu from '@/components/StatusMenu.vue'
+import { TAB_TEXT } from '@/components/tabLook'
 import { allows, type Action } from '@/composables/allowedActions'
 import { messageFor, useActionFailure } from '@/composables/useActionFailure'
 import { useAnnouncer } from '@/composables/useAnnouncer'
 import { useLoad } from '@/composables/useLoad'
 
+type Level = components['schemas']['RestrictionLevel']
+type Category = components['schemas']['RestrictionCategory']
 type Item = {
   number: number
   version: number
   title: string
   status: string
-  restriction_level: string | null
-  restriction_categories: string[]
+  restriction_level: Level | null
+  restriction_categories: Category[]
   allowed_actions: Action[]
 }
 
@@ -35,12 +39,15 @@ export type ItemDetailProps = {
   focusHeading: () => void | Promise<void>
 }
 
-export function useItemDetail<T extends Item, S extends string, B>(options: {
+export function useItemDetail<T extends Item, S extends string>(options: {
   props: ItemDetailProps
   /** The item's GET, its status PATCH and its restriction PUT, each typed by its own path. */
   load: () => Promise<T>
   patchStatus: (number: number, version: number, status: S) => Promise<T>
-  putRestriction: (number: number, body: B) => Promise<T>
+  putRestriction: (
+    number: number,
+    body: { level: Level | null; categories: Category[] },
+  ) => Promise<T>
   noun: 'task' | 'requirement'
   /** Its ID as shown ("ERP-TA-4"). */
   id: Ref<string>
@@ -102,6 +109,7 @@ export function useItemDetail<T extends Item, S extends string, B>(options: {
   const failure = useActionFailure()
   const changing = ref(false)
   const actionsMenu = ref<InstanceType<typeof ItemActionsMenu>>()
+  const statusMenu = ref<InstanceType<typeof StatusMenu>>()
 
   // A change that succeeds is said (WCAG 4.1.3): cleared, then set in another task, so the same
   // words are read again (UI-FRM-6).
@@ -148,16 +156,23 @@ export function useItemDetail<T extends Item, S extends string, B>(options: {
   // passes it).
   const hasActions = computed(() => allows(item.data.value, `${noun}.update`) || options.hasMore())
   const focusActions = () => (hasActions.value ? actionsMenu.value?.focus() : props.focusHeading())
-  const dismiss = () => failure.dismiss(focusActions)
+  // The failure is the status change's: back to its button, while it's there.
+  const dismiss = () =>
+    failure.dismiss(() => (statusMenu.value ? statusMenu.value.focus() : focusActions()))
 
-  async function saveRestriction(number: number, body: B) {
-    item.data.value = await options.putRestriction(number, body)
+  // No screen shows the categories (DL-485): they're sent back as the item was last read, so a
+  // reload after a refusal doesn't send stale ones.
+  async function saveRestriction(number: number, level: Level | null) {
+    const categories = item.data.value!.restriction_categories
+    item.data.value = await options.putRestriction(number, { level, categories })
   }
 
   const editing = ref(false)
   // Edit mode's heading, in place of the title the form holds (F17, DL-395).
   const editingTitle = computed(() => `Editing ${id.value}`)
   async function edit() {
+    // The form would hold the version the status change is about to replace, its save a 409.
+    if (changing.value) return
     failure.message.value = ''
     editing.value = true
     await nextTick()
@@ -208,6 +223,7 @@ export function useItemDetail<T extends Item, S extends string, B>(options: {
     changing,
     changeStatus,
     actionsMenu,
+    statusMenu,
     dismiss,
     saveRestriction,
     editing,
@@ -222,18 +238,19 @@ export function useItemDetail<T extends Item, S extends string, B>(options: {
 
 /**
  * The bottom tabs' bar: a border on the current one only, so forced colors show it there and
- * nowhere else (a transparent border is drawn too; UI-TOK-9, TD-112). It sits on Aura's line under
- * the list: the list clips, so a bar pulled over the line would lose a pixel. `font-normal` undoes
- * Aura's tab weight (600), which left the others bolder than the current one.
+ * nowhere else (a transparent border is drawn too; UI-TOK-9, TD-112). The text is the strips'
+ * (`TAB_TEXT`), whose `font-medium` undoes Aura's tab weight (600) on every tab. The bottom padding,
+ * bar, and line are its own: it sits on Aura's line under the list, which clips, so a tab pulled
+ * over the line, as the strip's classes pull theirs, would lose a pixel.
  */
 export const tabPt = {
   root: ({ context }: { context: { active: boolean } }) => ({
     class: [
-      'px-3',
+      TAB_TEXT,
       // The bar's 3 px come out of the current one's padding, so every label sits level.
       context.active
-        ? 'border-b-3 border-accent pb-2.25 font-medium text-text'
-        : 'pb-3 font-normal text-text-muted hover:text-text',
+        ? 'border-b-3 border-accent pb-2.25 text-text'
+        : 'pb-3 text-text-muted hover:text-text',
     ],
   }),
 }

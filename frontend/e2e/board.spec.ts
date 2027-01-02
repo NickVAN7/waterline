@@ -137,10 +137,17 @@ test('the board: full width, a drag and the panel Change status allowed and refu
   await card(page, `Liam's ${stamp}`).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { level: 2, name: `Liam's ${stamp}` })).toBeVisible()
-  await page.getByRole('button', { name: 'Actions', exact: true }).click()
+  // From its own button (DL-489), which has focus again once the menu is gone.
+  const changeStatus = page.getByRole('button', {
+    name: `Change status of ERP-TA-${mine}`,
+    exact: true,
+  })
+  await changeStatus.click()
   await expect(page.getByRole('menuitem', { name: 'Blocked' })).toBeVisible()
   await expectNoA11yViolations(page)
   await page.getByRole('menuitem', { name: 'Blocked' }).click()
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(changeStatus).toBeFocused()
   await expect(column(page, 'Blocked').getByRole('button', { name: /Liam's/ })).toBeVisible()
 
   // Ben, a member, may not move Liam's task to Done (design-doc §6): the drop snaps back, and
@@ -157,7 +164,7 @@ test('the board: full width, a drag and the panel Change status allowed and refu
   await page.getByRole('button', { name: 'Dismiss' }).click()
   await card(page, `Liam's ${stamp}`).click()
   await expect(page.getByRole('heading', { level: 2, name: `Liam's ${stamp}` })).toBeVisible()
-  await page.getByRole('button', { name: 'Actions', exact: true }).click()
+  await changeStatus.click()
   await expect(page.getByRole('menuitem', { name: 'Blocked (current)' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Done' })).toHaveCount(0)
 })

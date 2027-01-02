@@ -1,5 +1,6 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -11,6 +12,7 @@ import { useCurrentUserStore } from '@/stores/currentUser'
 import { expectNoA11yViolations } from '@/test/a11y'
 import { failed, me, noContent, ok, validationFailed } from '@/test/api'
 import { stubDialog } from '@/test/overlay'
+import { choosePerson, openPicker, pickerOptions, typeInPicker } from '@/test/picker'
 import { project } from '@/test/projects'
 import { listPage } from '@/test/workspace'
 import { withTrailRoutes } from '@/test/router'
@@ -71,24 +73,20 @@ const NONE_SHIPPED: typeof GUIDANCE = {
   modules: GUIDANCE.modules.map((m) => ({ ...m, available: false })),
 }
 
-/** Mounts the page for `shown`; each later GET of the project answers with `next` if given. The
- * members come `pageSize` at a time. */
-async function mountAt(shown: Project, next: Project[] = [], pageSize = 200, guidance = GUIDANCE) {
+/** Mounts the page for `shown`; each later GET of the project answers with `next` if given. A
+ * search of the members finds them by name. */
+async function mountAt(shown: Project, next: Project[] = [], guidance = GUIDANCE) {
   useCurrentUserStore().me = me()
   const answers = [shown, ...next]
   const get = vi.spyOn(client, 'GET').mockImplementation(((
     path: string,
-    init?: { params?: { query?: { offset?: number } } },
+    init?: { params?: { query?: { q?: string } } },
   ) => {
     if (path === '/api/module-guidance') return Promise.resolve(ok(guidance))
     if (path === '/api/projects/{key}/members') {
-      const offset = init?.params?.query?.offset ?? 0
-      return Promise.resolve(
-        ok({
-          ...listPage(MEMBERS.slice(offset, offset + pageSize), MEMBERS.length),
-          offset,
-        }),
-      )
+      const q = (init?.params?.query?.q ?? '').toLowerCase()
+      const found = MEMBERS.filter((m) => m.name.toLowerCase().includes(q))
+      return Promise.resolve(ok(listPage(found, found.length)))
     }
     return Promise.resolve(ok(answers.length > 1 ? answers.shift()! : answers[0]!))
   }) as never)
@@ -113,7 +111,7 @@ async function mountAt(shown: Project, next: Project[] = [], pageSize = 200, gui
   await router.push(`/acme/projects/${shown.key}/settings`)
   const wrapper = mount(
     { template: '<main><RouterView :key="$route.path" /></main>' },
-    { global: { plugins: [router] }, attachTo: document.body },
+    { global: { plugins: [router, PrimeVue] }, attachTo: document.body },
   )
   await flushPromises()
   return { wrapper, get }
@@ -121,13 +119,26 @@ async function mountAt(shown: Project, next: Project[] = [], pageSize = 200, gui
 
 type Wrapper = Awaited<ReturnType<typeof mountAt>>['wrapper']
 
+// By the start of its text: a blocked Save's hidden reason follows its label.
 const button = (wrapper: Wrapper, text: string) =>
-  wrapper.findAll('button').find((b) => b.text() === text)!
-const options = (wrapper: Wrapper, id: string) =>
-  wrapper
-    .get(id)
-    .findAll('option')
-    .map((o) => o.text())
+  wrapper.findAll('button').find((b) => b.text().startsWith(text))!
+/** The text a button's `aria-describedby` points at. */
+const reason = (wrapper: Wrapper, text: string) =>
+  document.getElementById(button(wrapper, text).attributes('aria-describedby') ?? '')
+/** How often the page has the reason, shown or not: once in each blocked Save. */
+const said = (wrapper: Wrapper) => wrapper.text().split('No changes to save').length - 1
+const LEAD_ID = 'project-settings-lead-id'
+const lead = () => document.getElementById(LEAD_ID) as HTMLInputElement
+const memberSearches = (get: { mock: { calls: unknown[][] } }) =>
+  get.mock.calls.filter((call) => call[0] === '/api/projects/{key}/members')
+/** The members refused from now on (403); everything else answers as before. */
+function refuseMembers(get: Awaited<ReturnType<typeof mountAt>>['get']) {
+  const answer = get.getMockImplementation()! as (...args: unknown[]) => unknown
+  get.mockImplementation(((...args: unknown[]) =>
+    args[0] === '/api/projects/{key}/members'
+      ? Promise.resolve(failed(403, { code: 'forbidden', message: 'Forbidden.', details: {} }))
+      : answer(...args)) as never)
+}
 const body = (spy: { mock: { calls: unknown[][] } }, index = 0) =>
   (spy.mock.calls[index] as [string, { body: Record<string, unknown> }])[1].body
 const dialogs = (wrapper: Wrapper) => wrapper.findAll('dialog')
@@ -147,6 +158,7 @@ afterEach(() => {
   document.body.innerHTML = ''
   vi.restoreAllMocks()
 })
+enableAutoUnmount(afterEach)
 
 describe('ProjectSettingsView', () => {
   it('shows the project settings tabs with General current', async () => {
@@ -160,6 +172,17 @@ describe('ProjectSettingsView', () => {
       ['Activity', '/acme/projects/ERP/activity', null],
       ['Trash', '/acme/projects/ERP/trash', null],
     ])
+  })
+
+  // R0f.1: Tasks' look (`PageTabs`), not the smaller one these had.
+  it("draws its tabs as Tasks' views are, the strip pulled up to the header", async () => {
+    const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }))
+
+    const nav = wrapper.get('nav[aria-label="Project settings"]')
+    expect(nav.classes()).toEqual(expect.arrayContaining(['-mt-3', 'flex-wrap', 'gap-x-4']))
+    expect(nav.get('a[aria-current=page]').classes()).toEqual(
+      expect.arrayContaining(['px-3', 'pb-3', 'text-lg', 'border-b-3', 'border-accent']),
+    )
   })
 
   it.each([
@@ -194,26 +217,28 @@ describe('ProjectSettingsView', () => {
     const blocked = () => button(wrapper, 'Save restriction').attributes('aria-disabled') === 'true'
 
     expect(blocked()).toBe(true)
-    expect(wrapper.get('#restriction-unchanged').text()).toBe('No changes to save')
-    expect(button(wrapper, 'Save restriction').attributes('aria-describedby')).toBe(
-      'restriction-unchanged',
-    )
+    // Its description, in the tooltip only: not on the page at rest (R0f.2, DL-486).
+    expect(reason(wrapper, 'Save restriction')?.textContent).toBe('No changes to save')
+    expect(reason(wrapper, 'Save restriction')!.hidden).toBe(true)
+    expect(said(wrapper)).toBe(2)
 
     await wrapper.get('input[type=radio][value=confidential]').setValue(true)
     expect(blocked()).toBe(false)
-    expect(wrapper.find('#restriction-unchanged').exists()).toBe(false)
+    expect(button(wrapper, 'Save restriction').attributes('aria-describedby')).toBeUndefined()
+    // Save settings' alone.
+    expect(said(wrapper)).toBe(1)
   })
 
   it('blocks Save restriction for the restriction as loaded, and again once a change is saved', async () => {
     const shown = project({ restriction_level: 'confidential', allowed_actions: ADMIN })
     const { wrapper } = await mountAt(shown)
     vi.spyOn(client, 'PUT').mockResolvedValue(
-      ok(project({ ...shown, restriction_categories: ['pii'] })),
+      ok(project({ ...shown, restriction_level: 'internal' })),
     )
     const blocked = () => button(wrapper, 'Save restriction').attributes('aria-disabled') === 'true'
     expect(blocked()).toBe(true)
 
-    await wrapper.get('input[type=checkbox][value=pii]').setValue(true)
+    await wrapper.get('input[type=radio][value=internal]').setValue(true)
     expect(blocked()).toBe(false)
     await submitForm(wrapper, 1)
 
@@ -228,14 +253,15 @@ describe('ProjectSettingsView', () => {
     const blocked = () => button(wrapper, 'Save settings').attributes('aria-disabled') === 'true'
 
     expect(blocked()).toBe(true)
-    expect(wrapper.get('#details-unchanged').text()).toBe('No changes to save')
-    expect(button(wrapper, 'Save settings').attributes('aria-describedby')).toBe(
-      'details-unchanged',
-    )
+    // Its description, in the tooltip only: not on the page at rest (R0f.2, DL-486).
+    expect(reason(wrapper, 'Save settings')?.textContent).toBe('No changes to save')
+    expect(reason(wrapper, 'Save settings')!.hidden).toBe(true)
+    expect(said(wrapper)).toBe(2)
 
     await wrapper.get('#project-settings-name').setValue('Billing')
     expect(blocked()).toBe(false)
-    expect(wrapper.find('#details-unchanged').exists()).toBe(false)
+    // Save restriction's alone.
+    expect(said(wrapper)).toBe(1)
     expect(button(wrapper, 'Save settings').attributes('aria-describedby')).toBeUndefined()
 
     await wrapper.get('#project-settings-name').setValue(shown.name)
@@ -291,47 +317,249 @@ describe('ProjectSettingsView', () => {
     expect(useCurrentOrgStore().project?.name).toBe('Billing')
   })
 
-  it("offers the project's active members as lead, and No lead, which clears it (DL-293)", async () => {
-    const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }))
-    const patch = vi.spyOn(client, 'PATCH').mockResolvedValue(ok(project()))
+  // UI-FRM-12. Bug: only the first page of members offered, or the pick never sent.
+  it('finds a lead by searching the members', async () => {
+    const shown = project({ allowed_actions: ADMIN })
+    const { wrapper, get } = await mountAt(shown)
+    const patch = vi
+      .spyOn(client, 'PATCH')
+      .mockResolvedValue(ok(project({ ...shown, lead_id: 'u-ann', lead_name: 'Ann Lee' })))
+    // The project's read has no email for its lead: by name alone.
+    expect(lead().value).toBe('Liam Lead')
+    expect(wrapper.get(`label[for="${LEAD_ID}"]`).text()).toBe('Lead')
 
-    expect(options(wrapper, '#project-settings-lead-id')).toEqual([
-      'No lead',
-      'Liam Lead (liam@acme.example)',
-      'Ann Lee (ann@acme.example)',
-      'Casey Cole (casey@acme.example)',
-    ])
-    // Name and email in full, not cut off at 20rem (S4-C21).
-    expect(wrapper.get('#project-settings-lead-id').classes()).toContain('max-w-full')
-    await wrapper.get('#project-settings-lead-id').setValue('')
-    expect(wrapper.text()).toContain('This project has no lead.')
+    await typeInPicker(LEAD_ID, 'ann')
+    expect(pickerOptions(LEAD_ID)).toEqual(['Ann Lee (ann@acme.example)'])
+    expect(memberSearches(get).at(-1)![1]).toEqual({
+      params: { path: { key: 'ERP' }, query: { limit: 20, offset: 0, q: 'ann' } },
+    })
+    await expectNoA11yViolations(wrapper)
+    await choosePerson(LEAD_ID, 'ann')
+    expect(lead().value).toBe('Ann Lee (ann@acme.example)')
     await submitForm(wrapper, 0)
 
-    expect(body(patch)).toMatchObject({ lead_id: null })
+    expect(body(patch)).toEqual({ lead_id: 'u-ann' })
+    expect(wrapper.text()).toContain('Settings saved.')
+    expect(wrapper.get('header').text()).toContain('Lead: Ann Lee')
   })
 
-  it('keeps a deactivated lead, from the project, marked and selected until replaced (DL-296)', async () => {
-    const { wrapper } = await mountAt(
-      project({
-        lead_id: 'u-dee',
-        lead_name: 'Dee Gone',
-        lead_is_active: false,
-        allowed_actions: ADMIN,
-      }),
-    )
+  it('clearing the lead saves none', async () => {
+    const shown = project({ allowed_actions: ADMIN })
+    const { wrapper } = await mountAt(shown)
+    const patch = vi
+      .spyOn(client, 'PATCH')
+      .mockResolvedValue(
+        ok(project({ ...shown, lead_id: null, lead_name: null, lead_is_active: null })),
+      )
+    expect(wrapper.text()).toContain('Who to ask about the project. It gives no extra permissions.')
 
-    expect(options(wrapper, '#project-settings-lead-id')).toEqual([
-      'No lead',
+    await typeInPicker(LEAD_ID, '')
+    expect(wrapper.text()).toContain(
+      'This project has no lead. Name one of its members, so people know who to ask about it.',
+    )
+    await submitForm(wrapper, 0)
+
+    expect(body(patch)).toEqual({ lead_id: null })
+    expect(wrapper.text()).toContain('Settings saved.')
+    expect(lead().value).toBe('')
+  })
+
+  // R0f.7, TD-172. Bug: a name half typed over the lead, and the page already says there is none.
+  describe("the lead's help", () => {
+    const NONE =
+      'This project has no lead. Name one of its members, so people know who to ask about it.'
+    const help = (wrapper: Wrapper) => wrapper.get(`#${LEAD_ID}-help`).text()
+
+    it("the lead's help says how to have none, and doesn't say there's none while a name is typed", async () => {
+      const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }))
+      const active =
+        'Who to ask about the project. It gives no extra permissions. Empty for no lead.'
+      expect(help(wrapper)).toBe(active)
+
+      await typeInPicker(LEAD_ID, 'ann')
+      expect(help(wrapper)).toBe(active)
+
+      await typeInPicker(LEAD_ID, '')
+      expect(help(wrapper)).toBe(NONE)
+
+      // Typed again from the emptied field: still the saved lead's.
+      await typeInPicker(LEAD_ID, 'ann')
+      expect(help(wrapper)).toBe(active)
+    })
+
+    it("stays a deactivated lead's while a name is typed", async () => {
+      const { wrapper } = await mountAt(
+        project({
+          lead_id: 'u-dee',
+          lead_name: 'Dee Gone',
+          lead_is_active: false,
+          allowed_actions: ADMIN,
+        }),
+      )
+
+      await typeInPicker(LEAD_ID, 'ann')
+      expect(help(wrapper)).toBe('Dee Gone is deactivated. Name an active member to replace them.')
+
+      await typeInPicker(LEAD_ID, '')
+      expect(help(wrapper)).toBe(NONE)
+    })
+
+    it('says there is none while a name is typed on a project with no lead', async () => {
+      const { wrapper } = await mountAt(
+        project({ lead_id: null, lead_name: null, lead_is_active: null, allowed_actions: ADMIN }),
+      )
+
+      await typeInPicker(LEAD_ID, 'ann')
+      expect(help(wrapper)).toBe(NONE)
+
+      // One chosen, not saved yet.
+      await choosePerson(LEAD_ID, 'ann')
+      expect(help(wrapper)).toBe(
+        'Who to ask about the project. It gives no extra permissions. Empty for no lead.',
+      )
+    })
+  })
+
+  it("keeps a deactivated lead until it's changed", async () => {
+    const shown = project({
+      lead_id: 'u-dee',
+      lead_name: 'Dee Gone',
+      lead_is_active: false,
+      allowed_actions: ADMIN,
+    })
+    const { wrapper } = await mountAt(shown)
+    const patch = vi.spyOn(client, 'PATCH').mockResolvedValue(ok(shown))
+    const help = 'Dee Gone is deactivated. Name an active member to replace them.'
+
+    expect(lead().value).toBe('Dee Gone')
+    expect(wrapper.text()).toContain(help)
+    expect(wrapper.get('header').text()).toContain('Deactivated')
+
+    // Another field saved: they stay the lead, which isn't sent (DL-296).
+    await wrapper.get('#project-settings-name').setValue('Billing')
+    await submitForm(wrapper, 0)
+    expect(body(patch)).toEqual({ name: 'Billing' })
+    expect(lead().value).toBe('Dee Gone')
+
+    await choosePerson(LEAD_ID, 'ann')
+    expect(wrapper.text()).not.toContain(help)
+    await submitForm(wrapper, 0)
+    expect(body(patch, 1)).toEqual({ lead_id: 'u-ann' })
+  })
+
+  // Bug: every page of members fetched whenever Settings opens.
+  it('asks for no members until the field is used', async () => {
+    const { get } = await mountAt(
+      project({ lead_id: null, lead_name: null, lead_is_active: null, allowed_actions: ADMIN }),
+    )
+    expect(memberSearches(get)).toHaveLength(0)
+
+    expect(await openPicker(LEAD_ID)).toEqual([
       'Liam Lead (liam@acme.example)',
       'Ann Lee (ann@acme.example)',
       'Casey Cole (casey@acme.example)',
-      'Dee Gone · Deactivated',
     ])
-    expect(wrapper.get<HTMLSelectElement>('#project-settings-lead-id').element.value).toBe('u-dee')
-    expect(wrapper.text()).toContain(
-      'Dee Gone is deactivated. Name an active member to replace them.',
+    expect(memberSearches(get)).toHaveLength(1)
+  })
+
+  // Bug: the saved values compared with the person picked (their email too), so the lead chosen
+  // again counts as a change.
+  it('blocks Save again when the saved lead is chosen again', async () => {
+    const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }))
+    const blocked = () => button(wrapper, 'Save settings').attributes('aria-disabled') === 'true'
+
+    await choosePerson(LEAD_ID, 'ann')
+    expect(blocked()).toBe(false)
+    await choosePerson(LEAD_ID, 'liam')
+
+    expect(lead().value).toBe('Liam Lead (liam@acme.example)')
+    expect(blocked()).toBe(true)
+  })
+
+  it('reads the project again when a lead search is refused, keeping what was typed', async () => {
+    const shown = project({ allowed_actions: ADMIN })
+    const { wrapper, get } = await mountAt(shown, [project({ ...shown, name: 'Renamed' })])
+    const reads = () => get.mock.calls.filter((c) => c[0] === '/api/projects/{key}').length
+    const before = reads()
+    refuseMembers(get)
+    await wrapper.get('#project-settings-description').setValue('Typed description')
+
+    await typeInPicker(LEAD_ID, 'ann')
+
+    expect(reads()).toBe(before + 1)
+    expect(wrapper.get('h1').text()).toBe('Renamed settings')
+    expect(wrapper.get<HTMLTextAreaElement>('#project-settings-description').element.value).toBe(
+      'Typed description',
     )
-    expect(wrapper.get('header').text()).toContain('Deactivated')
+    expect(lead().value).toBe('ann')
+    expect(wrapper.text()).toContain("Couldn't search. Type again to try again.")
+  })
+
+  // UI-FBK-13. Bug: focus lost on the body, the field that held it gone with the form.
+  it('puts focus on the h1 when a refused lead search took the edit away', async () => {
+    const { wrapper, get } = await mountAt(project({ allowed_actions: ADMIN }), [
+      project({ allowed_actions: ['project.view', 'project.raise_restriction'] }),
+    ])
+    refuseMembers(get)
+
+    await typeInPicker(LEAD_ID, 'ann')
+
+    expect(wrapper.find('#project-settings-name').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get('h1').element)
+  })
+
+  // S4-C21, lost once in S5-C0b. Bug: a chosen "Name (email)" cut off at 20rem.
+  it('gives the lead the whole width of the field', async () => {
+    await mountAt(project({ allowed_actions: ADMIN }))
+
+    const field = document.getElementById(LEAD_ID)!.closest('.p-autocomplete')!
+    expect(field.className).toContain('max-w-full')
+  })
+
+  // S5-C0b's review. Bug: the first reload's end unmarked the second as ours, so its answer refilled
+  // the forms over what was typed.
+  it('keeps what was typed through two refused lead searches, the reloads overlapping', async () => {
+    const shown = project({ allowed_actions: ADMIN })
+    const { wrapper, get } = await mountAt(shown)
+    refuseMembers(get)
+    const answers: (() => void)[] = []
+    const refuse = get.getMockImplementation()! as (...args: unknown[]) => unknown
+    get.mockImplementation(((...args: unknown[]) =>
+      args[0] === '/api/projects/{key}'
+        ? new Promise((resolve) => answers.push(() => resolve(ok(shown))))
+        : refuse(...args)) as never)
+    const description = () =>
+      wrapper.get<HTMLTextAreaElement>('#project-settings-description').element.value
+    await wrapper.get('#project-settings-description').setValue('Typed description')
+
+    await typeInPicker(LEAD_ID, 'ann')
+    await typeInPicker(LEAD_ID, 'anne')
+    expect(answers).toHaveLength(2)
+    for (const answer of answers) {
+      answer()
+      await flushPromises()
+    }
+
+    expect(description()).toBe('Typed description')
+  })
+
+  // S5-C0b's reviews. Bug: focus taken from the control the user had moved on to.
+  it('leaves focus where the user moved it when a refused lead search takes the edit away', async () => {
+    const { wrapper, get } = await mountAt(project({ allowed_actions: ADMIN }), [
+      project({ allowed_actions: ['project.view', 'project.raise_restriction'] }),
+    ])
+    const tab = wrapper.get<HTMLElement>('nav[aria-label="Project settings"] a').element
+    refuseMembers(get)
+    const refuse = get.getMockImplementation()! as (...args: unknown[]) => unknown
+    get.mockImplementation(((...args: unknown[]) => {
+      if (args[0] === '/api/projects/{key}/members') tab.focus()
+      return refuse(...args)
+    }) as never)
+
+    await typeInPicker(LEAD_ID, 'ann')
+
+    expect(wrapper.find('#project-settings-name').exists()).toBe(false)
+    expect(document.activeElement).toBe(tab)
   })
 
   it("shows the server's 422 under the lead and focuses it", async () => {
@@ -360,7 +588,6 @@ describe('ProjectSettingsView', () => {
       const { wrapper } = await mountAt(
         project({ enabled_modules: [], allowed_actions: ADMIN }),
         [],
-        200,
         NONE_SHIPPED,
       )
 
@@ -602,30 +829,66 @@ describe('ProjectSettingsView', () => {
     expect(wrapper.text()).toContain('Restriction saved.')
   })
 
-  it("offers no export control, and keeps the one it doesn't show (DL-133)", async () => {
-    const shown = project({ restriction_categories: ['export_controlled'], allowed_actions: ADMIN })
-    const { wrapper } = await mountAt(shown)
-    const put = vi.spyOn(client, 'PUT').mockResolvedValue(
-      ok(
-        project({
-          ...shown,
-          restriction_level: 'confidential',
-          restriction_categories: ['pii', 'export_controlled'],
-        }),
-      ),
+  // R0k.1, DL-485: nor by a group with nothing in it.
+  it('no categories are offered', async () => {
+    const { wrapper } = await mountAt(
+      project({ restriction_categories: ['financial'], allowed_actions: ADMIN }),
     )
+
+    const legends = wrapper.findAll('legend').map((l) => l.text())
+    expect(legends).toContain('Restriction')
+    expect(legends).not.toContain('Categories')
+    expect(wrapper.text()).not.toMatch(/Financial|Proprietary|Personal data/)
+    await expectNoA11yViolations(wrapper)
+  })
+
+  // R0k.1, DL-485. Bugs: a save that clears what the form no longer shows; or one that sends what
+  // the page opened with, so a category added since is refused as a lowering every time.
+  it('saving a level sends the stored categories back, as last read', async () => {
+    const shown = project({
+      restriction_categories: ['financial', 'pii'],
+      allowed_actions: ['project.view', 'project.raise_restriction'],
+    })
+    const reloaded = project({
+      ...shown,
+      restriction_categories: ['financial', 'pii', 'proprietary'],
+    })
+    const { wrapper } = await mountAt(shown, [reloaded])
+    const put = vi
+      .spyOn(client, 'PUT')
+      .mockResolvedValueOnce(failed(403, { code: 'forbidden', message: 'Forbidden.', details: {} }))
+      .mockResolvedValueOnce(ok(project({ ...reloaded, restriction_level: 'confidential' })))
+    await wrapper.get('input[type=radio][value=confidential]').setValue(true)
+
+    await submitForm(wrapper, 0)
+    await submitForm(wrapper, 0)
+
+    expect(body(put)).toEqual({ level: 'confidential', categories: ['financial', 'pii'] })
+    expect(body(put, 1)).toEqual({
+      level: 'confidential',
+      categories: ['financial', 'pii', 'proprietary'],
+    })
+    expect(wrapper.text()).toContain('Restriction saved.')
+  })
+
+  it("offers no export control, and keeps the one it doesn't show (DL-133)", async () => {
+    const shown = project({
+      restriction_categories: ['pii', 'export_controlled'],
+      allowed_actions: ADMIN,
+    })
+    const { wrapper } = await mountAt(shown)
+    const put = vi
+      .spyOn(client, 'PUT')
+      .mockResolvedValue(ok(project({ ...shown, restriction_level: 'confidential' })))
 
     expect(wrapper.find('input[type=checkbox][value=export_controlled]').exists()).toBe(false)
     await wrapper.get('input[type=radio][value=confidential]').setValue(true)
-    await wrapper.get('input[type=checkbox][value=pii]').setValue(true)
     await submitForm(wrapper, 1)
 
     expect(openDialog(wrapper)).toBeUndefined()
     expect(body(put)).toEqual({ level: 'confidential', categories: ['pii', 'export_controlled'] })
     expect(wrapper.text()).toContain('Restriction saved.')
-    expect(wrapper.get('header').text()).toContain(
-      'Confidential · Personal data (PII), Export-controlled',
-    )
+    expect(wrapper.get('header').text()).toContain('Confidential · Export-controlled')
   })
 
   it('sends a level change without asking, and says when lowering needs an explicit admin', async () => {
@@ -637,7 +900,7 @@ describe('ProjectSettingsView', () => {
     const put = vi.spyOn(client, 'PUT').mockResolvedValue(ok(shown))
 
     expect(wrapper.text()).toContain(
-      'Lowering its level or removing a category needs one of its explicit project admins.',
+      "You can raise this project's restriction. Lowering its level needs one of its explicit project admins.",
     )
     expect(wrapper.find('#project-settings-name').exists()).toBe(false)
     await wrapper.get('input[type=radio][value=confidential]').setValue(true)

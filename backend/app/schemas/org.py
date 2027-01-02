@@ -63,6 +63,14 @@ class MemberRead(BaseModel):
     allowed_actions: list[Action]
 
 
+class MemberCheck(BaseModel):
+    """What the add's first step asks about an email: whether its account is already a member of
+    the org, and whether it's deactivated; both false when no account has it."""
+
+    already_member: bool
+    inactive: bool
+
+
 class MemberProjectAdd(BaseModel):
     """One of the org's projects to add the new member to as well (Q12g, DL-379).
     `export_control_confirmed`: on an export-controlled project only, and required there (DL-81)."""

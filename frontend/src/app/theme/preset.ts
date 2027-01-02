@@ -66,6 +66,11 @@ export const overrides = {
     },
     focusRing,
     formField: {
+      // Aura's is 14px, beside our own fields' 16 (TD-171); the padding keeps them as high as ours,
+      // and starts their text where ours does.
+      fontSize: 'var(--text-base)',
+      paddingX: 'calc(3 * var(--spacing))',
+      paddingY: 'calc(1.25 * var(--spacing))',
       focusRing,
       background: token('bg'),
       disabledBackground: token('disabled-bg'),
@@ -108,6 +113,7 @@ export const overrides = {
     list: {
       option: {
         ...textColors,
+        fontSize: 'var(--text-base)',
         focusBackground: token('hover'),
         selectedBackground: token('selected'),
         selectedFocusBackground: token('selected'),
@@ -125,7 +131,7 @@ export const overrides = {
         activeColor: token('text'),
         icon: { ...mutedIcon, activeColor: token('text-muted') },
       },
-      submenuLabel: { color: token('text-muted') },
+      submenuLabel: { color: token('text') },
       submenuIcon: { ...mutedIcon, activeColor: token('text-muted') },
     },
     highlight: {
@@ -174,11 +180,6 @@ export const overrides = {
     // The breadcrumb trail (S3-C0e, DL-327): flush with the h1 below it, on the page's own
     // background; its crumbs' colors are `Breadcrumbs`' (muted links, the current one in text).
     breadcrumb: { root: { padding: '0', background: 'transparent' } },
-    // An icon button's focus tooltip (TD-107, S4-C16a): Aura's is its surface scale at 12 px; ours
-    // is the inverse of the page's text pair (the same contrast) at the smallest size allowed.
-    tooltip: {
-      root: { background: token('text'), color: token('bg'), fontSize: 'var(--text-xs)' },
-    },
     // The date fields (S3-C23a, DL-438): Aura's today mark and icon button are its surface
     // scale, its selected day the primary pair; ours are the hover fill, the outlined button's
     // look, and the accent pair (the e2e's theme check on the open calendar).

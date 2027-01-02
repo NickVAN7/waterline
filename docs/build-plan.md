@@ -2,8 +2,8 @@
 
 Companion to `design-doc.md`, `schema-doc.md`, and `testing-strategy.md` (section references
 like §3 point to the design doc). This document covers **Slice 0 (skeleton)**, **Slice 1 (auth,
-tenancy, projects)**, **Slice 2 (requirements and approvals)**, **Slice 3 (tasks)**, and **Slice 4
-(workflow and readiness)**, plus placements for later slices. Later slices get the same treatment
+tenancy, projects)**, **Slice 2 (requirements and approvals)**, **Slice 3 (tasks)**, **Slice 4
+(workflow and readiness)**, and **Slice 5 (sprints, milestones, and gates)**, plus placements for later slices. Later slices get the same treatment
 when they're next up.
 
 ## How slices work
@@ -30,7 +30,7 @@ marked for the slice is in the model (the `slice-end` skill, "With step 2").
 | **2** | Requirements & approvals: Slice 1's leftovers and the owner's UI feedback first (S2-C0a to S2-C0j); requirements (tree, `RQ` numbering, rank, revisions compared, item history, delete and trash), approvals with named approvers and their replacement (My work's approvals section), `log_change()` and the activity log, the export-control gate, rendered markdown and the CSP; then "Show deactivated" on the built lists, the session list, favorite projects, and the Documentation page (DL-238). |
 | 3 | Tasks and subtasks, phases, workstreams, transition rules, rank for tasks; backlog and board (the board is SVAR Kanban through a wrapper, ui-design-guide §7.1; DL-64); copy branch name; My work's task sections (assigned, awaiting review) and summary; the project activity feed, the filter bar, CSV export, saved filters, and the project home's Get started checklist. Its first group, S3-C0a to S3-C0q and the outside review's Package 4 and 5 rows, polishes Slice 2's screens, applies the Slice 2 retro's code changes and the rest of the owner's Slice 2 feedback, and spikes the backlog's widget. |
 | 4 | Workflow and readiness: the Slice 3 retro's actions, the orchestrator-and-subagent workflow and its trial (with the auto-continue trial), what Waterline needs to track its own build, the owner's Slice 3 UI feedback, the outside chat handoff, and Slice 3's carried-over findings. Planned in S4-C0 from `docs/reviews/s4/S4-plan-draft.md` (DL-455). |
-| 5 | Sprints (module), including completing a sprint with unfinished tasks; milestones/gates. |
+| 5 | Slice 4's findings and the owner's UI feedback first (S5-C0a to S5-C0m); sprints (module), including completing a sprint with unfinished tasks; milestones, gates, and releases, with gate approvals; the visual timeline. |
 | 6 | Test cases, runs, results (with assignees), ad-hoc runs, re-running failed cases; My work's test-case section. |
 | 7 | Comments, tags (with the built-in per-type defaults, copied into new orgs and backfilled into existing ones), dependencies, links, search; the comment prompt when a task is sent back from review. |
 | 8 | Pre-deployment hardening: TD-12, the items of TD-14, TD-17, TD-83, and the nightly session cleanup as the job queue's first real job (with the worker back in the default stack, DL-404), with the other entries due before the first non-local deployment (TD-13, TD-28, TD-29, TD-63, TD-87) and the workspace audit log page (DL-393). Its checkpoints aren't defined yet. |
@@ -269,7 +269,6 @@ The sections below describe the content; the table above is the order of work.
 │   │                                   spec-test-writer.md, repo-auditor.md, ui-reviewer.md,
 │   │                                   simplicity-auditor.md, user-guide-verifier.md, builder.md,
 │   │                                   row-test-writer.md
-│   ├── spec-freeze.txt                 the spec tests the file tools may not edit (DL-459)
 │   └── skills/                         checkpoint/, slice-end/, test-writer/, migration/,
 │                                       new-area/, design-change/, vue-screen/ (with traps.md)
 ├── docs/                         design-doc.md, schema-doc.md, build-plan.md,
@@ -322,7 +321,7 @@ halves of the repo. It replaces a `justfile`/Makefile and needs nothing beyond u
   | Whole repo | `wl check`, `wl test`, `wl lint`, `wl fmt` | both halves in sequence; stops at the first failure |
   | Scoped | `wl backend <cmd>`, `wl frontend <cmd>`, `wl cli check` (DL-392) (e.g. `wl backend test -k approval`, `wl backend migration "add phase"`, `wl backend mutate`) | one half; extra arguments pass straight through |
   | Stack | `wl up`, `wl down`, `wl logs [service]`, `wl migrate`, `wl seed`, `wl seed --demo` (from S1-C13a, DL-83), `wl admin <command>` (from Slice 1; e.g. `wl admin grant-system-admin <email>`), `wl own up\|down\|backup\|restore\|admin\|seed` and `wl manual-pass [--down]` (from S4-C3, DL-454) | `docker compose`, including commands in the backend image's containers (`wl migrate` runs the migrate service) |
-  | Cross-cutting | `wl gen-client`, `wl doctor`, `wl audit`, `wl review-copy <dir>`, `wl discard-copy <dir>` (DL-392), `wl e2e` (from S1-C14, DL-65), `wl docs-screenshots` (from S3-C0h, DL-343), `wl spec-freeze` (from S4-C1, DL-459), `wl fast` (from S4-C2), `wl tokens <since>` (from S4-C5) | OpenAPI export → frontend types; toolchain check (Git, Docker, uv, Node 22, Python version); supply-chain gates (`uv audit` on both lockfiles, `npm audit`, gitleaks over the git history); the reviewers' throwaway copy of the repository as about to be committed (DL-29), and its test databases dropped with it; Playwright against an isolated, seeded stack it starts and always tears down; the guide's screenshots, on that stack; the list of spec tests the file tools may not edit during their checkpoint; the inner loop (not a gate); the tokens Claude Code's sessions used, per agent |
+  | Cross-cutting | `wl gen-client`, `wl doctor`, `wl audit`, `wl review-copy <dir>`, `wl discard-copy <dir>` (DL-392), `wl e2e` (from S1-C14, DL-65), `wl docs-screenshots` (from S3-C0h, DL-343), `wl fast` (from S4-C2), `wl tokens <since>` (from S4-C5) | OpenAPI export → frontend types; toolchain check (Git, Docker, uv, Node 22, Python version); supply-chain gates (`uv audit` on both lockfiles, `npm audit`, gitleaks over the git history); the reviewers' throwaway copy of the repository as about to be committed (DL-29), and its test databases dropped with it; Playwright against an isolated, seeded stack it starts and always tears down; the guide's screenshots, on that stack; the inner loop (not a gate); the tokens Claude Code's sessions used, per agent |
 
   `wl backend mutate` (added in Slice 1) runs mutmut over `app/rules/` and `app/authz/` and fails
   on any surviving mutant; `wl check --full` always includes it, and `wl check` when anything it
@@ -413,15 +412,16 @@ when the owning service calls it (DL-70).
 | `org` | organization, membership | 1 | user; roster (its member rules); tag (copies the default tags into a new org, from Slice 7); project (only through its registered `on_member_removed` handler); approval (approver replacement, from Slice 2) |
 | `project` | project (incl. modules and module guidance), project_membership, project_favorite (from S2-C21c, DL-307) | 1 | org, workspace; roster (its member rules: the email-first add and create, the lock order, and registering `on_member_removed`, DL-71); user (creating a user for the project goes through the org service); approval (approver replacement, from Slice 2); requirement (only through its registered `on_restriction_changed` handler, from S2-C6, DL-208) |
 | `roster` *(service only; no tables)* | none (writes the workspace, org, and (from S1-C12) project areas' membership rows only when their services call it: the membership rules they share, DL-70, DL-71) | 1 | user |
+| `item` *(service only; no tables)* | none (the base of the requirement and task services: loading an item by its key and number, and locking its row; S5-C0d) | 5 | — |
 | `numbering` *(service + repository only)* | project_counter; `task.next_subtask_number` | 1 | — |
-| `requirement` | requirement, requirement_revision | 2 | numbering, approval, task, testcase; project (registers `on_restriction_changed` with it, from S2-C6) |
+| `requirement` | requirement, requirement_revision | 2 | item, numbering, approval, task, testcase; project (registers `on_restriction_changed` with it, from S2-C6) |
 | `approval` | approval_request, approval | 2 | approvable areas via registered handlers only |
 | `audit` *(`log_change()` in `app/audit/`; not a service)* | activity_log | 2 | — |
 | `audit_event` *(`log_admin_event()` in `app/audit/`; not a service)* | audit_event | 1 | — |
 | `activity` *(read side)* | none (reads activity_log) | 2 | — |
 | `phase` | phase | 3 | — |
 | `workstream` | workstream | 3 | — |
-| `task` | task, subtask, task_dependency (from Slice 7) | 3 | numbering |
+| `task` | task, subtask, task_dependency (from Slice 7) | 3 | item, numbering |
 | `milestone` | milestone | 5 | approval (registers `on_approved`) |
 | `sprint` | sprint | 5 | task |
 | `testcase` | testcase, requirement_testcase | 6 | numbering |
@@ -484,7 +484,7 @@ ERP modules (Slices 10+) get their own entries when they're designed.
 
   | Layer | Services | May call |
   |---|---|---|
-  | 1 | user, numbering, approval, activity, saved_filter, comment, tag, link, search, my_work, health | no other service (approval and user reach areas only through registered handlers) |
+  | 1 | item (the base class of the requirement and task services, S5-C0d), user, numbering, approval, activity, saved_filter, comment, tag, link, search, my_work, health | no other service (approval and user reach areas only through registered handlers) |
   | 1b | roster (the membership rules workspace staff, org members, and from S1-C12 project members share, DL-70, DL-71) | layer 1 |
   | 2 | auth, workspace, org | layers 1–1b |
   | 3 | project, phase, workstream, milestone | layers 1–2 |
@@ -605,7 +605,8 @@ Every endpoint follows these; the `new-area` skill carries them into later slice
   order for the project).
 - **CSV export** (from Slice 3; `docs/reviews/s3/S3-plan.md`, C2) is a sibling endpoint,
   `…/export.csv`, taking the list's own query parameters plus `columns=`, with the list's
-  scoping and cap; every cell is formula-escaped.
+  scoping and cap; every cell is formula-escaped. The strictest restriction among the project and
+  the exported rows marks the file name and the `Waterline-Restriction` header (DL-488, S5-C0k).
 - **Pickers search on the server** (from Slice 3; S3-plan C3): `?q=` on the candidates endpoint,
   offset-paged, never a client-filtered first page.
 - **Sorting:** `?sort=name,-created_at`, from a per-endpoint allowlist; `id` is always the last
@@ -1068,7 +1069,8 @@ Tables: `user`, `session`, `workspace`, `workspace_membership`, `organization`, 
   | `GET /api/orgs/{org_id}/members` | the member list (offset paging, `ListSpec`: sort by name or email, filter by role, `q` over name, email, and username from S3-C13; deactivated people only with `include_deactivated=true`, from S2-C21a, DL-293, DL-294), each row with its `is_active` and `allowed_actions` (from S1-C15, DL-102) | `org_member.manage` |
   | `POST /api/orgs/{org_id}/members` | add an existing account, email first (design-doc §4): `email`, `role`; already a member is a 422 `already_member` on `email`, no account a 422 `no_account` on `email` (the form goes on to create one), a deactivated account a 422 `account_inactive` on `email`; the web form first checks the email (the user check, DL-66) and confirms by the email alone (`org_member_added`); from S3-C0m, an optional `projects` (`project_id`, `role` defaulting to member, `export_control_confirmed` where the project is export-controlled, at most 200) adds the person to each too, all or nothing, each project locked first and its confirmation checked under the lock, each its own `project_member_added`: the project service does it, calling the org's (DL-379); a project sent twice is a 422 `duplicate` on `projects.<i>.project_id`, one outside the org a 404, an archived one a 403 | `org_member.manage`, and `project_member.manage` on each project |
   | `POST /api/orgs/{org_id}/members/new` | create the user (email, username, name, temporary password; `must_change_password` set) and the membership (`role`) in one step (`user_created`, `org_member_added`); `projects` as the add (DL-379) | `org_member.manage`, and `project_member.manage` on each project |
-  | `GET /api/orgs/{org_id}/member-projects` | the add's projects step (S3-C0m, DL-379): the org's live projects (offset paging, `ListSpec`, by name, at most 200 a page), each with `id`, `key`, `name`, and `export_controlled`; whoever holds `org_member.manage` holds `project_member.manage` on each | `org_member.manage` |
+  | `GET /api/orgs/{org_id}/member-projects` | the add's projects step (S3-C0m, DL-379): the org's live projects (offset paging, `ListSpec`, by name, at most 200 a page), each with `id`, `key`, `name`, and `export_controlled`; whoever holds `org_member.manage` holds `project_member.manage` on each; from S5-C0h, an optional `email` leaves out those its account is an explicit member of | `org_member.manage` |
+  | `GET /api/orgs/{org_id}/member-check?email=` | the add's first step (S5-C0h): `already_member` and `inactive` for the email's account, both false when there is none | `org_member.manage` |
   | `PATCH /api/orgs/{org_id}/members/{user_id}` | change the role, with an optional `new_owner_id` (`org_member_role_changed`) | `org_member.manage` |
   | `DELETE /api/orgs/{org_id}/members/{user_id}?with_projects=true` | remove, with an optional `new_owner_id` query parameter; `with_projects` (default true) calls the `on_member_removed` handler (a stub until Checkpoint 12) (`org_member_removed`) | `org_member.manage` |
   | `GET /api/workspaces/{workspace_id}/user-check` | the user check (DL-66, above) | `user.check` |
@@ -1959,29 +1961,105 @@ are in `docs/reviews/s4/rows/`.
       end shows how many days late it is.
 - [ ] Documentation's sidebar groups collapse, and Previous and Next look alike.
 
+## Slice 5 — Sprints, milestones, and gates
+
+**Goal:** a project plans its work in sprints, from the backlog to a completed sprint's summary; it
+tracks milestones, gates, and releases against their baselines, and signs gates off through
+approvals; the Timeline shows the plan as a picture beside its table; a module can be turned off;
+and the Slice 4 retro's findings and the owner's UI feedback are in (DL-482).
+
+**Before starting:** the plan record's questions (`docs/reviews/s5/S5-plan.md`, Part 5) answered by
+the owner (done, Dec 24, 2026, but for Q11, which only S5-C0m waits for); `uv run wl audit` green.
+The plan record's Part 2 holds each row's requirements, endpoints, and actions; the row's tasks are
+in `docs/reviews/s5/rows/S5-<row>.md`, which wins where the two differ, and is read against the code
+again when the row starts (DL-478, DL-482).
+
+**Carry-in tech debt** (Fix by: Slice 5 or an S5 row):
+
+| TD | Row |
+|---|---|
+| TD-156 | S5-C0e |
+| TD-168, TD-169 | S5-C0h |
+| TD-158, TD-159, TD-161 | S5-C0i |
+| TD-160 | S5-C0j |
+| TD-162, TD-163, TD-164, TD-165 | S5-C0l |
+| TD-167 | S5-C10 |
+| TD-19, TD-64, TD-86, TD-116, TD-139 | S5-C16 (the tech-debt review and the manual pass) |
+
+**Groups** (the owner looks at each group's screens at its review points):
+
+| Group | Rows | Review point |
+|---|---|---|
+| G1 Cleanup | S5-C0a to S5-C0e | after S5-C0e |
+| G2 Feedback and polish | S5-C0f to S5-C0m | after S5-C0i and S5-C0m |
+| G3 Sprints | S5-C1 to S5-C7 | after S5-C5 and S5-C7 |
+| G4 Milestones and gates | S5-C8 to S5-C15 | after S5-C11 and S5-C15 |
+
+**Security reviewer:** S5-C0h, S5-C0k, S5-C1, S5-C8, S5-C12 and S5-C12a, and any row the `checkpoint` skill's list
+names.
+
+### Checkpoints
+
+| # | Checkpoint | Includes |
+|---|---|---|
+| 0 | Planning | This record; the build plan's Slice 5 section; the decision-log entries; the readiness review and `docs-consistency`; docs only |
+| 0a | Tooling and process deletions | Simplicity 5, 7, 12, 13; one tech-debt regex |
+| 0b | One actions menu, one announcer | Simplicity 1, 2, 6; the double clipboard announcement; one person-picker adapter, the Lead picker's search |
+| 0c | One side-panel composable | Simplicity 3 |
+| 0d | Item services' shared loading and locks | Simplicity 4 |
+| 0e | Our own focus tooltip | TD-156 |
+| 0f | Tabs, spacing, and forms | One tab style; "No changes to save" on hover and focus; admin-page spacing and columns; My work's rows |
+| 0g | Shell and navigation | The organization menu; favorites in the project menu; the project de-selected on Account; Documentation's groups open |
+| 0h | Adding people | The "already a member" bug; a way back; Users' missing add; TD-168, TD-169 |
+| 0i | Requirements page and filters | The toolbar, the hint, the filter menu; TD-158, TD-159, TD-161 |
+| 0j | Item panel and subtasks | The panel's header, tabs, Approval hint, status, More details; subtasks (TD-160) |
+| 0k | Restriction: categories hidden, exports marked | The UI hides categories; the CSV header and file name (DL-488) |
+| 0l | Smaller list fixes | TD-162, TD-163, TD-164, TD-165; a task count per workstream |
+| 0m | Documentation text | The guide pages rewritten |
+| 1 | Sprints: table and API | `sprint`; list, create, read, edit, delete |
+| 2 | Tasks in sprints | `task.sprint_id`; filter; move into a sprint |
+| 3 | Starting and completing a sprint | Start, complete, summary |
+| 4 | Sprints page and the module | The page and dialogs; `sprints` ships; the turned-off page |
+| 5 | Sprint planning in the backlog | Sprint sections; Move to sprint |
+| 6 | The task's sprint, and the sprint filter | Sprint on the task, in Create task, and as a filter |
+| 7 | Completing a sprint, and its summary | The complete dialog; the summary page |
+| 8 | Milestones: table and API | `milestone`; list, create, read, edit, delete |
+| 9 | Tasks in milestones | `task.milestone_id`; filter; progress |
+| 10 | Milestones on the Timeline | The table, its dialogs, slippage; phase-order warnings (TD-167); the dialogs' shared code |
+| 11 | Milestone page and the task's milestone | Panel and full page; Milestone on the task, lists, and board |
+| 12 | Gate approvals: requests | Request, read, cancel, approve by hand |
+| 12a | Gate approvals: decisions | Decide, re-open, replacement, My work, the feed |
+| 13 | Gate approvals: screens | The Approval section on a gate; My work |
+| 14 | The visual timeline | Phases as bars and milestones as markers, read-only |
+| 15 | Project home | Current sprint and next milestone; the checklist |
+| 16 | Slice verification | `slice-end` |
+
+### Done when
+
+- [ ] A member creates a sprint, fills it from the backlog by drag and by the Move menu, and starts
+      it; a second sprint can't be started while one is active.
+- [ ] The backlog and the board filter by sprint.
+- [ ] Completing a sprint asks where its unfinished tasks go; its summary lists what finished and
+      what rolled over.
+- [ ] With Sprints turned off, its sidebar entry is gone, its page says it's off, and turning it on
+      again brings everything back.
+- [ ] Milestones, gates, and releases show on the Timeline with their progress and days late, and in
+      the picture above the tables; the lists and the board filter by milestone.
+- [ ] A gate is requested, approved, rejected, and re-opened by named approvers, who find it on My
+      work; a member can't approve one by editing its status.
+- [ ] Adding someone already in the organization says so at the first step.
+- [ ] No screen shows restriction categories; an export with anything restricted in it says the
+      level in its file name.
+
 ## Later slices — placements decided so far
 
 Journey decisions (Oct 6–7, 2026) placed in the slice that builds their feature. These are
 notes for each slice's planning, not plans.
 
-- **Slice 5** (DL-481, the Slice 4 retro): S5-C0 places, as `S5-C0a` rows onward, the accepted
-  `simplicity-auditor` findings from S4-C21 (1 to 7, 12 and 13, and the six smaller items, to
-  revisit; `docs/reviews/s4/S4-C21.md`), the CSV exports' restriction marking (design-doc §3.1),
-  and every item of the owner's `docs/reviews/s4/S4-ui-feedback.md`.
-- **Slice 5** (DL-346): the backlog narrows to tasks without a sprint, beside its sprint
-  sections (design-doc §6, "Manual ordering").
-- **Slice 5** (DL-199): the Sprints page and a completed sprint's summary (from `activity_log`);
-  hard-deleting a planned sprint (its tasks back to the backlog); the Timeline's milestones and
-  slippage; releases as a milestone filter on lists and the board, with a progress bar on each
-  milestone; re-opening a gate (DL-195: a rejected round moves the milestone back to
-  `in_progress`; a `released` milestone can't be re-opened).
-- **Slice 5** (DL-239): the turned-off module page (design-doc §1.1, UI-SHL-13), with Sprints,
-  the first module that can be turned off.
-- **Slices 5 and 9** (DL-155): when `sprints` (Slice 5) or `github` (Slice 9) ships, whether
-  existing software projects get it turned on (DL-136).
-- **Slice 5:** completing a sprint with unfinished tasks moves them to the next planned sprint
-  (earliest `start_date`) or the backlog, in one request, each `sprint_id` change logged (design-doc
-  §6, Sprint).
+- **Slice 9** (DL-155): when `github` ships, whether existing software projects get it turned on
+  (DL-136; Sprints: on, DL-483).
+- **Slice 6** (DL-487): its planning places the board opening on the active sprint, with a control to
+  show every task, and TD-142 with it.
 - **Slice 6:** `test_result.assignee_id` (assigning a planned case); "Re-run failed cases"
   (a new run of the `failed` cases, optionally the `blocked` ones, as `not_run` rows, with
   `test_run.source_run_id`; design-doc §8); correcting a result while its run is open, with
@@ -2016,5 +2094,3 @@ notes for each slice's planning, not plans.
   screen").
 - **Slice 9** (DL-460): API keys and the public API for outside callers, tied to a named first
   consumer (DL-393); without one by Slice 9's planning, they wait.
-- **Not yet placed** (DL-448): a Tasks count per workstream on the Workstreams page (a field on
-  the workstream read), placed at a later slice's planning.

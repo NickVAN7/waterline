@@ -13,7 +13,9 @@ export const VARIANTS = {
 <script setup lang="ts">
 // A button in one of four variants (UI-TOK-8). While `pending` it keeps its colors and width,
 // shows a spinner and its pending label, is `aria-disabled`, and ignores clicks (UI-FRM-8).
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
+
+import { vTip } from '@/app/tip'
 
 import Icon from './Icon.vue'
 
@@ -26,8 +28,18 @@ const props = withDefaults(
     // Blocked until something on the page is done, its reason shown and tied by
     // `aria-describedby` (UI-FRM-15's export-control exception, UI-TOK-10).
     blocked?: boolean
+    // Why it's blocked, where the page has no room to say so (a settings form's "No changes to
+    // save", DL-486): its description, shown in a tooltip.
+    reason?: string
   }>(),
-  { variant: 'primary', type: 'button', pending: false, pendingLabel: 'Saving…', blocked: false },
+  {
+    variant: 'primary',
+    type: 'button',
+    pending: false,
+    pendingLabel: 'Saving…',
+    blocked: false,
+    reason: undefined,
+  },
 )
 
 const emit = defineEmits<{ click: [event: MouseEvent] }>()
@@ -40,6 +52,9 @@ const classes = computed(() => [
   props.variant === 'primary' ? 'min-w-38' : '',
   props.blocked && !props.pending ? BLOCKED : VARIANTS[props.variant],
 ])
+
+const reasonId = useId()
+const said = computed(() => (props.blocked && !props.pending ? props.reason : undefined))
 
 // Going pending, hold the width it had, so a longer label or the spinner doesn't move the layout.
 const button = ref<HTMLButtonElement>()
@@ -67,14 +82,18 @@ defineExpose({ focus: () => button.value?.focus() })
 <template>
   <button
     ref="button"
+    v-tip="said"
     :type="type"
     :class="classes"
     :style="heldWidth ? { minWidth: `${heldWidth}px` } : undefined"
     :aria-disabled="pending || blocked ? 'true' : undefined"
+    :aria-describedby="said ? reasonId : undefined"
     @click="onClick"
   >
     <Icon v-if="pending" name="spinner" class="animate-spin" />
     <span v-if="pending">{{ pendingLabel }}</span>
     <slot v-else />
+    <!-- `hidden`, so it's no part of the button's name. -->
+    <span v-if="said" :id="reasonId" hidden>{{ said }}</span>
   </button>
 </template>

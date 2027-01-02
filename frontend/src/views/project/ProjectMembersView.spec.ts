@@ -253,6 +253,65 @@ describe('ProjectMembersView', () => {
     expect(document.activeElement).toBe(openDialog(wrapper).get('h2').element)
   })
 
+  // S5-C0i (UI-FRM-13). Bug: the picker looked at, the email and role had to be given again.
+  it('Back opens Add a person, on its email step, with the email and role kept', async () => {
+    const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }), [member('Ann Lee')])
+    await pageButton(wrapper, 'Add member')!.trigger('click')
+    await flushPromises()
+    // Refused for its shape, so there is an error to leave behind.
+    await wrapper.get('#add-email').setValue('ann@acme')
+    await wrapper.get('#add-role').setValue('viewer')
+    await openDialog(wrapper).get('form').trigger('submit')
+    await flushPromises()
+    expect(openDialog(wrapper).get('#add-email').attributes('aria-invalid')).toBe('true')
+    await dialogButton(wrapper, 'Add current acme member')!.trigger('click')
+    await flushPromises()
+
+    await dialogButton(wrapper, 'Back')!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.findAll('dialog[open]')).toHaveLength(1)
+    const email = openDialog(wrapper).get<HTMLInputElement>('#add-email')
+    expect(email.element.value).toBe('ann@acme')
+    expect(wrapper.get<HTMLSelectElement>('#add-role').element.value).toBe('viewer')
+    expect(document.activeElement).toBe(email.element)
+    // The two are all it keeps: the error is gone.
+    expect(email.attributes('aria-invalid')).not.toBe('true')
+  })
+
+  it('Add member opens it empty after a Cancel', async () => {
+    const { wrapper } = await mountAt(project({ allowed_actions: ADMIN }), [member('Ann Lee')])
+    const email = () => wrapper.get<HTMLInputElement>('#add-email').element.value
+    const role = () => wrapper.get<HTMLSelectElement>('#add-role').element.value
+    const press = async (text: string) => {
+      await dialogButton(wrapper, text)!.trigger('click')
+      await flushPromises()
+    }
+    const addMember = async () => {
+      await pageButton(wrapper, 'Add member')!.trigger('click')
+      await flushPromises()
+    }
+    await addMember()
+    await wrapper.get('#add-email').setValue('ann@acme.example')
+    await wrapper.get('#add-role').setValue('viewer')
+
+    // Cancel in the dialog Back filled.
+    await press('Add current acme member')
+    await press('Back')
+    expect([email(), role()]).toEqual(['ann@acme.example', 'viewer'])
+    await press('Cancel')
+    await addMember()
+    expect([email(), role()]).toEqual(['', 'member'])
+
+    // Cancel in the picker.
+    await wrapper.get('#add-email').setValue('ann@acme.example')
+    await wrapper.get('#add-role').setValue('viewer')
+    await press('Add current acme member')
+    await press('Cancel')
+    await addMember()
+    expect([email(), role()]).toEqual(['', 'member'])
+  })
+
   it('opens Access review from the ⋯ menu', async () => {
     const { router } = await mountAt(project({ allowed_actions: ADMIN }), [member('Ann Lee')])
 
@@ -349,6 +408,32 @@ describe('ProjectMembersView', () => {
     expect(del).toHaveBeenCalledWith('/api/projects/{key}/members/{user_id}', {
       params: { path: { key: 'ERP', user_id: 'u-ann' } },
     })
+  })
+
+  it('an admin who steps down loses the admin controls, with focus on the h1, not <body> (UI-FRM-14)', async () => {
+    const casey = member('Casey Cole', {
+      user_id: me().user.id,
+      role: 'admin',
+      allowed_actions: ['project_member.manage'],
+    })
+    const { wrapper } = await mountAt(
+      project({ allowed_actions: ADMIN }),
+      [casey],
+      [project({ allowed_actions: ['project.view'] })],
+    )
+    vi.spyOn(client, 'PATCH').mockImplementation((() => {
+      Object.assign(casey, { role: 'member', allowed_actions: [] })
+      return Promise.resolve(ok(casey))
+    }) as never)
+
+    await rowAction(wrapper, 0, 'Change role')
+    await wrapper.get('#role-change').setValue('member')
+    await openDialog(wrapper).get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain("Casey Cole's role changed.")
+    expect(pageButton(wrapper, 'Add member')).toBeUndefined()
+    expect(document.activeElement).toBe(wrapper.get('h1').element)
   })
 
   it('reloads the project, the list, and /me after a 403 in a dialog, dropping what is gone (UI-FRM-7)', async () => {

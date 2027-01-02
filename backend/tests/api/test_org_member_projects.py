@@ -380,3 +380,53 @@ async def test_the_step_list_is_a_404_to_someone_outside_the_org(
     response = await client.get(f"/api/orgs/{org.id}/member-projects")
 
     assert response.status_code == 404
+
+
+async def step_projects(client: AsyncClient, org: Organization, **params: str) -> list[str]:
+    response = await client.get(f"/api/orgs/{org.id}/member-projects", params=params)
+    assert response.status_code == 200, response.text
+    assert response.json()["total"] == len(response.json()["items"])
+    return [p["key"] for p in response.json()["items"]]
+
+
+async def ann_on_payments(org: Organization) -> None:
+    """The org's projects Operations and Payments, with Ann on Payments, each with someone else
+    on it too."""
+    ann = await UserFactory.create_async(email="ann@bolt.example")
+    pay = await project(org, "PAY", "Payments")
+    ops = await project(org, "OPS", "Operations")
+    await ProjectMembershipFactory.create_async(project=pay, user=ann, role=ProjectRole.VIEWER)
+    for other in (pay, ops):
+        await ProjectMembershipFactory.create_async(
+            project=other, user=await UserFactory.create_async(), role=ProjectRole.MEMBER
+        )
+
+
+@pytest.mark.parametrize("email", ["ann@bolt.example", " Ann@BOLT.example "])
+async def test_the_step_leaves_out_the_projects_the_person_is_on(
+    client: AsyncClient, org: Organization, email: str
+) -> None:
+    """R0h.2. Bug: a project they kept when they left the org offered again, one left out for
+    someone else's membership, or the email compared as typed."""
+    await signed_in(client, org, OrgRole.ADMIN)
+    await ann_on_payments(org)
+
+    assert await step_projects(client, org, email=email) == ["OPS"]
+
+
+async def test_the_step_with_an_unknown_email_leaves_out_none(
+    client: AsyncClient, org: Organization
+) -> None:
+    """Bug: the new account the add is about to create offered no project."""
+    await signed_in(client, org, OrgRole.ADMIN)
+    await ann_on_payments(org)
+
+    assert await step_projects(client, org, email="new@bolt.example") == ["OPS", "PAY"]
+
+
+async def test_the_step_without_email_as_before(client: AsyncClient, org: Organization) -> None:
+    """Bug: `email` made required, or a list without it narrowed."""
+    await signed_in(client, org, OrgRole.ADMIN)
+    await ann_on_payments(org)
+
+    assert await step_projects(client, org) == ["OPS", "PAY"]

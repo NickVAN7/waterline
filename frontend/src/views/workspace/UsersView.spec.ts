@@ -253,15 +253,39 @@ describe('UsersView', () => {
     })
   })
 
-  it('creates no accounts here (DL-75): no add button', async () => {
+  it('creates no accounts here (DL-75): its one button for adding is a menu', async () => {
     vi.spyOn(client, 'GET').mockResolvedValue(ok(listPage(USERS)))
 
     const { wrapper } = await mountWorkspaceView(UsersView, '/workspace/users')
 
     const outsideDialogs = wrapper.findAll('button').filter((b) => !b.element.closest('dialog'))
     expect(outsideDialogs.map((b) => b.attributes('aria-label') ?? b.text())).toEqual([
+      'Add member',
       'Actions for Dee Gone',
     ])
+    expect(outsideDialogs[0]!.attributes('aria-haspopup')).toBe('menu')
+  })
+
+  it('Add member leads to Staff and to Organizations', async () => {
+    vi.spyOn(client, 'GET').mockResolvedValue(ok(listPage(USERS)))
+    const { wrapper, router } = await mountWorkspaceView(UsersView, '/workspace/users')
+
+    // In the header, beside the `h1`, as a page's actions are (UI-SHL-8).
+    await wrapper
+      .findAll('h1 + div button')
+      .find((b) => b.text() === 'Add member')!
+      .trigger('click')
+    await flushPromises()
+
+    const links = [...document.querySelectorAll<HTMLAnchorElement>('[role=menuitem] a')]
+    expect(links.map((a) => [a.textContent!.trim(), a.getAttribute('href')])).toEqual([
+      ["To the workspace's staff", '/workspace/staff'],
+      ['To an organization', '/workspace/orgs'],
+    ])
+    await expectNoA11yViolations(document.body)
+    links[1]!.click()
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('workspace-orgs')
   })
 
   it('is the 403 page, saying who to ask, when the API refuses (UI-FBK-14)', async () => {

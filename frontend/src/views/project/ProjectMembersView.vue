@@ -166,7 +166,7 @@ const refused = () => reload()
         </ProjectHeader>
         <ProjectSettingsTabs :project="loaded" current="members" />
       </template>
-      <template #dialogs="{ done, refused: rosterRefused }">
+      <template #dialogs="{ done, refused: rosterRefused, add }">
         <!-- Mounted whatever the actions: a 403 reload mustn't take it away while it's open. -->
         <AddMemberDialog
           ref="picker"
@@ -176,6 +176,7 @@ const refused = () => reload()
           :export-controlled="!!roster.exportControlled"
           @done="done"
           @refused="rosterRefused"
+          @back="add()"
         />
       </template>
     </RosterPage>

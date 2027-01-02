@@ -12,9 +12,10 @@ a tree, so a large requirement can be broken into smaller ones under it.
 ## Browse the tree
 
 Open **Requirements** in the project's sidebar. The tree starts with only the top-level
-requirements showing: open a branch with its arrow. To open everything under one requirement at
-once, select its row and choose **Expand requirement**. A requirement with a pending approval
-request shows **Awaiting approval** beside its status, in the tree and on the requirement itself.
+requirements showing: open a branch with its arrow. The count under the tree says how many there
+are, and how many are showing. To open everything under one requirement at
+once, select its row and choose **Expand requirement**, which shows when there is something under it. A requirement with a pending approval
+request shows **Awaiting approval** with its status, in the tree and on the requirement itself.
 
 > [!TIP]
 > ++→++ opens a selected row's branch and ++←++ closes it.
@@ -22,8 +23,8 @@ request shows **Awaiting approval** beside its status, in the tree and on the re
 ## Filter and export the tree
 
 Choose **Add filter** to narrow the tree by **Status**, **Priority**, **Workstream**,
-**Reporter**, **Approval** (for example, **Awaiting approval**), or **Tasks**, ticking the values
-you want. For **Workstream**, **None** finds the requirements without one, and **Tasks: None**
+**Reporter**, **Approval** (for example, **Awaiting approval**), or **Tasks**, then the value you
+want. To add another value, select the filter beside **Add filter**. For **Workstream**, **None** finds the requirements without one, and **Tasks: None**
 finds those no task covers yet.
 
 The tree then becomes a list of the matching requirements only. Under each title, the
@@ -33,7 +34,8 @@ panel while the list stays filtered. **Clear** brings back the whole tree, and a
 row you selected first stays selected, opened to where it sits, so you can move it.
 
 **Export CSV** saves the requirements the tree shows, as filtered, as a file you can open in a
-spreadsheet. Parents shown only for context are left out.
+spreadsheet. Parents shown only for context are left out. When the project or a row in the file is restricted, the
+file's name ends with the strictest level, such as **confidential**.
 
 ## Create a requirement
 
@@ -54,8 +56,8 @@ New requirements start as **Draft**, at the bottom of their level.
 Select a requirement's ID in the tree to open it in a side panel. On a wide window you can keep
 working in the tree while it's open, and open other requirements from it. The icons at the top
 of the panel name themselves when you point at them: **Open full page** gives the requirement a
-page of its own, **Copy link** copies its address to share, and **Actions** (≡) holds what you
-can do with it. Its priority and
+page of its own, and **Copy link** copies its address to share. Beside the title, **Change status**
+sets where it stands, and **Actions** (≡) holds what else you can do with it. Its priority and
 who reported it are on one line at the top; **More details** opens its parent and restriction.
 
 ![A project's requirements as a tree, with one requirement open in a panel beside it showing its status, details, and description.](images/requirement-panel.webp)
@@ -73,12 +75,12 @@ description is saved as a new revision.
 
 ## Change its status or restriction
 
-Under **Actions**, the statuses set where the requirement stands, such as **In progress** or
+**Change status** sets where the requirement stands, such as **In progress** or
 **Deferred**. Its current status is marked **(current)**. It becomes **Approved** only through an
 approval, as the menu says.
 
 A requirement can be restricted more tightly than its project: under **Actions**, choose
-**Change restriction…** and pick its level and categories. Anyone who edits requirements can
+**Change restriction…** and pick its level. Anyone who edits requirements can
 raise a restriction; only the project's admins can lower it, and never below the project's own.
 
 ## Get it approved

@@ -143,8 +143,10 @@ const live = () =>
   [...document.querySelectorAll('main > div > p[aria-live=polite]')].at(-1)?.textContent?.trim()
 const BACKLOG = '/acme/projects/ERP/tasks/backlog'
 // The open task's Actions menu (R16.8): open it, choose an item.
-async function panelAction(label: string) {
-  document.querySelector<HTMLButtonElement>('button[aria-label="Actions"]')!.click()
+const panelAction = (label: string) => panelChoose('Actions', label)
+// Or another of its menu buttons, by name (its status button, DL-489).
+async function panelChoose(button: string, label: string) {
+  document.querySelector<HTMLButtonElement>(`button[aria-label="${button}"]`)!.click()
   await flushPromises()
   ;[...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
     .find((li) => li.textContent!.trim() === label)!
@@ -231,6 +233,14 @@ describe('TasksView: the backlog', () => {
     const current = views.querySelector('a[aria-current=page]')!
     expect(current.textContent).toBe('Backlog')
     expect(current.getAttribute('href')).toBe(BACKLOG)
+  })
+
+  // R0f.1: `PageTabs`, whose strip wraps at 320 px; it stays pulled up to the header.
+  it('has its views on a strip that wraps', async () => {
+    await mountAt(BACKLOG)
+
+    const views = document.querySelector('nav[aria-label="Task views"]')!
+    expect([...views.classList]).toEqual(expect.arrayContaining(['-mt-3', 'flex-wrap']))
   })
 
   it('has the move menu for those who may update tasks, and not for readers', async () => {
@@ -348,15 +358,18 @@ describe('TasksView: the backlog', () => {
   describe.each([
     ['backlog', BACKLOG],
     ['board', '/acme/projects/ERP/tasks/board'],
-  ])('the match count on the %s (R15.5)', (_name, at) => {
+  ])('the match count on the %s (R15.5)', (name, at) => {
     const count = () =>
       document.querySelector('span.whitespace-nowrap.text-text-muted')?.textContent?.trim()
     const three = { items: [1, 2, 3].map((n) => item(n, `Task ${n}`)), truncated: false }
 
-    it("shows '3 tasks' beside the bar once loaded", async () => {
+    it("shows '3 tasks' once loaded: under the backlog, beside the board's bar", async () => {
       await mountAt(at, [MOVER], { lists: [ok(three)] })
 
       expect(count()).toBe('3 tasks')
+      const shown = document.querySelector('span.whitespace-nowrap.text-text-muted')!
+      const beside = shown.previousElementSibling!.getAttribute('aria-label') === 'Filters'
+      expect(beside).toBe(name === 'board')
     })
 
     it("shows '1 task' for one", async () => {
@@ -365,10 +378,10 @@ describe('TasksView: the backlog', () => {
       expect(count()).toBe('1 task')
     })
 
-    it("shows '0 tasks' for an empty list", async () => {
+    it('for an empty list, shows no count under the backlog', async () => {
       await mountAt(at, [MOVER], { lists: [ok({ items: [], truncated: false })] })
 
-      expect(count()).toBe('0 tasks')
+      expect(count()).toBe(name === 'board' ? '0 tasks' : undefined)
     })
 
     it('shows no count while loading or on error', async () => {
@@ -578,8 +591,11 @@ describe('TasksView: the backlog', () => {
     it("choosing one from Add filter's Sort by group puts it in the URL", async () => {
       const { router } = await mountAt(BACKLOG)
       await savedFiltersAsked()
-      const label = document.querySelector('[data-pc-section=submenulabel]')!
-      expect(label.textContent!.trim()).toBe('Sort by')
+      expect(
+        [...document.querySelectorAll('[data-pc-section=submenulabel]')].map((label) =>
+          label.textContent!.trim(),
+        ),
+      ).toEqual(['Filters', 'Sort by', 'Saved filters'])
 
       const item = document.querySelector('[role=menuitem][aria-label="Sort by Priority"]')
       expect(item).not.toBeNull()
@@ -1034,9 +1050,9 @@ describe('TasksView: the backlog', () => {
         tasks: [ok(read(2, 'Tax codes'))],
       })
       const actions = document.getElementById('task-actions')!
-      // In the filter bar's row, beside it.
+      // In the filter bar's row, beside it, in the box at its right end.
       expect(
-        actions.parentElement!.querySelector('[role=group][aria-label=Filters]'),
+        actions.parentElement!.parentElement!.querySelector('[role=group][aria-label=Filters]'),
       ).not.toBeNull()
       expect(actions.querySelectorAll('button')).toHaveLength(0)
 
@@ -1210,6 +1226,31 @@ describe('TasksView: the backlog', () => {
       await expectNoA11yViolations(wrapper)
     })
 
+    // DL-489, R0j.2, R0j.5. Bug: the actions left under the title's line, in the item's own block.
+    it("has the status button, then Actions, on the title's line, and neither while editing", async () => {
+      await mountAt(`${BACKLOG}?open=TA-2`, [MOVER], {
+        tasks: [ok(read(2, 'Tax codes', { allowed_actions: ['task.view', 'task.update'] }))],
+      })
+      const panel = document.querySelector('dialog[open]')!
+      const named = (name: string) => panel.querySelector(`button[aria-label="${name}"]`)
+      expect(named('Change status of ERP-TA-2')).not.toBeNull()
+      const line = document.createRange()
+      line.setStart(panel.querySelector('h2')!, 0)
+      line.setEnd(named('Change status of ERP-TA-2')!, 0)
+      const box = line.commonAncestorContainer as Element
+
+      expect(box.contains(named('Close'))).toBe(false)
+      expect([...box.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual([
+        'Change status of ERP-TA-2',
+        'Actions',
+      ])
+      await expectNoA11yViolations(document.body)
+
+      await panelAction('Edit')
+      expect(named('Change status of ERP-TA-2')).toBeNull()
+      expect(named('Actions')).toBeNull()
+    })
+
     it('reloads the list after a change made in the panel, not on its first load', async () => {
       const editable = read(2, 'Tax codes', {
         allowed_actions: ['task.view', 'task.update'],
@@ -1220,7 +1261,7 @@ describe('TasksView: the backlog', () => {
       vi.spyOn(client, 'PATCH').mockResolvedValue(
         ok({ ...editable, status: 'blocked', version: 2 }),
       )
-      await panelAction('Blocked')
+      await panelChoose('Change status of ERP-TA-2', 'Blocked')
 
       expect(listQueries(get)).toHaveLength(2)
     })

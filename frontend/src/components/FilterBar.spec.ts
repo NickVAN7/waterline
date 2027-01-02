@@ -2,8 +2,10 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { client } from '@/api/client'
 import { TASK_SORTS } from '@/app/labels'
 import { expectNoA11yViolations } from '@/test/a11y'
+import { ok } from '@/test/api'
 import {
   chooseListSetting,
   listSetting,
@@ -12,6 +14,8 @@ import {
 } from '@/test/listSettings'
 import { stubResizeObserver, stubWidth } from '@/test/overlay'
 import { choosePerson } from '@/test/picker'
+import { testRouter } from '@/test/router'
+import { listPage } from '@/test/workspace'
 
 import FilterBar, { type EnumFilter, FIND_AT, FIND_SHOWN, SEARCH_DELAY_MS } from './FilterBar.vue'
 
@@ -64,6 +68,32 @@ const inPopover = (label: string) =>
     .find((l) => l.textContent!.trim() === label)!
     .querySelector('input')!
 const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
+/** Waits for the popover to have closed (S5-C0i: a choice closes it) and its focus to be placed. */
+async function popoverClosed() {
+  await vi.waitFor(() => expect(popover()).toBeNull())
+  await flushPromises()
+}
+async function openChip(wrapper: Bar, name: string) {
+  await flushPromises()
+  await button(wrapper, name)!.trigger('click')
+  await flushPromises()
+}
+/** A key as the browser sends it, `repeat` for one held down; false when its default is prevented. */
+const press = (
+  target: HTMLElement,
+  key: string,
+  type: 'keydown' | 'keyup' = 'keydown',
+  repeat = false,
+) =>
+  target.dispatchEvent(
+    new KeyboardEvent(type, {
+      key,
+      code: key === ' ' ? 'Space' : key,
+      bubbles: true,
+      cancelable: true,
+      repeat,
+    }),
+  )
 
 async function addFilter(wrapper: Bar, label: string) {
   await flushPromises()
@@ -168,6 +198,8 @@ describe('FilterBar', () => {
 
     inPopover('Admin').click()
     await wrapper.setProps({ values: { role: ['admin'] } })
+    await popoverClosed()
+    await openChip(wrapper, 'Role: Admin')
     inPopover('Member').click()
 
     expect(changes(wrapper)).toEqual([{ role: ['admin'] }, { role: ['admin', 'member'] }])
@@ -186,26 +218,135 @@ describe('FilterBar', () => {
     expect(document.activeElement).toBe(button(wrapper, 'Add filter')!.element)
   })
 
-  it('keeps a chip whose last value is unticked until its popover closes, focus then on Add filter', async () => {
+  describe('a choice closes the popover (S5-C0i, DL-489)', () => {
+    it('choosing a value applies it, closes the popover, and focuses the chip', async () => {
+      const wrapper = mountBar({ values: { role: ['admin'] } })
+      await openChip(wrapper, 'Role: Admin')
+
+      inPopover('Member').click()
+      await wrapper.setProps({ values: { role: ['admin', 'member'] } })
+      await popoverClosed()
+
+      expect(changes(wrapper)).toEqual([{ role: ['admin', 'member'] }])
+      const chip = button(wrapper, 'Role: Admin, Member')!
+      expect(chip.attributes('aria-expanded')).toBe('false')
+      expect(document.activeElement).toBe(chip.element)
+    })
+
+    it('unticking the last value focuses Add filter', async () => {
+      const wrapper = mountBar({ values: { role: ['admin'] } })
+      await openChip(wrapper, 'Role: Admin')
+
+      inPopover('Admin').click()
+      await wrapper.setProps({ values: {} })
+      await popoverClosed()
+
+      expect(changes(wrapper)).toEqual([{ role: [] }])
+      expect(button(wrapper, 'Role')).toBeUndefined()
+      expect(document.activeElement).toBe(button(wrapper, 'Add filter')!.element)
+    })
+
+    it('None closes it', async () => {
+      const wrapper = mountBar({ filters: [ASSIGNEE], values: { assignee: ['me'] } })
+      await openChip(wrapper, 'Assignee: Me')
+
+      inPopover('None').click()
+      await wrapper.setProps({ values: { assignee__is_null: ['true'] } })
+      await popoverClosed()
+
+      expect(document.activeElement).toBe(button(wrapper, 'Assignee: None')!.element)
+    })
+
+    it('a person added closes it', async () => {
+      const wrapper = mountBar({ filters: [ASSIGNEE], values: { assignee: ['me'] } })
+      await openChip(wrapper, 'Assignee: Me')
+      const picker = popover()!.querySelector<HTMLInputElement>('input[role=combobox]')!
+
+      await choosePerson(picker.id, 'bob')
+      await wrapper.setProps({ values: { assignee: ['me', 'u-bob'] } })
+      await popoverClosed()
+
+      expect(document.activeElement).toBe(button(wrapper, 'Assignee: Me, Bob Baker')!.element)
+    })
+
+    // Bug: closed at once, the chip just added goes before its value is back, and focus with it.
+    it('the host answers a tick later: focus is still on the chip', async () => {
+      const wrapper = mountBar()
+      await addFilter(wrapper, 'Role')
+
+      inPopover('Admin').click()
+      await flushPromises()
+      expect(button(wrapper, 'Role')).toBeDefined()
+      await wrapper.setProps({ values: { role: ['admin'] } })
+      await popoverClosed()
+
+      expect(document.activeElement).toBe(button(wrapper, 'Role: Admin')!.element)
+    })
+
+    // A native box ignores Enter, and the handler must toggle it once, not twice.
+    it.each(['Enter', ' '])('the key %j ticks an unticked box, then closes it', async (key) => {
+      const wrapper = mountBar({ values: { role: ['admin'] } })
+      await openChip(wrapper, 'Role: Admin')
+      inPopover('Member').focus()
+
+      press(inPopover('Member'), key)
+      await wrapper.setProps({ values: { role: ['admin', 'member'] } })
+      await popoverClosed()
+
+      expect(changes(wrapper)).toEqual([{ role: ['admin', 'member'] }])
+      expect(document.activeElement).toBe(button(wrapper, 'Role: Admin, Member')!.element)
+    })
+
+    it('Space unticks a ticked box, then closes it', async () => {
+      const wrapper = mountBar({ values: { role: ['admin', 'member'] } })
+      await openChip(wrapper, 'Role: Admin, Member')
+      expect(document.activeElement).toBe(inPopover('Admin'))
+
+      press(inPopover('Admin'), ' ')
+      await wrapper.setProps({ values: { role: ['member'] } })
+      await popoverClosed()
+
+      expect(changes(wrapper)).toEqual([{ role: ['member'] }])
+      expect(document.activeElement).toBe(button(wrapper, 'Role: Member')!.element)
+    })
+  })
+
+  // The key that chose is still down as focus lands on a button: its repeats would press it, and
+  // open again what had just closed (S5-C0i's review).
+  it.each(['Enter', ' '])('the key %j held down never presses the bar again', async (key) => {
     const wrapper = mountBar({ values: { role: ['admin'] } })
     await flushPromises()
-    await button(wrapper, 'Role: Admin')!.trigger('click')
-    await flushPromises()
+    const chip = button(wrapper, 'Role: Admin')!.element as HTMLElement
+    const add = button(mountBar(), 'Add filter')!.element as HTMLElement
 
-    inPopover('Admin').click()
-    await wrapper.setProps({ values: {} })
-    await flushPromises()
-    expect(changes(wrapper)).toEqual([{ role: [] }])
-    expect(button(wrapper, 'Role')).toBeDefined()
-    expect(popover()).not.toBeNull()
+    expect(press(chip, key, 'keydown', true)).toBe(false)
+    expect(press(add, key, 'keydown', true)).toBe(false)
+    // A press of its own works, and a space held in the search field still types.
+    expect(press(chip, key)).toBe(true)
+    expect(
+      press(wrapper.get('input[type=search]').element as HTMLElement, key, 'keydown', true),
+    ).toBe(true)
+  })
 
-    document.activeElement!.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
-    )
+  it('the key held down never presses List settings again on the page line it sits on', async () => {
+    const line = document.body.appendChild(document.createElement('div'))
+    line.id = 'line'
+    mountBar({ toggle: TOGGLE, settingsTo: '#line' })
     await flushPromises()
+    const settings = line.querySelector<HTMLElement>('button[aria-label="List settings"]')!
 
-    expect(button(wrapper, 'Role')).toBeUndefined()
-    expect(document.activeElement).toBe(button(wrapper, 'Add filter')!.element)
+    expect(press(settings, 'Enter', 'keydown', true)).toBe(false)
+    expect(press(settings, 'Enter')).toBe(true)
+  })
+
+  it('a key held down on a box chooses once', async () => {
+    const wrapper = mountBar({ values: { role: ['admin'] } })
+    await openChip(wrapper, 'Role: Admin')
+
+    press(inPopover('Owner'), 'Enter')
+    press(inPopover('Owner'), 'Enter', 'keydown', true)
+
+    expect(changes(wrapper)).toEqual([{ role: ['admin', 'owner'] }])
   })
 
   it('puts the search, then Add filter, then the chips, then Clear and List settings (UI-TBL-10)', () => {
@@ -320,23 +461,39 @@ describe('FilterBar', () => {
       expect(changes(wrapper)).toEqual([{ assignee: [], assignee__is_null: 'true' }])
     })
 
-    it('says the values None unticked, and None a value unticked, outside the popover', async () => {
+    it('says the values None unticked, and None a value unticked, once the popover has closed', async () => {
       const wrapper = mountBar({ filters: [ASSIGNEE], values: { assignee: ['me'] } })
-      await flushPromises()
-      await button(wrapper, 'Assignee: Me')!.trigger('click')
-      await flushPromises()
+      await openChip(wrapper, 'Assignee: Me')
       const said = () => wrapper.get('p[aria-live=polite]').text()
       vi.useFakeTimers()
 
       inPopover('None').click()
-      await vi.runAllTimersAsync()
-      expect(said()).toBe('Me unticked.')
       await wrapper.setProps({ values: { assignee__is_null: ['true'] } })
+      await vi.runAllTimersAsync()
+      expect(popover()).toBeNull()
+      expect(said()).toBe('Me unticked.')
+      await button(wrapper, 'Assignee: None')!.trigger('click')
+      await vi.runAllTimersAsync()
       inPopover('Me').click()
+      await wrapper.setProps({ values: { assignee: ['me'] } })
       await vi.runAllTimersAsync()
 
+      expect(popover()).toBeNull()
       expect(said()).toBe('None unticked.')
-      expect(popover()!.contains(wrapper.get('p[aria-live=polite]').element)).toBe(false)
+    })
+
+    // S5-C0i: a choice closes the popover itself, so closing keeps what the choice said.
+    it('still says what a tick unticked when Esc closes the popover first', async () => {
+      const wrapper = mountBar({ filters: [ASSIGNEE], values: { assignee: ['me'] } })
+      await openChip(wrapper, 'Assignee: Me')
+      vi.useFakeTimers()
+
+      inPopover('None').click()
+      press(document.activeElement as HTMLElement, 'Escape')
+      await vi.runAllTimersAsync()
+
+      expect(popover()).toBeNull()
+      expect(wrapper.get('p[aria-live=polite]').text()).toBe('Me unticked.')
     })
 
     it('says nothing when a tick unticks nothing else', async () => {
@@ -419,7 +576,8 @@ describe('FilterBar', () => {
       await wrapper.setProps({ values: { assignee: ['me', 'u-bob'] } })
 
       expect(changes(wrapper)).toEqual([{ assignee: ['me', 'u-bob'], assignee__is_null: '' }])
-      expect(button(wrapper, 'Assignee: Me, Bob Baker')).toBeDefined()
+      await popoverClosed()
+      await openChip(wrapper, 'Assignee: Me, Bob Baker')
       expect(inPopover('Bob Baker').checked).toBe(true)
       await expectNoA11yViolations(document.body)
     })
@@ -446,46 +604,6 @@ describe('FilterBar', () => {
       esc()
       await vi.waitFor(() => expect(popover()).toBeNull())
       expect(document.activeElement).toBe(button(wrapper, 'Assignee: Me')!.element)
-    })
-
-    it('keeps a person unticked in the popover listed, focus on their box (UI-TBL-10)', async () => {
-      const wrapper = mountBar({ filters: [ASSIGNEE], values: { assignee: ['me'] } })
-      await flushPromises()
-      await button(wrapper, 'Assignee: Me')!.trigger('click')
-      await flushPromises()
-      const picker = popover()!.querySelector<HTMLInputElement>('input[role=combobox]')!
-      await choosePerson(picker.id, 'bob')
-      await wrapper.setProps({ values: { assignee: ['me', 'u-bob'] } })
-      const bob = inPopover('Bob Baker')
-      bob.focus()
-
-      bob.click()
-      await wrapper.setProps({ values: { assignee: ['me'] } })
-      await flushPromises()
-
-      expect(inPopover('Bob Baker')).toBe(bob)
-      expect(bob.checked).toBe(false)
-      expect(document.activeElement).toBe(bob)
-    })
-
-    it('keeps a long list in its order while values are ticked and unticked', async () => {
-      const wrapper = mountBar({ filters: [REQUIREMENT], values: { requirement: ['r30'] } })
-      await flushPromises()
-      await button(wrapper, 'Requirement: RQ-30 Ledger')!.trigger('click')
-      await flushPromises()
-      const order = () =>
-        [...popover()!.querySelectorAll('label:has(input[type=checkbox])')].map((l) =>
-          l.textContent!.trim(),
-        )
-      const before = order()
-
-      inPopover('RQ-5 Ledger').click()
-      await wrapper.setProps({ values: { requirement: ['r30', 'r5'] } })
-      inPopover('RQ-30 Ledger').click()
-      await wrapper.setProps({ values: { requirement: ['r5'] } })
-      await flushPromises()
-
-      expect(order()).toEqual(before)
     })
 
     it("says the find field's result once typing settles", async () => {
@@ -537,21 +655,6 @@ describe('FilterBar', () => {
       await vi.runAllTimersAsync()
 
       expect(said()).toBe('')
-    })
-
-    it("keeps the chip expanded and controlling the popover after a tick (the host's new filters)", async () => {
-      const wrapper = mountBar({ filters: [ASSIGNEE], values: { assignee: ['me'] } })
-      await flushPromises()
-      await button(wrapper, 'Assignee: Me')!.trigger('click')
-      await flushPromises()
-
-      inPopover('Me').click()
-      await wrapper.setProps({ filters: [{ ...ASSIGNEE }], values: {} })
-      await flushPromises()
-
-      const chipButton = button(wrapper, 'Assignee')!
-      expect(chipButton.attributes('aria-expanded')).toBe('true')
-      expect(chipButton.attributes('aria-controls')).toBe(popover()!.id)
     })
 
     it(`finds among more than ${FIND_AT} options, listing the chosen and the first ${FIND_SHOWN} matches`, async () => {
@@ -676,6 +779,19 @@ describe('FilterBar', () => {
       ])
     })
 
+    it("a date doesn't close the popover: From and To are two fields (S5-C0i)", async () => {
+      const wrapper = mountBar({ filters: [DATE] })
+      await addFilter(wrapper, 'Date')
+
+      await type('from', '2026-12-01')
+      await wrapper.setProps({ values: { changed_at__gt: ['2026-11-30'] } })
+      // Past a popover's close, were there one.
+      await new Promise((resolve) => setTimeout(resolve, 50))
+
+      expect(popover()?.getAttribute('aria-label')).toBe('Date filter')
+      expect(button(wrapper, 'Date: from Dec 1, 2026')!.attributes('aria-expanded')).toBe('true')
+    })
+
     it('opens with the range in use, and clears a bound emptied', async () => {
       const wrapper = mountBar({
         filters: [DATE],
@@ -795,9 +911,6 @@ describe('FilterBar: the sort (S4-C15)', () => {
     await button(wrapper, 'Add filter')!.trigger('click')
     await flushPromises()
 
-    expect(document.querySelector('[data-pc-section=submenulabel]')!.textContent!.trim()).toBe(
-      'Sort by',
-    )
     expect(menuItems().map((li) => li.textContent!.trim())).toEqual([
       'Role',
       'Priority',
@@ -846,11 +959,74 @@ describe('FilterBar: the sort (S4-C15)', () => {
     expect(popover()!.getAttribute('aria-label')).toBe('Sort')
     expect(document.activeElement).toBe(inPopover('Priority'))
     expect(inPopover('Lowest first').checked).toBe(true)
-    inPopover('Highest first').click()
-    inPopover('Due date').click()
-    expect(changes(wrapper)).toEqual([{ sort: 'priority' }, { sort: 'due_date' }])
     await expectNoA11yViolations(wrapper)
+    inPopover('Highest first').click()
+    await wrapper.setProps({ sort: { ...SORT, value: 'priority' } })
+    // Two choices take two openings (S5-C0i).
+    await popoverClosed()
+    expect(document.activeElement).toBe(button(wrapper, 'Sort: Priority, highest first')!.element)
+    await openChip(wrapper, 'Sort: Priority, highest first')
+    inPopover('Due date').click()
+    await wrapper.setProps({ sort: { ...SORT, value: 'due_date' } })
+    await popoverClosed()
+
+    expect(changes(wrapper)).toEqual([{ sort: 'priority' }, { sort: 'due_date' }])
+    expect(document.activeElement).toBe(button(wrapper, 'Sort: Due date, earliest first')!.element)
   })
+
+  it("an arrow key on a sort doesn't close the popover, Enter does (S5-C0i)", async () => {
+    const wrapper = mountBar({ sort: { ...SORT, value: 'priority' } })
+    await openChip(wrapper, 'Sort: Priority, highest first')
+
+    // As the browser does it: the key goes down, the next radio is chosen and focused, it comes up.
+    press(inPopover('Priority'), 'ArrowDown')
+    inPopover('Due date').focus()
+    inPopover('Due date').click()
+    await wrapper.setProps({ sort: { ...SORT, value: 'due_date' } })
+    press(inPopover('Due date'), 'ArrowDown', 'keyup')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(changes(wrapper)).toEqual([{ sort: 'due_date' }])
+    expect(popover()).not.toBeNull()
+    expect(document.activeElement).toBe(inPopover('Due date'))
+
+    // Already chosen, so Enter sends nothing more: it only closes.
+    press(inPopover('Due date'), 'Enter')
+    await popoverClosed()
+
+    expect(changes(wrapper)).toEqual([{ sort: 'due_date' }])
+    expect(document.activeElement).toBe(button(wrapper, 'Sort: Due date, earliest first')!.element)
+  })
+
+  it('a click on a sort closes the popover after the arrow keys moved through them', async () => {
+    const wrapper = mountBar({ sort: { ...SORT, value: 'priority' } })
+    await openChip(wrapper, 'Sort: Priority, highest first')
+    press(inPopover('Priority'), 'ArrowDown')
+    inPopover('Due date').click()
+    press(inPopover('Due date'), 'ArrowDown', 'keyup')
+    await wrapper.setProps({ sort: { ...SORT, value: 'due_date' } })
+
+    inPopover('Priority').click()
+    await wrapper.setProps({ sort: { ...SORT, value: 'priority' } })
+    await popoverClosed()
+
+    expect(changes(wrapper)).toEqual([{ sort: 'due_date' }, { sort: 'priority' }])
+  })
+
+  it.each(['Enter', ' '])(
+    'the key %j chooses a sort not chosen yet, then closes it',
+    async (key) => {
+      const wrapper = mountBar({ sort: { ...SORT, value: 'priority' } })
+      await openChip(wrapper, 'Sort: Priority, highest first')
+      inPopover('Lowest first').focus()
+
+      press(inPopover('Lowest first'), key)
+      await wrapper.setProps({ sort: { ...SORT, value: '-priority' } })
+      await popoverClosed()
+
+      expect(changes(wrapper)).toEqual([{ sort: '-priority' }])
+      expect(document.activeElement).toBe(button(wrapper, 'Sort: Priority, lowest first')!.element)
+    },
+  )
 
   it('goes back to Manual from the chip, focus moving to Add filter', async () => {
     const wrapper = mountBar({ sort: { ...SORT, value: 'priority' } })
@@ -875,5 +1051,61 @@ describe('FilterBar: the sort (S4-C15)', () => {
 
     expect(wrapper.text()).not.toContain('Sort:')
     expect(button(wrapper, 'Clear')).toBeUndefined()
+  })
+})
+
+describe("FilterBar: Add filter's groups (S5-C0i)", () => {
+  // The menu as drawn: a heading, an item, or a divider ('—') a line.
+  const lines = () =>
+    [...document.querySelectorAll('[role=menu] > li')].map((li) =>
+      li.getAttribute('role') === 'separator' ? '—' : li.textContent!.trim(),
+    )
+  const headings = () =>
+    [...document.querySelectorAll('[role=menu] [data-pc-section=submenulabel]')].map((li) =>
+      li.textContent!.trim(),
+    )
+
+  it('the groups have headings and dividers', async () => {
+    vi.spyOn(client, 'GET').mockResolvedValue(ok(listPage([])) as never)
+    const wrapper = mount(FilterBar, {
+      props: {
+        filters: [ROLE],
+        values: {},
+        sort: { fields: TASK_SORTS.slice(0, 2), value: '' },
+        saved: { projectId: 'p-pmt', list: 'tasks' },
+      },
+      global: { plugins: [PrimeVue, await testRouter()], stubs: { transition: false } },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    await wrapper.get('button[aria-haspopup=menu]').trigger('click')
+    await flushPromises()
+
+    expect(headings()).toEqual(['Filters', 'Sort by', 'Saved filters'])
+    expect(lines()).toEqual([
+      'Filters',
+      'Role',
+      '—',
+      'Sort by',
+      'Priority',
+      'Due date',
+      '—',
+      'Saved filters',
+      'No saved filters for this list yet',
+      '—',
+      'Save current filters… (nothing set to save yet)',
+      'Manage saved filters',
+    ])
+    await expectNoA11yViolations(document.body)
+  })
+
+  it('one group has no heading', async () => {
+    const wrapper = mountBar()
+    await flushPromises()
+    await button(wrapper, 'Add filter')!.trigger('click')
+    await flushPromises()
+
+    expect(headings()).toEqual([])
+    expect(lines()).toEqual(['Role'])
   })
 })

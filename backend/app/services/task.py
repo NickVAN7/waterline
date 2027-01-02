@@ -12,7 +12,7 @@ from app.audit.change_log import log_change
 from app.authz.actions import Action
 from app.authz.authorize import allowed_actions, authorize, ensure
 from app.authz.context import AuthzContext
-from app.authz.target import Target, project_target
+from app.authz.target import project_target
 from app.core import labels
 from app.core.base_model import check_version
 from app.core.csv import CsvExport, export_query, selected
@@ -56,11 +56,13 @@ from app.schemas.task import (
     TaskRestrictionUpdate,
     TaskUpdate,
 )
+from app.services.item import ItemService
 from app.services.numbering import NumberingService
 from app.services.ordering import anchor_position
 from app.services.phase import PhaseService
 from app.services.project import (
     check_item_restriction,
+    export_restriction,
     lift_items,
     lift_restored,
     register_on_restriction_changed,
@@ -183,31 +185,10 @@ def _item(task: Task, users: dict[uuid.UUID, User]) -> TaskItem:
     )
 
 
-class TaskService:
+class TaskService(ItemService[Task]):
     def __init__(self, session: AsyncSession) -> None:
-        self.session = session
         self.repository = TaskRepository(session)
-
-    async def load(self, key: str, number: int) -> tuple[Task, Target] | None:
-        """The task `number` in project `key`, as a target inside its project."""
-        project = await ProjectRepository(self.session).get_by_key(key)
-        if project is None:
-            return None
-        task = await self.repository.get_by_number(project.id, number)
-        return None if task is None else (task, project_target(project, task))
-
-    async def load_deleted(self, key: str, number: int) -> tuple[Task, Target] | None:
-        """The task `number` in project `key` if it's in the trash, as a target inside its
-        project."""
-        project = await ProjectRepository(self.session).get_by_key(key)
-        if project is None:
-            return None
-        task = await self.repository.get_deleted_by_number(project.id, number)
-        return None if task is None else (task, project_target(project, task))
-
-    async def _project(self, task: Task) -> Project:
-        # A foreign key, so never None; the loader's project, an identity-map hit.
-        return cast(Project, await self.session.get(Project, task.project_id))
+        super().__init__(session, self.repository)
 
     async def _people(self, tasks: list[Task]) -> dict[uuid.UUID, User]:
         return await UserRepository(self.session).get_many(
@@ -285,12 +266,6 @@ class TaskService:
             changed_by=ctx.user_id,
         )
         return await self.read(ctx, task)
-
-    async def _lock_live(self, task: Task) -> None:
-        """Lock the row and read it again; one deleted meanwhile is a 404."""
-        await self.repository.lock(task)
-        if task.deleted_at is not None:
-            raise NotFoundError
 
     async def update(self, ctx: AuthzContext, task: Task, values: TaskUpdate) -> TaskRead:
         """Change the fields sent (design-doc §5, §6). 409 on a stale `version`; 403 for a
@@ -720,6 +695,7 @@ class TaskService:
             header=[TASK_HEADERS[c] for c in columns],
             rows=[[row[c] for c in columns] for row in map(values, rows)],
             truncated=truncated,
+            restriction=export_restriction(project, rows),
         )
 
     async def for_requirement(self, ctx: AuthzContext, requirement: Requirement) -> TaskList:

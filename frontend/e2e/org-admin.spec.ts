@@ -11,7 +11,7 @@ test("org administration opens from the org menu, by keyboard, on the org's over
 }) => {
   await signIn(page, 'olivia')
 
-  // The org's name in the header is the org menu; its admin pages follow the orgs (DL-137).
+  // The org's name in the header is the org menu; its admin pages sit under it (DL-137).
   await page
     .getByRole('banner')
     .getByRole('button', { name: /Organization:/ })
@@ -24,6 +24,7 @@ test("org administration opens from the org menu, by keyboard, on the org's over
     'Members',
     'Settings',
   ])
+  await expectNoA11yViolations(page)
   // Focus lands on the current org (frontend/CLAUDE.md, "Overlays"); Tab reaches its pages.
   await expect(menu.getByRole('link', { name: 'Acme Manufacturing' })).toBeFocused()
   await page.keyboard.press('Tab')
@@ -159,6 +160,23 @@ test('adding someone to the org adds them to the projects chosen on the last ste
   await expect(page.getByRole('row').filter({ hasText: `${handle}@harbor.example` })).toContainText(
     'Member',
   )
+})
+
+// R0h.1: the refusal comes at the first step, not after the person's projects are chosen. `ben` is
+// one of `acme`'s members; nothing is added.
+test('adding someone already in the organization stops at the email', async ({ page }) => {
+  await signIn(page, 'olivia')
+  await page.goto('/acme/members')
+  await page.getByRole('button', { name: 'Add member' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add member' })
+  const email = dialog.getByRole('textbox', { name: 'Email', exact: true })
+  await email.fill('ben@harbor.example')
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+
+  await expect(email).toHaveAccessibleDescription(/This person is already a member\./)
+  await expect(email).toBeFocused()
+  await expect(dialog.getByRole('button', { name: 'Continue' })).toBeVisible()
+  await expectNoA11yViolations(page)
 })
 
 // TD-137: the replacement-owner picker in a real browser. The last owner's step down is refused,

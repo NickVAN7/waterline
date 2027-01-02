@@ -4,7 +4,7 @@
 import { computed } from 'vue'
 
 import { api, client } from '@/api/client'
-import { PERSON_PAGE, remaining } from '@/components/PersonPicker.vue'
+import { personSearch } from '@/components/PersonPicker.vue'
 import type { components } from '@/api/schema'
 import { WORKSPACE_CRUMB } from '@/app/crumbs'
 import { WORKSPACE_ROLE } from '@/app/labels'
@@ -20,13 +20,18 @@ type Role = components['schemas']['WorkspaceRole']
 const workspace = useWorkspace()
 
 const path = () => ({ workspace_id: workspace.value!.id })
+const ROLES = (Object.keys(WORKSPACE_ROLE) as Role[]).map((value) => ({
+  value,
+  label: WORKSPACE_ROLE[value],
+}))
+// Only `manage_admins` gives Owner or Admin (DL-56).
+const mayGive = (role: string) =>
+  role === 'member' || allows(workspace.value, 'workspace_staff.manage_admins')
 const roster = computed<Roster>(() => ({
   scope: "the workspace's staff",
   projects: "the workspace's projects",
-  roles: (Object.keys(WORKSPACE_ROLE) as Role[]).map((value) => ({
-    value,
-    label: WORKSPACE_ROLE[value],
-  })),
+  roles: ROLES.filter((r) => mayGive(r.value)),
+  rolesFor: (row) => ROLES.filter((r) => r.value === row.role || mayGive(r.value)),
   workspaceId: workspace.value?.id ?? '',
   add: (email, role) =>
     api(
@@ -61,14 +66,9 @@ const roster = computed<Roster>(() => ({
         },
       }),
     ),
-  searchPeople: async (q, offset) => {
-    const page = await api(
-      client.GET('/api/workspaces/{workspace_id}/staff', {
-        params: { path: path(), query: { limit: PERSON_PAGE, offset, ...(q ? { q } : {}) } },
-      }),
-    )
-    return { items: page.items, more: remaining(page, offset) }
-  },
+  searchPeople: personSearch((query) =>
+    api(client.GET('/api/workspaces/{workspace_id}/staff', { params: { path: path(), query } })),
+  ),
 }))
 
 async function list(query: RosterListQuery<components['schemas']['WorkspaceRole']>) {
