@@ -1018,6 +1018,74 @@ describe('TaskView', () => {
       expect(document.querySelector('dialog[open]')).toBeNull()
     })
 
+    // R0k.1, DL-485. Bugs: the group left in the dialog; or a save that clears what it holds unseen.
+    it('saving a level sends the stored categories back', async () => {
+      const stored: TaskRead = {
+        ...EDITABLE,
+        allowed_actions: [...EDITABLE.allowed_actions, 'task.raise_restriction'],
+        restriction_categories: ['financial', 'pii'],
+      }
+      const put = vi
+        .spyOn(client, 'PUT')
+        .mockResolvedValue(ok({ ...stored, restriction_level: 'confidential' }))
+      await mountAt([READER], [ok(stored)])
+
+      await chooseAction('Change restriction…')
+      const dialog = document.querySelector('dialog[open]')!
+      expect([...dialog.querySelectorAll('legend')].map((l) => l.textContent)).toEqual([
+        'Restriction',
+      ])
+      dialog.querySelector<HTMLInputElement>('input[type=radio][value=confidential]')!.click()
+      dialog.querySelector('form')!.requestSubmit()
+      await flushPromises()
+
+      expect(put).toHaveBeenCalledWith('/api/projects/{key}/tasks/{number}/restriction', {
+        params: { path: { key: 'ERP', number: 7 } },
+        body: { level: 'confidential', categories: ['financial', 'pii'] },
+      })
+    })
+
+    // UI-FRM-7, DL-485. Bug: the categories kept from when the dialog opened, so one added since is
+    // refused as a lowering on every try.
+    it("after a refused save, sends the categories the page's reload returned", async () => {
+      const stored: TaskRead = {
+        ...EDITABLE,
+        allowed_actions: [...EDITABLE.allowed_actions, 'task.raise_restriction'],
+        restriction_categories: ['financial'],
+      }
+      const reloaded: TaskRead = { ...stored, restriction_categories: ['financial', 'pii'] }
+      const put = vi
+        .spyOn(client, 'PUT')
+        .mockResolvedValueOnce(failed(403, { code: 'forbidden', message: '', details: {} }))
+        .mockResolvedValueOnce(ok({ ...reloaded, restriction_level: 'confidential' }))
+      await mountAt([READER], [ok(stored), ok(reloaded)])
+
+      await chooseAction('Change restriction…')
+      document
+        .querySelector<HTMLInputElement>('dialog[open] input[type=radio][value=confidential]')!
+        .click()
+      document.querySelector<HTMLFormElement>('dialog[open] form')!.requestSubmit()
+      await flushPromises()
+      document.querySelector<HTMLFormElement>('dialog[open] form')!.requestSubmit()
+      await flushPromises()
+
+      expect(put).toHaveBeenCalledTimes(2)
+      expect(put).toHaveBeenLastCalledWith('/api/projects/{key}/tasks/{number}/restriction', {
+        params: { path: { key: 'ERP', number: 7 } },
+        body: { level: 'confidential', categories: ['financial', 'pii'] },
+      })
+    })
+
+    // R0k.1. Bug: the fact left empty, its badge hiding itself while the page counts categories.
+    it('reads "None" with only hidden categories', async () => {
+      await mountAt(
+        [READER],
+        [ok({ ...EDITABLE, effective_restriction_categories: ['financial', 'pii'] })],
+      )
+
+      expect(facts()).toContainEqual(['Restriction', 'None'])
+    })
+
     it('is offered to no one who may neither raise nor lower it', async () => {
       await mountAt([READER], [ok(EDITABLE)])
 

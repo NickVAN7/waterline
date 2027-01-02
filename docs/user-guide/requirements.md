@@ -34,7 +34,8 @@ panel while the list stays filtered. **Clear** brings back the whole tree, and a
 row you selected first stays selected, opened to where it sits, so you can move it.
 
 **Export CSV** saves the requirements the tree shows, as filtered, as a file you can open in a
-spreadsheet. Parents shown only for context are left out.
+spreadsheet. Parents shown only for context are left out. When the project or a row in the file is restricted, the
+file's name ends with the strictest level, such as **confidential**.
 
 ## Create a requirement
 
@@ -79,7 +80,7 @@ description is saved as a new revision.
 approval, as the menu says.
 
 A requirement can be restricted more tightly than its project: under **Actions**, choose
-**Change restriction…** and pick its level and categories. Anyone who edits requirements can
+**Change restriction…** and pick its level. Anyone who edits requirements can
 raise a restriction; only the project's admins can lower it, and never below the project's own.
 
 ## Get it approved

@@ -7,7 +7,7 @@ TypeScript frontend (`frontend/`), docs (`docs/`).
 
 ## Status
 
-S5-C0j (Item panel and subtasks) done; next: S5-C0k (Restriction: categories hidden, exports marked).
+S5-C0k (Restriction: categories hidden, exports marked) done; next: S5-C0l (Smaller list fixes).
 Updated at every checkpoint, and by a design change that changes what's next (DL-315).
 
 ## Docs (source of truth)

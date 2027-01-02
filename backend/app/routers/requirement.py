@@ -124,7 +124,9 @@ async def export_requirements(
 ) -> Response:
     """The tree's matches as a CSV file, without their context ancestors (DL-351): the tree's
     filters, `columns=` in the order asked (every column by default), at most 2,000 rows with
-    `Waterline-Truncated: true` above it; every cell formula-escaped (S3-C14)."""
+    `Waterline-Truncated: true` above it; every cell formula-escaped (S3-C14). With
+    anything restricted in the project or the rows, the file name and `Waterline-Restriction` say
+    so (DL-488)."""
     return csv_response(await RequirementService(session).export(ctx, project, query))
 
 

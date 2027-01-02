@@ -174,7 +174,7 @@ Every entity that can be created can also be updated: workspace, organization, u
 - Create a project: name, key (with the "can't change later" warning), type, modules with
   recommendations (**modules whose features haven't shipped can't be selected**, Oct 21, 2026;
   no module choice at all until one has, DL-402),
-  and optionally its **restriction** level (None / Internal / Confidential) and, until S5-C0k, categories (DL-485).
+  and optionally its **restriction** level (None / Internal / Confidential; its categories aren't offered, DL-485).
   *(Hidden for now: marking it export-controlled, which asks for a confirmation; design-doc
   §3.1.)* **Any org member can create a project and becomes its admin.**
 - Browse the projects I can access, across orgs, and switch between them.
@@ -185,7 +185,7 @@ Every entity that can be created can also be updated: workspace, organization, u
   fixed, with the reason.
 - Turn modules on or off, with the "this hides data" warning. Unshipped modules can't be
   turned on; the section is left out until one has shipped (DL-402).
-- Set the restriction level (and, until S5-C0k, categories, DL-485).
+- Set the restriction level (its categories aren't shown; a save sends them back, DL-485).
 - *(Hidden for now.)* Mark a project export-controlled (inherited admins keep management access
   but lose content access unless they are explicit members); remove the mark (explicit project
   admins only).
@@ -856,7 +856,7 @@ error states; confirm dialog; the export-control confirmation dialogs (API-made 
   alternative to every drag, and password fields that allow paste and password managers; and
   bulk selection (UI-TBL-6 to UI-TBL-8).
 - **Data restriction** (design-doc §3.1; DL-134): a badge in the project header and on items
-  showing the level (None, Internal, Confidential) and, until S5-C0k (DL-485), categories as text,
+  showing the level (Internal, Confidential) and export control as text, no other category (DL-485),
   never color alone (DL-137); the export-control confirmation dialogs, which the UI reaches only on a project made
   export-controlled through the API (adding a member to it), since the UI no longer offers
   export control (DL-133).

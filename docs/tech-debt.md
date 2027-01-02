@@ -441,6 +441,13 @@ Entry format:
 - **Fix by:** S5-C16 (the slice's manual pass applies the spacing override)
 - **Status:** open
 
+### TD-182: A restriction saved from an out-of-date page removes a category added since
+- **Added:** S5-C0k
+- **What:** the restriction endpoints replace the level and every category, with no version check, and the screens send back the categories as last read. One added through the API after the page was read is removed by the next save of someone who may lower the restriction, `export_controlled` on a project included; someone who may only raise gets a 403 and a fresh read
+- **Why:** older than the row (security-reviewer, S5-C0k, minor), which hid the categories, so the person saving can't see it happen. Only the API sets a category, and the change is logged. The fix changes the endpoints, which the row leaves out: `categories` optional in the three restriction requests, and, left out, the stored ones kept, read under the lock already taken
+- **Fix by:** S5-C16 (the slice's tech-debt review)
+- **Status:** open
+
 ## Resolved
 
 ### TD-1: pre-commit has no frontend or generated-file hooks

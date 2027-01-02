@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // An item's ⋯ More actions menu (DL-325): one icon button named with the item ("More actions for
 // ERP-RQ-7", its tooltip `v-tip`), opening PrimeVue's Menu (UI-STY-3). With `row`, a
-// people table row's (UI-TBL-4): "Actions for Jane Doe", smaller and without a border. Only the
+// row's (UI-TBL-4): "Actions for Jane Doe", smaller and without a border. Only the
 // actions given are listed, so the caller passes those `allowed_actions` allow; nothing is rendered
 // without any (hidden, not disabled). A `danger` action comes after a separator, in the danger
 // color. An action its state rules out (a subtask's Move up on the first) stays listed and

@@ -10,7 +10,7 @@ import type { RouteLocationRaw } from 'vue-router'
 import type { components } from '@/api/schema'
 import { DEACTIVATED, NO_RESTRICTION } from '@/app/labels'
 import Badge from '@/components/Badge.vue'
-import RestrictionBadge from '@/views/project/RestrictionBadge.vue'
+import RestrictionBadge, { hasRestrictionBadge } from '@/views/project/RestrictionBadge.vue'
 
 const props = defineProps<{
   projectKey: string
@@ -24,6 +24,11 @@ const props = defineProps<{
 const pair = computed(() => (props.inline ? 'flex gap-2' : 'flex flex-col gap-1'))
 const term = computed(() => (props.inline ? 'min-w-28 shrink-0 leading-6' : ''))
 
+// The restriction that applies, as the badge takes it.
+const restriction = computed(() => ({
+  restriction_level: props.requirement.effective_restriction_level,
+  restriction_categories: props.requirement.effective_restriction_categories,
+}))
 const parent = computed(() => props.requirement.ancestors.at(-1))
 </script>
 
@@ -68,16 +73,7 @@ const parent = computed(() => props.requirement.ancestors.at(-1))
       <dt class="text-sm font-medium text-text-muted" :class="term">Restriction</dt>
       <!-- The restriction that applies, its own with the project's (DL-265). -->
       <dd class="m-0 min-w-0 break-words">
-        <RestrictionBadge
-          v-if="
-            requirement.effective_restriction_level ||
-            requirement.effective_restriction_categories.length
-          "
-          :project="{
-            restriction_level: requirement.effective_restriction_level,
-            restriction_categories: requirement.effective_restriction_categories,
-          }"
-        />
+        <RestrictionBadge v-if="hasRestrictionBadge(restriction)" :project="restriction" />
         <template v-else>{{ NO_RESTRICTION.label }}</template>
       </dd>
     </div>

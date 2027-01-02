@@ -3,7 +3,7 @@
 Read `common.md` first.
 
 - **Prerequisites:** S5-C0j (the details' layout)
-- **Built by:** T0k.1 (O); T0k.2 builder
+- **Built by:** T0k.1, T0k.3 (O); T0k.2 builder
 - **Reviewers:** also `security-reviewer`
 - **Owner's look:** G2's end (after C0m): a restricted project's badge, form, and export
 - **Leaves out:** the API's restriction endpoints and the stored values (DL-485); what
@@ -31,10 +31,11 @@ Read `common.md` first.
   rows: the level, and `export-controlled` when set, in the file name; the level and every category in a
   response header; never a line in the file (DL-488).
 - **R0k.3** With nothing restricted, the export is unchanged: same name, no new header.
+- **R0k.4** A subtask's ⋯ has no border (owner, Jan 2, 2027, from S5-C0j's "Open for the owner").
 
 ## Tasks
 
-### T0k.1 (O) The export's mark
+### T0k.1 (O) (WTL-167) The export's mark
 - **Files:** `backend/app/core/csv.py`, `rules/restriction.py`, `services/requirement.py`,
   `services/task.py`; `backend/tests/unit/rules/test_restriction.py` (**spec**: `spec-test-writer`),
   `backend/tests/api/test_exports.py`, `backend/tests/unit/core/test_csv.py` (which builds a
@@ -58,22 +59,25 @@ Read `common.md` first.
   R0k.2, R0k.3.
 - **Leaves alone:** who may export, the columns, `Waterline-Truncated`.
 
-### T0k.2 The categories leave the screens
+### T0k.2 (WTL-168) The categories leave the screens
 - **Files:** `views/project/RestrictionFields.vue`, `RestrictionBadge.vue`, `CreateProjectDialog.vue`,
   `ProjectSettingsView.vue`, `views/requirement/RestrictionDialog.vue`, `RequirementFacts.vue`,
   `views/task/TaskFacts.vue`, `views/activity/ActivityView.vue`, `app/activity.ts`, `app/labels.ts`; their
   specs; `e2e/projects.spec.ts`, `requirements.spec.ts`.
 - **Change:**
   - `RestrictionFields` loses the group, its model, props, and event. Creating a project sends
-    `restriction_categories: []`. Project settings and the dialog send the categories they loaded, with
-    no field to change them; a 409 reload takes the new ones.
+    `restriction_categories: []`. Neither form holds the categories any more: Project settings sends the
+    project's as last read (`loaded`, so a reload after a refusal takes the new ones, as it does for
+    `export_controlled` today), and an item's page the item's as last read too: the dialog gives its `save`
+    only the level, and `useItemDetail`'s `saveRestriction` adds them (traps.md, "A value a form keeps but
+    doesn't render"; the review).
   - `RestrictionBadge` shows the level, then `export_controlled` alone: "Confidential", "Confidential ·
     Export-controlled", "No restriction level · Export-controlled". With no level and no
     `export_controlled` it draws nothing, and the callers that show "None" instead test the same
-    thing, from one exported `hasRestrictionBadge(restriction)`.
-  - Activity and History: an entry on `restriction_categories` names `export_controlled` when it was added or
-    removed ("changed the restriction from none to Export-controlled"), otherwise reads "changed the
-    restriction".
+    thing, from one `hasRestrictionBadge(restriction)`, exported by `RestrictionBadge.vue`'s own
+    `<script lang="ts">` block (as `FilterBar.vue` exports `isDay`).
+  - Activity and History: an entry on `restriction_categories` reads "changed the restriction". (Only a
+    requirement's or a task's is logged, which can't be `export_controlled`; the review.)
   - Activity's Field filter no longer offers "Restriction categories"; `ActivityView` adds the
     option only while the address has it, so an old link still works and its chip isn't "Unknown".
     `HISTORY_FIELD` keeps its entry.
@@ -82,19 +86,28 @@ Read `common.md` first.
 - **Visible text:** in Project settings, for those who may only raise: "You can raise this project's
   restriction. Lowering its level needs one of its explicit project admins."
 - **Rules:** UI-FBK-6 (the badge is text, icon, and tone).
-- **Tests:** `RestrictionFields.spec.ts` › "no categories are offered". `RestrictionBadge.spec.ts` ›
-  "no badge for hidden categories alone", "export control still shows".
-  `ProjectSettingsView.spec.ts`, `RestrictionDialog.spec.ts` › "saving a level sends the stored
-  categories back". `activity.spec.ts` › "a hidden category's change says only that the restriction
-  changed", "export control is named". `ActivityView.spec.ts` › "Field doesn't offer the categories;
-  an old link's chip names it". `e2e/projects.spec.ts` › a step: no "Categories" on the create
-  dialog or in settings. Replaced: the category assertions in `ProjectHomeView.spec.ts` (~111),
-  `ItemHistory.spec.ts` (~323), `RequirementView.spec.ts` (~874, ~927), `RestrictionBadge.spec.ts` (~26,
-  ~36), `ProjectSettingsView.spec.ts` (~208 to 222, ~606 to 628, which tick `pii`; ~640, the old
-  sentence), `CreateProjectDialog.spec.ts` (~325, which ticks `financial`; ~358, whose 422 now shows in
-  the alert), and `e2e/projects.spec.ts` (~71, ~78, which tick "Financial"). Proves R0k.1.
+- **Tests:** (the fields and the dialog have no spec of their own, nor has `activity.ts`: their cases go in
+  the specs that cover them, `common.md`.) `CreateProjectDialog.spec.ts`, `ProjectSettingsView.spec.ts` ›
+  "no categories are offered". `RestrictionBadge.spec.ts` › "no badge for hidden categories alone", "export
+  control still shows". `ProjectSettingsView.spec.ts`, `RequirementView.spec.ts`, `TaskView.spec.ts` ›
+  "saving a level sends the stored categories back"; the last two › "None" with only hidden categories.
+  `ItemHistory.spec.ts` › "a hidden category's change says only that the restriction changed". `ActivityView.spec.ts` › "Field doesn't offer the categories; an old link's chip names
+  it". `e2e/projects.spec.ts` › a step: no "Categories" on the create dialog or in settings. Replaced: every
+  assertion that ticks or shows a category (Jan 2, 2027): `ProjectHomeView.spec.ts` (104, 111),
+  `ItemHistory.spec.ts` (305 to 323), `RequirementView.spec.ts` (925 to 930, 945 to 983),
+  `RestrictionBadge.spec.ts` (24 to 40), `ProjectSettingsView.spec.ts` (236 to 241, 833 to 854, and the old
+  sentence, 867), `CreateProjectDialog.spec.ts` (325 to 336; 358 to 373, whose 422 now shows in the alert),
+  and `e2e/projects.spec.ts` (71, 78). Proves R0k.1.
 - **Leaves alone:** the export-control confirmation on adding people; the 403 for lowering without the
   right.
+
+### T0k.3 (O) (WTL-169) The subtask's ⋯ without its border
+- **Files:** `views/task/TaskSubtasks.vue`; `TaskSubtasks.spec.ts`, `e2e/task-detail.spec.ts`.
+- **Change:** its `MoreActionsMenu` takes `row`, as a people table's row: smaller, no border.
+- **Visible text:** its name is "Actions for ERP-TA-5.1", its tooltip "Actions" (UI-TBL-4).
+- **Tests:** `menuButton` and the name and tooltip checks of both specs follow; one case: the button
+  has no border class. The item's own ⋯ ("More actions for ERP-TA-5") keeps its name. Proves R0k.4.
+- **Leaves alone:** what the menu lists; where focus goes.
 
 ## Docs
 

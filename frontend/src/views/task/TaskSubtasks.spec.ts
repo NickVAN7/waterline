@@ -70,7 +70,7 @@ const box = (title: string) =>
     )}`,
   )!
 const menuButton = (id: string) =>
-  document.querySelector<HTMLButtonElement>(`button[aria-label="More actions for ${id}"]`)!
+  document.querySelector<HTMLButtonElement>(`button[aria-label="Actions for ${id}"]`)!
 const menuItems = () =>
   [...document.querySelectorAll<HTMLElement>('[role=menuitem]')].map((li) => li.textContent!.trim())
 async function choose(id: string, label: string) {
@@ -358,6 +358,16 @@ describe('TaskSubtasks', () => {
     expect(patch.mock.calls).toHaveLength(1)
   })
 
+  // R0k.4, UI-TBL-4. Bug: the bordered button of Timeline's and Workstreams' rows used here too.
+  it("has no border on a row's menu button, named with the row", async () => {
+    mountChecklist(MANAGER, listOf(THREE))
+    await flushPromises()
+
+    const button = document.querySelector('[data-subtask] button[aria-haspopup=menu]')!
+    expect([...button.classList].filter((c) => c.startsWith('border'))).toEqual([])
+    expect(button.getAttribute('aria-label')).toBe('Actions for ERP-TA-5.1')
+  })
+
   it.each([
     ['', 'Add description'],
     ['Use the vendor sheet.', 'Edit description'],
@@ -619,7 +629,7 @@ describe('TaskSubtasks', () => {
 
       expect(section().querySelector('strong')!.textContent).toBe('vendor')
       // Read under its title, with no button of its own (T0j.4).
-      expect(rowButtons(1)).toEqual(['More actions for ERP-TA-5.1'])
+      expect(rowButtons(1)).toEqual(['Actions for ERP-TA-5.1'])
       await expectNoA11yViolations(document.body)
 
       await edit(1)
@@ -702,7 +712,7 @@ describe('TaskSubtasks', () => {
     })
 
     it.each([
-      ['a manager', MANAGER, ['More actions for ERP-TA-5.1']],
+      ['a manager', MANAGER, ['Actions for ERP-TA-5.1']],
       ['a reader', READER, []],
     ])(
       'offers %s Show more only while a description is cut, then Show less',

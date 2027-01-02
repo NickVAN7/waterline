@@ -19,13 +19,15 @@ import { messageFor, useActionFailure } from '@/composables/useActionFailure'
 import { useAnnouncer } from '@/composables/useAnnouncer'
 import { useLoad } from '@/composables/useLoad'
 
+type Level = components['schemas']['RestrictionLevel']
+type Category = components['schemas']['RestrictionCategory']
 type Item = {
   number: number
   version: number
   title: string
   status: string
-  restriction_level: string | null
-  restriction_categories: string[]
+  restriction_level: Level | null
+  restriction_categories: Category[]
   allowed_actions: Action[]
 }
 
@@ -37,12 +39,15 @@ export type ItemDetailProps = {
   focusHeading: () => void | Promise<void>
 }
 
-export function useItemDetail<T extends Item, S extends string, B>(options: {
+export function useItemDetail<T extends Item, S extends string>(options: {
   props: ItemDetailProps
   /** The item's GET, its status PATCH and its restriction PUT, each typed by its own path. */
   load: () => Promise<T>
   patchStatus: (number: number, version: number, status: S) => Promise<T>
-  putRestriction: (number: number, body: B) => Promise<T>
+  putRestriction: (
+    number: number,
+    body: { level: Level | null; categories: Category[] },
+  ) => Promise<T>
   noun: 'task' | 'requirement'
   /** Its ID as shown ("ERP-TA-4"). */
   id: Ref<string>
@@ -155,8 +160,11 @@ export function useItemDetail<T extends Item, S extends string, B>(options: {
   const dismiss = () =>
     failure.dismiss(() => (statusMenu.value ? statusMenu.value.focus() : focusActions()))
 
-  async function saveRestriction(number: number, body: B) {
-    item.data.value = await options.putRestriction(number, body)
+  // No screen shows the categories (DL-485): they're sent back as the item was last read, so a
+  // reload after a refusal doesn't send stale ones.
+  async function saveRestriction(number: number, level: Level | null) {
+    const categories = item.data.value!.restriction_categories
+    item.data.value = await options.putRestriction(number, { level, categories })
   }
 
   const editing = ref(false)

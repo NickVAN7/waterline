@@ -5,8 +5,8 @@
 //   search of the project's active members; a deactivated lead stays until replaced, which the
 //   help says, DL-296; no lead flagged), and the modules once one has shipped (DL-402), with a
 //   warning when a recommended module, or one holding data, is turned off;
-// - restriction (`project.raise_restriction`): the level and the categories, without export
-//   control (DL-133), which a project made export-controlled through the API keeps;
+// - restriction (`project.raise_restriction`): the level; the stored categories are sent back
+//   unchanged (DL-485);
 // - archive and unarchive (`project.archive`, `project.unarchive`), archiving confirmed first.
 // Loading, the not-found page, and the redirect are `useProjectPage`'s; the saves'
 // handling is `useSettingsSave`'s.
@@ -49,7 +49,6 @@ type ProjectType = components['schemas']['ProjectType']
 type ProjectStatus = components['schemas']['ProjectStatus']
 type ProjectModule = components['schemas']['ProjectModule']
 type Level = components['schemas']['RestrictionLevel']
-type Category = components['schemas']['RestrictionCategory']
 
 const {
   key,
@@ -68,7 +67,7 @@ const values = ref({
   lead_id: '',
   enabled_modules: [] as ProjectModule[],
 })
-const restriction = ref({ level: '' as Level | '', categories: [] as Category[] })
+const restriction = ref({ level: '' as Level | '' })
 const guidance = ref<components['schemas']['ModuleGuidance'] | null>(null)
 // The Lead picker's person; the form holds only the id, which `useSettingsSave` compares.
 const lead = ref<Person | null>(null)
@@ -81,7 +80,7 @@ const detailsErrors = useFormErrors({
   lead_id: 'Lead',
   enabled_modules: 'Modules',
 })
-const restrictionErrors = useFormErrors({ level: 'Restriction', categories: 'Categories' })
+const restrictionErrors = useFormErrors({ level: 'Restriction' })
 const EXPORT_CONTROL_CHANGED =
   "This project's export control changed since you opened it. It has been read again: save again."
 const archiveErrors = useFormErrors({})
@@ -124,11 +123,8 @@ function fillDetails(data: Project) {
 // What's saved, for Save restriction blocked until it differs (UI-TOK-10), as Details'.
 const restrictionSaved = ref({ ...restriction.value })
 function fillRestriction(data: Project) {
-  restriction.value = {
-    level: data.restriction_level ?? '',
-    categories: [...data.restriction_categories],
-  }
-  restrictionSaved.value = { ...restriction.value, categories: [...restriction.value.categories] }
+  restriction.value = { level: data.restriction_level ?? '' }
+  restrictionSaved.value = { ...restriction.value }
 }
 
 // The page's own loads (the first, and Try again's) fill both forms. A reload after an action (a
@@ -324,14 +320,6 @@ async function saveRestriction(): Promise<void> {
   const current = loaded.value
   if (!current || restrict.pending.value) return
   const next = restriction.value
-  // The UI never adds or removes export control (DL-133): it comes from the project as last read,
-  // never from the form, so a reload after a refusal doesn't bring a stale one back.
-  const categories: Category[] = [
-    ...next.categories.filter((c) => c !== 'export_controlled'),
-    ...(current.restriction_categories.includes('export_controlled')
-      ? (['export_controlled'] as const)
-      : []),
-  ]
   await restrict.save({}, async () => {
     const data = await api(
       client.PUT('/api/projects/{key}/restriction', {
@@ -340,7 +328,9 @@ async function saveRestriction(): Promise<void> {
         // the server refuses it where no confirmation is needed (`confirmation_not_needed`).
         body: {
           level: next.level || null,
-          categories,
+          // The form doesn't hold the categories: they're the project's as last read, so a
+          // reload after a refusal doesn't send stale ones (DL-133, DL-485).
+          categories: current.restriction_categories,
         } as components['schemas']['RestrictionUpdate'],
       }),
     ).catch((error: unknown) => {
@@ -683,8 +673,8 @@ const dismissArchiveAlert = () => dismissToSubmit(archiveErrors, archiveForm)
                 Restriction
               </h2>
               <p v-if="raiseOnly" class="m-0 text-text-muted">
-                You can raise this project's restriction. Lowering its level or removing a category
-                needs one of its explicit project admins.
+                You can raise this project's restriction. Lowering its level needs one of its
+                explicit project admins.
               </p>
             </div>
             <form
@@ -704,12 +694,9 @@ const dismissArchiveAlert = () => dismissToSubmit(archiveErrors, archiveForm)
               />
               <RestrictionFields
                 v-model:level="restriction.level"
-                v-model:categories="restriction.categories"
                 prefix="project-settings"
                 :level-error="restrictionErrors.fieldErrors.value.level"
-                :categories-error="restrictionErrors.fieldErrors.value.categories"
                 @edit-level="restrict.edited('level')"
-                @edit-categories="restrict.edited('categories')"
               />
               <div class="flex flex-wrap items-center gap-3">
                 <!-- Primary: one per form (UI-FRM-15), and blocked until changed, as Save settings. -->

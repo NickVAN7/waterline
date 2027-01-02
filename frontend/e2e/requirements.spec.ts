@@ -669,7 +669,7 @@ test("a requirement's side panel: a stored payload doesn't run, and its status c
       .getByText('Draft', { exact: true })
       .evaluate((el) => getComputedStyle(el).whiteSpace),
   ).toBe('nowrap')
-  // Only the tree's: any other badge wraps, or a long one (a restriction with every category)
+  // Only the tree's: any other badge wraps, or a long one ("No restriction level · Export-controlled")
   // would push a 320px page sideways.
   expect(
     await panel

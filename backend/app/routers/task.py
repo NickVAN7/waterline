@@ -80,7 +80,8 @@ async def export_tasks(
 ) -> Response:
     """The task list as a CSV file: its filters and sort, `columns=` in the order asked (every
     column by default), at most 2,000 rows with `Waterline-Truncated: true` above it; every
-    cell formula-escaped (S3-C14)."""
+    cell formula-escaped (S3-C14). With anything restricted in the project or the rows, the file
+    name and `Waterline-Restriction` say so (DL-488)."""
     return csv_response(await TaskService(session).export(ctx, project, query))
 
 

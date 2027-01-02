@@ -150,6 +150,13 @@ const chip = (name: string) =>
   [...document.querySelectorAll<HTMLButtonElement>('button')].find(
     (b) => b.textContent!.trim() === name,
   )
+// Add filter's menu and the popover it opens, as in FilterBar's spec.
+const menuItem = (label: string) =>
+  [...document.querySelectorAll<HTMLElement>('[role=menuitem]')]
+    .find((li) => li.textContent!.trim() === label)!
+    .querySelector<HTMLElement>('[data-pc-section=itemcontent]')!
+const filterOptions = () =>
+  [...document.querySelectorAll('[role=dialog] label')].map((l) => l.textContent!.trim())
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -269,6 +276,26 @@ describe('ActivityView', () => {
     expect(chip('Person: Me')).toBeDefined()
     expect(chip('Field: Status')).toBeDefined()
     expect(chip('Date: Dec 1, 2026 – Dec 7, 2026')).toBeDefined()
+  })
+
+  // R0k.1, DL-485. Bugs: the hidden categories still offered; or dropped from the labels too, so an
+  // old link's filter is lost or its chip reads "Unknown".
+  it("Field doesn't offer the categories; an old link's chip names it", async () => {
+    const { get, router } = await mountAt([READER], [feed([TASK])])
+    await savedFiltersAsked()
+    menuItem('Field').click()
+    await flushPromises()
+    const offered = filterOptions()
+    expect(offered).toContain('Restriction level')
+    expect(offered).not.toContain('Restriction categories')
+
+    await router.replace('/acme/projects/ERP/activity?field=restriction_categories')
+    await flushPromises()
+
+    expect(feedCalls(get).at(-1)![1]).toEqual({
+      params: { path: { key: 'ERP' }, query: { field: ['restriction_categories'] } },
+    })
+    expect(chip('Field: Restriction categories')).toBeDefined()
   })
 
   it("sends System as the API's actor is null, without any person", async () => {

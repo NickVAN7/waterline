@@ -605,7 +605,8 @@ Every endpoint follows these; the `new-area` skill carries them into later slice
   order for the project).
 - **CSV export** (from Slice 3; `docs/reviews/s3/S3-plan.md`, C2) is a sibling endpoint,
   `…/export.csv`, taking the list's own query parameters plus `columns=`, with the list's
-  scoping and cap; every cell is formula-escaped.
+  scoping and cap; every cell is formula-escaped. The strictest restriction among the project and
+  the exported rows marks the file name and the `Waterline-Restriction` header (DL-488, S5-C0k).
 - **Pickers search on the server** (from Slice 3; S3-plan C3): `?q=` on the candidates endpoint,
   offset-paged, never a client-filtered first page.
 - **Sorting:** `?sort=name,-created_at`, from a per-endpoint allowlist; `id` is always the last

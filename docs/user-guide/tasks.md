@@ -123,7 +123,8 @@ it, it reloads to show the latest: move the task again if you still need to.
 ## Export the list
 
 **Export CSV** saves the list as it's searched, filtered, and sorted, as a file you can open in a
-spreadsheet.
+spreadsheet. When the project or a row in the file is restricted, the
+file's name ends with the strictest level, such as **confidential**.
 
 ## Who can do this
 

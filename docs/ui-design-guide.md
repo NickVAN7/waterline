@@ -979,10 +979,10 @@ render inside the full shell when signed in.
   tone: the archived project (info tone, "This project is archived. It is read-only."). **They
   are not dismissible**: they state what the page is, not that something happened. A project's
   **restriction** is a badge in the project header, not a banner (DL-137; from S2-C0d): the level
-  and each category as text, with the tone's icon (Internal info, Confidential warning;
-  categories with no level show "No restriction level" in Internal's tone; a project with no
-  level and no categories has none), never color alone. From S5-C0k the badge leaves out every
-  category but `export_controlled`, and there is none for the others alone (DL-485). The badge starts with a visually hidden
+  as text, then "Export-controlled" when that category is set, with the tone's icon (Internal info,
+  Confidential warning; export control with no level shows "No restriction level" in Internal's
+  tone), never color alone. No other category shows, and there is no badge for the others alone, nor
+  for a project with neither (DL-485, S5-C0k). The badge starts with a visually hidden
   "Restriction: ", so read alone it says what it is (DL-179; from S2-C0g). A content item's
   badge (a requirement's, from S2-C18) shows its effective restriction, its own with the
   project's (design-doc §3.1, DL-265). A "Deactivated" neutral badge follows a deactivated

@@ -150,10 +150,12 @@ const filters = computed<EnumFilter[]>(() => {
     {
       name: 'field',
       label: 'Field',
-      options: Object.entries(HISTORY_FIELD).map(([value, label]) => ({
-        value,
-        label: upper(label!),
-      })),
+      // No screen shows the categories (DL-485): offered only while an old link's address has it.
+      options: Object.entries(HISTORY_FIELD)
+        .filter(
+          ([value]) => value !== 'restriction_categories' || chosen.value.field?.includes(value),
+        )
+        .map(([value, label]) => ({ value, label: upper(label!) })),
     },
     { name: 'changed_at', label: 'Date', date: true, options: [] },
   ]

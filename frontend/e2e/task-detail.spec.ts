@@ -243,7 +243,7 @@ async function openNarrowPanel(page: Page, testInfo: TestInfo, height = 800) {
   const dialog = page.getByRole('dialog', { name: `Tooltip ${stamp}` })
   await expect(dialog.getByRole('heading', { name: `Tooltip ${stamp}` })).toBeFocused()
   const id = `ERP-TA-${number}.1`
-  const more = dialog.getByRole('button', { name: `More actions for ${id}` })
+  const more = dialog.getByRole('button', { name: `Actions for ${id}`, exact: true })
   await expect(more).toBeAttached()
   return {
     dialog,
@@ -391,13 +391,25 @@ test.describe('below 80rem, the panel a modal dialog', () => {
     await expect.poll(() => offBy(4, copy, tooltip, 'under')).toBeLessThanOrEqual(1)
     await expect.poll(() => offBy(0, copy, tooltip, 'center')).toBeLessThanOrEqual(1)
 
-    // The subtask's menu, at the panel's right edge: centered, its tooltip would leave the window.
+    // The subtask's menu, at the panel's right edge. Its "Actions" fits there (S5-C0k), so the tooltip
+    // is made as wide as a longer name's: centered, that one would leave the window.
     await more.hover()
-    await expect(tooltip).toHaveText('More actions')
+    await expect(tooltip).toHaveText('Actions')
     await expect.poll(() => offBy(4, more, tooltip, 'under')).toBeLessThanOrEqual(1)
+    await tooltip.evaluate((tip) => (tip.style.minWidth = '8rem'))
+    const rightEdge = async () => {
+      const tip = (await tooltip.boundingBox())!
+      return tip.x + tip.width
+    }
+    await expect.poll(rightEdge).toBeLessThanOrEqual(1000)
     const [at, tip] = [(await more.boundingBox())!, (await tooltip.boundingBox())!]
     expect(at.x + at.width / 2 + tip.width / 2).toBeGreaterThan(1000)
-    expect(tip.x + tip.width).toBeLessThanOrEqual(1000)
+    await tooltip.evaluate((tip) => (tip.style.minWidth = ''))
+
+    // Off it first, and its tooltip gone: the next button's says "Actions" too, so the text alone
+    // would pass on the one still showing.
+    await dialog.getByRole('heading', { name: /^Tooltip / }).hover()
+    await expect(tooltip).toBeHidden()
 
     // The window's foot just under the Actions button.
     const actions = dialog.getByRole('button', { name: 'Actions', exact: true })
@@ -460,7 +472,7 @@ test.describe('below 80rem, the panel a modal dialog', () => {
     await expect(more).toBeFocused()
     await expect(more).toBeInViewport({ ratio: 1 })
     await pastItsHide(page)
-    await expect(tooltip).toHaveText('More actions')
+    await expect(tooltip).toHaveText('Actions')
     await expect(tooltip).toBeVisible()
     await expect.poll(() => offBy(4, more, tooltip, 'under')).toBeLessThanOrEqual(1)
   })
@@ -488,7 +500,7 @@ test.describe('below 80rem, the panel a modal dialog', () => {
 
     await expect(ids).toHaveText([/\.2$/, /\.1$/])
     await expect(more).toBeFocused()
-    await expect(tooltip).toHaveText('More actions')
+    await expect(tooltip).toHaveText('Actions')
     await expect.poll(() => offBy(4, more, tooltip, 'under')).toBeLessThanOrEqual(1)
   })
 
@@ -541,7 +553,7 @@ test.describe('below 80rem, the panel a modal dialog', () => {
     await expectNoA11yViolations(page)
 
     // Move ERP-TA-n.1 to the bottom, from its menu, by the keyboard: its own row's node moves.
-    const menu = dialog.getByRole('button', { name: `More actions for ERP-TA-${number}.1` })
+    const menu = dialog.getByRole('button', { name: `Actions for ERP-TA-${number}.1`, exact: true })
     await menu.focus()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('menuitem', { name: 'Move up (already first)' })).toBeVisible()
@@ -561,7 +573,9 @@ test.describe('below 80rem, the panel a modal dialog', () => {
     await expect(menu).toBeFocused()
 
     // Delete ERP-TA-n.3, confirmed: focus to the row after it.
-    await dialog.getByRole('button', { name: `More actions for ERP-TA-${number}.3` }).click()
+    await dialog
+      .getByRole('button', { name: `Actions for ERP-TA-${number}.3`, exact: true })
+      .click()
     await page.getByRole('menuitem', { name: 'Delete…' }).click()
     const confirm = page.getByRole('dialog', { name: `Delete ERP-TA-${number}.3?` })
     await confirm.getByRole('button', { name: 'Delete' }).click()
@@ -603,7 +617,7 @@ test.describe('below 80rem, the panel a modal dialog', () => {
     const dialog = page.getByRole('dialog', { name: `Described ${stamp}` })
     const id = `ERP-TA-${number}.1`
 
-    await dialog.getByRole('button', { name: `More actions for ${id}` }).click()
+    await dialog.getByRole('button', { name: `Actions for ${id}`, exact: true }).click()
     await page.getByRole('menuitem', { name: 'Add description', exact: true }).click()
     const editor = dialog.getByRole('textbox', { name: `Description of ${id}`, exact: true })
     await expect(editor).toBeFocused()

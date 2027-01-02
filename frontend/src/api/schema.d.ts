@@ -1242,7 +1242,9 @@ export interface paths {
          * Export Requirements
          * @description The tree's matches as a CSV file, without their context ancestors (DL-351): the tree's
          *     filters, `columns=` in the order asked (every column by default), at most 2,000 rows with
-         *     `Waterline-Truncated: true` above it; every cell formula-escaped (S3-C14).
+         *     `Waterline-Truncated: true` above it; every cell formula-escaped (S3-C14). With
+         *     anything restricted in the project or the rows, the file name and `Waterline-Restriction` say
+         *     so (DL-488).
          */
         get: operations["export_requirements_api_projects__key__requirements_export_csv_get"];
         put?: never;
@@ -1754,7 +1756,8 @@ export interface paths {
          * Export Tasks
          * @description The task list as a CSV file: its filters and sort, `columns=` in the order asked (every
          *     column by default), at most 2,000 rows with `Waterline-Truncated: true` above it; every
-         *     cell formula-escaped (S3-C14).
+         *     cell formula-escaped (S3-C14). With anything restricted in the project or the rows, the file
+         *     name and `Waterline-Restriction` say so (DL-488).
          */
         get: operations["export_tasks_api_projects__key__tasks_export_csv_get"];
         put?: never;

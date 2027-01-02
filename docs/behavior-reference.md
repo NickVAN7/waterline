@@ -78,6 +78,14 @@ messages, layouts, and addresses are left to the screens and their tests (pruned
   What applies to an item is the stricter of its own level and its project's, with both sets of
   categories, so an item on a Confidential project is Confidential without a restriction of its
   own; an item's None means "same as the project".
+- No screen shows the categories Financial, Proprietary, and Personal data (PII), since they
+  restrict nothing. They're set only through the API; saving a restriction on a screen keeps them
+  (but one added since the page was opened is lost, TD-182), and a change to them reads "changed
+  the restriction" in History and Activity.
+- An exported CSV's file name ends with the strictest level among the project and the rows in it
+  (`-confidential`), then `-export-controlled` on such a project. On a project with no
+  restriction, filtering the restricted rows out leaves it unmarked. The file itself has no added
+  line, which would break a spreadsheet import.
 - Members may raise an item's restriction; only the project's admins may lower it. None and
   Internal count as the same level, so a member may switch between them. It's never below the
   project's own.

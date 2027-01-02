@@ -100,7 +100,7 @@ async function submit(wrapper: Wrapper) {
   await flushPromises()
 }
 
-const categoryBox = (wrapper: Wrapper, value: string) =>
+const moduleBox = (wrapper: Wrapper, value: string) =>
   wrapper.get<HTMLInputElement>(`input[type=checkbox][value=${value}]`)
 
 beforeEach(() => {
@@ -165,14 +165,14 @@ describe('CreateProjectDialog', () => {
     expect(text).toContain('Sprints · Recommended for Software · Not available yet')
     expect(text).toContain('Plan work in sprints.')
     expect(text).toContain('RAID log · Not available yet')
-    expect(categoryBox(wrapper, 'sprints').element.disabled).toBe(true)
-    expect(categoryBox(wrapper, 'raid').element.disabled).toBe(true)
-    expect(categoryBox(wrapper, 'github').element.disabled).toBe(false)
+    expect(moduleBox(wrapper, 'sprints').element.disabled).toBe(true)
+    expect(moduleBox(wrapper, 'raid').element.disabled).toBe(true)
+    expect(moduleBox(wrapper, 'github').element.disabled).toBe(false)
     // The reason is in the box's own label, so its name: no description repeats it.
-    expect(categoryBox(wrapper, 'sprints').element.labels![0]!.textContent).toContain(
+    expect(moduleBox(wrapper, 'sprints').element.labels![0]!.textContent).toContain(
       'Not available yet',
     )
-    expect(categoryBox(wrapper, 'sprints').attributes('aria-describedby')).toBeUndefined()
+    expect(moduleBox(wrapper, 'sprints').attributes('aria-describedby')).toBeUndefined()
     await expectNoA11yViolations(wrapper)
   })
 
@@ -181,10 +181,10 @@ describe('CreateProjectDialog', () => {
     await fill(wrapper)
 
     await wrapper.get('#create-project-type').setValue('general')
-    expect(categoryBox(wrapper, 'github').element.checked).toBe(false)
+    expect(moduleBox(wrapper, 'github').element.checked).toBe(false)
     await wrapper.get('#create-project-type').setValue('software')
-    expect(categoryBox(wrapper, 'github').element.checked).toBe(true)
-    await categoryBox(wrapper, 'github').setValue(false)
+    expect(moduleBox(wrapper, 'github').element.checked).toBe(true)
+    await moduleBox(wrapper, 'github').setValue(false)
     await wrapper.get('#create-project-type').setValue('general')
     await wrapper.get('#create-project-type').setValue('software')
     await submit(wrapper)
@@ -322,18 +322,28 @@ describe('CreateProjectDialog', () => {
     expect(wrapper.text()).not.toContain('Export-controlled')
   })
 
-  it('sends a level and categories without any confirmation when not export-controlled', async () => {
+  // R0k.1, DL-485: nor by a group with nothing in it.
+  it('no categories are offered', async () => {
+    const { wrapper } = await openDialog()
+
+    const legends = wrapper.findAll('legend').map((l) => l.text())
+    expect(legends).toContain('Restriction')
+    expect(legends).not.toContain('Categories')
+    expect(wrapper.text()).not.toMatch(/Financial|Proprietary|Personal data/)
+    await expectNoA11yViolations(document.body)
+  })
+
+  it('sends a level, and no category, without any confirmation when not export-controlled', async () => {
     const { wrapper, post } = await openDialog()
     await fill(wrapper)
 
     await wrapper.get('input[type=radio][value=confidential]').setValue(true)
-    await categoryBox(wrapper, 'financial').setValue(true)
     await submit(wrapper)
 
     const body = sent(post)
     expect(body).toMatchObject({
       restriction_level: 'confidential',
-      restriction_categories: ['financial'],
+      restriction_categories: [],
     })
     expect('export_control_confirmed' in body).toBe(false)
     expect('confirmed_member_ids' in body).toBe(false)
@@ -355,7 +365,9 @@ describe('CreateProjectDialog', () => {
     ])
   })
 
-  it('shows a categories 422 under the categories, tied to the group (UI-FRM-5)', async () => {
+  // The form has no such field (S5-C0k). Bug: the 422 matched to a field that isn't there, so
+  // nothing says why the project wasn't created.
+  it('shows a categories 422 in the alert, focused', async () => {
     const { wrapper, post } = await openDialog()
     post.mockResolvedValue(
       validationFailed([
@@ -366,11 +378,9 @@ describe('CreateProjectDialog', () => {
 
     await submit(wrapper)
 
-    const group = wrapper.get('#create-project-restriction-categories')
-    expect(group.attributes('aria-invalid')).toBe('true')
-    expect(group.attributes('aria-describedby')).toBe('create-project-categories-error')
-    expect(wrapper.get('#create-project-categories-error').text()).toBe('Not a category.')
-    expect(document.activeElement?.id).toBe('create-project-restriction-categories')
+    const alert = wrapper.find('[role=alert]')
+    expect(alert.exists() && alert.text()).toContain('Not a category.')
+    expect(document.activeElement?.closest('[role=alert]')).not.toBeNull()
   })
 
   it('on a 403, says so and reloads /me, so New project goes if it must (UI-FRM-7)', async () => {

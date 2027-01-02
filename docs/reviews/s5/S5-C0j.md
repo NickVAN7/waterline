@@ -219,3 +219,6 @@ Beside the answers under "Questions and answers" and the owner's pick:
    leave it, or add the title to those messages. Recommendation: leave it; they are rare, and dismissing one goes back to
    the row.
 3. **⋯'s border:** asked with the pick and not answered; it keeps it. Recommendation: drop it, for a quieter row.
+
+**The owner's answers, Jan 2, 2027:** (1) the ID stays at the row's right end; (2) the messages keep naming a subtask by its
+ID alone; (3) ⋯ loses its border, built in S5-C0k (T0k.3).

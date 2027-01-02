@@ -6954,7 +6954,7 @@
           "requirement"
         ],
         "summary": "Export Requirements",
-        "description": "The tree's matches as a CSV file, without their context ancestors (DL-351): the tree's\nfilters, `columns=` in the order asked (every column by default), at most 2,000 rows with\n`Waterline-Truncated: true` above it; every cell formula-escaped (S3-C14).",
+        "description": "The tree's matches as a CSV file, without their context ancestors (DL-351): the tree's\nfilters, `columns=` in the order asked (every column by default), at most 2,000 rows with\n`Waterline-Truncated: true` above it; every cell formula-escaped (S3-C14). With\nanything restricted in the project or the rows, the file name and `Waterline-Restriction` say\nso (DL-488).",
         "operationId": "export_requirements_api_projects__key__requirements_export_csv_get",
         "parameters": [
           {
@@ -10561,7 +10561,7 @@
           "task"
         ],
         "summary": "Export Tasks",
-        "description": "The task list as a CSV file: its filters and sort, `columns=` in the order asked (every\ncolumn by default), at most 2,000 rows with `Waterline-Truncated: true` above it; every\ncell formula-escaped (S3-C14).",
+        "description": "The task list as a CSV file: its filters and sort, `columns=` in the order asked (every\ncolumn by default), at most 2,000 rows with `Waterline-Truncated: true` above it; every\ncell formula-escaped (S3-C14). With anything restricted in the project or the rows, the file\nname and `Waterline-Restriction` say so (DL-488).",
         "operationId": "export_tasks_api_projects__key__tasks_export_csv_get",
         "parameters": [
           {

@@ -405,12 +405,12 @@ v1 they drive badges, logging, and the export-control access rules below. Column
 
   | Rule | Arrives |
   |---|---|
-  | A badge in the project header and on items: the level (and, until S5-C0k, the categories), as text, never color alone (DL-137) | v1 |
-  | The categories but `export_controlled` restrict nothing, so from S5-C0k no screen shows or edits them; the API and stored values stay (DL-485) | Slice 5 |
+  | A badge in the project header and on items: the level, and `export_controlled` when set, as text, never color alone (DL-137, DL-485) | v1 |
+  | The categories but `export_controlled` restrict nothing, so no screen shows or edits them (History and Activity say only "changed the restriction"); the API and stored values stay, and a form that saves a restriction sends them back (DL-485, S5-C0k) | Slice 5 |
   | Changes logged: `audit_event` for projects (§10.1), `activity_log` for items (§10) | v1 |
   | The export-controlled rules above | v1 |
   | Notifications show no content for Confidential and above, only a link | v1.5 |
-  | Exports carry the strictest restriction among the project and the exported rows: the level (and `export-controlled`) in the file name, the level and categories in an HTTP response header, never a line inside the file, which would break a spreadsheet import (DL-481, DL-488) | Slice 5 |
+  | Exports carry the strictest restriction among the project and the exported rows: the level (and `export-controlled`) in the file name, the level and categories in an HTTP response header (`Waterline-Restriction`), never a line inside the file, which would break a spreadsheet import (DL-481, DL-488) | Slice 5 |
   | AI features: never `export_controlled`; Confidential only through a workspace-approved provider | v2 |
   | Retention rules per level or category | v2+ |
 

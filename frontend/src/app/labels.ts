@@ -10,7 +10,6 @@ type TaskStatus = components['schemas']['TaskStatus']
 type TaskType = components['schemas']['TaskType']
 type RequirementStatus = components['schemas']['RequirementStatus']
 type RestrictionLevel = components['schemas']['RestrictionLevel']
-type RestrictionCategory = components['schemas']['RestrictionCategory']
 export type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info'
 
 export type BadgeLabel = { label: string; tone: Tone; icon: IconName }
@@ -188,20 +187,15 @@ export function sameAsProject(level: RestrictionLevel | null): string {
   return `Same as the project (${level ? RESTRICTION_LEVEL[level].label : 'no level'})`
 }
 
-/** The badge for categories with no level, in Internal's tone (UI-FBK-6). */
+/** The badge for export control with no level, in Internal's tone (UI-FBK-6). */
 export const NO_RESTRICTION_LEVEL: BadgeLabel = {
   label: 'No restriction level',
   tone: RESTRICTION_LEVEL.internal.tone,
   icon: RESTRICTION_LEVEL.internal.icon,
 }
 
-/** Why content is sensitive (design-doc §3.1). */
-export const RESTRICTION_CATEGORY: Record<RestrictionCategory, string> = {
-  financial: 'Financial',
-  proprietary: 'Proprietary',
-  pii: 'Personal data (PII)',
-  export_controlled: 'Export-controlled',
-}
+/** The one restriction category a screen shows (design-doc §3.1, DL-485). */
+export const EXPORT_CONTROLLED = 'Export-controlled'
 
 /** A project with no lead is flagged (UI-SHL-6). */
 export const NO_LEAD: BadgeLabel = { label: 'No lead', tone: 'warning', icon: 'warning' }

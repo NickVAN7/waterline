@@ -62,6 +62,7 @@ from app.services.ordering import anchor_position
 from app.services.phase import PhaseService
 from app.services.project import (
     check_item_restriction,
+    export_restriction,
     lift_items,
     lift_restored,
     register_on_restriction_changed,
@@ -694,6 +695,7 @@ class TaskService(ItemService[Task]):
             header=[TASK_HEADERS[c] for c in columns],
             rows=[[row[c] for c in columns] for row in map(values, rows)],
             truncated=truncated,
+            restriction=export_restriction(project, rows),
         )
 
     async def for_requirement(self, ctx: AuthzContext, requirement: Requirement) -> TaskList:

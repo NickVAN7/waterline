@@ -233,12 +233,12 @@ describe('ProjectSettingsView', () => {
     const shown = project({ restriction_level: 'confidential', allowed_actions: ADMIN })
     const { wrapper } = await mountAt(shown)
     vi.spyOn(client, 'PUT').mockResolvedValue(
-      ok(project({ ...shown, restriction_categories: ['pii'] })),
+      ok(project({ ...shown, restriction_level: 'internal' })),
     )
     const blocked = () => button(wrapper, 'Save restriction').attributes('aria-disabled') === 'true'
     expect(blocked()).toBe(true)
 
-    await wrapper.get('input[type=checkbox][value=pii]').setValue(true)
+    await wrapper.get('input[type=radio][value=internal]').setValue(true)
     expect(blocked()).toBe(false)
     await submitForm(wrapper, 1)
 
@@ -829,30 +829,66 @@ describe('ProjectSettingsView', () => {
     expect(wrapper.text()).toContain('Restriction saved.')
   })
 
-  it("offers no export control, and keeps the one it doesn't show (DL-133)", async () => {
-    const shown = project({ restriction_categories: ['export_controlled'], allowed_actions: ADMIN })
-    const { wrapper } = await mountAt(shown)
-    const put = vi.spyOn(client, 'PUT').mockResolvedValue(
-      ok(
-        project({
-          ...shown,
-          restriction_level: 'confidential',
-          restriction_categories: ['pii', 'export_controlled'],
-        }),
-      ),
+  // R0k.1, DL-485: nor by a group with nothing in it.
+  it('no categories are offered', async () => {
+    const { wrapper } = await mountAt(
+      project({ restriction_categories: ['financial'], allowed_actions: ADMIN }),
     )
+
+    const legends = wrapper.findAll('legend').map((l) => l.text())
+    expect(legends).toContain('Restriction')
+    expect(legends).not.toContain('Categories')
+    expect(wrapper.text()).not.toMatch(/Financial|Proprietary|Personal data/)
+    await expectNoA11yViolations(wrapper)
+  })
+
+  // R0k.1, DL-485. Bugs: a save that clears what the form no longer shows; or one that sends what
+  // the page opened with, so a category added since is refused as a lowering every time.
+  it('saving a level sends the stored categories back, as last read', async () => {
+    const shown = project({
+      restriction_categories: ['financial', 'pii'],
+      allowed_actions: ['project.view', 'project.raise_restriction'],
+    })
+    const reloaded = project({
+      ...shown,
+      restriction_categories: ['financial', 'pii', 'proprietary'],
+    })
+    const { wrapper } = await mountAt(shown, [reloaded])
+    const put = vi
+      .spyOn(client, 'PUT')
+      .mockResolvedValueOnce(failed(403, { code: 'forbidden', message: 'Forbidden.', details: {} }))
+      .mockResolvedValueOnce(ok(project({ ...reloaded, restriction_level: 'confidential' })))
+    await wrapper.get('input[type=radio][value=confidential]').setValue(true)
+
+    await submitForm(wrapper, 0)
+    await submitForm(wrapper, 0)
+
+    expect(body(put)).toEqual({ level: 'confidential', categories: ['financial', 'pii'] })
+    expect(body(put, 1)).toEqual({
+      level: 'confidential',
+      categories: ['financial', 'pii', 'proprietary'],
+    })
+    expect(wrapper.text()).toContain('Restriction saved.')
+  })
+
+  it("offers no export control, and keeps the one it doesn't show (DL-133)", async () => {
+    const shown = project({
+      restriction_categories: ['pii', 'export_controlled'],
+      allowed_actions: ADMIN,
+    })
+    const { wrapper } = await mountAt(shown)
+    const put = vi
+      .spyOn(client, 'PUT')
+      .mockResolvedValue(ok(project({ ...shown, restriction_level: 'confidential' })))
 
     expect(wrapper.find('input[type=checkbox][value=export_controlled]').exists()).toBe(false)
     await wrapper.get('input[type=radio][value=confidential]').setValue(true)
-    await wrapper.get('input[type=checkbox][value=pii]').setValue(true)
     await submitForm(wrapper, 1)
 
     expect(openDialog(wrapper)).toBeUndefined()
     expect(body(put)).toEqual({ level: 'confidential', categories: ['pii', 'export_controlled'] })
     expect(wrapper.text()).toContain('Restriction saved.')
-    expect(wrapper.get('header').text()).toContain(
-      'Confidential · Personal data (PII), Export-controlled',
-    )
+    expect(wrapper.get('header').text()).toContain('Confidential · Export-controlled')
   })
 
   it('sends a level change without asking, and says when lowering needs an explicit admin', async () => {
@@ -864,7 +900,7 @@ describe('ProjectSettingsView', () => {
     const put = vi.spyOn(client, 'PUT').mockResolvedValue(ok(shown))
 
     expect(wrapper.text()).toContain(
-      'Lowering its level or removing a category needs one of its explicit project admins.',
+      "You can raise this project's restriction. Lowering its level needs one of its explicit project admins.",
     )
     expect(wrapper.find('#project-settings-name').exists()).toBe(false)
     await wrapper.get('input[type=radio][value=confidential]').setValue(true)

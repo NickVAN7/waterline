@@ -574,6 +574,7 @@ function actions(subtask: Subtask, at: number): MoreAction[] {
           >
           <MoreActionsMenu
             v-if="manages"
+            row
             :name="subtaskId(subtask)"
             :actions="actions(subtask, at)"
           />

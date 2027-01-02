@@ -5,7 +5,7 @@
  * (DL-116, DL-120), the page's data is reloaded: the form keeps what was typed if they still may
  * save, or goes read-only with its alert focused (UI-FRM-7). `unchanged` is true while the values are
  * what's saved, for a Save blocked until something changes (UI-TOK-10, R14.4); a list's order
- * doesn't count (a category ticked off and on again is no change).
+ * doesn't count (a module ticked off and on again is no change).
  */
 import { computed, ref, type Ref } from 'vue'
 

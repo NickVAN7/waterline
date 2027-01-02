@@ -24,8 +24,8 @@ themselves are `docs/ui-design-guide.md`'s, by ID.
   `aria-hidden` when the landmark or its control already says it: never a caption and a
   matching `aria-label`, read twice (UI-SHL-5; S3-C0j review).
 - A style added to a shared component (`Badge`'s no-wrap) is checked against that component's
-  longest real content at 320 px and at the split pane's narrowest (a restriction badge with
-  every category), or goes only where it's needed (the tree's status cell; S3-C0n trial).
+  longest real content at 320 px and at the split pane's narrowest (the badge "No
+  restriction level · Export-controlled"), or goes only where it's needed (the tree's status cell; S3-C0n trial).
 - Text a user entered (a person's or a phase's name) is never `whitespace-nowrap` without a way
   to break (`min-w-0 break-words`): a fact that can't shrink scrolls the 400 px pane and the
   320 px overlay sideways (S4-C16a review).

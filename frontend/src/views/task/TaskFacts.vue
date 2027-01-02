@@ -14,7 +14,7 @@ import { computed } from 'vue'
 import type { components } from '@/api/schema'
 import { calendarDay, DEACTIVATED, DELETED, NO_REQUIREMENT, NO_RESTRICTION } from '@/app/labels'
 import Badge from '@/components/Badge.vue'
-import RestrictionBadge from '@/views/project/RestrictionBadge.vue'
+import RestrictionBadge, { hasRestrictionBadge } from '@/views/project/RestrictionBadge.vue'
 
 type Task = components['schemas']['TaskRead']
 
@@ -31,6 +31,11 @@ const props = defineProps<{
 const pair = computed(() => (props.inline ? 'flex gap-2' : 'flex flex-col gap-1'))
 const term = computed(() => (props.inline ? 'min-w-28 shrink-0 leading-6' : ''))
 
+// The restriction that applies, as the badge takes it.
+const restriction = computed(() => ({
+  restriction_level: props.task.effective_restriction_level,
+  restriction_categories: props.task.effective_restriction_categories,
+}))
 const day = (value: string | null) => (value ? calendarDay(value) : 'None')
 const amount = (value: string | null) => (value === null ? 'None' : Number(value).toLocaleString())
 
@@ -131,13 +136,7 @@ const planning = computed(() => [
     <dt class="text-sm font-medium text-text-muted" :class="term">Restriction</dt>
     <!-- The restriction that applies, its own with the project's (DL-265). -->
     <dd class="m-0 min-w-0 break-words">
-      <RestrictionBadge
-        v-if="task.effective_restriction_level || task.effective_restriction_categories.length"
-        :project="{
-          restriction_level: task.effective_restriction_level,
-          restriction_categories: task.effective_restriction_categories,
-        }"
-      />
+      <RestrictionBadge v-if="hasRestrictionBadge(restriction)" :project="restriction" />
       <template v-else>{{ NO_RESTRICTION.label }}</template>
       <!-- In edit mode: it's changed apart from the form (DL-251). -->
       <span v-if="part === 'restriction' && restrictable" class="block text-sm text-text-muted"

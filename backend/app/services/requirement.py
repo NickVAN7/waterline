@@ -85,6 +85,7 @@ from app.services.item import ItemService
 from app.services.numbering import NumberingService
 from app.services.project import (
     check_item_restriction,
+    export_restriction,
     lift_items,
     lift_restored,
     register_on_restriction_changed,
@@ -752,6 +753,7 @@ class RequirementService(ItemService[Requirement]):
             header=[REQUIREMENT_HEADERS[c] for c in columns],
             rows=[[row[c] for c in columns] for row in map(values, matches)],
             truncated=truncated,
+            restriction=export_restriction(project, matches),
         )
 
     async def tree(self, ctx: AuthzContext, project: Project, query: BaseModel) -> RequirementTree:

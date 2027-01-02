@@ -814,9 +814,11 @@ with the list's own action and loader, registered **before** the list's `…/{nu
 query model plus `columns=`, a `StrEnum` of the columns in their default order in `app/enums.py`.
 The service reads the rows through the same private method as the list (so its filters, scoping,
 and cap can't drift), builds a `CsvExport` (file name `{KEY}-<list>-{date}.csv`, headers, each
-row's values in `selected(query.columns, list(MyColumn))` order, `truncated`), and the router
+row's values in `selected(query.columns, list(MyColumn))` order, `truncated`, and `restriction`,
+which is `export_restriction(project, rows)` of the rows in the file, DL-488), and the router
 returns `csv_response(export)`: UTF-8 with a BOM, CRLF, every value cell through `cell()`
-(formula escaping), `Waterline-Truncated: true` when capped. Values read as on screen: labels
+(formula escaping), `Waterline-Truncated: true` when capped, and the restriction in the file name
+and `Waterline-Restriction`. Values read as on screen: labels
 from `app/core/labels.py` (a new enum member needs its label there, which
 `tests/unit/core/test_csv.py` checks, and the same words as the frontend's `labels.ts`), people
 by name, items by display ID, an empty cell for nothing.

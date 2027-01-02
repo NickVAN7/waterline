@@ -1,7 +1,9 @@
 """Data restriction (design-doc §3.1): effective restriction, and whether a change raises
 or lowers it."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
+from functools import reduce
 
 from app.enums import RestrictionCategory, RestrictionLevel
 
@@ -39,6 +41,12 @@ def effective(item: Restriction, project: Restriction) -> Restriction:
     # Between None and Internal (the same rank), Internal: one side has a level.
     level = max(item.level, project.level, key=lambda level: (_RANK[level], level is not None))
     return Restriction(level, item.categories | project.categories)
+
+
+def strictest(project: Restriction, items: Iterable[Restriction]) -> Restriction:
+    """What applies to the project and the items together (an export of them, DL-488): the
+    strictest level and every category; the project's alone with no items."""
+    return reduce(effective, items, project)
 
 
 def change(old: Restriction, new: Restriction) -> Change:
