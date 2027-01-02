@@ -214,3 +214,7 @@ commit `fix(S5-C0i)`, with U2's answer (DL-494):
 
 - **Gates, on the follow-up's code:** every step of `wl check`, green (frontend 2,618 passed, CLI 677, backend 10,092;
   mutation testing skipped, its inputs unchanged), and `wl e2e` (212 passed, both themes).
+- **CI on it** (run 53230269638) failed one end-to-end test of 212, `projects.spec.ts` in the dark theme, on a page the
+  commit doesn't touch: the status menu, still fading out, had the new badge's text. Reproduced with the fade slowed to
+  1.5 s (the same error; the menu does close), and gone once the test waits for the menu. The suite's other checks after
+  a menu choice look for text no menu item has. Fixed in a second `fix(S5-C0i)` commit, a test only.

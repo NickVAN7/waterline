@@ -92,6 +92,8 @@ test('a project is created from the project selector, and opens', async ({ page 
   // The status menu in the header (Q12f): the badge follows.
   await page.getByRole('button', { name: `Change status of Pilot ${key}` }).click()
   await page.getByRole('menuitem', { name: 'On hold' }).click()
+  // The menu first: fading out, its item has the badge's text too.
+  await expect(page.getByRole('menu')).toHaveCount(0)
   await expect(page.locator('main header').getByText('On hold')).toBeVisible()
 
   // Hidden on the home, shown again from Settings.
