@@ -6471,3 +6471,19 @@ Design changes are applied with the `design-change` skill, which adds the entrie
   ui-design-guide UI-FBK-6, UI-FRM-12; build plan (S5-C0b)
 - **Source:** `docs/reviews/s5/rows/S5-C0b.md` (T0b.5), from the plan's R0b.5, and that row's UI review (the
   typed text); confirmed by the owner, Dec 25, 2026, with S5-C0b's report
+
+### DL-494: The list's count goes under it; Expand requirement is left out with nothing to expand
+- **Date:** 2027-01-01
+- **Decision:** (1) The requirement tree's and the backlog's count leaves the filters' line and sits
+  under the list, at its left. The backlog fills the window, so its count stays at the window's foot. An
+  empty list shows none. The board keeps its count beside the filters: under the columns it would be below
+  the longest. (2) **Expand requirement** is left out, not blocked with a reason, for a requirement with
+  nothing under it: its row has no arrow either. (3) With no requirement open beside it, the tree's Title
+  takes 55% of the page and the other columns 15% each. (4) The tree, the backlog, and the board start 12 px
+  under the filters, not 24.
+- **Supersedes:** ui-design-guide UI-TOK-10, in part (an action blocked by state is shown with its reason);
+  S5-C0i's R0i.4, in part (Title takes the spare width only beside the panel)
+- **Superseded by:** none
+- **Applies to:** ui-design-guide UI-TOK-10, UI-TBL-3, UI-TBL-10, `RequirementsTree`; S5-C0i's follow-up
+  commit
+- **Source:** owner, Jan 1, 2027, looking at S5-C0f to S5-C0i (G2's first review point)

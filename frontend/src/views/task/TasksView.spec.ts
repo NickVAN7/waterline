@@ -356,15 +356,18 @@ describe('TasksView: the backlog', () => {
   describe.each([
     ['backlog', BACKLOG],
     ['board', '/acme/projects/ERP/tasks/board'],
-  ])('the match count on the %s (R15.5)', (_name, at) => {
+  ])('the match count on the %s (R15.5)', (name, at) => {
     const count = () =>
       document.querySelector('span.whitespace-nowrap.text-text-muted')?.textContent?.trim()
     const three = { items: [1, 2, 3].map((n) => item(n, `Task ${n}`)), truncated: false }
 
-    it("shows '3 tasks' beside the bar once loaded", async () => {
+    it("shows '3 tasks' once loaded: under the backlog, beside the board's bar", async () => {
       await mountAt(at, [MOVER], { lists: [ok(three)] })
 
       expect(count()).toBe('3 tasks')
+      const shown = document.querySelector('span.whitespace-nowrap.text-text-muted')!
+      const beside = shown.previousElementSibling!.getAttribute('aria-label') === 'Filters'
+      expect(beside).toBe(name === 'board')
     })
 
     it("shows '1 task' for one", async () => {
@@ -373,10 +376,10 @@ describe('TasksView: the backlog', () => {
       expect(count()).toBe('1 task')
     })
 
-    it("shows '0 tasks' for an empty list", async () => {
+    it('for an empty list, shows no count under the backlog', async () => {
       await mountAt(at, [MOVER], { lists: [ok({ items: [], truncated: false })] })
 
-      expect(count()).toBe('0 tasks')
+      expect(count()).toBe(name === 'board' ? '0 tasks' : undefined)
     })
 
     it('shows no count while loading or on error', async () => {

@@ -1,10 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
-import {
-  expectFocusNotObscured,
-  expectNoA11yViolations,
-  expectNotOverlapping,
-} from './support/a11y'
+import { expectFocusNotObscured, expectNoA11yViolations } from './support/a11y'
 import { signIn } from './support/demo'
 import { expectOnlyTokenColors } from './support/theme'
 
@@ -93,11 +89,16 @@ test('the requirements page: the tree and its moves, in our colors', async ({ pa
   // The count says how many of them the closed tree shows (TD-161).
   const count = page.locator('span').getByText(/^\d+ requirements?(, \d+ shown)?$/)
   await expect(count).toHaveText('4 requirements, 3 shown')
-  // At 1100px Add filter stays clear of the match count beside it (WCAG 1.4.10).
-  const viewport = page.viewportSize()!
-  await page.setViewportSize({ width: 1100, height: 800 })
-  await expectNotOverlapping(page.getByRole('button', { name: 'Add filter' }), count)
-  await page.setViewportSize(viewport)
+  // With the whole page, Title takes about half and the others share the rest, not pushed to the
+  // far right; the table starts 12px under the filters, the count under the table.
+  const [wide, ...rest] = await columns(page)
+  const total = [wide!, ...rest].reduce((sum, column) => sum + column.width, 0)
+  expect(wide!.width / total).toBeLessThan(0.6)
+  expect(Math.min(...rest.map((column) => column.width / total))).toBeGreaterThan(0.12)
+  const table = (await page.locator('.p-treetable').boundingBox())!
+  const add = (await page.getByRole('button', { name: 'Add filter' }).boundingBox())!
+  expect(Math.round(table.y - add.y - add.height)).toBe(12)
+  expect((await count.boundingBox())!.y).toBeGreaterThan(table.y + table.height)
 
   // One Tab stop for the rows, then the focused row's link, then out of the tree (DL-266).
   await page.getByRole('row', { name: /Billing/ }).focus()

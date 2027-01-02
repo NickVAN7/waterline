@@ -12,7 +12,7 @@
 // A requirement's ID opens it in the panel over the list as it is: the address keeps its filters.
 import Column from 'primevue/column'
 import TreeTable from 'primevue/treetable'
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import { ApiError, NETWORK_ERROR, api, client } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -401,15 +401,14 @@ const EXPAND_BATCH = 25
 const EXPAND_LIMIT = 500
 const expanding = ref(false)
 const { said: expandNote, announce, quiet: clearNote } = useAnnouncer()
-const expandReasonId = useId()
 // The note is about the requirement selected: another selection, or a reload (which clears the
 // selection), makes it stale.
 watch(selectionKeys, clearNote)
 
-const expandBlocked = computed(() => {
-  if (!selected.value) return ''
-  const node = selected.value[0][selected.value[1]]!
-  return node.children.length ? '' : `${displayId(node.data)} has no requirements under it.`
+// Left out, not blocked, for one with nothing under it: its row has no arrow either.
+const expandable = computed(() => {
+  const [siblings, index] = selected.value ?? [[], 0]
+  return Boolean(siblings[index]?.children.length)
 })
 
 // The rows shown under a node, given which branches are open.
@@ -502,16 +501,25 @@ const rowPt = {
     ],
   }),
 }
-// Title takes the spare width; the other columns only what they hold (TD-159).
-const titlePt = { headerCell: { scope: 'col', class: 'w-full' }, bodyCell: { class: 'w-full' } }
-const NARROW = 'w-px whitespace-nowrap'
+// Beside the panel, Title takes the spare width and the other columns only what they hold (TD-159);
+// with the whole page, 55% and 15% each, so the others aren't pushed to the far right. Switched in
+// CSS: a changed `pt` redraws every row, and focus is lost as the panel closes.
+const TITLE = 'w-11/20 group-data-[beside]/tree:w-full'
+const NARROW = 'w-3/20 whitespace-nowrap group-data-[beside]/tree:w-px'
+const titlePt = { headerCell: { scope: 'col', class: TITLE }, bodyCell: { class: TITLE } }
 const headerPt = { headerCell: { scope: 'col', class: NARROW }, bodyCell: { class: NARROW } }
 </script>
 
 <template>
-  <div ref="root" class="flex flex-col gap-3">
-    <!-- Right-aligned over the table; Expand and Move only once a requirement is selected. -->
-    <div class="flex flex-wrap items-center justify-end gap-3">
+  <div ref="root" class="group/tree flex flex-col gap-3" :data-beside="openNumber ? '' : undefined">
+    <!-- Right-aligned over the table; Expand and Move only once a requirement is selected. With
+         nothing to show it cancels its own gap. -->
+    <div
+      :class="[
+        'flex flex-wrap items-center justify-end gap-3',
+        expandNote || (movable && filtered) ? '' : '-mb-3',
+      ]"
+    >
       <p v-if="movable && filtered" class="m-0 text-sm text-text-muted" role="status">
         Moving is off while the tree is filtered: clear the filters to move requirements.
       </p>
@@ -520,18 +528,13 @@ const headerPt = { headerCell: { scope: 'col', class: NARROW }, bodyCell: { clas
       <p class="sr-only" aria-live="polite">{{ said }}</p>
       <!-- Deferred: the page's target renders in the same pass as the tree. -->
       <Teleport v-if="selected && !filtered" :to="actionsTo" :disabled="!actionsTo" defer>
-        <!-- Together, so a narrow tree wraps the reason first; they part only below their own
-             width (320px, UI-SHL-7). -->
+        <!-- Together: they part only below their own width (320px, UI-SHL-7). -->
         <div ref="actionsGroup" class="flex flex-wrap items-center justify-end gap-3">
-          <span v-if="expandBlocked" :id="expandReasonId" class="text-sm text-text-muted">{{
-            expandBlocked
-          }}</span>
           <Button
+            v-if="expandable"
             variant="secondary"
             :pending="expanding"
             pending-label="Expanding…"
-            :blocked="Boolean(expandBlocked)"
-            :aria-describedby="expandBlocked ? expandReasonId : undefined"
             @click="expandRequirement"
             >Expand requirement</Button
           >

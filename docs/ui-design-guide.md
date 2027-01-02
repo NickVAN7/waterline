@@ -388,7 +388,8 @@ dialog {
   and the reason as text tied by `aria-describedby`. A settings form's unchanged Save
   shows its reason on hover, on keyboard focus, and when pressed, never at rest, still its description
   (`Button`'s `reason`, DL-486). Exception: a selection toolbar's action may
-  stay hidden until something is selected (DL-466; not a table's bulk actions, UI-TBL-8). No `opacity` for disabled. A native
+  stay hidden until something is selected (DL-466; not a table's bulk actions, UI-TBL-8), and the tree's
+  **Expand requirement** is left out for a requirement with nothing under it (DL-494). No `opacity` for disabled. A native
   `disabled` attribute is rare: only when a nearby control already explains why. **Pending is
   not a disabled look:** a pending button keeps its colors, shows a spinner and its pending
   label, has a fixed `min-width` at least as wide as its longest label ("Save changes" is
@@ -1107,7 +1108,8 @@ Decided in screen-inventory step 5; restated so the reviewer has one list.
   (a cursor-paged feed: UI-TBL-9).
 - **UI-TBL-3** After a sort, filter, or page change, focus stays on the control used (a choice in the filter
   bar's popover: on its chip, UI-TBL-10) and a
-  polite live region announces the result count ("12 projects"). An offset-paged table's pagination is a
+  polite live region announces the result count ("12 projects"). The requirement tree and the backlog also show it
+  under the list, at its left, small and muted; the board, beside its filters (DL-494). An offset-paged table's pagination is a
   `nav aria-label="Pagination"` showing "Showing 1–50 of 132" with Previous and Next.
 - **UI-TBL-4** **Row actions.** A row with several actions has one menu button named with the
   row's identity ("Actions for Jane Doe"). A row with one obvious action may use a **named icon
@@ -1166,7 +1168,7 @@ Decided in screen-inventory step 5; restated so the reviewer has one list.
   DL-446); and a 32×32 **Remove <filter> filter** button; **Clear**, only while a search or a filter is
   set, which leaves the toggle alone (DL-420); and the list's widening toggle ("Show
   deactivated") last, as a checkbox item (`menuitemcheckbox`) in a **List settings** menu (an icon
-  button, `more`), not a chip (S4-C15), at the line's right end: after the count and the page's own
+  button, `more`), not a chip (S4-C15), at the line's right end: after the page's own
   actions where it has them (the backlog). Add filter's groups each have a heading (**Filters**,
   **Sort by**, **Saved filters**; **Filters** only when another group follows), a divider before each after the
   first. On a project list, Add filter's menu ends with a **Saved
@@ -1425,7 +1427,7 @@ Shared components live in `src/components/`; each has a spec that calls the axe 
 | `TaskBoard`, `TaskCard`, `MoveToMenu` | The SVAR Kanban wrapper, its card's content, and the non-drag "Move to…" menu of `RequirementsTree` and `TaskBacklog` (UI-SVR-4, UI-SVR-6); `TaskBoard` and any DataGrid wrapper are the only files that import `@svar-ui/*`, from S3-C18 |
 | `StatusMenu` | A "Change status" menu, the current status listed and marked (DL-395): `ItemActionsMenu`'s statuses and `ProjectHomeView`'s |
 | `ItemActionsMenu` | An item's one **Actions** menu (icon `menu`): Edit, the statuses as `StatusMenu` lists them, and ⋯'s actions, each group after a separator; the task's and the requirement's, in the panel and on the page (S4-C16, R16.8) |
-| `RequirementsTree` | The PrimeVue TreeTable wrapper for the requirement tree, with `MoveToMenu` (DL-174; UI-SVR-5, UI-SVR-6); one Tab stop for the rows, and only the focused row's ID link after it (DL-266); **Expand requirement** and Move show once a row is selected (DL-466), and the count beside them says how many rows show; Title takes the spare width, "Open" and "Awaiting approval" going under the ID and the status (S5-C0i); filtered, a flat list whose rows carry their parent path under the title, set apart by a lead-in "Under" at `--text-xs`, muted, IDs in mono, under the row's title in medium weight (DL-442, DL-443) |
+| `RequirementsTree` | The PrimeVue TreeTable wrapper for the requirement tree, with `MoveToMenu` (DL-174; UI-SVR-5, UI-SVR-6); one Tab stop for the rows, and only the focused row's ID link after it (DL-266); **Expand requirement** and Move show once a row is selected (DL-466), Expand only with something under it (DL-494), and the count under the tree says how many rows show; Title takes 55% of the page, and beside the panel the spare width, "Open" and "Awaiting approval" going under the ID and the status (S5-C0i); filtered, a flat list whose rows carry their parent path under the title, set apart by a lead-in "Under" at `--text-xs`, muted, IDs in mono, under the row's title in medium weight (DL-442, DL-443) |
 | `TaskBacklog` | The PrimeVue DataTable wrapper for the backlog, with row reorder, its virtual scroller, and `MoveToMenu` (DL-372; UI-SVR-2, UI-SVR-5, UI-SVR-6): the scroller a named scroll region, one Tab stop for the rows (the first drawn row once the focused one scrolls away), each row's place in the whole list (`aria-rowcount`, `aria-rowindex`), and the selection announced (from S3-C19) |
 | `ScheduleChart`, `ScheduleTable` (V2) | SVAR Gantt wrapper and the table that always stands beside it (§7.2, UI-SVR-9) |
 

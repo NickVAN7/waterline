@@ -239,12 +239,12 @@ const announcement = computed(() => {
   return count === 1 ? '1 requirement matches' : `${count} requirements match`
 })
 
-// Beside the filters: the matches, not their context, and how many show when closed branches
+// Under the tree: the matches, not their context, and how many show when closed branches
 // hold the rest (TD-161); the old number stays through a reload.
 const shownRows = ref(0)
 const countText = computed(() => {
   const data = tree.data.value
-  if (!data || tree.error.value) return ''
+  if (!data) return ''
   const n = data.items.filter((item) => !item.context).length
   const total = `${n.toLocaleString()}${data.truncated ? '+' : ''} ${n === 1 && !data.truncated ? 'requirement' : 'requirements'}`
   return shownRows.value < n ? `${total}, ${shownRows.value.toLocaleString()} shown` : total
@@ -363,9 +363,6 @@ function awaitingChanged(number: number, pending: boolean) {
             @change="onFilter"
             @cleared="treeView?.clearing()"
           />
-          <span v-if="countText" class="pb-2 text-sm whitespace-nowrap text-text-muted">{{
-            countText
-          }}</span>
           <!-- Expand requirement and Move, on the filters' line (DL-433). -->
           <div id="requirement-actions" class="ml-auto empty:hidden" />
         </div>
@@ -445,6 +442,7 @@ function awaitingChanged(number: number, pending: boolean) {
                 @refused="reloadProject"
                 @shown="(rows: number) => (shownRows = rows)"
               />
+              <span class="text-sm whitespace-nowrap text-text-muted">{{ countText }}</span>
             </template>
           </section>
           <ItemPanel

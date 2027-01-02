@@ -365,7 +365,7 @@ const shared = computed(() =>
   Object.fromEntries(Object.entries(route.query).filter(([name]) => !OWN.includes(name))),
 )
 
-// Beside the filters; the old number stays through a reload, not through a first load or an error.
+// Under the backlog, beside the board's filters; the old number stays through a reload, not through a first load or an error.
 const countText = computed(() => {
   const data = tasks.data.value
   if (!data || tasks.error.value) return ''
@@ -450,9 +450,11 @@ const announcement = computed(() => {
             settings-to="#task-settings"
             @change="onFilter"
           />
-          <span v-if="countText" class="pb-2 text-sm whitespace-nowrap text-text-muted">{{
-            countText
-          }}</span>
+          <span
+            v-if="onBoard && countText"
+            class="pb-2 text-sm whitespace-nowrap text-text-muted"
+            >{{ countText }}</span
+          >
           <!-- At the line's right end, wrapped or not: the board's Open or the backlog's Move (DL-433),
                then List settings (the board has no toggle). With neither it takes no gap. -->
           <div class="ml-auto hidden items-end gap-4 has-[button]:flex">
@@ -470,7 +472,8 @@ const announcement = computed(() => {
         :pending="options.loading.value"
         @retry="options.retry"
       />
-      <div :class="['flex items-start', onBoard ? '' : 'min-h-0 flex-1']">
+      <!-- As close under the filters as they are under the tabs. -->
+      <div :class="['-mt-3 flex items-start', onBoard ? '' : 'min-h-0 flex-1']">
         <section
           aria-labelledby="tasks-heading"
           :aria-busy="tasks.loading.value && !tasks.data.value ? 'true' : 'false'"
@@ -557,6 +560,9 @@ const announcement = computed(() => {
                 @select="onSelect"
               />
             </div>
+            <span v-if="!onBoard" class="text-sm whitespace-nowrap text-text-muted">{{
+              countText
+            }}</span>
           </template>
         </section>
         <ItemPanel

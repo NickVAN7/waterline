@@ -52,7 +52,14 @@ test('the backlog: a long list moved by the menu, a task in the panel, in our co
   await page.getByRole('searchbox', { name: 'Search tasks' }).fill(stamp)
   await expect(page.locator('p[aria-live="polite"]', { hasText: `${COUNT} tasks` })).toBeAttached()
   // The match count, shown too (R15.5), not only said.
-  await expect(page.locator('span', { hasText: new RegExp(`^${COUNT} tasks$`) })).toBeVisible()
+  const count = page.locator('span', { hasText: new RegExp(`^${COUNT} tasks$`) })
+  await expect(count).toBeVisible()
+  // Under the list, in view without scrolling the page; the list starts 12px under the filters.
+  await expect(count).toBeInViewport({ ratio: 1 })
+  const list = (await page.locator('[data-pc-name=datatable]').boundingBox())!
+  const add = (await page.getByRole('button', { name: 'Add filter' }).boundingBox())!
+  expect(Math.round(list.y - add.y - add.height)).toBe(12)
+  expect((await count.boundingBox())!.y).toBeGreaterThanOrEqual(list.y + list.height)
   await expect(rows(page).first()).toContainText(`Task 1 ${stamp}`)
   // The scroller draws only what's near the view: fewer rows than tasks.
   expect(await rows(page).count()).toBeLessThan(COUNT)

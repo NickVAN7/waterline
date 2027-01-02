@@ -987,16 +987,15 @@ describe('RequirementsTree', () => {
       await flushPromises()
     }
 
-    it('Expand is blocked with its reason for one with nothing under it', async () => {
+    it('is left out for one with nothing under it, Move alone', async () => {
       mountTree(DEEP)
       await flushPromises()
 
       await select('Reporting')
 
-      const button = expandButton()
-      expect(button.getAttribute('aria-disabled')).toBe('true')
-      const reason = document.getElementById(button.getAttribute('aria-describedby')!)!
-      expect(reason.textContent!.trim()).toBe('PMT-RQ-3 has no requirements under it.')
+      expect(expandButton()).toBeNull()
+      expect(document.body.textContent).not.toContain('has no requirements under it')
+      expect(moveButton().textContent!.trim()).toBe('Move PMT-RQ-3')
       await expectNoA11yViolations(document.body)
     })
 

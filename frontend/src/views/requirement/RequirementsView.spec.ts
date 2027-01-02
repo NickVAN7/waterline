@@ -222,8 +222,14 @@ describe('RequirementsView', () => {
     },
   )
 
+  // Payments has one under it: Expand requirement shows only then (DL-494).
+  const BRANCH = {
+    items: [...TREE.items, { ...item(3, 'Card payments'), parent_id: id(2) }],
+    truncated: false,
+  }
+
   it('puts Expand requirement and Move on the filter line (R15.2)', async () => {
-    const { wrapper } = await mountAt([MOVER])
+    const { wrapper } = await mountAt([MOVER], [ok(BRANCH)])
 
     const target = wrapper.get('#requirement-actions')
     // Nothing there, no hint either, until a requirement is selected (S5-C0i).
@@ -233,13 +239,11 @@ describe('RequirementsView', () => {
       'Expand requirement',
       'Move ERP-RQ-2',
     ])
-    expect(
-      target.element.previousElementSibling!.previousElementSibling!.getAttribute('aria-label'),
-    ).toBe('Filters')
+    expect(target.element.previousElementSibling!.getAttribute('aria-label')).toBe('Filters')
   })
 
   it('has no move menu for someone who may only read, but still Expand requirement', async () => {
-    const { wrapper } = await mountAt([READER])
+    const { wrapper } = await mountAt([READER], [ok(BRANCH)])
 
     expect(wrapper.findAll('tbody tr')).toHaveLength(2)
     await selectRow('Payments')
@@ -298,13 +302,18 @@ describe('RequirementsView', () => {
     const count = () =>
       document.querySelector('span.whitespace-nowrap.text-text-muted')?.textContent?.trim()
 
-    it("shows '2 requirements' beside the bar once loaded, a context row not counted", async () => {
+    it("shows '2 requirements' under the tree once loaded, a context row not counted", async () => {
       await mountAt(
         [READER],
         [ok({ items: [...TREE.items, { ...item(3, 'Tax'), context: true }], truncated: false })],
       )
 
       expect(count()).toBe('2 requirements')
+      const shown = document.querySelector('span.whitespace-nowrap.text-text-muted')!
+      expect(
+        document.querySelector('table')!.compareDocumentPosition(shown) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
     })
 
     it("shows '1 requirement' for one", async () => {
@@ -313,10 +322,11 @@ describe('RequirementsView', () => {
       expect(count()).toBe('1 requirement')
     })
 
-    it("shows '0 requirements' for an empty list", async () => {
+    it('shows no count for an empty list, which says so itself', async () => {
       await mountAt([READER], [ok({ items: [], truncated: false })])
 
-      expect(count()).toBe('0 requirements')
+      expect(document.querySelector('h3')!.textContent).toBe('No requirements yet')
+      expect(count()).toBeUndefined()
     })
 
     it('shows no count while loading or on error', async () => {

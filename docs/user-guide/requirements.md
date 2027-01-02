@@ -12,9 +12,9 @@ a tree, so a large requirement can be broken into smaller ones under it.
 ## Browse the tree
 
 Open **Requirements** in the project's sidebar. The tree starts with only the top-level
-requirements showing: open a branch with its arrow. The count above the tree says how many there
+requirements showing: open a branch with its arrow. The count under the tree says how many there
 are, and how many are showing. To open everything under one requirement at
-once, select its row and choose **Expand requirement**. A requirement with a pending approval
+once, select its row and choose **Expand requirement**, which shows when there is something under it. A requirement with a pending approval
 request shows **Awaiting approval** with its status, in the tree and on the requirement itself.
 
 > [!TIP]

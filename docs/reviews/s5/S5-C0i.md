@@ -183,10 +183,34 @@ Beside the answers under "Questions and answers":
 
 ## Open for the owner
 
-- **Expand requirement on one with nothing under it** (U2, TD-158). Selecting such a requirement shows "`<ID>` has no
-  requirements under it." beside a blocked Expand, as the row asks. At 1440 px with the panel open that still makes three
-  lines (136 px, against 88 px), and the tree moves down under the pointer. Leave Expand out for those, or keep it
-  blocked with its reason? Recommendation: leave it out; the row has no arrow either, so nothing is lost. It is an
-  exception to UI-TOK-10 (state blocks an action visibly), so the guide would say so; a small change, in S5-C0j.
-- **For the owner's look:** without the panel, a requirement awaiting approval has a taller row (74 px, not 42), since
-  "Awaiting approval" is now under its status at every width.
+None: both items were answered at the owner's look (below).
+
+## The owner's look (G2's first review point)
+
+Jan 1, 2027, at S5-C0f to S5-C0i. Three findings, so the stop rule doesn't apply. All are fixed in the follow-up
+commit `fix(S5-C0i)`, with U2's answer (DL-494):
+
+| # | Owner | Change |
+|---|---|---|
+| 1 | Title takes the whole page, the other columns pushed to the right | 55% for Title and 15% each for the others; with a requirement open beside the tree, as before. At 1920 px: 898, 245, 245, and 245 px, from 1254, 104, 203, and 71 |
+| 2 | The count doesn't belong on the filters' line | Under the tree and the backlog, at the left, none for an empty list. The board keeps its own beside the filters |
+| 3 | Too much room between Add filter and the table, in both lists | 12 px, from 24; the board's too, which shares it |
+| U2 | Leave Expand requirement out with nothing under it | Done; UI-TOK-10 names the exception |
+
+- **Judgment:** the backlog's count is at the window's foot, not under the last row of a short list: the list fills the
+  window, and sizing it to its rows would squeeze it when an error shows above them.
+- **Found on the way:** switching the widths in the columns' `pt` redraws every row as the panel closes, and focus went
+  to the page's heading instead of the ID (`RequirementsView.spec.ts`, 3 tests). They switch in CSS instead.
+- **Tests:** written by the session, as a review fix's are; changed in `RequirementsTree.spec.ts`,
+  `RequirementsView.spec.ts`, `TasksView.spec.ts`, `e2e/requirements.spec.ts`, and `e2e/backlog.spec.ts`, so their
+  hashes above are S5-C0i's own commit's. No agent reviewed this commit: the gate, `wl e2e`, and CI did.
+
+| Checked | Before the fix | After |
+|---|---|---|
+| Title's share of the table, 1440 px | 67% (`toBeLessThan(0.6)` fails) | 53% |
+| Smallest other column's share | 6% (`toBeGreaterThan(0.12)` fails) | 15% |
+| Filters to table, both lists | 24 px (`toBe(12)` fails) | 12 px |
+| Expand, a requirement with nothing under it | shown, blocked | not there |
+
+- **Gates, on the follow-up's code:** every step of `wl check`, green (frontend 2,618 passed, CLI 677, backend 10,092;
+  mutation testing skipped, its inputs unchanged), and `wl e2e` (212 passed, both themes).
